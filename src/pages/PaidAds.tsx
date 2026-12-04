@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
 import { DataCard } from "@/components/DataCard";
 import { WidgetGrid } from "@/components/WidgetGrid";
-import { SetupBanner, DemoDataLabel } from "@/components/SetupBanner";
+import { SetupBanner } from "@/components/SetupBanner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -20,25 +20,6 @@ import { motion } from "framer-motion";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { useNavigate } from "react-router-dom";
 
-const DEMO_CAMPAIGNS = [
-  { name: "Google Ads — Brand Keywords", platform: "google_ads", status: "active", spend: 2450, leads: 89, cpl: 27.53, roas: 4.2 },
-  { name: "Facebook — Retargeting", platform: "meta", status: "active", spend: 1820, leads: 56, cpl: 32.50, roas: 3.1 },
-  { name: "Google Ads — Competitors", platform: "google_ads", status: "active", spend: 3100, leads: 42, cpl: 73.81, roas: 2.4 },
-  { name: "Instagram — Awareness", platform: "meta", status: "paused", spend: 980, leads: 18, cpl: 54.44, roas: 1.8 },
-  { name: "LinkedIn — B2B Lead Gen", platform: "linkedin", status: "active", spend: 1540, leads: 24, cpl: 64.17, roas: 3.5 },
-];
-
-const DEMO_CHART = [
-  { name: "Google", spend: 5550, leads: 131 },
-  { name: "Meta", spend: 2800, leads: 74 },
-  { name: "LinkedIn", spend: 1540, leads: 24 },
-];
-
-const DEMO_RECS = [
-  { title: "Increase brand keyword budget by 20%", impact: "Est. +18 leads/mo", priority: "High" },
-  { title: "Pause underperforming Instagram campaign", impact: "Save $980/mo", priority: "Medium" },
-  { title: "Test new retargeting audience on Meta", impact: "Est. +12% ROAS", priority: "High" },
-];
 
 export default function PaidAds() {
   const { activeClientId } = useWorkspace();
@@ -176,12 +157,9 @@ export default function PaidAds() {
 
       {/* Spend by Platform Chart */}
       <DataCard title="Spend by Platform" className="mt-6">
-        {!hasRealData && (
-          <div className="flex items-center gap-2 mb-3">
-            <DemoDataLabel />
-            <span className="text-[10px] text-muted-foreground">Connect ad platforms to see your real performance</span>
-          </div>
-        )}
+        {!hasRealData ? (
+          <p className="py-8 text-center text-sm text-muted-foreground">No campaigns yet. Spend by platform shows here once a campaign is added.</p>
+        ) : (
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={hasRealData ? Object.entries(campaigns.reduce((acc: any, c) => {
             const p = PLATFORM_LABELS[c.platform] || c.platform;
@@ -189,7 +167,7 @@ export default function PaidAds() {
             acc[p].spend += Number(c.spend) || 0;
             acc[p].leads += Number(c.leads) || 0;
             return acc;
-          }, {})).map(([, v]) => v) : DEMO_CHART}>
+          }, {})).map(([, v]) => v) : []}>
             <CartesianGrid strokeDasharray="3 3" stroke="hsla(211,96%,56%,.06)" />
             <XAxis dataKey="name" tick={{ fontSize: 10, fill: "hsl(215 16% 50%)" }} axisLine={false} tickLine={false} />
             <YAxis tick={{ fontSize: 10, fill: "hsl(215 16% 50%)" }} axisLine={false} tickLine={false} />
@@ -198,6 +176,7 @@ export default function PaidAds() {
             <Bar dataKey="leads" fill="hsl(197 92% 58%)" radius={[6, 6, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
+        )}
       </DataCard>
 
       <div className="mt-6">
@@ -210,42 +189,9 @@ export default function PaidAds() {
           <TabsContent value="campaigns" className="mt-4">
             <DataCard title="Campaign Performance">
               {!hasRealData ? (
-                <div>
-                  <div className="flex items-center gap-2 mb-4">
-                    <DemoDataLabel />
-                    <span className="text-[10px] text-muted-foreground">Example campaigns — add yours to see real data</span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full">
-                      <thead>
-                        <tr className="border-b border-border">
-                          <th className="text-left text-xs font-medium text-muted-foreground py-3">Campaign</th>
-                          <th className="text-left text-xs font-medium text-muted-foreground py-3">Status</th>
-                          <th className="text-right text-xs font-medium text-muted-foreground py-3">Spend</th>
-                          <th className="text-right text-xs font-medium text-muted-foreground py-3">Leads</th>
-                          <th className="text-right text-xs font-medium text-muted-foreground py-3">CPL</th>
-                          <th className="text-right text-xs font-medium text-muted-foreground py-3">ROAS</th>
-                        </tr>
-                      </thead>
-                      <tbody className="opacity-60">
-                        {DEMO_CAMPAIGNS.map((c, i) => (
-                          <tr key={i} className="border-b border-border last:border-0">
-                            <td className="text-sm font-medium py-3 pr-4">{c.name}</td>
-                            <td className="py-3">
-                              <Badge className={`text-[10px] ${c.status === "active" ? "bg-emerald-50 text-emerald-600" : "bg-secondary text-muted-foreground"}`}>{c.status}</Badge>
-                            </td>
-                            <td className="text-sm text-right py-3 tabular-nums">${c.spend.toLocaleString()}</td>
-                            <td className="text-sm text-right py-3 tabular-nums">{c.leads}</td>
-                            <td className="text-sm text-right py-3 tabular-nums">${c.cpl.toFixed(2)}</td>
-                            <td className="text-sm font-medium text-right py-3 tabular-nums">{c.roas}x</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="text-center mt-4">
-                    <Button size="sm" onClick={() => setCampaignOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add Your Campaigns</Button>
-                  </div>
+                <div className="py-8 text-center">
+                  <p className="text-sm text-muted-foreground">No campaigns yet.</p>
+                  <Button size="sm" className="mt-3" onClick={() => setCampaignOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add a campaign</Button>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
@@ -284,13 +230,12 @@ export default function PaidAds() {
 
           <TabsContent value="recommendations" className="mt-4">
             <DataCard title="Ad Optimization Recommendations">
-              <div className="flex items-center gap-2 mb-4">
-                <DemoDataLabel />
-                <span className="text-[10px] text-muted-foreground">Strategic recommendations based on best practices</span>
-              </div>
+              {adRecs.filter((r: any) => r.status !== "resolved").length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">No open recommendations.</p>
+              ) : (
               <div className="space-y-3">
-                {DEMO_RECS.map((r, i) => (
-                  <motion.div key={i} className="flex items-center justify-between py-3 border-b border-border last:border-0"
+                {adRecs.filter((r: any) => r.status !== "resolved").map((r: any, i: number) => (
+                  <motion.div key={r.id} className="flex items-center justify-between py-3 border-b border-border last:border-0"
                     initial={{ opacity: 0, x: -6 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }}>
                     <div className="flex items-center gap-3">
                       <div className="h-8 w-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "hsla(211,96%,56%,.08)" }}>
@@ -298,13 +243,17 @@ export default function PaidAds() {
                       </div>
                       <div>
                         <p className="text-sm font-medium">{r.title}</p>
-                        <p className="text-xs" style={{ color: "hsl(197 92% 48%)" }}>{r.impact}</p>
+                        {r.description && <p className="text-xs text-muted-foreground">{r.description}</p>}
                       </div>
                     </div>
-                    <Badge className="text-[10px] bg-blue-50 text-blue-700">{r.priority}</Badge>
+                    <div className="flex items-center gap-2">
+                      <Badge className="text-[10px] bg-blue-50 text-blue-700">{r.priority}</Badge>
+                      <Button size="sm" variant="outline" onClick={() => resolveAdRec(r.id)}>Done</Button>
+                    </div>
                   </motion.div>
                 ))}
               </div>
+              )}
             </DataCard>
           </TabsContent>
         </Tabs>

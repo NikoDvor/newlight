@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
 import { DataCard } from "@/components/DataCard";
 import { WidgetGrid } from "@/components/WidgetGrid";
-import { SetupBanner, DemoDataLabel } from "@/components/SetupBanner";
+import { SetupBanner } from "@/components/SetupBanner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -26,7 +26,7 @@ import { useNavigate } from "react-router-dom";
 const ContentPlannerEmbed = lazy(() => import("@/pages/ContentPlanner"));
 
 const PLATFORM_ICONS: Record<string, any> = {
-  Instagram: Heart, Facebook: ThumbsUp, LinkedIn: Users, "X (Twitter)": MessageSquare, TikTok: Eye, YouTube: Eye,
+  Instagram: Heart, Facebook: ThumbsUp, LinkedIn: Users, "LinkedIn profile": Users, "LinkedIn company page": Users, "X (Twitter)": MessageSquare, TikTok: Eye, YouTube: Eye,
 };
 
 const STATUS_STYLE: Record<string, string> = {
@@ -42,12 +42,6 @@ const POST_STATUS_STYLE: Record<string, string> = {
   pending_approval: "bg-violet-50 text-violet-700",
 };
 
-const DEMO_PLATFORMS = [
-  { platform: "Instagram", handle: "@yourbrand", followers: 12400, status: "disconnected" },
-  { platform: "Facebook", handle: "Your Brand", followers: 8200, status: "disconnected" },
-  { platform: "LinkedIn", handle: "Your Brand Inc", followers: 3100, status: "disconnected" },
-  { platform: "TikTok", handle: "@yourbrand", followers: 0, status: "disconnected" },
-];
 
 export default function SocialDashboard() {
   const { activeClientId } = useWorkspace();
@@ -57,8 +51,8 @@ export default function SocialDashboard() {
   const [loading, setLoading] = useState(true);
   const [accountOpen, setAccountOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
-  const [newAccount, setNewAccount] = useState({ platform: "Instagram", handle: "", status: "disconnected", followers: "" });
-  const [newPost, setNewPost] = useState({ caption: "", platforms: "Instagram", status: "draft" });
+  const [newAccount, setNewAccount] = useState({ platform: "LinkedIn profile", handle: "", status: "disconnected", followers: "" });
+  const [newPost, setNewPost] = useState({ caption: "", platforms: "LinkedIn", status: "draft" });
 
   const fetchData = async () => {
     if (!activeClientId) { setLoading(false); return; }
@@ -83,7 +77,7 @@ export default function SocialDashboard() {
     });
     if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Account Added" });
-    setNewAccount({ platform: "Instagram", handle: "", status: "disconnected", followers: "" });
+    setNewAccount({ platform: "LinkedIn profile", handle: "", status: "disconnected", followers: "" });
     setAccountOpen(false);
     fetchData();
   };
@@ -97,7 +91,7 @@ export default function SocialDashboard() {
     });
     if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Post Created" });
-    setNewPost({ caption: "", platforms: "Instagram", status: "draft" });
+    setNewPost({ caption: "", platforms: "LinkedIn", status: "draft" });
     setComposerOpen(false);
     fetchData();
   };
@@ -122,7 +116,7 @@ export default function SocialDashboard() {
 
   return (
     <div>
-      <PageHeader title="Social Media" description="Manage content, track engagement, and grow your audience">
+      <PageHeader title="Social Media" description="LinkedIn: posts, engagement and audience growth">
         <div className="flex gap-2">
           <Button variant="outline" className="gap-1.5" onClick={() => setAccountOpen(true)}>
             <Wifi className="h-4 w-4" /> Add Account
@@ -133,14 +127,14 @@ export default function SocialDashboard() {
         </div>
       </PageHeader>
 
-      <ModuleHelpPanel moduleName="Social Media" description="Manage social accounts, create and schedule posts, track engagement metrics, and manage content approvals. Connect your accounts or manage content manually." tips={["Add social accounts to track followers and engagement", "Create posts with draft, schedule, and approval workflows", "Demo platform data shows until accounts are connected"]} />
+      <ModuleHelpPanel moduleName="Social Media" description="LinkedIn only. Track the LinkedIn profiles and company pages we post for, plan and approve posts, and log how each post performs." tips={["Add each LinkedIn profile or company page we post for", "Every post goes through compliance approval before it is published", "Post results are entered after posting until LinkedIn data can be imported"]} />
 
       {!hasRealData && (
         <SetupBanner
           icon={Share}
-          title="Connect Your Social Accounts"
-          description="Link your Instagram, Facebook, LinkedIn, and TikTok accounts to manage content, track engagement, and schedule posts from one dashboard."
-          actionLabel="Add Accounts"
+          title="Add LinkedIn accounts"
+          description="Add the LinkedIn profiles and company pages we post for, then plan, approve and track every post here."
+          actionLabel="Add LinkedIn account"
           onAction={() => setAccountOpen(true)}
           secondaryLabel="Create First Post"
           onSecondary={() => setComposerOpen(true)}
@@ -164,38 +158,12 @@ export default function SocialDashboard() {
 
           <TabsContent value="accounts" className="mt-4">
             {accounts.length === 0 ? (
-              <div>
-                <div className="flex items-center gap-2 mb-4">
-                  <DemoDataLabel />
-                  <span className="text-[10px] text-muted-foreground">Add your social accounts to start managing them</span>
+              <DataCard title="LinkedIn accounts">
+                <div className="py-8 text-center">
+                  <p className="text-sm text-muted-foreground mb-3">No LinkedIn accounts added yet.</p>
+                  <Button size="sm" onClick={() => setAccountOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add LinkedIn account</Button>
                 </div>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {DEMO_PLATFORMS.map((acc, i) => {
-                    const Icon = PLATFORM_ICONS[acc.platform] || Eye;
-                    return (
-                      <motion.div key={i} className="card-widget p-5 rounded-2xl opacity-60" initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 0.6, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }}>
-                        <div className="flex items-start justify-between mb-3">
-                          <div className="flex items-center gap-2.5">
-                            <div className="h-9 w-9 rounded-xl flex items-center justify-center" style={{ background: "hsla(211,96%,56%,.08)" }}>
-                              <Icon className="h-4 w-4" style={{ color: "hsl(211 96% 56%)" }} />
-                            </div>
-                            <div>
-                              <p className="text-sm font-semibold">{acc.platform}</p>
-                              <p className="text-xs text-muted-foreground">{acc.handle}</p>
-                            </div>
-                          </div>
-                          <Badge className="text-[10px] bg-secondary text-muted-foreground">
-                            <XCircle className="h-3 w-3 mr-1" /> Not Connected
-                          </Badge>
-                        </div>
-                        <div className="text-center pt-3 border-t border-border">
-                          <Button size="sm" variant="outline" className="text-[11px] h-7" onClick={() => setAccountOpen(true)}>Connect</Button>
-                        </div>
-                      </motion.div>
-                    );
-                  })}
-                </div>
-              </div>
+              </DataCard>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {accounts.map((acc) => {
@@ -288,20 +256,20 @@ export default function SocialDashboard() {
 
       <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
         <SheetContent className="w-full sm:max-w-md overflow-y-auto">
-          <SheetHeader><SheetTitle>Add Social Account</SheetTitle><SheetDescription>Track a social media account</SheetDescription></SheetHeader>
+          <SheetHeader><SheetTitle>Add LinkedIn account</SheetTitle><SheetDescription>A LinkedIn profile or company page we post for</SheetDescription></SheetHeader>
           <div className="mt-6 space-y-4">
             <div className="space-y-2">
-              <Label>Platform</Label>
+              <Label>Account type</Label>
               <Select value={newAccount.platform} onValueChange={v => setNewAccount(p => ({ ...p, platform: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
-                  {["Instagram", "Facebook", "LinkedIn", "X (Twitter)", "TikTok", "YouTube"].map(p => (
+                  {["LinkedIn profile", "LinkedIn company page"].map(p => (
                     <SelectItem key={p} value={p}>{p}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2"><Label>Handle</Label><Input placeholder="@yourbrand" value={newAccount.handle} onChange={e => setNewAccount(p => ({ ...p, handle: e.target.value }))} /></div>
+            <div className="space-y-2"><Label>Name or profile URL</Label><Input placeholder="linkedin.com/in/…" value={newAccount.handle} onChange={e => setNewAccount(p => ({ ...p, handle: e.target.value }))} /></div>
             <div className="space-y-2">
               <Label>Status</Label>
               <Select value={newAccount.status} onValueChange={v => setNewAccount(p => ({ ...p, status: v }))}>
@@ -324,11 +292,10 @@ export default function SocialDashboard() {
 
       <Sheet open={composerOpen} onOpenChange={setComposerOpen}>
         <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
-          <SheetHeader><SheetTitle>Create Post</SheetTitle><SheetDescription>Compose and schedule across platforms</SheetDescription></SheetHeader>
+          <SheetHeader><SheetTitle>Create Post</SheetTitle><SheetDescription>Write a LinkedIn post</SheetDescription></SheetHeader>
           <div className="mt-6 space-y-4">
             <div className="space-y-2"><Label>Caption *</Label><Textarea placeholder="Write your post…" value={newPost.caption} onChange={e => setNewPost(p => ({ ...p, caption: e.target.value }))} className="min-h-[100px]" /></div>
-            <div className="space-y-2"><Label>Platforms (comma-separated)</Label><Input placeholder="Instagram, Facebook" value={newPost.platforms} onChange={e => setNewPost(p => ({ ...p, platforms: e.target.value }))} /></div>
-            <div className="space-y-2">
+                        <div className="space-y-2">
               <Label>Status</Label>
               <Select value={newPost.status} onValueChange={v => setNewPost(p => ({ ...p, status: v }))}>
                 <SelectTrigger><SelectValue /></SelectTrigger>

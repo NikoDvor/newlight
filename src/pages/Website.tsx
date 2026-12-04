@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
 import { DataCard } from "@/components/DataCard";
 import { WidgetGrid } from "@/components/WidgetGrid";
-import { SetupBanner, DemoDataLabel } from "@/components/SetupBanner";
+import { SetupBanner } from "@/components/SetupBanner";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -40,15 +40,6 @@ import { useWebsiteSite } from "@/hooks/useWebsiteSite";
 import { useWebsitePages, type WebsitePage } from "@/hooks/useWebsitePages";
 import { useWebsiteSections } from "@/hooks/useWebsiteSections";
 
-const DEMO_TRAFFIC = [
-  { name: "Mon", visitors: 1200, leads: 32 },
-  { name: "Tue", visitors: 1800, leads: 45 },
-  { name: "Wed", visitors: 2100, leads: 52 },
-  { name: "Thu", visitors: 1900, leads: 48 },
-  { name: "Fri", visitors: 2400, leads: 61 },
-  { name: "Sat", visitors: 1600, leads: 38 },
-  { name: "Sun", visitors: 1400, leads: 30 },
-];
 
 export default function Website() {
   const { activeClientId, isAdmin } = useWorkspace();
@@ -731,26 +722,8 @@ export default function Website() {
                   <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
                     <BarChart3 className="h-6 w-6 text-primary" />
                   </div>
-                  <DemoDataLabel />
-                  <p className="text-xs text-muted-foreground mt-2 mb-4">Connect analytics to see real traffic data. Website editing works without analytics.</p>
-                  <ResponsiveContainer width="100%" height={180}>
-                    <AreaChart data={DEMO_TRAFFIC}>
-                      <defs>
-                        <linearGradient id="wVis" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.2} />
-                          <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="hsla(var(--primary),.06)" />
-                      <XAxis dataKey="name" tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 10 }} axisLine={false} tickLine={false} />
-                      <Tooltip />
-                      <Area type="monotone" dataKey="visitors" stroke="hsl(var(--primary))" fill="url(#wVis)" strokeWidth={2} />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                  <Button size="sm" variant="outline" className="mt-4" onClick={() => navigate("/integrations")}>
-                    <Plug className="h-4 w-4 mr-1" /> Connect Analytics
-                  </Button>
+                  <p className="text-sm text-muted-foreground mt-2">No traffic data yet. It appears here once the NewLight tracker is live on this site.</p>
+                  
                 </div>
               ) : (
                 <div className="space-y-4">
