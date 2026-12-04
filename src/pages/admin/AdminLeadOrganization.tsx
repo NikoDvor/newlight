@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -9,8 +9,9 @@ import { toast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { bdrLeadStage, isLiveMeeting } from "@/lib/bdrPipelineRevenue";
 import type { CanonStage } from "@/lib/pipelineRevenue";
-import AdminTerritories from "@/pages/admin/AdminTerritories";
-import AdminLeadImport from "@/pages/admin/AdminLeadImport";
+// Loaded only when their tab is opened (Import pulls in the ~360KB spreadsheet library).
+const AdminTerritories = lazy(() => import("@/pages/admin/AdminTerritories"));
+const AdminLeadImport = lazy(() => import("@/pages/admin/AdminLeadImport"));
 
 const TABS = [
   { key: "organize", label: "Organize", url: "/admin/lead-organization" },
@@ -41,8 +42,8 @@ export default function AdminLeadOrganization() {
         ))}
       </div>
       {tab === "organize" && <Organize />}
-      {tab === "territories" && <AdminTerritories />}
-      {tab === "import" && <AdminLeadImport />}
+      {tab === "territories" && <Suspense fallback={<div className="text-sm text-muted-foreground p-6">Loading…</div>}><AdminTerritories /></Suspense>}
+      {tab === "import" && <Suspense fallback={<div className="text-sm text-muted-foreground p-6">Loading…</div>}><AdminLeadImport /></Suspense>}
     </div>
   );
 }

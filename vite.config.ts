@@ -115,5 +115,19 @@ export default defineConfig(({ mode }) => ({
   },
   build: {
     chunkSizeWarningLimit: 4096,
+    rollupOptions: {
+      output: {
+        // Stable vendor chunks: the browser keeps these cached across deploys, so a new release only
+        // re-downloads app code (not React / Supabase / Radix every time).
+        manualChunks(id: string) {
+          if (!id.includes("node_modules")) return undefined;
+          if (/node_modules\/(react|react-dom|react-router|react-router-dom|scheduler)\//.test(id)) return "vendor-react";
+          if (id.includes("node_modules/@supabase/")) return "vendor-supabase";
+          if (id.includes("node_modules/@tanstack/react-query")) return "vendor-query";
+          if (id.includes("node_modules/@radix-ui/")) return "vendor-radix";
+          return undefined;
+        },
+      },
+    },
   },
 }));
