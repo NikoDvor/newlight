@@ -4,7 +4,7 @@ import { AIAssistant } from "@/components/AIAssistant";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { Outlet, useLocation, Navigate, useNavigate } from "react-router-dom";
-import { Bell, Building2, LogOut, ArrowLeft, Settings, User } from "lucide-react";
+import { Bell, Building2, LogOut, ArrowLeft, Settings, User, KeyRound } from "lucide-react";
 import newlightLogo from "@/assets/newlight-logo.jpg";
 import { useEffect, useRef, useMemo } from "react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
+import { RecoveryApprovalPrompt } from "@/components/auth/RecoveryApprovalPrompt";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 
 
@@ -114,6 +115,7 @@ export function AppLayout() {
   return (
     <SidebarProvider>
       <NeuralBackground />
+      <RecoveryApprovalPrompt />
       <div className="nl-shell relative z-[1] min-h-screen flex w-full" style={brandStyle}>
         <AppSidebar />
         <div className="flex-1 flex flex-col min-w-0">
@@ -202,6 +204,9 @@ export function AppLayout() {
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onSelect={() => navigate("/settings")}>
                       <Settings className="mr-2 h-4 w-4" /> Settings
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => navigate("/account-security")}>
+                      <KeyRound className="mr-2 h-4 w-4" /> Account security
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => void signOut()} className="text-destructive focus:text-destructive">
                       <LogOut className="mr-2 h-4 w-4" /> Sign out

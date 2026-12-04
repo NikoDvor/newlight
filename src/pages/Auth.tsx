@@ -5,6 +5,7 @@ import { Loader2, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getEmployeeRoute } from "@/lib/employeeRouting";
 import newlightLogo from "@/assets/newlight-logo.jpg";
+import { ForgotPasswordPanel } from "@/components/auth/ForgotPasswordPanel";
 
 export default function Auth() {
   const navigate = useNavigate();
@@ -16,6 +17,7 @@ export default function Auth() {
   const [error, setError] = useState<string | null>(null);
   const [resetSending, setResetSending] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [showRecovery, setShowRecovery] = useState(false);
 
   const handleForgotPassword = async () => {
     setResetMsg(null);
@@ -182,16 +184,19 @@ export default function Auth() {
               <p className="text-xs text-emerald-400/80 text-center mt-2">{resetMsg}</p>
             )}
 
-            <div className="text-center pt-1">
-              <button
-                type="button"
-                onClick={handleForgotPassword}
-                disabled={resetSending}
-                className="text-xs text-white/50 hover:text-white/80 transition-colors disabled:opacity-60"
-              >
-                {resetSending ? "Sending reset link…" : "Forgot password?"}
-              </button>
-            </div>
+            {showRecovery ? (
+              <ForgotPasswordPanel email={email} onClose={() => setShowRecovery(false)} onEmailLink={handleForgotPassword} emailSending={resetSending} />
+            ) : (
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => { setError(null); setResetMsg(null); setShowRecovery(true); }}
+                  className="text-xs text-white/50 hover:text-white/80 transition-colors"
+                >
+                  Forgot password?
+                </button>
+              </div>
+            )}
           </form>
 
 

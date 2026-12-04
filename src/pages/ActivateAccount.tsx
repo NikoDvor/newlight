@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { RECOVERY_QUESTIONS } from "@/lib/recoveryQuestions";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { Input } from "@/components/ui/input";
@@ -27,6 +28,8 @@ export default function ActivateAccount() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [rqKey, setRqKey] = useState(RECOVERY_QUESTIONS[0].key);
+  const [rqAnswer, setRqAnswer] = useState("");
   const [sessionReady, setSessionReady] = useState(false);
   const [sessionChecked, setSessionChecked] = useState(false);
   const navigate = useNavigate();
@@ -82,6 +85,11 @@ export default function ActivateAccount() {
       toast.error(error.message);
       setLoading(false);
       return;
+    }
+
+    if (rqAnswer.trim().length >= 2) {
+      const { error: rqErr } = await (supabase as any).rpc("nl_set_recovery_question", { _key: rqKey, _answer: rqAnswer });
+      if (rqErr) toast.error("Account created, but the security question wasn't saved. Add it later in Account security.");
     }
 
     // Fetch their workspace from user_roles
@@ -287,6 +295,14 @@ export default function ActivateAccount() {
                 }}
               />
             </Button>
+            <div className="space-y-2 pt-1">
+              <p className="text-[11px] text-white/45 font-semibold tracking-wider uppercase">Recovery question (optional, recommended)</p>
+              <select value={rqKey} onChange={(e) => setRqKey(e.target.value)} className="w-full h-11 px-3 rounded-md text-sm text-white outline-none" style={{ background: "hsla(222,30%,12%,.9)", border: "1px solid hsla(211,60%,40%,.35)" }}>
+                {RECOVERY_QUESTIONS.map((q) => <option key={q.key} value={q.key}>{q.label}</option>)}
+              </select>
+              <input value={rqAnswer} onChange={(e) => setRqAnswer(e.target.value)} placeholder="Type your answer" autoComplete="off" autoCapitalize="none" className="w-full h-11 px-3 rounded-md text-sm text-white outline-none placeholder:text-white/30" style={{ background: "hsla(222,30%,12%,.9)", border: "1px solid hsla(211,60%,40%,.35)" }} />
+              <p className="text-[11px] text-white/35">Lets you get back in later without email.</p>
+            </div>
           </form>
         </motion.div>
       </motion.div>

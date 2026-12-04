@@ -68,6 +68,7 @@ const PaySign = lazy(() => import("./pages/PaySign"));
 const MeetingTextsOptIn = lazy(() => import("./pages/MeetingTextsOptIn"));
 const Activation = lazy(() => import("./pages/Activation"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const AccountSecurity = lazy(() => import("./pages/AccountSecurity"));
 
 // Admin pages
 const AdminCombinedDashboard = lazy(() => import("./pages/admin/AdminCombinedDashboard"));
@@ -270,6 +271,7 @@ const App = () => {
 
               <Route path="/activate" element={<ActivateAccount />} />
               <Route path="/reset-password" element={<ResetPassword />} />
+              <Route path="/account-security" element={<AccountSecurity />} />
               <Route path="/meeting/cancel/:token" element={<MeetingCancel />} />
               <Route path="/book/:slug" element={<BookingPage />} />
               <Route path="/bdr/book/:slug" element={<BDRBookingPublic />} />

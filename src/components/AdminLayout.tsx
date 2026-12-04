@@ -4,6 +4,7 @@ import { Outlet, useLocation, Navigate } from "react-router-dom";
 import { Bell, Zap } from "lucide-react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
+import { RecoveryApprovalPrompt } from "@/components/auth/RecoveryApprovalPrompt";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 import { useClientManifest } from "@/hooks/useClientManifest";
 import { PWAInstallButton } from "@/components/PWAInstallButton";
@@ -35,6 +36,7 @@ export function AdminLayout() {
   return (
     <SidebarProvider>
       <NeuralBackground />
+      <RecoveryApprovalPrompt />
       <div className="nl-shell relative z-[1] min-h-screen flex w-full">
         <AdminSidebar />
         <div className="flex-1 flex flex-col min-w-0">
