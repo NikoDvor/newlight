@@ -15,8 +15,7 @@ Deno.serve(async (req) => {
   try {
     const url = Deno.env.get("SUPABASE_URL");
     const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    const anon = Deno.env.get("SUPABASE_ANON_KEY") || Deno.env.get("SUPABASE_PUBLISHABLE_KEY");
-    if (!url || !key || !anon) return json({ error: "Function is not configured" }, 500);
+    if (!url || !key) return json({ error: "Function is not configured" }, 500);
     const admin = createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false } });
 
     const body = await req.json().catch(() => ({}));
@@ -26,7 +25,8 @@ Deno.serve(async (req) => {
     // ---- which question does this email have? (unknown emails get a stable fake one, so accounts can't be probed)
     if (action === "question") {
       if (!email) return json({ error: "Enter your email first" }, 400);
-      const { data } = await admin.rpc("nl_recovery_question_for", { _email: email });
+      const { data, error } = await admin.rpc("nl_recovery_question_for", { _email: email });
+      if (error || !data) return json({ error: "Could not load your question. Try again." }, 500);
       return json({ question_key: data });
     }
 

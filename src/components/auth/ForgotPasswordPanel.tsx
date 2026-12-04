@@ -71,13 +71,14 @@ export function ForgotPasswordPanel({ email, onClose, onEmailLink, emailSending 
 
 function QuestionFlow({ email, onDone }: { email: string; onDone: () => void }) {
   const [qKey, setQKey] = useState<string | null>(null);
+  const [loadErr, setLoadErr] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [pw, setPw] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ t: "err" | "ok"; text: string } | null>(null);
 
-  useEffect(() => { (async () => { const { data } = await call({ action: "question", email }); setQKey(data?.question_key ?? null); })(); }, [email]);
+  useEffect(() => { (async () => { const { data, error } = await call({ action: "question", email }); if (data?.question_key) setQKey(data.question_key); else setLoadErr(error || "Could not load your question."); })(); }, [email]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setMsg(null);
@@ -95,6 +96,7 @@ function QuestionFlow({ email, onDone }: { email: string; onDone: () => void }) 
     setMsg({ t: "err", text: "That answer doesn't match. Check spelling and try again." });
   };
 
+  if (loadErr) return <p className="text-sm text-red-400/80">{loadErr} Go back and use another option, or contact support.</p>;
   if (!qKey) return <p className="text-xs text-white/50 flex items-center gap-2"><Loader2 className="h-3 w-3 animate-spin" />Loading…</p>;
   return (
     <form onSubmit={submit} className="space-y-3">
