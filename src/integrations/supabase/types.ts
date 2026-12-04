@@ -17263,6 +17263,63 @@ export type Database = {
           },
         ]
       }
+      website_events: {
+        Row: {
+          channel: string
+          client_id: string
+          created_at: string
+          event_type: string
+          form_name: string | null
+          id: string
+          path: string | null
+          referrer_host: string | null
+          session_id: string | null
+          utm_campaign: string | null
+          utm_medium: string | null
+          utm_source: string | null
+          visitor_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          channel?: string
+          client_id: string
+          created_at?: string
+          event_type: string
+          form_name?: string | null
+          id?: string
+          path?: string | null
+          referrer_host?: string | null
+          session_id?: string | null
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          visitor_id?: string | null
+        }
+        Update: {
+          channel?: string
+          client_id?: string
+          created_at?: string
+          event_type?: string
+          form_name?: string | null
+          id?: string
+          path?: string | null
+          referrer_host?: string | null
+          session_id?: string | null
+          utm_campaign?: string | null
+          utm_medium?: string | null
+          utm_source?: string | null
+          visitor_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_events_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       website_issues: {
         Row: {
           client_id: string
@@ -17605,6 +17662,57 @@ export type Database = {
             foreignKeyName: "website_sites_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      website_speed_checks: {
+        Row: {
+          checked_at: string
+          client_id: string
+          cls: number | null
+          error: string | null
+          fcp_ms: number | null
+          id: string
+          lcp_ms: number | null
+          performance_score: number | null
+          strategy: string
+          tbt_ms: number | null
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_at?: string
+          client_id: string
+          cls?: number | null
+          error?: string | null
+          fcp_ms?: number | null
+          id?: string
+          lcp_ms?: number | null
+          performance_score?: number | null
+          strategy: string
+          tbt_ms?: number | null
+          url: string
+        }
+        Update: {
+          checked_at?: string
+          client_id?: string
+          cls?: number | null
+          error?: string | null
+          fcp_ms?: number | null
+          id?: string
+          lcp_ms?: number | null
+          performance_score?: number | null
+          strategy?: string
+          tbt_ms?: number | null
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_speed_checks_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
           },
@@ -18201,6 +18309,25 @@ export type Database = {
           min_notice_minutes: number
           name: string
           timezone: string
+        }[]
+      }
+      growth_site_daily: {
+        Args: { _client_id: string; _days?: number }
+        Returns: {
+          day: string
+          form_submits: number
+          pageviews: number
+          sessions: number
+        }[]
+      }
+      growth_site_traffic: {
+        Args: { _client_id: string; _days?: number }
+        Returns: {
+          channel: string
+          form_submits: number
+          pageviews: number
+          sessions: number
+          visitors: number
         }[]
       }
       list_lead_conflicts: {
