@@ -183,8 +183,7 @@ function ClientSalesSummaryPanel({ client, open, onClose }: { client: ClientSale
   if (!client) return null;
 
   const actions = [
-    { label: "Sales Control Center", icon: DollarSign, primary: true, action: () => navigate("/admin/sales-control-center") },
-    { label: "Proposal Wizard", icon: FileText, primary: true, action: () => navigate(`/admin/clients/${client.id}/proposal-wizard`) },
+    { label: "Packages & Pricing", icon: DollarSign, primary: true, action: () => navigate("/admin/packages-pricing") },
     { label: "Client Lifecycle", icon: Layers, primary: false, action: () => navigate(`/admin/clients/${client.id}/lifecycle`) },
     { label: "Handoff Checklist", icon: Clipboard, primary: false, action: () => navigate(`/admin/clients/${client.id}/handoff`) },
     { label: "Close Center", icon: Target, primary: false, action: () => navigate(`/admin/clients/${client.id}/close`) },
@@ -573,11 +572,8 @@ export default function AdminSalesPipeline() {
                     <TableCell className="py-3"><RiskPill level={c.riskLevel} label={c.riskIndicator} /></TableCell>
                     <TableCell className="py-3" onClick={e => e.stopPropagation()}>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/40 hover:text-primary hover:bg-primary/10 transition-colors" title="Sales Control" onClick={() => navigate("/admin/sales-control-center")}>
+                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/40 hover:text-primary hover:bg-primary/10 transition-colors" title="Packages & Pricing" onClick={() => navigate("/admin/packages-pricing")}>
                           <DollarSign className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/40 hover:text-primary hover:bg-primary/10 transition-colors" title="Proposal Wizard" onClick={() => navigate(`/admin/clients/${c.id}/proposal-wizard`)}>
-                          <FileText className="h-3.5 w-3.5" />
                         </Button>
                         <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground/40 hover:text-primary hover:bg-primary/10 transition-colors" title="Lifecycle" onClick={() => navigate(`/admin/clients/${c.id}/lifecycle`)}>
                           <Layers className="h-3.5 w-3.5" />

@@ -35,7 +35,7 @@ export default function LandingPageEditor() {
     { id: "feat", type: "Features", content: "SEO · PPC · Social Media · Web Design · CRM" },
     { id: "test", type: "Testimonials", content: "\"NewLight doubled our leads in 60 days.\" — Sarah J., TechCorp" },
     { id: "bene", type: "Benefits", content: "More Leads · Higher Conversions · Better ROI · Full Transparency" },
-    { id: "price", type: "Pricing Table", content: "Starter $997/mo · Growth $1,997/mo · Scale $3,497/mo" },
+    { id: "price", type: "Pricing Table", content: "Your packages and prices" },
     { id: "faq", type: "FAQ", content: "How long until I see results? What's included? Can I cancel anytime?" },
   ]);
 

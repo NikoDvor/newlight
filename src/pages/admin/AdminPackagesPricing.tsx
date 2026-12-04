@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import { NewLightHero } from "@/components/admin/NewLightHero";
-import { DEFAULT_PACKAGES, PACKAGE_ORDER, defaultPrices, money, type PackageDefaults, type PackageKey } from "@/lib/packages";
+import { DEFAULT_PACKAGES, PACKAGE_ORDER, annualAmounts, defaultPrices, money, type PackageDefaults, type PackageKey } from "@/lib/packages";
 import PlanBuilder, { initialPlanState, type PlanState } from "@/components/packages/PlanBuilder";
 import { usePackageDefaults, MethodTag } from "@/components/packages/PlanPreview";
 import { AdminDealPlan } from "@/components/packages/PlanAccount";
@@ -200,8 +200,6 @@ const FIELDS: { k: keyof PackageDefaults; label: string; only?: PackageKey[]; su
   { k: "commission_rate", label: "Commission year 1 (%)", only: ["growth"] },
   { k: "commission_rate_ongoing", label: "Commission after (%)", only: ["growth"] },
   { k: "guarantee_days", label: "Guarantee (days)", only: ["growth"] },
-  { k: "annual_discount_pct", label: "Annual discount (%)" },
-  { k: "payment_plan_markup_pct", label: "Payment plan markup (%)" },
   { k: "discount_approval_pct", label: "Needs approval if more than (%) under default" },
 ];
 function Defaults({ defs, onSaved }: { defs: Record<PackageKey, PackageDefaults>; onSaved: () => void }) {
@@ -303,7 +301,7 @@ function Rules({ defs }: { defs: Record<PackageKey, PackageDefaults> }) {
       `${g.label} (${g.steps}): setup = ${g.setup_multiplier}× their average client. Then a retainer of ${g.monthly_multiplier}× average client a month, or commission ${g.commission_rate}% of new-client revenue in year 1, ${g.commission_rate_ongoing}% after. ${g.guarantee_days}-day guarantee. No minimum ad budget: the client pays the ad platforms directly at the level NewLight recommends in writing.`,
       `${c.label} (${c.steps}): ${money(cc.setup)} setup + ${c.monthly_multiplier}× their average client a month (${money(cc.monthly)}/mo at a $10,000 average client). No guarantee, no commission.`,
       `${e.label} (${e.steps}): ${money(en.setup)} setup + ${e.monthly_multiplier}× their average client a month (${money(en.monthly)}/mo at a $10,000 average client). Includes an exclusive metro market and a dedicated strategist. No guarantee, no commission, no ad minimum.`,
-      "Average client value = their yearly revenue ÷ number of clients (Discovery numbers). There is no price floor. The monthly is worked out once at signing and stays a fixed dollar amount.",
+      "Average client value = their yearly revenue ÷ number of clients (Discovery numbers). For insurance firms, use the commission they earn per client sale. There is no price floor and no ceiling — salesmen can edit any price on Form 2. The monthly is worked out once at signing and stays a fixed dollar amount.",
     ] },
     { h: "Guarantee (Growth)", items: [
       "Starts on the day of the first payment.",
@@ -311,13 +309,14 @@ function Rules({ defs }: { defs: Record<PackageKey, PackageDefaults> }) {
       "Reminders go out automatically at days 30, 60, 85 and 90, then weekly while working free.",
     ] },
     { h: "Payment options", items: [
-      `Payment plan: setup × ${1 + g.payment_plan_markup_pct / 100}, split into 2 payments 30 days apart.`,
-      `Annual: ${g.annual_discount_pct}% off. First year = (setup + 9 months) × ${(100 - g.annual_discount_pct) / 100} for Growth, (setup + 11 months — setup counts as month 1) × ${(100 - c.annual_discount_pct) / 100} for the others; every year after = 12 months × ${(100 - c.annual_discount_pct) / 100}. Charged on the signing date and each anniversary.`,
+      "Setup is always paid in full at signing.",
+      `Annual: the first ${g.annual_free_months} months are free. First year = setup + ${annualAmounts(g, 0, 0).months} months for Growth (the 90-day guarantee, then ${g.annual_free_months} more months free), setup + ${annualAmounts(c, 0, 0).months} months for the others; every year after = 12 months. Charged on the signing date and each anniversary.`,
+      "Payment plan (annual only, no extra cost): the first-year annual amount in 2 equal wires, 30 days apart. Monthly billing has no payment plan.",
       "Monthly charges are on the 1st (Pacific). The first one covers the rest of the current month plus the next full month.",
     ] },
     { h: "Who pays how", items: [
       "Every annual payment: bank wire, every package, every year.",
-      "Command Center / Enterprise setup: bank wire. Second payment-plan payment: automatic.",
+      "Command Center / Enterprise setup: bank wire. Both annual payment-plan payments: bank wire.",
       "Growth setup: automatic (Stripe).",
       "All monthly and commission charges: automatic — bank debit shown first, card second. Every client saves a method during Pay & Sign.",
     ] },
@@ -331,7 +330,7 @@ function Rules({ defs }: { defs: Record<PackageKey, PackageDefaults> }) {
       `More than ${g.discount_approval_pct}% under the default needs admin approval before the Pay & Sign link can be sent.`,
       "Cancelling: 7 days' notice, no refunds. Annual doesn't renew if cancelled 7+ days before the anniversary.",
       "Upgrades are credited within 6 months. Downgrades only at renewal. Existing clients keep their price until renewal.",
-      "Salesman pay: BDR 15% / SDR 20% of the setup (not the +10% plan markup). On a payment plan, half after each payment. Paid manually.",
+      "Salesman pay: BDR 15% / SDR 20% of the setup. On an annual payment plan, half after each payment. Paid manually.",
     ] },
   ];
   return (

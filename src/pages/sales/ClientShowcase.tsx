@@ -461,8 +461,8 @@ function Pricing({ pkg }: { pkg: PackageKey }) {
     [pkg === "growth" ? "Monthly, after 90 days" : "Monthly", money(monthly) + "/mo"],
   ];
   if (pkg === "growth") rows.push(["Or instead", `${d.commission_rate}% yr 1, then ${d.commission_rate_ongoing}%`]);
-  rows.push(["Payment plan", money(setup * (1 + d.payment_plan_markup_pct / 100)) + " in 2"]);
-  rows.push([`Paid yearly (${d.annual_discount_pct}% off)`, money(yr.first) + " yr 1"]);
+  rows.push([`Paid yearly (first ${yr.free} months free)`, money(yr.first) + " yr 1"]);
+  rows.push(["Yearly, in 2 payments", "2 × " + money(yr.first / 2)]);
   rows.push(["Guarantee", d.guarantee_days ? `${d.guarantee_days} days` : "None"]);
   return (
     <>

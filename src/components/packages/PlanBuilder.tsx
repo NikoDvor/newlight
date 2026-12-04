@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import { Pencil, RotateCcw, AlertTriangle } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
-  PACKAGE_ORDER, buildPlan, defaultPrices, money, needsApproval,
+  PACKAGE_ORDER, avgWords, buildPlan, defaultPrices, money, needsApproval,
   type Cadence, type Ongoing, type PackageDefaults, type PackageKey, type PlanResult,
 } from "@/lib/packages";
 import PlanPreview from "./PlanPreview";
@@ -119,9 +119,8 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
             placeholder="e.g. 10000" className="mt-1.5 bg-white/5 border-white/10 text-white" />
           <p className="mt-1 text-[11px] text-white/45">
             {lockAvgFromDiscovery ? `From their Discovery numbers: ${money(lockAvgFromDiscovery)}. ` : "Revenue ÷ number of clients. "}
-            {isGrowth ? "Setup = 1 average client · retainer = ½ average client a month."
-              : value.pkg === "command_center" ? "Setup = 1 average client · monthly = 1 average client."
-              : "Setup = 2 average clients · monthly = 2 average clients."} The monthly is then a fixed amount for the whole term.
+            {`Setup = ${avgWords(pkg.setup_multiplier)} · ${isGrowth ? "retainer" : "monthly"} = ${avgWords(pkg.monthly_multiplier)} a month.`} The monthly is then a fixed amount for the whole term.
+            {" "}Insurance firms: use the commission they earn per client sale as the average client value.
           </p>
           {!value.avgClient && <p className="mt-1 text-[11px] text-[hsl(42,100%,65%)]">Enter their average client value to set the price.</p>}
         </div>
@@ -130,13 +129,13 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
       {/* Payment options */}
       <div className="flex flex-wrap gap-2">
         {(["monthly", "annual"] as const).map((c) => (
-          <button key={c} type="button" onClick={() => set({ cadence: c, paymentPlan: c === "annual" ? false : value.paymentPlan, ongoing: c === "annual" ? "retainer" : value.ongoing })} className={chip(value.cadence === c)}>
-            {c === "monthly" ? "Monthly" : `Annual · ${pkg.annual_discount_pct}% off`}
+          <button key={c} type="button" onClick={() => set({ cadence: c, paymentPlan: c === "monthly" ? false : value.paymentPlan, ongoing: c === "annual" ? "retainer" : value.ongoing })} className={chip(value.cadence === c)}>
+            {c === "monthly" ? "Monthly" : `Annual · first ${pkg.annual_free_months ?? 3} months free`}
           </button>
         ))}
-        {value.cadence === "monthly" && (
+        {value.cadence === "annual" && (
           <button type="button" onClick={() => set({ paymentPlan: !value.paymentPlan })} className={chip(value.paymentPlan)}>
-            Payment plan · 2 payments (+{pkg.payment_plan_markup_pct}%)
+            Payment plan · annual in 2 payments
           </button>
         )}
         {isGrowth && value.cadence === "monthly" && (["retainer", "commission"] as const).map((o) => (

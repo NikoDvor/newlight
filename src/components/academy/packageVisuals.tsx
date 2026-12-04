@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Slider } from "@/components/ui/slider";
 import {
-  DEFAULT_PACKAGES, PACKAGE_ORDER, buildPlan, defaultPrices, parseYmd, pacificDate, ymd,
+  DEFAULT_PACKAGES, PACKAGE_ORDER, avgWords, buildPlan, defaultPrices, parseYmd, pacificDate, ymd,
   type Cadence, type Ongoing, type PackageKey,
 } from "@/lib/packages";
 
@@ -62,13 +62,13 @@ const PKG_INFO: Record<PackageKey, { who: string; get: string[]; guarantee: stri
     who: "Firms that want more booked meetings and want to pay on results.",
     get: ["Steps 1 + 2 · Get Found and Fill the Calendar — research, website and SEO, AI visibility, paid campaigns, landing pages, booking forms", "Booked meetings on their calendar", "A simple pipeline to track the clients we bring"],
     guarantee: "Yes — 90 days",
-    ongoing: "½ an average client a month, or commission (25% year one, 10% after)",
+    ongoing: `${avgWords(DEFAULT_PACKAGES.growth.monthly_multiplier)} a month, or commission (25% year one, 10% after)`,
   },
   command_center: {
     who: "Firms that already get meetings but lose too many of them.",
     get: ["Step 3 · Win the Client — their own Command Center app", "Client onboarding pipeline, every stage", "Leaks and objections flagged, strategy adjusted"],
     guarantee: "No",
-    ongoing: "Monthly retainer: 1 average client a month",
+    ongoing: `Monthly retainer: ${avgWords(DEFAULT_PACKAGES.command_center.monthly_multiplier)} a month`,
   },
   enterprise: {
     who: "Firms that want the whole system and to own their market.",
@@ -95,8 +95,8 @@ export function Packages() {
           </ul>
           <div className="mt-4"><AvgSlider avg={avg} setAvg={setAvg} /></div>
           <div className="mt-4 grid grid-cols-2 gap-2 grid-preserve">
-            <Stat l="Setup" v={money(p.setup)} sub={k === "enterprise" ? "= 2 average clients, one time" : "= 1 average client, one time"} />
-            <Stat l={k === "growth" ? "Monthly (after 90 days)" : "Monthly"} v={money(p.monthly)} sub={k === "growth" ? "= ½ average client" : k === "command_center" ? "= 1 average client, from day one" : "= 2 average clients, from day one"} />
+            <Stat l="Setup" v={money(p.setup)} sub={`= ${avgWords(d.setup_multiplier)}, one time`} />
+            <Stat l={k === "growth" ? "Monthly (after 90 days)" : "Monthly"} v={money(p.monthly)} sub={`= ${avgWords(d.monthly_multiplier)}${k === "growth" ? "" : ", from day one"}`} />
             <Stat l="90-day guarantee" v={info.guarantee} />
             <Stat l="Ongoing" v={k === "growth" ? "Retainer or commission" : "Retainer only"} sub={info.ongoing} />
           </div>
@@ -149,10 +149,11 @@ export function OfferCompare() {
   const [avg, setAvg] = useState(10000);
   const [clients, setClients] = useState(12);
   const a = avg;
-  const retainer = a * 0.5 * 12;
+  const gm = DEFAULT_PACKAGES.growth.monthly_multiplier;
+  const retainer = a * gm * 12;
   const commission = clients * avg * 0.25;
   const max = Math.max(retainer, commission, 1);
-  const even = 24; // ½ avg × 12 = 6 avg  =  0.25 avg × clients  →  24 clients
+  const even = Math.round((gm * 12) / 0.25); // monthly × 12 = 0.25 avg × clients  →  break-even clients
   return (
     <Frame caption={`Growth, one year after the guarantee. Example only. Commission drops to 10% after year one. The two cost the same at about ${even} new clients a year.`}>
       <div className="space-y-3">
@@ -163,7 +164,7 @@ export function OfferCompare() {
         </div>
       </div>
       <div className="mt-4 space-y-2">
-        {[{ l: "Retainer · ½ average client a month", v: retainer, c: ICE }, { l: "Commission · 25% of year-one revenue", v: commission, c: BLUE }].map((r) => (
+        {[{ l: `Retainer · ${avgWords(gm)} a month`, v: retainer, c: ICE }, { l: "Commission · 25% of year-one revenue", v: commission, c: BLUE }].map((r) => (
           <div key={r.l}>
             <div className="mb-1 flex justify-between text-[11px]"><span className="text-white/70">{r.l}</span><span className="font-semibold text-white tabular-nums">{money(r.v)}</span></div>
             <div className="h-2.5 overflow-hidden rounded-full bg-white/[0.05]"><motion.div className="h-full rounded-full" style={{ background: r.c, boxShadow: `0 0 10px ${r.c}` }} animate={{ width: `${(r.v / max) * 100}%` }} /></div>
@@ -177,12 +178,12 @@ export function OfferCompare() {
 /* ---------------- 4. Who pays how ---------------- */
 export function WhoPaysHow() {
   const rows: { l: string; g: "wire" | "stripe" | null; o: "wire" | "stripe" | null; note?: string }[] = [
-    { l: "Setup, paid in full", g: "stripe", o: "wire" },
-    { l: "Payment plan · payment 1", g: "stripe", o: "wire" },
-    { l: "Payment plan · payment 2 (30 days later)", g: "stripe", o: "stripe" },
+    { l: "Setup, always paid in full", g: "stripe", o: "wire" },
     { l: "Monthly retainer (on the 1st)", g: "stripe", o: "stripe" },
     { l: "Commission (on the 1st)", g: "stripe", o: null, note: "Growth only" },
-    { l: "Annual (20% off, every year)", g: "wire", o: "wire" },
+    { l: "Annual (first 3 months free, then every year)", g: "wire", o: "wire" },
+    { l: "Annual payment plan · payment 1", g: "wire", o: "wire" },
+    { l: "Annual payment plan · payment 2 (30 days later)", g: "wire", o: "wire" },
   ];
   return (
     <Frame caption="Every client also saves a card or bank account at signing (no charge) so the Stripe payments run on their own.">
@@ -219,7 +220,7 @@ export function PaymentSim() {
   const [sign, setSign] = useState(() => ymd(pacificDate()));
   const d = DEFAULT_PACKAGES[k];
   const p = defaultPrices(d, avg);
-  const cadence: Cadence = way === "annual" ? "annual" : "monthly";
+  const cadence: Cadence = way === "full" ? "monthly" : "annual";
   const plan = useMemo(() => buildPlan({
     pkg: d, setup: p.setup, monthly: p.monthly, cadence, paymentPlan: way === "plan",
     ongoing: k === "growth" ? ongoing : "retainer", signDate: parseYmd(sign || ymd(pacificDate())),
@@ -229,19 +230,18 @@ export function PaymentSim() {
   const items = [
     ...plan.lines.map((l) => ({ date: l.date, charge: l })),
     ...plan.milestones
-      .filter((m) => !/^Guarantee starts/.test(m.label) && !(way !== "annual" && /guarantee ends/.test(m.label)))
+      .filter((m) => !/^Guarantee starts/.test(m.label) && !(way === "full" && /guarantee ends/.test(m.label)))
       .map((m) => ({ date: m.date, milestone: /^Made it back/.test(m.label) ? "Day 90 · made back → billing starts" : m.label })),
   ].sort((x, y) => x.date.localeCompare(y.date) || (("milestone" in x ? 0 : 1) - ("milestone" in y ? 0 : 1)));
   const shown = items.slice(0, 9);
-  const setupPaid = way === "plan" ? plan.paymentPlanTotal : way === "annual" ? null : p.setup;
 
   return (
     <Frame caption="Default prices. The same engine builds the real schedule in Form 2 and on the client's Pay & Sign page.">
       <div className="space-y-3">
         <Tabs items={PKG_TABS} value={k} onChange={(v) => { setK(v); if (v !== "growth") setOngoing("retainer"); }} />
         <AvgSlider avg={avg} setAvg={setAvg} />
-        <Tabs items={[{ k: "full" as Way, l: "Monthly" }, { k: "plan" as Way, l: "Payment plan" }, { k: "annual" as Way, l: "Annual" }]} value={way} onChange={(v) => setWay(v)} />
-        {k === "growth" && way !== "annual" && (
+        <Tabs items={[{ k: "full" as Way, l: "Monthly" }, { k: "annual" as Way, l: "Annual" }, { k: "plan" as Way, l: "Annual · 2 payments" }]} value={way} onChange={(v) => setWay(v)} />
+        {k === "growth" && way === "full" && (
           <Tabs items={[{ k: "retainer" as Ongoing, l: "Retainer" }, { k: "commission" as Ongoing, l: "Commission" }]} value={ongoing} onChange={(v) => setOngoing(v)} />
         )}
         <label className="flex items-center justify-between gap-3 text-[12px] text-white/60">
@@ -277,7 +277,7 @@ export function PaymentSim() {
 
       <div className="mt-4 grid grid-cols-2 gap-2 grid-preserve">
         <Stat l="First 12 months" v={plan.firstYearTotal == null ? "Setup + commission" : money(plan.firstYearTotal)}
-          sub={way === "annual" ? `Renews at ${money(plan.annualRenewal)} a year` : way === "plan" ? `Setup ${money(p.setup)} + 10% = ${money(setupPaid)}` : undefined} />
+          sub={way === "full" ? undefined : way === "plan" ? `2 payments of ${money((plan.annualFirst ?? 0) / 2)} · renews at ${money(plan.annualRenewal)} a year` : `First 3 months free · renews at ${money(plan.annualRenewal)} a year`} />
         <Stat l="Your commission" v="Set per client"
           sub={way === "plan" ? "Recorded after each payment clears" : "Recorded when the payment clears"} />
       </div>

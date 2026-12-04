@@ -51,7 +51,6 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "Results — By Salesman", url: "/admin/results/reps", icon: BarChart3, groupLabel: "Pipeline" },
   { title: "Results — Rep Scorecard", url: "/admin/results/scorecard", icon: BarChart3, groupLabel: "Pipeline" },
   { title: "Dialer Activity", url: "/admin/bdr-performance", icon: TrendingUp, groupLabel: "Sales" },
-  { title: "Sales Control Center", url: "/admin/sales-control-center", icon: LayoutDashboard, groupLabel: "Sales" },
   { title: "Proposal Templates", url: "/admin/proposal-templates", icon: FileSignature, groupLabel: "Sales" },
   // Clients & Success
   { title: "Client Accounts", url: "/admin/clients", icon: Users, groupLabel: "Clients & Success" },

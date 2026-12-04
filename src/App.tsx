@@ -39,7 +39,6 @@ const Pipeline = lazy(() => import("./pages/Pipeline"));
 const ProspectDetail = lazy(() => import("./pages/ProspectDetail"));
 const AuditPack = lazy(() => import("./pages/AuditPack"));
 const MeetingOutcome = lazy(() => import("./pages/MeetingOutcome"));
-const ProposalDraft = lazy(() => import("./pages/ProposalDraft"));
 const WebsiteBuilder = lazy(() => import("./pages/WebsiteBuilder"));
 const FunnelBuilder = lazy(() => import("./pages/FunnelBuilder"));
 const LandingPageEditor = lazy(() => import("./pages/LandingPageEditor"));
@@ -83,7 +82,6 @@ const AdminProvision = lazy(() => import("./pages/admin/AdminProvision"));
 const AdminFixNow = lazy(() => import("./pages/admin/AdminFixNow"));
 const AdminAuditLogs = lazy(() => import("./pages/admin/AdminAuditLogs"));
 const AdminTemplates = lazy(() => import("./pages/admin/AdminTemplates"));
-const AdminPackages = lazy(() => import("./pages/admin/AdminPackages"));
 const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
 const AdminMonitoring = lazy(() => import("./pages/admin/AdminMonitoring"));
 const AdminTeam = lazy(() => import("./pages/admin/AdminTeam"));
@@ -103,7 +101,6 @@ const AdminMeetingDetail = lazy(() => import("./pages/admin/AdminMeetingDetail")
 const AdminProposalDetail = lazy(() => import("./pages/admin/AdminProposalDetail"));
 const AdminProposalTemplates = lazy(() => import("./pages/admin/AdminProposalTemplates"));
 const AdminSalesDemoCreator = lazy(() => import("./pages/admin/AdminSalesDemoCreator"));
-const AdminProposalWizard = lazy(() => import("./pages/admin/AdminProposalWizard"));
 const AdminBilling = lazy(() => import("./pages/admin/AdminBilling"));
 const CalculatorPage = lazy(() => import("./pages/calculator/CalculatorPage"));
 const ClientShowcase = lazy(() => import("./pages/sales/ClientShowcase"));
@@ -111,7 +108,6 @@ const AdminPackagesPricing = lazy(() => import("./pages/admin/AdminPackagesPrici
 const AdminClientRevenue = lazy(() => import("./pages/admin/AdminClientRevenue"));
 const AdminAutomations = lazy(() => import("./pages/admin/AdminAutomations"));
 const AdminLaunchChecklist = lazy(() => import("./pages/admin/AdminLaunchChecklist"));
-const AdminPackageDetail = lazy(() => import("./pages/admin/AdminPackageDetail"));
 const AdminArchitecture = lazy(() => import("./pages/admin/AdminArchitecture"));
 const AdminRevenueExpansion = lazy(() => import("./pages/admin/AdminRevenueExpansion"));
 const AdminImplementationRequests = lazy(() => import("./pages/admin/AdminImplementationRequests"));
@@ -121,7 +117,6 @@ const AdminCloseCenter = lazy(() => import("./pages/admin/AdminCloseCenter"));
 const AdminImplementationQueue = lazy(() => import("./pages/admin/AdminImplementationQueue"));
 const AdminImplementationDetail = lazy(() => import("./pages/admin/AdminImplementationDetail"));
 const AdminOnboardingCommandCenter = lazy(() => import("./pages/admin/AdminOnboardingCommandCenter"));
-const AdminSalesControlCenter = lazy(() => import("./pages/admin/AdminSalesControlCenter"));
 const AdminRetention = lazy(() => import("./pages/admin/AdminRetention"));
 const AdminMarketingReview = lazy(() => import("./pages/admin/AdminMarketingReview"));
 const AdminMarketingTemplates = lazy(() => import("./pages/admin/AdminMarketingTemplates"));
@@ -324,8 +319,8 @@ const App = () => {
                 <Route path="fix-now" element={<AdminFixNow />} />
                 <Route path="audit-logs" element={<AdminAuditLogs />} />
                 <Route path="templates" element={<AdminTemplates />} />
-                <Route path="packages" element={<AdminPackages />} />
-                <Route path="packages/:id" element={<AdminPackageDetail />} />
+                <Route path="packages" element={<Navigate to="/admin/packages-pricing" replace />} />
+                <Route path="packages/:id" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="settings" element={<AdminSettings />} />
                 <Route path="reports" element={<AdminReports />} />
                 <Route path="pipeline-insights" element={<AdminPipelineInsights />} />
@@ -353,7 +348,7 @@ const App = () => {
                 <Route path="contractors" element={<AdminContractors />} />
                 <Route path="commissions" element={<AdminCommissions />} />
                 <Route path="legal-vault" element={<LegalVault />} />
-                <Route path="clients/:clientId/proposal-wizard" element={<AdminProposalWizard />} />
+                <Route path="clients/:clientId/proposal-wizard" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="billing" element={<AdminBilling />} />
                 <Route path="packages-pricing" element={<AdminPackagesPricing />} />
                 <Route path="calculator" element={<CalculatorPage />} />
@@ -377,7 +372,7 @@ const App = () => {
                 <Route path="implementation-queue" element={<AdminImplementationQueue />} />
                 <Route path="clients/:clientId/implementation" element={<AdminImplementationDetail />} />
                 <Route path="onboarding-command-center" element={<AdminOnboardingCommandCenter />} />
-                <Route path="sales-control-center" element={<AdminSalesControlCenter />} />
+                <Route path="sales-control-center" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="bdr-performance" element={<AdminBDRPerformance />} />
                 <Route path="outreach-stats" element={<AdminOutreachStats />} />
                 <Route path="results" element={<AdminResults />} />
@@ -486,7 +481,7 @@ const App = () => {
                 <Route path="/prospect-detail" element={<ProspectDetail />} />
                 <Route path="/audit-pack" element={<AuditPack />} />
                 <Route path="/meeting-outcome" element={<MeetingOutcome />} />
-                <Route path="/proposal-draft" element={<ProposalDraft />} />
+                <Route path="/proposal-draft" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="/website-builder" element={<PermissionGuard moduleKey="website"><WebsiteBuilder /></PermissionGuard>} />
                 <Route path="/funnel-builder" element={<PermissionGuard moduleKey="website"><FunnelBuilder /></PermissionGuard>} />
                 <Route path="/landing-pages" element={<PermissionGuard moduleKey="website"><LandingPageEditor /></PermissionGuard>} />

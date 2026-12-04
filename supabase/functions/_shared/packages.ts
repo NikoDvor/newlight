@@ -3,11 +3,11 @@
  * Pure TypeScript (no imports): this exact file is copied to supabase/functions/_shared/packages.ts
  * so the app, Pay & Sign and the billing runner always agree. Keep the two copies identical.
  *
- * Packages (decided Nov 1–2, 2026; monthly re-based on average client value Nov 7, 2026; no price floors):
- *   growth          Steps 1+2 (Get Found + Fill the Calendar; changed Nov 27, 2026).  Setup = 1 × average client value. 90-day guarantee.
- *                   Then ½ average client per month (retainer) OR commission 25% yr-1 / 10% after.
- *   command_center  Step 3.  setup = 1 × average client value, monthly = 1 × average client value. No guarantee, no commission.
- *   enterprise      Steps 1+2+3 (+ exclusive metro market + dedicated strategist). setup = 2 × average client value, monthly = 2 × average client value.
+ * Packages (prices re-set Dec 4, 2026 by Niko; no price floors, no ceilings — salesmen can edit prices on Form 2):
+ *   growth          Steps 1+2 (Get Found + Fill the Calendar).  Setup = 1 × average client value. 90-day guarantee.
+ *                   Then 0.35 × average client per month (retainer) OR commission 25% yr-1 / 10% after.
+ *   command_center  Step 3.  setup = 1 × average client value, monthly = 0.75 × average client value. No guarantee, no commission.
+ *   enterprise      Steps 1+2+3 (+ exclusive metro market + dedicated strategist). setup = 1.25 × average client value, monthly = 1 × average client value.
  *   No minimum ad budget (Nov 7, 2026): Growth clients pay the ad platforms directly at a level NewLight recommends in writing.
  *   "Average client value" = the firm's yearly revenue ÷ its number of clients (Discovery numbers). The monthly amount is
  *   worked out once at signing and is then a FIXED dollar amount (it never moves with the client's revenue or AUM).
@@ -15,11 +15,13 @@
  * Billing rules:
  *   - Monthly charges on the 1st (Pacific). First charge = partial month (start → month end) + next full month.
  *   - Growth monthly starts after the later of: guarantee end (day 90) / "Made it back".
- *   - Annual (all packages): 20% off, paid by WIRE on the signing date, renews on that date every year.
- *       growth   yr1 = (setup + 9 × monthly) × 0.8      command_center / enterprise yr1 = (setup + 11 × monthly) × 0.8
- *       every year after = 12 × monthly × 0.8
- *   - Payment plan (monthly cadence only): setup × 1.10 in 2 payments 30 days apart.
- *       growth: both Stripe.  command_center / enterprise: 1st by wire, 2nd by Stripe.
+ *   - Annual (all packages): the first quarter is FREE (3 months), paid by WIRE on the signing date, renews on that date every year.
+ *       growth   yr1 = setup + 6 × monthly  (months 1–3 are the guarantee, months 4–6 free)
+ *       command_center / enterprise yr1 = setup + 9 × monthly  (12 months with the first 3 free — monthly billing would be setup + 12)
+ *       every year after = 12 × monthly (no free months after year one)
+ *   - Payment plan (ANNUAL only, no extra cost): the first-year annual amount in 2 equal wires, 30 days apart.
+ *       The setup is always paid in full; monthly billing has no payment plan.
+ *       (Payment 2 is stored with kind "setup_installment_2" so no DB change was needed; its label says "Annual — payment 2 of 2".)
  *   - Setup method: growth → Stripe; command_center / enterprise → wire.  All monthly / commission → Stripe.
  */
 
@@ -39,8 +41,9 @@ export interface PackageDefaults {
   min_avg_client: number;          // growth floor
   commission_rate: number;         // %
   commission_rate_ongoing: number; // %
-  annual_discount_pct: number;     // 20
-  payment_plan_markup_pct: number; // 10
+  annual_discount_pct: number;     // 0 (replaced by annual_free_months, Dec 4 2026)
+  annual_free_months: number;      // 3 — free months in the first annual year
+  payment_plan_markup_pct: number; // 0 (payment plan has no extra cost since Dec 4 2026)
   discount_approval_pct: number;   // 15
   guarantee_days: number;          // 90 (growth only)
   min_ad_budget: number | null;
@@ -49,20 +52,20 @@ export interface PackageDefaults {
 export const DEFAULT_PACKAGES: Record<PackageKey, PackageDefaults> = {
   growth: {
     key: "growth", label: "Growth", steps: "Steps 1 + 2 · Get Found, Fill the Calendar — organic visibility plus paid campaigns turned into booked meetings",
-    setup_fee: null, monthly_fee: null, setup_multiplier: 1, monthly_multiplier: 0.5, min_avg_client: 0,
-    commission_rate: 25, commission_rate_ongoing: 10, annual_discount_pct: 20, payment_plan_markup_pct: 10,
+    setup_fee: null, monthly_fee: null, setup_multiplier: 1, monthly_multiplier: 0.35, min_avg_client: 0,
+    commission_rate: 25, commission_rate_ongoing: 10, annual_discount_pct: 0, annual_free_months: 3, payment_plan_markup_pct: 0,
     discount_approval_pct: 15, guarantee_days: 90, min_ad_budget: null,
   },
   command_center: {
     key: "command_center", label: "Command Center", steps: "Step 3 · Win the Client — their own Command Center app and pipeline",
-    setup_fee: null, monthly_fee: null, setup_multiplier: 1, monthly_multiplier: 1, min_avg_client: 0,
-    commission_rate: 0, commission_rate_ongoing: 0, annual_discount_pct: 20, payment_plan_markup_pct: 10,
+    setup_fee: null, monthly_fee: null, setup_multiplier: 1, monthly_multiplier: 0.75, min_avg_client: 0,
+    commission_rate: 0, commission_rate_ongoing: 0, annual_discount_pct: 0, annual_free_months: 3, payment_plan_markup_pct: 0,
     discount_approval_pct: 15, guarantee_days: 0, min_ad_budget: null,
   },
   enterprise: {
     key: "enterprise", label: "Enterprise", steps: "Steps 1 + 2 + 3 · Get Found, Fill the Calendar, Win the Client — plus an exclusive market and a dedicated strategist",
-    setup_fee: null, monthly_fee: null, setup_multiplier: 2, monthly_multiplier: 2, min_avg_client: 0,
-    commission_rate: 0, commission_rate_ongoing: 0, annual_discount_pct: 20, payment_plan_markup_pct: 10,
+    setup_fee: null, monthly_fee: null, setup_multiplier: 1.25, monthly_multiplier: 1, min_avg_client: 0,
+    commission_rate: 0, commission_rate_ongoing: 0, annual_discount_pct: 0, annual_free_months: 3, payment_plan_markup_pct: 0,
     discount_approval_pct: 15, guarantee_days: 0, min_ad_budget: null,
   },
 };
@@ -70,6 +73,9 @@ export const DEFAULT_PACKAGES: Record<PackageKey, PackageDefaults> = {
 export const PACKAGE_ORDER: PackageKey[] = ["growth", "command_center", "enterprise"];
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
+/** "1 average client", "0.35 × average client", "1.25 average clients" — for help text. */
+export const avgWords = (mult: number) =>
+  mult === 1 ? "1 average client" : Number.isInteger(mult) ? `${mult} average clients` : `${mult} × average client`;
 export const money = (n: number | null | undefined, cents = false) =>
   n == null ? "—" : "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
 
@@ -89,7 +95,7 @@ export interface PlanInput {
   setup: number;
   monthly: number;
   cadence: Cadence;
-  paymentPlan: boolean;          // monthly cadence only
+  paymentPlan: boolean;          // annual cadence only: first-year annual in 2 equal wires
   ongoing: Ongoing;              // growth only; others always retainer
   commissionRate?: number;
   commissionRateOngoing?: number;
@@ -159,10 +165,21 @@ export function firstMonthlyCharge(start: Date, monthly: number): { date: Date; 
   return { date: next, amount: round2(partial + monthly), partial, covers: `${fmtShort(start)}–${fmtShort(lastDay)} partial + ${monthName(next)}` };
 }
 
+/** Annual: setup + the paid months of year one (the first quarter is free), then 12 months a year after. */
 export function annualAmounts(pkg: PackageDefaults, setup: number, monthly: number) {
-  const f = 1 - pkg.annual_discount_pct / 100;
-  const months = pkg.key === "growth" ? 9 : 11;
-  return { first: round2((setup + months * monthly) * f), renewal: round2(12 * monthly * f), months };
+  const free = Number(pkg.annual_free_months ?? 3);
+  const f = 1 - Number(pkg.annual_discount_pct || 0) / 100;
+  // Paying monthly, year one is setup + 9 monthly charges for Growth (after the 90-day guarantee) and setup + 12 for the others.
+  const months = Math.max(0, (pkg.key === "growth" ? 9 : 12) - free);
+  return { first: round2((setup + months * monthly) * f), renewal: round2(12 * monthly * f), months, free };
+}
+
+/** Wording for what the first annual payment covers. */
+export function annualCovers(pkg: PackageDefaults): string {
+  const a = annualAmounts(pkg, 0, 0);
+  return pkg.key === "growth"
+    ? `Setup + ${a.months} months (the 90-day guarantee, then ${a.free} months free)`
+    : `Setup + ${a.months} months (first ${a.free} months free)`;
 }
 
 export function setupMethod(pkg: PackageKey): Method { return pkg === "growth" ? "stripe" : "wire"; }
@@ -188,23 +205,23 @@ export function buildPlan(p: PlanInput): PlanResult {
   if (p.cadence === "annual") {
     const a = annualAmounts(p.pkg, p.setup, p.monthly);
     annualFirst = a.first; annualRenewal = a.renewal;
-    lines.push({ date: ymd(sign), kind: "annual", method: "wire", amount: a.first, label: "Annual — first year",
-      covers: isGrowth ? `Setup + 9 months, 20% off` : `Setup + 11 months, 20% off` });
-    lines.push({ date: ymd(addYearsUTC(sign, 1)), kind: "annual_renewal", method: "wire", amount: a.renewal, label: "Annual renewal", covers: "12 months, 20% off" });
+    const covers = annualCovers(p.pkg);
+    if (p.paymentPlan) {
+      planTotal = a.first;
+      const half = round2(a.first / 2);
+      lines.push({ date: ymd(sign), kind: "annual", method: "wire", amount: half, label: "Annual — payment 1 of 2", covers });
+      lines.push({ date: ymd(addDaysUTC(sign, 30)), kind: "setup_installment_2", method: "wire", amount: round2(a.first - half), label: "Annual — payment 2 of 2", covers });
+    } else {
+      lines.push({ date: ymd(sign), kind: "annual", method: "wire", amount: a.first, label: "Annual — first year", covers });
+    }
+    lines.push({ date: ymd(addYearsUTC(sign, 1)), kind: "annual_renewal", method: "wire", amount: a.renewal, label: "Annual renewal", covers: "12 months" });
     milestones.push({ date: ymd(addYearsUTC(sign, 1)), label: "Annual renews (every year on this date)" });
-    return { lines, milestones, annualFirst, annualRenewal, paymentPlanTotal: null, firstYearTotal: a.first, billingStart: null, guaranteeEnds };
+    return { lines, milestones, annualFirst, annualRenewal, paymentPlanTotal: planTotal, firstYearTotal: a.first, billingStart: null, guaranteeEnds };
   }
 
-  // Setup
+  // Setup — always paid in full (the payment plan applies only to annual).
   const sm = setupMethod(key);
-  if (p.paymentPlan) {
-    planTotal = round2(p.setup * (1 + p.pkg.payment_plan_markup_pct / 100));
-    const half = round2(planTotal / 2);
-    lines.push({ date: ymd(sign), kind: "setup_installment_1", method: sm, amount: half, label: "Setup — payment 1 of 2" });
-    lines.push({ date: ymd(addDaysUTC(sign, 30)), kind: "setup_installment_2", method: "stripe", amount: round2(planTotal - half), label: "Setup — payment 2 of 2" });
-  } else {
-    lines.push({ date: ymd(sign), kind: "setup", method: sm, amount: round2(p.setup), label: "Setup" });
-  }
+  lines.push({ date: ymd(sign), kind: "setup", method: sm, amount: round2(p.setup), label: "Setup" });
 
   // Ongoing start
   let start: Date;

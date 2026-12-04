@@ -33,13 +33,13 @@ export default function PlanPreview({ plan, compact = false, maxLines = 14 }: { 
           <>
             <Stat label="Annual, first year" value={money(plan.annualFirst, true)} />
             <Stat label="Every year after" value={money(plan.annualRenewal, true)} />
-            <Stat label="Paid by" value="Wire" />
+            <Stat label={plan.paymentPlanTotal != null ? "Payment plan" : "Paid by"} value={plan.paymentPlanTotal != null ? `2 × ${money(plan.paymentPlanTotal / 2, true)}` : "Wire"} />
           </>
         ) : (
           <>
             <Stat label="First 12 months" value={plan.firstYearTotal != null ? money(plan.firstYearTotal, true) : "Varies"} />
             <Stat label={plan.guaranteeEnds ? "Guarantee ends" : "Billing starts"} value={plan.guaranteeEnds ? fmtDate(plan.guaranteeEnds) : plan.billingStart ? fmtDate(plan.billingStart) : "—"} />
-            <Stat label="Payment plan" value={plan.paymentPlanTotal != null ? money(plan.paymentPlanTotal, true) : "No"} />
+            <Stat label="Setup" value="Paid in full" />
           </>
         )}
       </div>

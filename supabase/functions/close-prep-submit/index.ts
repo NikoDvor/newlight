@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
     } = body || {};
     const pkgKey: PackageKey | null = ["growth", "command_center", "enterprise"].includes(packageIn) ? packageIn : null;
     const cadence = cadenceIn === "annual" ? "annual" : "monthly";
-    const paymentPlan = paymentPlanIn === true && cadence === "monthly";
+    const paymentPlan = paymentPlanIn === true && cadence === "annual"; // Dec 4 2026: payment plan = annual in 2 payments
     // "Meeting away from our Zoom": no Zoom link, no client/attendee emails or texts.
     const isAway = away === true;
     const attendeeInput: Array<{ name: string; email: string | null; phone: string | null }> = Array.isArray(attendeesIn)
@@ -374,8 +374,8 @@ Deno.serve(async (req) => {
     // 5a. Create Proposal row (Form 2 artifact #1)
     const priceLineForDoc = planInfo ? (
       `${planInfo.pkg.label} — ` + (cadence === "annual"
-        ? `Annual ${fmtMoney(planInfo.preview.annualFirst)} first year, then ${fmtMoney(planInfo.preview.annualRenewal)}/yr`
-        : `Setup ${fmtMoney(Number(initial_fee ?? 0))}${paymentPlan ? ` (payment plan ${fmtMoney(planInfo.preview.paymentPlanTotal)})` : ""} + ` +
+        ? `Annual ${fmtMoney(planInfo.preview.annualFirst)} first year${paymentPlan ? ` (payment plan: 2 payments of ${fmtMoney(Number(planInfo.preview.paymentPlanTotal || 0) / 2)}, 30 days apart)` : ""}, then ${fmtMoney(planInfo.preview.annualRenewal)}/yr`
+        : `Setup ${fmtMoney(Number(initial_fee ?? 0))} + ` +
           (isCommission ? `${Number(commission_rate ?? 0)}% yr 1 / ${Number(commission_rate_ongoing ?? 0)}% commission` : `${fmtMoney(Number(recurring_fee ?? 0))}/month`))
     ) :
       (isCommission

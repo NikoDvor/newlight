@@ -153,7 +153,7 @@ export default function ClosePrep() {
         package: plan!.pkg,
         avg_client_value: plan!.avgClient,
         billing_cadence: plan!.cadence,
-        payment_plan: plan!.cadence === "monthly" && plan!.paymentPlan,
+        payment_plan: plan!.cadence === "annual" && plan!.paymentPlan,
         initial_fee: plan!.setup,
         pricing_model: isCommission ? "commission" : "retainer",
         recurring_fee: isCommission ? null : plan!.monthly,

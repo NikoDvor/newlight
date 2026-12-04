@@ -228,8 +228,8 @@ export default function PaySign() {
     if (!d) return "";
     if (d.package) {
       const PK: Record<string, string> = { growth: "Growth", command_center: "Command Center", enterprise: "Enterprise" };
-      if (d.billing_cadence === "annual") return `${PK[d.package]} — annual ${money(d.annual_amount_first)} first year, then ${money(d.annual_amount_renewal)}/year`;
-      const setup = d.payment_plan ? `Setup ${money(d.payment_plan_total)} in 2 payments` : `Setup ${money(d.initial_fee)}`;
+      if (d.billing_cadence === "annual") return `${PK[d.package]} — annual ${money(d.annual_amount_first)} first year${d.payment_plan ? ` (2 payments of ${money(Number(d.annual_amount_first || 0) / 2)}, 30 days apart)` : ""}, then ${money(d.annual_amount_renewal)}/year`;
+      const setup = `Setup ${money(d.initial_fee)}`;
       const ongoing = d.pricing_model === "commission" ? `${d.commission_rate}% commission year 1, ${d.commission_rate_ongoing}% after` : `${money(d.recurring_fee)}/month`;
       return `${PK[d.package]} — ${setup} + ${ongoing}${d.package === "growth" ? " (after the 90-day guarantee)" : ""}`;
     }

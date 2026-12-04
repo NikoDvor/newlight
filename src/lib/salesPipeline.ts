@@ -151,7 +151,7 @@ export const PIPELINE: GStop[] = [
     d: "The lead turns Won, the client's onboarding starts, and your commission is recorded once their payment clears.",
     kid: "They're a client now, and you get paid.", feat: ["Lead turns Won", "Onboarding", "Commission"],
     hang: [["robot", "Lead turns Won"], ["admin", "Onboarding starts"], ["data", "Your commission"]],
-    boxes: [b("Your pay", [["", "BDR: 15% of the setup fee · SDR: 20% · Both: 35%"], ["", "Paid within 3 business days after the client's money clears"], ["", "Payment plan: half as each payment clears"]]),
+    boxes: [b("Your pay", [["", "BDR: 15% of the setup fee · SDR: 20% · Both: 35%"], ["", "Paid within 3 business days after the client's money clears"], ["", "Annual in 2 payments: half as each payment clears"]]),
       b("Automatic", [["robot", "Client onboarding meeting, account set up"], ["robot", "Close rates and AI Insights update"]])] },
 ];
 

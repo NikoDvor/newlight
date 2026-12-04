@@ -328,7 +328,7 @@ export async function markRowPaid(sb: SB, row: any, deal: any, opts: { via: "str
     const next = addYearsUTC(parseYmd(row.due_date), 1);
     const renewal = Number(deal.annual_amount_renewal || 0);
     if (renewal > 0) {
-      await sb.from("nl_billing_schedule").insert({ deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "annual_renewal", method: "wire", amount: renewal, label: "Annual renewal", covers: "12 months, 20% off", due_date: ymd(next) });
+      await sb.from("nl_billing_schedule").insert({ deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "annual_renewal", method: "wire", amount: renewal, label: "Annual renewal", covers: "12 months", due_date: ymd(next) });
       await sb.from("crm_deals").update({ next_charge_at: next.toISOString() }).eq("id", deal.id);
     }
   }

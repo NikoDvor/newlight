@@ -88,7 +88,7 @@ const num = (v: unknown) => Number(v) || 0;
 export function bdrDealValue(deal: BdrLinkedDealRow | undefined | null): number {
   if (!deal) return 0;
   // Package deals: use what the plan actually bills in year one (Growth bills monthly only after the
-  // 90-day guarantee, annual is 20% off, payment plans add 10% to setup). Same engine as Pay & Sign.
+  // 90-day guarantee, annual has its first 3 months free). Same engine as Pay & Sign.
   const planned = num(deal.plan_preview?.firstYearTotal) || num(deal.plan_preview?.annualFirst) || num(deal.annual_amount_first);
   if (planned > 0) return planned;
   const fees = num(deal.initial_fee) + num(deal.recurring_fee) * RECURRING_MONTHS;
