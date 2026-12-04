@@ -4,6 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
 import AdminBdrMeetingAnalytics from "@/pages/admin/AdminBdrMeetingAnalytics";
 import AdminRepScorecard from "@/pages/admin/AdminRepScorecard";
 import { RANGE_OPTIONS, type RangeKey } from "@/components/insights/PipelineInsightsView";
+import { useResultsData } from "@/lib/resultsData";
+import { FunnelView } from "@/components/results/FunnelView";
+import { ColdOutreachView } from "@/components/results/ColdOutreachView";
+import { HowItWorks } from "@/components/results/ResultsParts";
 
 // Same remembered filter as the Pipeline page, so the rep and date range carry over.
 const FILTER_KEY = "nl_admin_pipeline_filter";
@@ -17,6 +21,8 @@ function loadFilter(): { rep: string; range: RangeKey } {
 /**
  * Results: the sales team's numbers in one module, in pages.
  *   Summary        — close rates, journey funnel, bottleneck, time to close
+ *   Funnel         — dials to conversations to meetings to paid clients, filter by stage and result
+ *   Cold Outreach  — call outcomes, texts and LinkedIn, filter by outcome
  *   Meetings       — how leads move between Form 1, 2 and 3, extra meetings, show-up and reschedule rates
  *   Losses         — where, on which meeting, and why leads are lost; objections
  *   By Salesman    — meeting effort, discovery numbers, per-rep performance, lead journeys
@@ -24,11 +30,31 @@ function loadFilter(): { rep: string; range: RangeKey } {
  */
 const TABS = [
   { key: "summary", label: "Summary", to: "/admin/results" },
+  { key: "funnel", label: "Funnel", to: "/admin/results/funnel" },
+  { key: "cold", label: "Cold Outreach", to: "/admin/results/cold" },
   { key: "meetings", label: "Meetings", to: "/admin/results/meetings" },
   { key: "losses", label: "Losses", to: "/admin/results/losses" },
   { key: "reps", label: "By Salesman", to: "/admin/results/reps" },
   { key: "scorecard", label: "Rep Scorecard", to: "/admin/results/scorecard" },
 ] as const;
+
+const HOW: Record<string, string[]> = {
+  summary: ["Your headline numbers: how many leads become paying clients, where they stall, and how long it takes.", "Start here for the big picture, then use the other pages to dig into one area."],
+  meetings: ["How leads move through your meeting stages: show-up rates, reschedules, extra meetings and how many advance.", "Every meeting a salesman logs after it happens feeds this page."],
+  losses: ["Where leads are lost, on which meeting, and the reason the salesman recorded.", "Use it to find the objection costing you the most deals and coach against it."],
+  reps: ["Each salesman's meeting effort, discovery numbers and lead journeys.", "Pick a salesman at the top to see only their numbers."],
+  scorecard: ["Every salesman side by side with coaching notes.", "This page ignores the date filter and always shows the full picture."],
+};
+
+function Live({ tab, range, rep }: { tab: "funnel" | "cold"; range: RangeKey; rep: string }) {
+  const data = useResultsData(range, rep);
+  const [stage, setStage] = useState("");
+  const [result, setResult] = useState("");
+  const [outcome, setOutcome] = useState("");
+  return tab === "funnel"
+    ? <FunnelView data={data} stage={stage} setStage={setStage} result={result} setResult={setResult} byRep={!rep} />
+    : <ColdOutreachView data={data} outcome={outcome} setOutcome={setOutcome} byRep={!rep} adminLinks />;
+}
 
 export default function AdminResults() {
   const { tab = "summary" } = useParams<{ tab?: string }>();
@@ -74,7 +100,9 @@ export default function AdminResults() {
         )}
       </div>
 
-      {tab !== "scorecard" && <AdminBdrMeetingAnalytics key={tab} embedded section={tab as "summary" | "meetings" | "losses" | "reps"} range={range} repUserId={rep} onRepChange={setRep} />}
+      {(tab === "funnel" || tab === "cold") && <Live key={`${tab}-${range}-${rep}`} tab={tab} range={range} rep={rep} />}
+      {HOW[tab] && <HowItWorks id={`results-${tab}`}>{HOW[tab].map((t, i) => <p key={i}>{t}</p>)}</HowItWorks>}
+      {tab !== "scorecard" && tab !== "funnel" && tab !== "cold" && <AdminBdrMeetingAnalytics key={tab} embedded section={tab as "summary" | "meetings" | "losses" | "reps"} range={range} repUserId={rep} onRepChange={setRep} />}
       {tab === "scorecard" && <AdminRepScorecard />}
     </div>
   );

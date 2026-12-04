@@ -36,7 +36,7 @@ const adminGroups: NavGroup[] = [
     ungrouped: true,
     items: [
       { title: "Pipeline", description: "Revenue opportunity, board, meetings and team results. Switch with the tabs at the top.", url: "/admin", icon: LayoutDashboard },
-      { title: "Results", description: "Close rates, meetings, losses, by salesman, and the rep scorecard, in pages.", url: "/admin/results", icon: BarChart3 },
+      { title: "Results", description: "Every sales number in pages: close rates, the calls-to-clients funnel, cold outreach outcomes, meetings, losses and the rep scorecard. Filter by salesman, date, stage and outcome.", url: "/admin/results", icon: BarChart3 },
       { title: "Revenue & Cash", description: "MRR, cash collected, overdue, open pipeline and rep payments.", url: "/admin/revenue-cash", icon: DollarSign },
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript.", url: "/admin/recordings", icon: Film },
     ],
@@ -45,7 +45,7 @@ const adminGroups: NavGroup[] = [
     label: "Lead Supply",
     items: [
       { title: "Lead Organization", description: "Every lead by rep and stage, move leads between reps, territories and imports.", url: "/admin/lead-organization", icon: Globe },
-      { title: "Dialer Activity", description: "Call volume, connects, and call outcomes across the team.", url: "/admin/bdr-performance", icon: TrendingUp },
+      { title: "Dialer Activity", description: "Dialer log: call volume and connects. For outcome percentages see Results, Cold Outreach.", url: "/admin/bdr-performance", icon: TrendingUp },
       { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
     ],
   },
