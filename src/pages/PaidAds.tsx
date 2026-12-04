@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { ModuleHelpPanel } from "@/components/ModuleHelpPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
@@ -154,6 +155,8 @@ export default function PaidAds() {
         <MetricCard label="Cost Per Lead" value={hasRealData ? `$${avgCpl}` : "—"} change={hasRealData ? `${totalLeads} leads` : "Connect to measure"} changeType={hasRealData ? "positive" : "neutral"} icon={Target} />
         <MetricCard label="Avg ROAS" value={hasRealData ? `${avgRoas}x` : "—"} change={hasRealData ? "Return on ad spend" : "Connect to measure"} changeType={hasRealData ? "positive" : "neutral"} icon={TrendingUp} />
       </WidgetGrid>
+
+      <GrowthWorkPanel module="ads" />
 
       {/* Spend by Platform Chart */}
       <DataCard title="Spend by Platform" className="mt-6">

@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { ModuleHelpPanel } from "@/components/ModuleHelpPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
@@ -469,6 +470,8 @@ export default function SEO() {
           icon={Link}
         />
       </WidgetGrid>
+
+      <GrowthWorkPanel module="seo" />
 
       <div className="mt-6">
         <Tabs defaultValue="rankings">

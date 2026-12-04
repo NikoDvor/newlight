@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Activity } from "lucide-react";
@@ -52,6 +53,8 @@ export default function TrackingAttribution() {
         <StatCard label="Booked meetings" value="—" sub="Coming with form tracking" />
         <StatCard label="Won clients" value="—" sub="Coming with form tracking" />
       </div>
+
+      <GrowthWorkPanel module="tracking" />
 
       <Card className="border-0 bg-white/[0.03]">
         <CardHeader className="pb-2">

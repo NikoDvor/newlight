@@ -1,4 +1,5 @@
 import { useState, useEffect, lazy, Suspense } from "react";
+import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { ModuleHelpPanel } from "@/components/ModuleHelpPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
@@ -147,6 +148,8 @@ export default function SocialDashboard() {
         <MetricCard label="Total Posts" value={hasRealData ? String(totalPosts) : "—"} change={hasRealData ? `${scheduledPosts} scheduled` : "Create first post"} changeType="neutral" icon={Send} />
         <MetricCard label="Pending Approval" value={hasRealData ? String(pendingApproval) : "—"} change={hasRealData ? "Awaiting review" : "Set up approval flow"} changeType={pendingApproval > 0 ? "negative" : "neutral"} icon={Calendar} />
       </WidgetGrid>
+
+      <GrowthWorkPanel module="social" />
 
       <div className="mt-6">
         <Tabs defaultValue="accounts">

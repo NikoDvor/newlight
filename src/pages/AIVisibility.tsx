@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from "react";
+import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
 import { DataCard } from "@/components/DataCard";
@@ -135,6 +136,8 @@ export default function AIVisibility() {
           />
         ))}
       </div>
+
+      <GrowthWorkPanel module="ai_visibility" />
 
       {!loading && totalChecks === 0 ? (
         <div
