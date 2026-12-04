@@ -7115,6 +7115,82 @@ export type Database = {
           },
         ]
       }
+      growth_actions: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          done_at: string | null
+          due_date: string | null
+          id: string
+          is_private: boolean
+          module: string
+          note_id: string | null
+          owner_user_id: string | null
+          priority: string
+          rule_key: string | null
+          source: string
+          status: string
+          title: string
+          updated_at: string
+          why: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          due_date?: string | null
+          id?: string
+          is_private?: boolean
+          module: string
+          note_id?: string | null
+          owner_user_id?: string | null
+          priority?: string
+          rule_key?: string | null
+          source?: string
+          status?: string
+          title: string
+          updated_at?: string
+          why?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          due_date?: string | null
+          id?: string
+          is_private?: boolean
+          module?: string
+          note_id?: string | null
+          owner_user_id?: string | null
+          priority?: string
+          rule_key?: string | null
+          source?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          why?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "growth_actions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "growth_actions_note_id_fkey"
+            columns: ["note_id"]
+            isOneToOne: false
+            referencedRelation: "growth_notes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       growth_competitors: {
         Row: {
           avg_rating: number | null
@@ -7150,6 +7226,57 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "growth_competitors_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      growth_notes: {
+        Row: {
+          author_user_id: string | null
+          body: string
+          client_id: string
+          created_at: string
+          id: string
+          is_private: boolean
+          kind: string
+          meeting_date: string | null
+          module: string
+          title: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          author_user_id?: string | null
+          body?: string
+          client_id: string
+          created_at?: string
+          id?: string
+          is_private?: boolean
+          kind?: string
+          meeting_date?: string | null
+          module?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Update: {
+          author_user_id?: string | null
+          body?: string
+          client_id?: string
+          created_at?: string
+          id?: string
+          is_private?: boolean
+          kind?: string
+          meeting_date?: string | null
+          module?: string
+          title?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "growth_notes_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
