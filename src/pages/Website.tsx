@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { SiteTrafficCard } from "@/components/growth/SiteTrafficCard";
+import { SiteSpeedCard } from "@/components/growth/SiteSpeedCard";
 import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
@@ -208,11 +210,8 @@ export default function Website() {
     setIssues(data || []);
   };
 
-  const snippetCode = `<!-- NewLight Analytics -->
-<script>
-  window.__NL_CLIENT__ = "${activeClientId}";
-</script>
-<script async src="https://cdn.newlightapp.com/tracker.js"></script>`;
+  const snippetCode = `<!-- NewLight tracker -->
+<script async src="https://newlight-app.com/nl-tracker.js" data-client="${activeClientId}"></script>`;
 
   const DOMAIN_STEPS = [
     { key: 'dns_record', label: 'Wildcard DNS record set on domain registrar' },
@@ -326,7 +325,7 @@ export default function Website() {
             {isExternal && <TabsTrigger value="export" className="rounded-md text-sm">Export</TabsTrigger>}
             <TabsTrigger value="settings" className="rounded-md text-sm">Settings</TabsTrigger>
             <TabsTrigger value="ai-chat" className="rounded-md text-sm">AI Chat</TabsTrigger>
-            <TabsTrigger value="traffic" className="rounded-md text-sm">Traffic</TabsTrigger>
+            <TabsTrigger value="traffic" className="rounded-md text-sm">Traffic & Speed</TabsTrigger>
             <TabsTrigger value="issues" className="rounded-md text-sm">Issues</TabsTrigger>
             <TabsTrigger value="recs" className="rounded-md text-sm">Recs</TabsTrigger>
           </TabsList>
@@ -503,7 +502,7 @@ export default function Website() {
                 </DataCard>
                 <DataCard title="Install Tracking Snippet">
                   <div className="space-y-3">
-                    <p className="text-xs text-muted-foreground">Add this snippet to your website's &lt;head&gt; section to connect analytics and CRM tracking.</p>
+                    <p className="text-xs text-muted-foreground">Add this line to the site's &lt;head&gt;. It records page views, where visitors came from and form submissions (never what was typed). Status switches to installed by itself on the first visit.</p>
                     <div className="relative">
                       <pre className="text-[11px] bg-secondary rounded-lg p-3 overflow-x-auto text-foreground font-mono leading-relaxed whitespace-pre-wrap">{snippetCode}</pre>
                       <Button size="sm" variant="ghost" className="absolute top-2 right-2 h-7 gap-1"
@@ -719,31 +718,10 @@ export default function Website() {
 
           {/* ─── Traffic Tab ─── */}
           <TabsContent value="traffic" className="mt-4">
-            <DataCard title="Traffic Overview">
-              {trafficSources.length === 0 ? (
-                <div className="py-8 text-center">
-                  <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
-                    <BarChart3 className="h-6 w-6 text-primary" />
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-2">No traffic data yet. It appears here once the NewLight tracker is live on this site.</p>
-                  
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {trafficSources.map((s) => (
-                    <div key={s.id}>
-                      <div className="flex justify-between text-sm mb-1">
-                        <span className="font-medium">{s.source_name}</span>
-                        <span className="text-muted-foreground tabular-nums">{(s.visits || 0).toLocaleString()}</span>
-                      </div>
-                      <div className="h-2 bg-secondary rounded-full overflow-hidden">
-                        <div className="h-full rounded-full bg-primary" style={{ width: `${s.percentage || 0}%` }} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </DataCard>
+            <div className="grid gap-4">
+              <SiteSpeedCard clientId={activeClientId!} />
+              <SiteTrafficCard clientId={activeClientId!} title="Traffic Overview" />
+            </div>
           </TabsContent>
 
           {/* ─── Issues Tab ─── */}
