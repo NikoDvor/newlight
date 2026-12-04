@@ -11337,6 +11337,22 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_seo_backup_20261204: {
+        Row: {
+          kind: string | null
+          row_data: Json | null
+        }
+        ComputedFields: never
+        Insert: {
+          kind?: string | null
+          row_data?: Json | null
+        }
+        Update: {
+          kind?: string | null
+          row_data?: Json | null
+        }
+        Relationships: []
+      }
       nl_sourced_leads: {
         Row: {
           business_name: string
