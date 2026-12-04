@@ -1,10 +1,11 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Settings, Shield, Database, Globe, Play, Sparkles, CheckCircle2 } from "lucide-react";
+import { UserCog, Settings, Shield, Database, Globe, Play, Sparkles, CheckCircle2 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 
 const settingSections = [
+  { title: "My Account", icon: UserCog, desc: "Email, password and recovery methods", to: "/account-security" },
   { title: "General", icon: Settings, desc: "Platform name, timezone, default settings" },
   { title: "Security", icon: Shield, desc: "Authentication, session policies, API keys" },
   { title: "Database", icon: Database, desc: "Backup schedules, data retention policies" },
@@ -24,7 +25,7 @@ export default function AdminSettings() {
       <div className="grid sm:grid-cols-2 gap-4">
         {settingSections.map((s, i) => (
           <motion.div key={s.title} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
-            <Card className="border-0 bg-white/[0.04] backdrop-blur-sm hover:bg-white/[0.06] transition-colors cursor-pointer" style={{ borderColor: "hsla(211,96%,60%,.08)" }}>
+            <Card onClick={() => (s as { to?: string }).to && navigate((s as { to?: string }).to!)} className="border-0 bg-white/[0.04] backdrop-blur-sm hover:bg-white/[0.06] transition-colors cursor-pointer" style={{ borderColor: "hsla(211,96%,60%,.08)" }}>
               <CardContent className="p-5 flex items-center gap-4">
                 <div className="h-10 w-10 rounded-lg flex items-center justify-center shrink-0" style={{ background: "hsla(211,96%,60%,.1)" }}>
                   <s.icon className="h-5 w-5 text-[hsl(var(--nl-neon))]" />

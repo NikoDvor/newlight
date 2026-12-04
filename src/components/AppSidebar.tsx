@@ -34,6 +34,8 @@ import {
   Workflow,
   Film,
   UserCog,
+  CreditCard,
+  Settings as SettingsIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -183,6 +185,16 @@ const navStructure: NavModule[] = [
       { title: "Meeting Recordings", url: "/recordings", icon: Film },
       { title: "Training Center", url: "/training-center", icon: GraduationCap, moduleKey: "training" },
       { title: "Onboarding", url: "/sops", icon: Footprints, moduleKey: "training" },
+    ],
+  },
+  {
+    title: "Account",
+    subtitle: "Your profile, settings and billing.",
+    icon: UserCog,
+    items: [
+      { title: "Profile", url: "/profile", icon: UserCog },
+      { title: "Settings", url: "/settings", icon: SettingsIcon, moduleKey: "settings" },
+      { title: "Billing", url: "/billing", icon: CreditCard },
     ],
   },
 ];
@@ -367,15 +379,6 @@ export function AppSidebar() {
             >
               <ChevronLeft className={`h-3.5 w-3.5 shrink-0 transition-transform ${collapsed ? "rotate-180" : ""}`} />
               {!collapsed && <span>Collapse</span>}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              asChild
-              tooltip={collapsed ? "Account" : undefined}
-              className="h-7 rounded-lg px-3 text-[11px] font-normal text-sidebar-foreground/40 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              <Link to="/account-security"><UserCog className="h-3 w-3 shrink-0" />{!collapsed && <span>Account</span>}</Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>

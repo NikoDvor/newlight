@@ -474,6 +474,7 @@ const App = () => {
                 <Route path="/reports" element={<PermissionGuard moduleKey="reports"><Reports /></PermissionGuard>} />
                 <Route path="/ai-insights" element={<PermissionGuard moduleKey="ai"><AIInsights /></PermissionGuard>} />
                 <Route path="/training" element={<PermissionGuard moduleKey="training"><Training /></PermissionGuard>} />
+                <Route path="/profile" element={<MyProfilePage />} />
                 <Route path="/settings" element={<PermissionGuard moduleKey="settings"><SettingsPage /></PermissionGuard>} />
                 <Route path="/billing" element={<Billing />} />
                 <Route path="/tasks" element={<Tasks />} />

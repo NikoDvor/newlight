@@ -1,6 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/AdminSidebar";
-import { Outlet, useLocation, Navigate } from "react-router-dom";
+import { Outlet, useLocation, Navigate, useNavigate } from "react-router-dom";
 import { Bell, Zap } from "lucide-react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
@@ -14,6 +14,7 @@ import { GlobalModuleSearch } from "@/components/GlobalModuleSearch";
 
 export function AdminLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { viewMode, user, isAdmin, isSessionLoading } = useWorkspace();
   useClientManifest();
 
@@ -70,12 +71,12 @@ export function AdminLayout() {
                   boxShadow: "0 0 10px hsla(211,96%,60%,.6)"
                 }} />
               </button>
-              <div className="h-8 w-8 rounded-full flex items-center justify-center" style={{
+              <button type="button" onClick={() => navigate("/account-security")} title="My account" aria-label="My account" className="h-8 w-8 rounded-full flex items-center justify-center transition-transform hover:scale-105" style={{
                 background: "linear-gradient(135deg, hsl(197 92% 68%), hsl(217 90% 58%))",
                 boxShadow: "0 2px 16px -3px hsla(211,96%,56%,.4)"
               }}>
                 <span className="text-xs font-bold text-white">NL</span>
-              </div>
+              </button>
             </div>
           </header>
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">

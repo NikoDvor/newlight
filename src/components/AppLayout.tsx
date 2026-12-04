@@ -203,7 +203,7 @@ export function AppLayout() {
                     <DropdownMenuItem onSelect={() => navigate("/settings")}>
                       <Settings className="mr-2 h-4 w-4" /> Settings
                     </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => navigate("/account-security")}>
+                    <DropdownMenuItem onSelect={() => navigate("/profile")}>
                       <KeyRound className="mr-2 h-4 w-4" /> Account
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => void signOut()} className="text-destructive focus:text-destructive">

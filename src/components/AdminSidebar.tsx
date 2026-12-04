@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useState } from "react";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
-import { Building2, Calculator, Film, Presentation, KeyRound } from "lucide-react";
+import { Building2, Calculator, Film, Presentation } from "lucide-react";
 
 interface NavItem { title: string; description: string; url: string; icon: any }
 interface NavGroup {
@@ -303,16 +303,6 @@ export function AdminSidebar() {
             >
               <ChevronLeft className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:scale-110 ${collapsed ? "rotate-180" : ""}`} />
               {!collapsed && <span>Collapse</span>}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={() => navigate("/account-security")}
-              tooltip={collapsed ? "Account" : undefined}
-              className="h-8 px-3 rounded-xl text-[12px] font-medium text-white/60 hover:text-white hover:bg-white/[0.08] transition-all duration-200"
-            >
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              {!collapsed && <span>Account</span>}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
