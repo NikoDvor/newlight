@@ -21,7 +21,7 @@ export function RecoveryQuestionSetup({ onSaved }: { onSaved?: () => void }) {
     e.preventDefault(); setMsg(null); setBusy(true);
     const { error } = await (supabase as any).rpc("nl_set_recovery_question", { _key: key, _answer: answer });
     setBusy(false);
-    if (error) return setMsg({ t: "err", text: error.message });
+    if (error) return setMsg({ t: "err", text: /jwt|session|sign in/i.test(error.message) ? "Your sign-in session expired. Sign out, sign back in, then try again." : error.message });
     setAnswer(""); setMsg({ t: "ok", text: "Saved. You can now use this to get back in." }); await load(); onSaved?.();
   };
   const remove = async () => { await (supabase as any).rpc("nl_remove_recovery_question"); setMsg({ t: "ok", text: "Removed." }); load(); };
