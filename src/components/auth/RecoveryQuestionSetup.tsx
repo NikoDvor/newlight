@@ -42,7 +42,7 @@ export function RecoveryQuestionSetup({ onSaved }: { onSaved?: () => void }) {
       <div>
         <label className="text-[11px] text-white/45 mb-1.5 block font-semibold tracking-wider uppercase">Your answer (typed)</label>
         <input value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Type your answer" autoComplete="off" autoCapitalize="none" required minLength={2} className={cls} style={inputStyle} />
-        <p className="text-[11px] text-white/35 mt-1">Capital letters don't matter. You'll have to type it exactly the same way to get in, so pick something you'll always remember.</p>
+        <p className="text-[11px] text-white/35 mt-1">You must type it exactly the same way to get in (capital letters and spaces count), so pick something you'll always remember.</p>
       </div>
       <div className="flex gap-2">
         <button type="submit" disabled={busy} className="btn-gradient flex-1 h-11 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-70">

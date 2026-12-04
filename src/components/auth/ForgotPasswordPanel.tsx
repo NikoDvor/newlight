@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Loader2, Mail, KeyRound, Smartphone, LifeBuoy, ArrowLeft } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loader2, Mail, KeyRound, LifeBuoy, ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { questionLabel, SUPPORT_EMAIL, SUPPORT_PHONE_DISPLAY, SUPPORT_PHONE_TEL } from "@/lib/recoveryQuestions";
 
-type Mode = "menu" | "question" | "device" | "support";
+type Mode = "menu" | "question" | "support";
 
 const inputStyle: React.CSSProperties = {
   background: "hsla(222,30%,12%,.9)", border: "1px solid hsla(211,60%,40%,.35)", color: "white",
@@ -50,13 +49,11 @@ export function ForgotPasswordPanel({ email, onClose, onEmailLink, emailSending 
           {needEmail && <p className="text-xs text-amber-300/80">Enter your email in the box above first.</p>}
           <Option icon={Mail} title="Email me a reset link" sub="We send a link to your inbox." disabled={needEmail || emailSending} onClick={onEmailLink} />
           <Option icon={KeyRound} title="Answer my security question" sub="Type the answer you saved to set a new password." disabled={needEmail} onClick={() => setMode("question")} />
-          <Option icon={Smartphone} title="Approve from a signed-in device" sub="Tap Approve on a phone or computer that's already logged in." disabled={needEmail} onClick={() => setMode("device")} />
           <Option icon={LifeBuoy} title="Contact customer support" sub="Email or call us and we'll help you in." onClick={() => setMode("support")} />
         </div>
       )}
 
       {mode === "question" && <QuestionFlow email={email.trim().toLowerCase()} onDone={onClose} />}
-      {mode === "device" && <DeviceFlow email={email.trim().toLowerCase()} />}
 
       {mode === "support" && (
         <div className="space-y-2 text-sm text-white/80">
@@ -104,7 +101,7 @@ function QuestionFlow({ email, onDone }: { email: string; onDone: () => void }) 
       <div>
         <label className="text-[11px] text-white/45 mb-1.5 block font-semibold tracking-wider uppercase">{questionLabel(qKey)}</label>
         <input value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Type your answer" autoComplete="off" autoCapitalize="none" required className={inputCls} style={inputStyle} />
-        <p className="text-[11px] text-white/35 mt-1">Capital letters don't matter.</p>
+        <p className="text-[11px] text-white/35 mt-1">Type it exactly as you saved it, including capital letters and spaces.</p>
       </div>
       <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password (8+ characters)" autoComplete="new-password" required className={inputCls} style={inputStyle} />
       <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="Confirm new password" autoComplete="new-password" required className={inputCls} style={inputStyle} />
@@ -116,49 +113,3 @@ function QuestionFlow({ email, onDone }: { email: string; onDone: () => void }) 
   );
 }
 
-function DeviceFlow({ email }: { email: string }) {
-  const navigate = useNavigate();
-  const [state, setState] = useState<{ number: number } | "loading" | "expired" | "denied" | "error">("loading");
-  const stop = useRef(false);
-
-  useEffect(() => {
-    stop.current = false;
-    let timer: number | undefined;
-    (async () => {
-      const { data, error } = await call({ action: "request_approval", email });
-      if (error || !data?.request_id) return setState("error");
-      setState({ number: data.match_number });
-      const started = Date.now();
-      const tick = async () => {
-        if (stop.current) return;
-        if (Date.now() - started > 5 * 60 * 1000) return setState("expired");
-        const { data: p } = await call({ action: "poll", request_id: data.request_id, secret: data.secret });
-        if (stop.current) return;
-        if (p?.status === "approved" && p.token_hash) {
-          const { error: vErr } = await supabase.auth.verifyOtp({ token_hash: p.token_hash, type: "magiclink" });
-          if (vErr) return setState("error");
-          navigate("/dashboard", { replace: true });
-          return;
-        }
-        if (p?.status === "denied") return setState("denied");
-        if (p?.status === "expired") return setState("expired");
-        timer = window.setTimeout(tick, 2500);
-      };
-      timer = window.setTimeout(tick, 2500);
-    })();
-    return () => { stop.current = true; if (timer) window.clearTimeout(timer); };
-  }, [email, navigate]);
-
-  if (state === "loading") return <p className="text-xs text-white/50 flex items-center gap-2"><Loader2 className="h-3 w-3 animate-spin" />Sending the request…</p>;
-  if (state === "expired") return <p className="text-sm text-amber-300/90">That request timed out. Go back and try again.</p>;
-  if (state === "denied") return <p className="text-sm text-red-400/80">The request was declined or the number didn't match. Go back to try again.</p>;
-  if (state === "error") return <p className="text-sm text-red-400/80">Couldn't start the request. Try again, or use another option.</p>;
-  return (
-    <div className="text-center space-y-3">
-      <p className="text-sm text-white/80">Open NewLight on a phone or computer where you're already signed in. A prompt will appear. Tap this number:</p>
-      <div className="text-5xl font-bold tracking-widest" style={{ color: "hsl(211,96%,65%)" }}>{state.number}</div>
-      <p className="text-xs text-white/45 flex items-center justify-center gap-2"><Loader2 className="h-3 w-3 animate-spin" />Waiting for approval… (5 minutes)</p>
-      <p className="text-[11px] text-white/35">No signed-in device? Go back and pick another option.</p>
-    </div>
-  );
-}

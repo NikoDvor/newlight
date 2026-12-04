@@ -4,7 +4,6 @@ import { Presentation, Calculator, FileSignature, Film, Award, BarChart3, Calend
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { RecoveryApprovalPrompt } from "@/components/auth/RecoveryApprovalPrompt";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 import AppTour from "@/components/tour/AppTour";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -124,7 +123,6 @@ export function EmployeeLayout() {
   return (
     <SidebarProvider>
       <NeuralBackground />
-      <RecoveryApprovalPrompt />
       <div className={`relative z-[1] min-h-screen flex w-full text-foreground ${impersonating ? "pt-8" : ""}`}>
         <AdminImpersonationBar />
         <EmployeeSidebar />
@@ -149,7 +147,7 @@ export function EmployeeLayout() {
                 <span className="text-xs font-semibold text-foreground/80 max-w-40 truncate">{name}</span>
                 <span className="text-[10px] text-primary font-bold uppercase tracking-wide">{badge}</span>
               </div>
-              <Button variant="ghost" size="icon" onClick={() => navigate("/account-security")} title="Account security">
+              <Button variant="ghost" size="icon" onClick={() => navigate("/employee/profile")} title="My Profile">
                 <KeyRound className="h-4 w-4" />
               </Button>
               <div className="h-8 w-8 rounded-full bg-primary/15 text-primary flex items-center justify-center">

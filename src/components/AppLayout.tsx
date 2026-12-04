@@ -24,7 +24,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-import { RecoveryApprovalPrompt } from "@/components/auth/RecoveryApprovalPrompt";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 
 
@@ -115,7 +114,6 @@ export function AppLayout() {
   return (
     <SidebarProvider>
       <NeuralBackground />
-      <RecoveryApprovalPrompt />
       <div className="nl-shell relative z-[1] min-h-screen flex w-full" style={brandStyle}>
         <AppSidebar />
         <div className="flex-1 flex flex-col min-w-0">
@@ -206,7 +204,7 @@ export function AppLayout() {
                       <Settings className="mr-2 h-4 w-4" /> Settings
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => navigate("/account-security")}>
-                      <KeyRound className="mr-2 h-4 w-4" /> Account security
+                      <KeyRound className="mr-2 h-4 w-4" /> Account
                     </DropdownMenuItem>
                     <DropdownMenuItem onSelect={() => void signOut()} className="text-destructive focus:text-destructive">
                       <LogOut className="mr-2 h-4 w-4" /> Sign out

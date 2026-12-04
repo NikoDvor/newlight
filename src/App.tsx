@@ -69,6 +69,7 @@ const MeetingTextsOptIn = lazy(() => import("./pages/MeetingTextsOptIn"));
 const Activation = lazy(() => import("./pages/Activation"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const AccountSecurity = lazy(() => import("./pages/AccountSecurity"));
+const MyProfilePage = lazy(() => import("./pages/AccountSecurity").then(m => ({ default: m.MyProfilePage })));
 
 // Admin pages
 const AdminCombinedDashboard = lazy(() => import("./pages/admin/AdminCombinedDashboard"));
@@ -447,7 +448,7 @@ const App = () => {
                 <Route path="calendar" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRCalendar /></ClientFlagGate>} />
                 <Route path="close-prep/:leadId" element={<ClientFlagGate flag="has_sales_team" source="employee"><ClosePrep /></ClientFlagGate>} />
                 <Route path="pay-sign/:leadId" element={<ClientFlagGate flag="has_sales_team" source="employee"><EmployeePaySign /></ClientFlagGate>} />
-                <Route path="profile" element={<EmployeePlaceholder title="My Profile" />} />
+                <Route path="profile" element={<MyProfilePage />} />
                 <Route path="paperwork" element={<MyPaperwork />} />
               </Route>
 

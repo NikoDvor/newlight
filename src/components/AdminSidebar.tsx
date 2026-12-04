@@ -308,11 +308,11 @@ export function AdminSidebar() {
           <SidebarMenuItem>
             <SidebarMenuButton
               onClick={() => navigate("/account-security")}
-              tooltip={collapsed ? "Account security" : undefined}
+              tooltip={collapsed ? "Account" : undefined}
               className="h-8 px-3 rounded-xl text-[12px] font-medium text-white/60 hover:text-white hover:bg-white/[0.08] transition-all duration-200"
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              {!collapsed && <span>Account security</span>}
+              {!collapsed && <span>Account</span>}
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
