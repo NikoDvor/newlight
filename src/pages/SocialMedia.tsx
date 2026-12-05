@@ -1,4 +1,7 @@
 import { useState, useEffect, lazy, Suspense } from "react";
+import { LinkedInStrategyTab } from "@/components/growth/LinkedInStrategyTab";
+import { PostResultsDialog } from "@/components/growth/PostResultsDialog";
+import { useStrategies, STRATEGY_CATEGORY_LABEL } from "@/lib/growth";
 import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { ModuleHelpPanel } from "@/components/ModuleHelpPanel";
 import { PageHeader } from "@/components/PageHeader";
@@ -53,7 +56,10 @@ export default function SocialDashboard() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [newAccount, setNewAccount] = useState({ platform: "LinkedIn profile", handle: "", status: "disconnected", followers: "" });
-  const [newPost, setNewPost] = useState({ caption: "", platforms: "LinkedIn", status: "draft" });
+  const [newPost, setNewPost] = useState({ caption: "", platforms: "LinkedIn", status: "draft", strategy_id: "none", account_id: "none" });
+  const { strategies, reload: reloadStrategies } = useStrategies(activeClientId);
+  const [resultsPost, setResultsPost] = useState<any | null>(null);
+  const strategyName = (id: string | null) => { const st = strategies.find((x) => x.id === id); return st ? `${STRATEGY_CATEGORY_LABEL[st.category]} · ${st.name}` : null; };
 
   const fetchData = async () => {
     if (!activeClientId) { setLoading(false); return; }
@@ -89,10 +95,12 @@ export default function SocialDashboard() {
     const { error } = await supabase.from("social_posts").insert({
       client_id: activeClientId, caption: newPost.caption,
       platforms, status: newPost.status,
-    });
+      strategy_id: newPost.strategy_id === "none" ? null : newPost.strategy_id,
+      account_id: newPost.account_id === "none" ? null : newPost.account_id,
+    } as any);
     if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Post Created" });
-    setNewPost({ caption: "", platforms: "LinkedIn", status: "draft" });
+    setNewPost({ caption: "", platforms: "LinkedIn", status: "draft", strategy_id: "none", account_id: "none" });
     setComposerOpen(false);
     fetchData();
   };
@@ -156,6 +164,7 @@ export default function SocialDashboard() {
           <TabsList className="bg-secondary h-10 rounded-lg">
             <TabsTrigger value="accounts" className="rounded-md text-sm">Accounts</TabsTrigger>
             <TabsTrigger value="posts" className="rounded-md text-sm">Posts</TabsTrigger>
+            <TabsTrigger value="strategies" className="rounded-md text-sm">Strategies</TabsTrigger>
             <TabsTrigger value="planner" className="rounded-md text-sm">Content Planner</TabsTrigger>
           </TabsList>
 
@@ -224,7 +233,15 @@ export default function SocialDashboard() {
                       </div>
                       <Badge className={POST_STATUS_STYLE[post.status] || "bg-secondary text-muted-foreground"}>{post.status}</Badge>
                     </div>
-                    <p className="text-sm">{post.caption}</p>
+                    <p className="text-sm whitespace-pre-wrap">{post.caption}</p>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      {strategyName(post.strategy_id) && <Badge variant="outline" className="text-[10px]">{strategyName(post.strategy_id)}</Badge>}
+                      {post.compliance_approved_by
+                        ? <Badge variant="outline" className="text-[10px] gap-1 border-emerald-500/40 text-emerald-400"><ShieldCheck className="h-2.5 w-2.5" />Approved by {post.compliance_approved_by}</Badge>
+                        : <Badge variant="outline" className="text-[10px] gap-1 text-amber-300 border-amber-500/30"><ShieldCheck className="h-2.5 w-2.5" />Needs client compliance approval</Badge>}
+                      {post.published_at && <span className="text-[11px] text-muted-foreground">Posted {new Date(post.published_at).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
+                      <Button size="sm" variant="ghost" className="h-6 text-[11px] ml-auto" onClick={() => setResultsPost(post)}>Details & results</Button>
+                    </div>
                     {post.status === "pending_approval" && (
                       <button
                         type="button"
@@ -234,6 +251,14 @@ export default function SocialDashboard() {
                         <ShieldCheck className="h-3 w-3" />
                         View compliance review
                       </button>
+                    )}
+                    {(post.impressions > 0 || post.dms > 0 || post.bookings > 0 || post.saves > 0) && (
+                      <div className="flex flex-wrap gap-4 mt-2 text-xs text-muted-foreground">
+                        {post.impressions > 0 && <span>{Number(post.impressions).toLocaleString()} impressions</span>}
+                        {post.saves > 0 && <span>{post.saves} saves</span>}
+                        {post.dms > 0 && <span>{post.dms} DMs</span>}
+                        {post.bookings > 0 && <span className="text-emerald-400">{post.bookings} bookings</span>}
+                      </div>
                     )}
                     {(post.likes > 0 || post.comments > 0 || post.shares > 0) && (
                       <div className="flex gap-4 mt-3 pt-3 border-t border-border text-xs text-muted-foreground">
@@ -247,6 +272,10 @@ export default function SocialDashboard() {
                 ))}
               </div>
             )}
+          </TabsContent>
+
+          <TabsContent value="strategies" className="mt-4">
+            {activeClientId && <LinkedInStrategyTab clientId={activeClientId} posts={posts} strategies={strategies} onStrategiesChange={reloadStrategies} />}
           </TabsContent>
 
           <TabsContent value="planner" className="mt-4">
@@ -293,11 +322,34 @@ export default function SocialDashboard() {
         </SheetContent>
       </Sheet>
 
+      <PostResultsDialog post={resultsPost} open={!!resultsPost} onOpenChange={(o) => { if (!o) setResultsPost(null); }}
+        strategies={strategies} accounts={accounts} onSaved={fetchData} />
+
       <Sheet open={composerOpen} onOpenChange={setComposerOpen}>
         <SheetContent className="w-full sm:max-w-lg overflow-y-auto">
           <SheetHeader><SheetTitle>Create Post</SheetTitle><SheetDescription>Write a LinkedIn post</SheetDescription></SheetHeader>
           <div className="mt-6 space-y-4">
             <div className="space-y-2"><Label>Caption *</Label><Textarea placeholder="Write your post…" value={newPost.caption} onChange={e => setNewPost(p => ({ ...p, caption: e.target.value }))} className="min-h-[100px]" /></div>
+            <div className="space-y-2">
+              <Label>Strategy</Label>
+              <Select value={newPost.strategy_id} onValueChange={v => setNewPost(p => ({ ...p, strategy_id: v }))}>
+                <SelectTrigger><SelectValue placeholder="Pick one" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None yet</SelectItem>
+                  {strategies.map((st) => <SelectItem key={st.id} value={st.id}>{STRATEGY_CATEGORY_LABEL[st.category]} · {st.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Post from</Label>
+              <Select value={newPost.account_id} onValueChange={v => setNewPost(p => ({ ...p, account_id: v }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">Not set</SelectItem>
+                  {accounts.map((a) => <SelectItem key={a.id} value={a.id}>{a.handle || a.platform}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
                         <div className="space-y-2">
               <Label>Status</Label>
               <Select value={newPost.status} onValueChange={v => setNewPost(p => ({ ...p, status: v }))}>

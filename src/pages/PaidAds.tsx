@@ -1,4 +1,7 @@
 import { useState, useEffect } from "react";
+import { ResearchTab } from "@/components/growth/ResearchTab";
+import { VaultTab } from "@/components/growth/VaultTab";
+import { useResearch, useStrategies } from "@/lib/growth";
 import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { ModuleHelpPanel } from "@/components/ModuleHelpPanel";
 import { PageHeader } from "@/components/PageHeader";
@@ -32,7 +35,10 @@ export default function PaidAds() {
   const [campaignOpen, setCampaignOpen] = useState(false);
   const [perfOpen, setPerfOpen] = useState(false);
   const [recOpen, setRecOpen] = useState(false);
-  const [newCamp, setNewCamp] = useState({ campaign_name: "", platform: "google_ads", budget: "", spend: "", leads: "", roas: "" });
+  const [newCamp, setNewCamp] = useState({ campaign_name: "", platform: "linkedin", budget: "", spend: "", leads: "", roas: "", research_id: "none" });
+  const { strategies } = useStrategies(activeClientId);
+  const { research, reload: reloadResearch } = useResearch(activeClientId);
+  const approvedResearch = research.filter((r) => r.status === "approved");
   const [newPerf, setNewPerf] = useState({ campaign_id: "", metric_date: "", spend_amount: "", clicks: "", leads: "", impressions: "", conversions: "", roas: "" });
   const [newAdRec, setNewAdRec] = useState({ title: "", description: "", priority: "medium", campaign_id: "" });
 
@@ -61,11 +67,28 @@ export default function PaidAds() {
       platform: newCamp.platform, budget: parseFloat(newCamp.budget) || 0,
       spend, leads, cpl: leads > 0 ? Math.round(spend / leads * 100) / 100 : 0,
       roas: parseFloat(newCamp.roas) || 0,
-    });
+      status: "draft", research_id: newCamp.research_id === "none" ? null : newCamp.research_id,
+    } as any);
     if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Campaign Added" });
-    setNewCamp({ campaign_name: "", platform: "google_ads", budget: "", spend: "", leads: "", roas: "" });
+    setNewCamp({ campaign_name: "", platform: "linkedin", budget: "", spend: "", leads: "", roas: "", research_id: "none" });
     setCampaignOpen(false);
+    fetchData();
+  };
+
+  const setCampaignStatus = async (c: any, status: string) => {
+    const { error } = await supabase.from("ad_campaigns").update({ status } as any).eq("id", c.id);
+    if (error) {
+      const blocked = /research/i.test(error.message);
+      toast({ title: blocked ? "Research needed first" : "Error", description: blocked ? "Link an approved market research brief to this campaign before it goes live." : error.message, variant: "destructive" });
+      return;
+    }
+    fetchData();
+  };
+
+  const setCampaignResearch = async (c: any, research_id: string) => {
+    const { error } = await supabase.from("ad_campaigns").update({ research_id: research_id === "none" ? null : research_id } as any).eq("id", c.id);
+    if (error) { toast({ title: "Error", description: error.message, variant: "destructive" }); return; }
     fetchData();
   };
 
@@ -185,9 +208,24 @@ export default function PaidAds() {
       <div className="mt-6">
         <Tabs defaultValue="campaigns">
           <TabsList className="bg-secondary h-10 rounded-lg">
+            <TabsTrigger value="research" className="rounded-md text-sm">Research</TabsTrigger>
             <TabsTrigger value="campaigns" className="rounded-md text-sm">Campaigns</TabsTrigger>
+            <TabsTrigger value="creatives" className="rounded-md text-sm">Creative Vault</TabsTrigger>
+            <TabsTrigger value="landing" className="rounded-md text-sm">Landing Pages</TabsTrigger>
             <TabsTrigger value="recommendations" className="rounded-md text-sm">Recommendations</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="research" className="mt-4">
+            <ResearchTab clientId={activeClientId} research={research} onChange={reloadResearch} />
+          </TabsContent>
+
+          <TabsContent value="creatives" className="mt-4">
+            <VaultTab clientId={activeClientId} kind="ad_creative" strategies={strategies} research={research} campaigns={campaigns} />
+          </TabsContent>
+
+          <TabsContent value="landing" className="mt-4">
+            <VaultTab clientId={activeClientId} kind="landing_page" strategies={strategies} research={research} campaigns={campaigns} />
+          </TabsContent>
 
           <TabsContent value="campaigns" className="mt-4">
             <DataCard title="Campaign Performance">
@@ -203,6 +241,7 @@ export default function PaidAds() {
                       <tr className="border-b border-border">
                         <th className="text-left text-xs font-medium text-muted-foreground py-3">Campaign</th>
                         <th className="text-left text-xs font-medium text-muted-foreground py-3">Platform</th>
+                        <th className="text-left text-xs font-medium text-muted-foreground py-3">Research</th>
                         <th className="text-left text-xs font-medium text-muted-foreground py-3">Status</th>
                         <th className="text-right text-xs font-medium text-muted-foreground py-3">Spend</th>
                         <th className="text-right text-xs font-medium text-muted-foreground py-3">Leads</th>
@@ -215,8 +254,25 @@ export default function PaidAds() {
                         <tr key={c.id} className="border-b border-border last:border-0 hover:bg-secondary transition-colors">
                           <td className="text-sm font-medium py-3 pr-4">{c.campaign_name}</td>
                           <td className="text-xs text-muted-foreground py-3">{PLATFORM_LABELS[c.platform] || c.platform}</td>
-                          <td className="py-3">
-                            <Badge className={`text-[10px] ${c.status === "active" ? "bg-emerald-50 text-emerald-600" : "bg-secondary text-muted-foreground"}`}>{c.status}</Badge>
+                          <td className="py-3 pr-3">
+                            <Select value={c.research_id || "none"} onValueChange={(v) => setCampaignResearch(c, v)}>
+                              <SelectTrigger className="h-7 text-xs w-[160px]"><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="none">No research</SelectItem>
+                                {research.map((r) => <SelectItem key={r.id} value={r.id}>{r.title}{r.status === "draft" ? " (draft)" : ""}</SelectItem>)}
+                              </SelectContent>
+                            </Select>
+                          </td>
+                          <td className="py-3 pr-3">
+                            <Select value={c.status || "draft"} onValueChange={(v) => setCampaignStatus(c, v)}>
+                              <SelectTrigger className={`h-7 text-xs w-[100px] ${c.status === "active" ? "text-emerald-500" : ""}`}><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="draft">Draft</SelectItem>
+                                <SelectItem value="active">Live</SelectItem>
+                                <SelectItem value="paused">Paused</SelectItem>
+                                <SelectItem value="ended">Ended</SelectItem>
+                              </SelectContent>
+                            </Select>
                           </td>
                           <td className="text-sm text-right py-3 tabular-nums">${Number(c.spend || 0).toLocaleString()}</td>
                           <td className="text-sm text-right py-3 tabular-nums">{c.leads || 0}</td>
@@ -267,6 +323,17 @@ export default function PaidAds() {
           <SheetHeader><SheetTitle>Add Campaign</SheetTitle><SheetDescription>Track an ad campaign</SheetDescription></SheetHeader>
           <div className="mt-6 space-y-4">
             <div className="space-y-2"><Label>Campaign Name *</Label><Input value={newCamp.campaign_name} onChange={e => setNewCamp(p => ({ ...p, campaign_name: e.target.value }))} /></div>
+            <div className="space-y-2">
+              <Label>Market research</Label>
+              <Select value={newCamp.research_id} onValueChange={v => setNewCamp(p => ({ ...p, research_id: v }))}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">None yet</SelectItem>
+                  {research.map((r) => <SelectItem key={r.id} value={r.id}>{r.title}{r.status === "draft" ? " (draft)" : ""}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">Campaigns start as Draft. They can go Live only with approved research ({approvedResearch.length} approved).</p>
+            </div>
             <div className="space-y-2">
               <Label>Platform</Label>
               <Select value={newCamp.platform} onValueChange={v => setNewCamp(p => ({ ...p, platform: v }))}>
