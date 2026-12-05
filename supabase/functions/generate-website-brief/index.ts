@@ -75,7 +75,7 @@ SEO Keywords to weave into copy: ${keywordList}
 Content opportunities to address: ${contentList}
 
 Generate a Lovable prompt that builds:
-1. Home page — hero with business name, tagline, CTA button, services overview, trust badges, testimonials placeholder
+1. Home page — hero whose H1 states who the business is and what it does, in bold (see NewLight standards), short supporting line, CTA button, services overview, credentials/trust section
 2. Services page — detailed service cards for each service offered
 3. About page — business story, team section placeholder, values
 4. Contact page — contact form, phone, email, service area map placeholder, Google Maps embed placeholder
@@ -86,6 +86,14 @@ Design requirements:
 - Color scheme that fits the industry
 - Clear CTAs on every page
 - Fast loading, clean code
+
+NewLight website standards (must be followed and stated in the prompt):
+- H1: exactly one H1 per page. On the Home page it says who the business is and what it does, in plain words, in bold (font-weight 700), e.g. "${client.business_name}: [what they do] for [who] in ${client.primary_location || "[city]"}". Never a slogan-only H1.
+- Every word is intentional: no filler, no lorem ipsum, no generic agency phrases. Each section has one job; cut anything that doesn't move a visitor toward booking.
+- Speed target: Google PageSpeed mobile score 70+. Compress and lazy-load images (WebP), no autoplay video in the hero, minimal third-party scripts, system or one web font.
+- Financial-industry compliance: no performance or return claims, no guarantees, no testimonials or client reviews, no "best"/"#1" superlatives, no specific investment recommendations. Use credentials, process and service descriptions instead.
+- Tracking: add this exact line inside <head> in index.html: <script async src="https://newlight-app.com/nl-tracker.js" data-client="${client_id}"></script>
+- Every form must be a real <form> element with a submit button (the NewLight tracker counts form submissions).
 
 The prompt should be self-contained — someone should be able to paste it directly into a new Lovable project and get a complete working website. Be specific about colors, fonts, layout, and copy. Use the actual business name and details throughout.`;
 

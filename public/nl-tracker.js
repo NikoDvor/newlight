@@ -42,11 +42,38 @@
       try { fetch(ENDPOINT, { method: "POST", body: body, mode: "no-cors", keepalive: true }); } catch (e) {}
     }
 
-    send("pageview");
+    // The page's first H1: its text and whether it renders bold (NewLight H1 standard).
+    function h1Info() {
+      try {
+        var h = document.querySelector("h1");
+        if (!h) return { h1: "", hb: false, hc: 0 };
+        var w = parseInt(getComputedStyle(h).fontWeight, 10) || 400;
+        var strong = h.querySelector("b,strong");
+        var bold = w >= 600 || (!!strong && (strong.textContent || "").trim().length >= (h.textContent || "").trim().length * 0.5);
+        return { h1: (h.textContent || "").replace(/\s+/g, " ").trim().slice(0, 200), hb: bold, hc: document.querySelectorAll("h1").length };
+      } catch (e) { return {}; }
+    }
+
+    // Send the page view shortly after load so client-rendered pages have their H1;
+    // flush right away if the visitor leaves first.
+    var pending = null;
+    function flush(sameView) {
+      if (!pending) return;
+      clearTimeout(pending.t);
+      // H1 only belongs to this view if we're still on the same path
+      var extra = sameView !== false && location.pathname === pending.p ? h1Info() : {};
+      extra.p = pending.p;
+      send("pageview", extra);
+      pending = null;
+    }
+    function pageview() { flush(false); pending = { p: location.pathname, t: setTimeout(flush, 1200) }; }
+    window.addEventListener("pagehide", function () { flush(); });
+
+    pageview();
 
     // Single-page sites: count route changes too.
     var last = location.pathname;
-    function onRoute() { if (location.pathname !== last) { last = location.pathname; send("pageview"); } }
+    function onRoute() { if (location.pathname !== last) { last = location.pathname; pageview(); } }
     var push = history.pushState;
     history.pushState = function () { push.apply(this, arguments); setTimeout(onRoute, 0); };
     window.addEventListener("popstate", onRoute);

@@ -96,6 +96,10 @@ Deno.serve(async (req) => {
       visitor_id: cut(b.v, 64),
       session_id: cut(b.s, 64),
       form_name: type === "form_submit" ? cut(b.f, 80) : null,
+      // H1 standard (page views only; absent when the tracker couldn't read it)
+      h1_text: type === "pageview" && typeof b.h1 === "string" ? cut(b.h1, 200) : null,
+      h1_bold: type === "pageview" && typeof b.hb === "boolean" ? b.hb : null,
+      h1_count: type === "pageview" && typeof b.hc === "number" && Number.isFinite(b.hc) ? Math.max(0, Math.min(50, Math.round(b.hc))) : null,
     });
     return ok();
   } catch (_e) {
