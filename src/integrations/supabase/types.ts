@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.4"
+    PostgrestVersion: "14.5"
   }
   public: {
     Tables: {
@@ -17559,6 +17559,9 @@ export type Database = {
           created_at: string
           event_type: string
           form_name: string | null
+          h1_bold: boolean | null
+          h1_count: number | null
+          h1_text: string | null
           id: string
           path: string | null
           referrer_host: string | null
@@ -17575,6 +17578,9 @@ export type Database = {
           created_at?: string
           event_type: string
           form_name?: string | null
+          h1_bold?: boolean | null
+          h1_count?: number | null
+          h1_text?: string | null
           id?: string
           path?: string | null
           referrer_host?: string | null
@@ -17590,6 +17596,9 @@ export type Database = {
           created_at?: string
           event_type?: string
           form_name?: string | null
+          h1_bold?: boolean | null
+          h1_count?: number | null
+          h1_text?: string | null
           id?: string
           path?: string | null
           referrer_host?: string | null
@@ -17657,6 +17666,51 @@ export type Database = {
             columns: ["page_id"]
             isOneToOne: false
             referencedRelation: "website_pages"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      website_page_reviews: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          is_private: boolean
+          notes: string | null
+          path: string
+          reviewed_at: string
+          reviewed_by_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_private?: boolean
+          notes?: string | null
+          path: string
+          reviewed_at?: string
+          reviewed_by_name: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_private?: boolean
+          notes?: string | null
+          path?: string
+          reviewed_at?: string
+          reviewed_by_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "website_page_reviews_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
             referencedColumns: ["id"]
           },
         ]
@@ -18606,6 +18660,20 @@ export type Database = {
           day: string
           form_submits: number
           pageviews: number
+          sessions: number
+        }[]
+      }
+      growth_site_pages: {
+        Args: { _client_id: string; _days?: number }
+        Returns: {
+          form_submits: number
+          h1_bold: boolean
+          h1_checked_at: string
+          h1_count: number
+          h1_text: string
+          last_seen: string
+          pageviews: number
+          path: string
           sessions: number
         }[]
       }

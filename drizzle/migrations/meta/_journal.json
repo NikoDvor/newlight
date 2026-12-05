@@ -43,6 +43,13 @@
       "when": 1796437726155,
       "tag": "0005_growth_strategies_research_vault",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796490585259,
+      "tag": "0006_website_page_reviews_and_h1_tracking",
+      "breakpoints": true
     }
   ]
 }
