@@ -50,6 +50,13 @@
       "when": 1796490585259,
       "tag": "0006_website_page_reviews_and_h1_tracking",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796504747688,
+      "tag": "0007_growth_campaigns_and_lead_funnel",
+      "breakpoints": true
     }
   ]
 }

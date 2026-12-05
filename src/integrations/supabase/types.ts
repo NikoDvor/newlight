@@ -7201,6 +7201,66 @@ export type Database = {
           },
         ]
       }
+      growth_campaigns: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          end_date: string | null
+          goal: string | null
+          id: string
+          is_private: boolean
+          module: string
+          name: string
+          plan: string | null
+          start_date: string | null
+          status: string
+          targets: string[]
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          goal?: string | null
+          id?: string
+          is_private?: boolean
+          module: string
+          name: string
+          plan?: string | null
+          start_date?: string | null
+          status?: string
+          targets?: string[]
+          updated_at?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          end_date?: string | null
+          goal?: string | null
+          id?: string
+          is_private?: boolean
+          module?: string
+          name?: string
+          plan?: string | null
+          start_date?: string | null
+          status?: string
+          targets?: string[]
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "growth_campaigns_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       growth_competitors: {
         Row: {
           avg_rating: number | null
@@ -18652,6 +18712,16 @@ export type Database = {
           min_notice_minutes: number
           name: string
           timezone: string
+        }[]
+      }
+      growth_lead_funnel: {
+        Args: { _client_id: string; _days?: number }
+        Returns: {
+          booked: number
+          leads: number
+          source: string
+          won: number
+          won_value: number
         }[]
       }
       growth_site_daily: {
