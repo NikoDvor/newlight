@@ -5,7 +5,7 @@
  *
  * Packages (prices re-set Dec 4, 2026 by Niko; no price floors, no ceilings — salesmen can edit prices on Form 2):
  *   growth          Steps 1+2 (Get Found + Fill the Calendar).  Setup = 1 × average client value. 90-day guarantee.
- *                   Then 0.35 × average client per month (retainer) OR commission 25% yr-1 / 10% after.
+ *                   Then 0.5 × average client per month (retainer, raised Dec 5 2026) OR commission 25% yr-1 / 10% after.
  *   command_center  Step 3.  setup = 1 × average client value, monthly = 0.75 × average client value. No guarantee, no commission.
  *   enterprise      Steps 1+2+3 (+ exclusive metro market + dedicated strategist). setup = 1.25 × average client value, monthly = 1 × average client value.
  *   No minimum ad budget (Nov 7, 2026): Growth clients pay the ad platforms directly at a level NewLight recommends in writing.
@@ -52,7 +52,7 @@ export interface PackageDefaults {
 export const DEFAULT_PACKAGES: Record<PackageKey, PackageDefaults> = {
   growth: {
     key: "growth", label: "Growth", steps: "Steps 1 + 2 · Get Found, Fill the Calendar — organic visibility plus paid campaigns turned into booked meetings",
-    setup_fee: null, monthly_fee: null, setup_multiplier: 1, monthly_multiplier: 0.35, min_avg_client: 0,
+    setup_fee: null, monthly_fee: null, setup_multiplier: 1, monthly_multiplier: 0.5, min_avg_client: 0,
     commission_rate: 25, commission_rate_ongoing: 10, annual_discount_pct: 0, annual_free_months: 3, payment_plan_markup_pct: 0,
     discount_approval_pct: 15, guarantee_days: 90, min_ad_budget: null,
   },
@@ -73,7 +73,7 @@ export const DEFAULT_PACKAGES: Record<PackageKey, PackageDefaults> = {
 export const PACKAGE_ORDER: PackageKey[] = ["growth", "command_center", "enterprise"];
 
 export const round2 = (n: number) => Math.round(n * 100) / 100;
-/** "1 average client", "0.35 × average client", "1.25 average clients" — for help text. */
+/** "1 average client", "0.5 × average client", "1.25 average clients" — for help text. */
 export const avgWords = (mult: number) =>
   mult === 1 ? "1 average client" : Number.isInteger(mult) ? `${mult} average clients` : `${mult} × average client`;
 export const money = (n: number | null | undefined, cents = false) =>
