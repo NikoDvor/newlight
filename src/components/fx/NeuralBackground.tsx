@@ -22,7 +22,17 @@ export default function NeuralBackground({ force }: { force?: "calm" }) {
   void loc;
   const still = false;
   const [webglFailed, setWebglFailed] = useState(false);
-  const calm = force === "calm" || webglFailed;
+  // Troubleshooting switch (Dec 5 2026): open any page with ?bg=off to drop the 3D scene on this device
+  // (kept until ?bg=on). Used to check whether the 3D background is behind pages freezing in Chrome.
+  const [bgOff] = useState(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get("bg");
+      if (q === "off") localStorage.setItem("nl_bg", "off");
+      if (q === "on") localStorage.removeItem("nl_bg");
+      return localStorage.getItem("nl_bg") === "off";
+    } catch { return false; }
+  });
+  const calm = force === "calm" || webglFailed || bgOff;
 
   return (
     <div className="nl-bg pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden data-still={still ? "1" : "0"}
