@@ -1,3 +1,9 @@
+// AI Visibility: asks ChatGPT (OpenAI), Claude (Anthropic) and Gemini (Google) each monitored question
+// WITH live web search, the way people use them, and records whether the client was named or linked.
+// Engines run only when their key is set: OPENAI_API_KEY, ANTHROPIC_API_KEY, GEMINI_API_KEY.
+// Models can be overridden with AI_VIS_OPENAI_MODEL / AI_VIS_ANTHROPIC_MODEL / AI_VIS_GEMINI_MODEL.
+// Note: API answers with web search are close to, but not identical to, what the consumer apps show
+// (the apps add personalization and their own instructions).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
 import { cronAuthorized, requireClientAccess, authJson } from "../_shared/auth.ts";
 
@@ -13,7 +19,13 @@ function json(data: unknown, status = 200) {
   });
 }
 
-const MODEL = "google/gemini-2.5-flash";
+type Engine = "chatgpt" | "claude" | "gemini";
+const ENGINE_LABEL: Record<Engine, string> = { chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini" };
+const SYSTEM =
+  "Answer the user's question the way you normally would for a member of the public. Search the web when it helps. Name specific firms or resources when relevant.";
+const TIMEOUT_MS = 60_000;
+
+interface Answer { text: string; sources: Array<{ url: string; title: string }> }
 
 function extractDomain(url: string | null | undefined): string | null {
   if (!url) return null;
@@ -25,8 +37,79 @@ function extractDomain(url: string | null | undefined): string | null {
   }
 }
 
+async function post(url: string, headers: Record<string, string>, body: unknown): Promise<any> {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: ctrl.signal });
+    const txt = await res.text();
+    if (!res.ok) throw new Error(`${res.status}: ${txt.slice(0, 240)}`);
+    return JSON.parse(txt);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+async function askChatGPT(key: string, model: string, q: string): Promise<Answer> {
+  const r = await post("https://api.openai.com/v1/responses", { Authorization: `Bearer ${key}` },
+    { model, instructions: SYSTEM, input: q, tools: [{ type: "web_search" }] });
+  let text = "";
+  const sources: Answer["sources"] = [];
+  for (const item of r.output || []) {
+    if (item.type !== "message") continue;
+    for (const c of item.content || []) {
+      if (c.type === "output_text") {
+        text += c.text || "";
+        for (const a of c.annotations || []) if (a.url) sources.push({ url: a.url, title: a.title || "" });
+      }
+    }
+  }
+  if (!text && typeof r.output_text === "string") text = r.output_text;
+  return { text, sources };
+}
+
+async function askClaude(key: string, model: string, q: string): Promise<Answer> {
+  const r = await post("https://api.anthropic.com/v1/messages", { "x-api-key": key, "anthropic-version": "2023-06-01" }, {
+    model, max_tokens: 1500, system: SYSTEM,
+    messages: [{ role: "user", content: q }],
+    tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 3 }],
+  });
+  let text = "";
+  const sources: Answer["sources"] = [];
+  for (const b of r.content || []) {
+    if (b.type === "text") {
+      text += b.text || "";
+      for (const c of b.citations || []) if (c.url) sources.push({ url: c.url, title: c.title || "" });
+    } else if (b.type === "web_search_tool_result" && Array.isArray(b.content)) {
+      for (const s of b.content) if (s.url) sources.push({ url: s.url, title: s.title || "" });
+    }
+  }
+  return { text, sources };
+}
+
+async function askGemini(key: string, model: string, q: string): Promise<Answer> {
+  const r = await post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {}, {
+    systemInstruction: { parts: [{ text: SYSTEM }] },
+    contents: [{ role: "user", parts: [{ text: q }] }],
+    tools: [{ google_search: {} }],
+  });
+  const cand = r.candidates?.[0];
+  const text = (cand?.content?.parts || []).map((p: any) => p.text || "").join("");
+  // Gemini source URIs are Google redirect links; the title holds the site's domain.
+  const sources = (cand?.groundingMetadata?.groundingChunks || [])
+    .map((c: any) => c.web).filter(Boolean).map((w: any) => ({ url: w.uri || "", title: w.title || "" }));
+  return { text, sources };
+}
+
+function snippetAround(text: string, needle: string): string {
+  const idx = needle ? text.toLowerCase().indexOf(needle) : -1;
+  if (idx < 0) return text.slice(0, 400) + (text.length > 400 ? "…" : "");
+  const start = Math.max(0, idx - 120);
+  const end = Math.min(text.length, idx + needle.length + 180);
+  return (start > 0 ? "…" : "") + text.slice(start, end) + (end < text.length ? "…" : "");
+}
+
 function seedQueriesFor(client: {
-  business_name?: string | null;
   industry?: string | null;
   primary_location?: string | null;
   business_type?: string | null;
@@ -35,7 +118,6 @@ function seedQueriesFor(client: {
   const industry = (client.industry || "").trim().toLowerCase();
   const isFinancial = client.business_type === "financial_firm"
     || /financial|advisor|wealth|invest|retire|planner/i.test(industry);
-
   if (isFinancial) {
     return [
       loc ? `best financial advisor in ${loc}` : `best financial advisor near me`,
@@ -45,12 +127,11 @@ function seedQueriesFor(client: {
       `questions to ask a financial advisor`,
     ];
   }
-  const label = industry || "local business";
+  if (!industry) return [];
   return [
-    loc ? `best ${label} in ${loc}` : `best ${label} near me`,
-    `top ${label} companies${loc ? ` in ${loc}` : ""}`,
-    `how to choose a ${label}`,
-    `${label} reviews${loc ? ` ${loc}` : ""}`,
+    loc ? `best ${industry} in ${loc}` : `best ${industry} near me`,
+    `top ${industry} companies${loc ? ` in ${loc}` : ""}`,
+    `how to choose a ${industry}`,
   ];
 }
 
@@ -61,13 +142,28 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
 
   const supabase = createClient(supabaseUrl, serviceKey);
-  const fromCron = (await cronAuthorized(req, supabase));
+  const fromCron = await cronAuthorized(req, supabase);
   if (!fromCron && !req.headers.get("Authorization")?.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
 
-  if (!lovableKey) return json({ error: "AI gateway not configured" }, 500);
+  const engines: Array<{ engine: Engine; model: string; ask: (q: string) => Promise<Answer> }> = [];
+  const openaiKey = Deno.env.get("OPENAI_API_KEY");
+  const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  if (openaiKey) {
+    const m = Deno.env.get("AI_VIS_OPENAI_MODEL") || "gpt-6.2-sol";
+    engines.push({ engine: "chatgpt", model: m, ask: (q) => askChatGPT(openaiKey, m, q) });
+  }
+  if (anthropicKey) {
+    const m = Deno.env.get("AI_VIS_ANTHROPIC_MODEL") || "claude-sonnet-5-5";
+    engines.push({ engine: "claude", model: m, ask: (q) => askClaude(anthropicKey, m, q) });
+  }
+  if (geminiKey) {
+    const m = Deno.env.get("AI_VIS_GEMINI_MODEL") || "gemini-3.5-flash";
+    engines.push({ engine: "gemini", model: m, ask: (q) => askGemini(geminiKey, m, q) });
+  }
+  const missing = (["chatgpt", "claude", "gemini"] as Engine[]).filter((e) => !engines.some((x) => x.engine === e));
 
   try {
     const body = await req.json().catch(() => ({}));
@@ -79,6 +175,10 @@ Deno.serve(async (req) => {
       if (!access.ok) return authJson(access, corsHeaders);
     }
 
+    if (engines.length === 0) {
+      return json({ error: "No AI engines configured. Add OPENAI_API_KEY, ANTHROPIC_API_KEY and GEMINI_API_KEY in Cloud → Secrets." }, 400);
+    }
+
     const { data: client, error: clientErr } = await supabase
       .from("clients")
       .select("business_name, industry, primary_location, business_type, website_url")
@@ -87,12 +187,16 @@ Deno.serve(async (req) => {
     if (clientErr || !client) return json({ error: "Client not found" }, 404);
 
     const businessName = (client.business_name || "").trim();
-    if (!businessName) {
-      return json({ error: "Client has no business_name set" }, 400);
-    }
-    const domain = extractDomain(client.website_url);
+    if (!businessName) return json({ error: "Client has no business_name set" }, 400);
 
-    // Load or seed queries
+    const { data: sites } = await supabase.from("client_websites")
+      .select("published_url, custom_domain, external_url").eq("client_id", client_id).limit(5);
+    const domains = new Set<string>();
+    for (const u of [client.website_url, ...(sites || []).flatMap((s: any) => [s.published_url, s.custom_domain, s.external_url])]) {
+      const d = extractDomain(u);
+      if (d) domains.add(d);
+    }
+
     let { data: queries } = await supabase
       .from("ai_citation_queries")
       .select("id, query_text, is_active")
@@ -100,92 +204,58 @@ Deno.serve(async (req) => {
       .eq("is_active", true);
 
     if (!queries || queries.length === 0) {
-      const seeds = seedQueriesFor(client).map((q) => ({
-        client_id,
-        query_text: q,
-        is_active: true,
-      }));
-      const { data: inserted } = await supabase
-        .from("ai_citation_queries")
-        .insert(seeds)
-        .select("id, query_text, is_active");
+      const seeds = seedQueriesFor(client).map((q) => ({ client_id, query_text: q, is_active: true }));
+      if (seeds.length === 0) {
+        return json({ error: "No monitored questions. Add questions, or set the client's industry so starter questions can be created." }, 400);
+      }
+      const { data: inserted } = await supabase.from("ai_citation_queries").insert(seeds).select("id, query_text, is_active");
       queries = inserted || [];
     }
 
     const nameLower = businessName.toLowerCase();
-    const domainLower = domain?.toLowerCase() || null;
-    const results: Array<Record<string, unknown>> = [];
-    const rowsToInsert: Array<Record<string, unknown>> = [];
+    const rows: Array<Record<string, unknown>> = [];
 
-    for (const q of queries) {
+    const runOne = async (q: { id: string; query_text: string }, e: (typeof engines)[number]) => {
       let cited = false;
       let snippet = "";
-      let text = "";
       try {
-        const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${lovableKey}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model: MODEL,
-            messages: [
-              {
-                role: "system",
-                content:
-                  "You are a helpful assistant answering a user question the way a general-purpose AI search assistant would. Provide a substantive answer that names specific businesses, firms, or resources when relevant. Do not refuse.",
-              },
-              { role: "user", content: q.query_text },
-            ],
-          }),
-        });
-        if (!aiRes.ok) {
-          const errText = await aiRes.text();
-          snippet = `AI request failed (${aiRes.status}): ${errText.slice(0, 200)}`;
-        } else {
-          const aiJson = await aiRes.json();
-          text = aiJson?.choices?.[0]?.message?.content || "";
-          const lower = text.toLowerCase();
-          const nameHit = nameLower && lower.includes(nameLower);
-          const domainHit = domainLower && lower.includes(domainLower);
-          cited = Boolean(nameHit || domainHit);
-
-          if (cited) {
-            const needle = nameHit ? nameLower : (domainLower as string);
-            const idx = lower.indexOf(needle);
-            const start = Math.max(0, idx - 120);
-            const end = Math.min(text.length, idx + needle.length + 180);
-            snippet = (start > 0 ? "…" : "") + text.slice(start, end) + (end < text.length ? "…" : "");
-          } else {
-            snippet = text.slice(0, 400) + (text.length > 400 ? "…" : "");
-          }
-        }
-      } catch (e) {
-        snippet = `Error: ${e instanceof Error ? e.message : "unknown"}`;
+        const a = await e.ask(q.query_text);
+        const lower = a.text.toLowerCase();
+        const sourceHay = a.sources.map((s) => `${s.url} ${s.title}`.toLowerCase()).join(" ");
+        const nameHit = lower.includes(nameLower);
+        const domainHit = [...domains].find((d) => lower.includes(d) || sourceHay.includes(d));
+        cited = nameHit || Boolean(domainHit);
+        snippet = snippetAround(a.text, nameHit ? nameLower : (domainHit && lower.includes(domainHit) ? domainHit : ""));
+        const srcDomains = Array.from(new Set(a.sources.map((s) => extractDomain(s.url)?.includes("vertexaisearch") ? s.title : extractDomain(s.url)).filter(Boolean)));
+        if (srcDomains.length) snippet += `\nSources: ${srcDomains.slice(0, 8).join(", ")}`;
+      } catch (err) {
+        snippet = `Check failed (${ENGINE_LABEL[e.engine]}): ${err instanceof Error ? err.message : "unknown"}`;
       }
-
-      const row = {
+      rows.push({
         client_id,
         query_id: q.id,
         query_text: q.query_text,
-        ai_model: MODEL,
+        ai_model: `${ENGINE_LABEL[e.engine]} · ${e.model}`,
         cited,
         response_snippet: snippet,
         checked_at: new Date().toISOString(),
-      };
-      rowsToInsert.push(row);
-      results.push({ query_text: q.query_text, cited, snippet, ai_model: MODEL });
+      });
+    };
+
+    // Engines in parallel per question; three questions at a time.
+    const qs = queries as Array<{ id: string; query_text: string }>;
+    for (let i = 0; i < qs.length; i += 3) {
+      await Promise.all(qs.slice(i, i + 3).flatMap((q) => engines.map((e) => runOne(q, e))));
     }
 
-    if (rowsToInsert.length > 0) {
-      await supabase.from("ai_citation_checks").insert(rowsToInsert);
-    }
+    if (rows.length > 0) await supabase.from("ai_citation_checks").insert(rows);
 
     return json({
-      checks_run: rowsToInsert.length,
-      cited_count: rowsToInsert.filter((r) => r.cited).length,
-      results,
+      checks_run: rows.length,
+      cited_count: rows.filter((r) => r.cited).length,
+      engines: engines.map((e) => ENGINE_LABEL[e.engine]),
+      engines_missing_key: missing.map((e) => ENGINE_LABEL[e]),
+      failed: rows.filter((r) => String(r.response_snippet).startsWith("Check failed")).length,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Internal error";

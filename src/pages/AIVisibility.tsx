@@ -67,9 +67,16 @@ export default function AIVisibility() {
         body: { client_id: activeClientId },
       });
       if (error) throw error;
+      if (data?.error) throw new Error(data.error);
       const cited = data?.cited_count ?? 0;
       const total = data?.checks_run ?? 0;
-      toast({ title: "Citation check complete", description: `${cited} of ${total} queries returned a citation.` });
+      const missing: string[] = data?.engines_missing_key || [];
+      toast({
+        title: "Citation check complete",
+        description: `${cited} of ${total} answers named the firm (${(data?.engines || []).join(", ")}).`
+          + (missing.length ? ` Not checked: ${missing.join(", ")} (API key not set).` : "")
+          + (data?.failed ? ` ${data.failed} failed; see the results below.` : ""),
+      });
       await fetchData();
     } catch (e: any) {
       toast({ title: "Check failed", description: e?.message || "Unable to run citation check", variant: "destructive" });
@@ -99,16 +106,25 @@ export default function AIVisibility() {
     fetchData();
   };
 
+  // Engine = the part before " · " (e.g. "ChatGPT · gpt-6.2-sol"). Older rows without it were model-only checks.
+  const engineOf = (m: string) => (m.includes(" · ") ? m.split(" · ")[0] : "Old check (no web search)");
+  const ENGINES = ["ChatGPT", "Claude", "Gemini"];
+  const byEngine = ENGINES.map((e) => {
+    const rows = checks.filter((c) => engineOf(c.ai_model) === e && !(c.response_snippet || "").startsWith("Check failed"));
+    const latest = rows[0]?.checked_at ? new Date(rows[0].checked_at).getTime() : null;
+    const run = latest === null ? [] : rows.filter((c) => latest - new Date(c.checked_at).getTime() < 15 * 60_000);
+    return { engine: e, cited: run.filter((c) => c.cited).length, total: run.length };
+  });
   const citedChecks = checks.filter((c) => c.cited);
   const totalChecks = checks.length;
   const sov = totalChecks > 0 ? Math.round((citedChecks.length / totalChecks) * 100) : 0;
-  const sourceSet = new Set(citedChecks.map((c) => c.ai_model));
   const lastRun = checks[0]?.checked_at ? new Date(checks[0].checked_at).toLocaleString() : "—";
 
   const metrics = [
     { label: "AI Mentions (30d)", value: totalChecks === 0 ? "—" : String(citedChecks.length), change: totalChecks === 0 ? "No checks yet" : `of ${totalChecks} checks`, changeType: "neutral" as const },
     { label: "Share of Voice", value: totalChecks === 0 ? "—" : `${sov}%`, change: totalChecks === 0 ? "Run a check to populate" : `${citedChecks.length}/${totalChecks} cited`, changeType: sov >= 50 ? "positive" as const : "neutral" as const },
-    { label: "Citation Sources", value: totalChecks === 0 ? "—" : String(sourceSet.size), change: totalChecks === 0 ? "—" : Array.from(sourceSet).join(", ") || "None cited yet", changeType: "neutral" as const },
+    { label: "Named by (latest run)", value: byEngine.some((b) => b.total) ? byEngine.filter((b) => b.cited > 0).length + "/3" : "—",
+      change: byEngine.map((b) => `${b.engine} ${b.total ? `${b.cited}/${b.total}` : "—"}`).join(" · "), changeType: "neutral" as const },
     { label: "Last Run", value: totalChecks === 0 ? "—" : lastRun.split(",")[0], change: totalChecks === 0 ? "—" : lastRun.split(",")[1]?.trim() || "", changeType: "neutral" as const },
   ];
 
@@ -196,8 +212,9 @@ export default function AIVisibility() {
 
       <DataCard title="Recent Citation Checks">
         <p className="text-[11px] text-muted-foreground -mt-1 mb-3">
-          Checks ask the model directly, without live web search. They show what the model already knows about the firm,
-          which can differ from what ChatGPT or Perplexity show when they search the web.
+          Each question goes to ChatGPT, Claude and Gemini with live web search turned on, through their APIs. Results are close to
+          what people see in the apps, but not identical (the apps personalize answers). Rows marked "Old check (no web search)"
+          came from the earlier model-only check.
         </p>
         {checks.length === 0 ? (
           <p className="text-xs text-muted-foreground py-3">Run a check to see results here.</p>
@@ -212,10 +229,10 @@ export default function AIVisibility() {
                   </Badge>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {c.ai_model} · {new Date(c.checked_at).toLocaleString()}
+                  <span className="font-medium text-foreground">{engineOf(c.ai_model)}</span> · {c.ai_model.includes(" · ") ? c.ai_model.split(" · ")[1] + " · " : ""}{new Date(c.checked_at).toLocaleString()}
                 </p>
                 {c.response_snippet ? (
-                  <p className="text-xs text-muted-foreground mt-2 italic">"{c.response_snippet}"</p>
+                  <p className="text-xs text-muted-foreground mt-2 whitespace-pre-line">{c.response_snippet}</p>
                 ) : null}
               </div>
             ))}
