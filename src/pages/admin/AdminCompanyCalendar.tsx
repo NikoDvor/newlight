@@ -104,7 +104,7 @@ export default function AdminCompanyCalendar() {
       to.setDate(to.getDate() + 7);
       const f = from.toISOString(), t = to.toISOString();
       const [b, c, a] = await Promise.all([
-        supabase.from("bdr_calendar_events").select("id,title,description,starts_at,ends_at,user_id,client_id,stage,outcome,source").gte("starts_at", f).lt("starts_at", t).limit(5000),
+        supabase.from("bdr_calendar_events").select("id,title,description,starts_at,ends_at,user_id,client_id,stage,outcome,source").or("source.is.null,source.neq.dialer").gte("starts_at", f).lt("starts_at", t).limit(5000),
         supabase.from("calendar_events").select("id,title,description,start_time,end_time,assigned_user,client_id,calendar_status,booking_source").gte("start_time", f).lt("start_time", t).limit(5000),
         supabase.from("appointments").select("id,title,description,start_time,end_time,assigned_user_id,client_id,status,booking_source").gte("start_time", f).lt("start_time", t).limit(5000),
       ]);

@@ -114,6 +114,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
           .from("bdr_calendar_events")
           .select("id, title, description, starts_at, ends_at, source, outcome, stage, lead_id, notes, meeting_kind, attempt_number, is_external, attendance")
           .eq("user_id", cal.user_id)
+          .or("source.is.null,source.neq.dialer") // Dialer call outcomes stay in the data (stats) but never show on a calendar (Niko, Dec 5)
           .order("starts_at", { ascending: true }),
         (supabase as any)
           .from("bdr_calendars")
@@ -143,6 +144,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
       .from("bdr_calendar_events")
       .select("id, title, description, starts_at, ends_at, source, outcome, stage, lead_id, notes, meeting_kind, attempt_number, is_external, attendance")
       .eq("user_id", calendar.user_id)
+      .or("source.is.null,source.neq.dialer") // Dialer call outcomes stay in the data (stats) but never show on a calendar (Niko, Dec 5)
       .order("starts_at", { ascending: true });
     setEvents(data || []);
   }, [calendar]);

@@ -513,7 +513,21 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
             <Check className="h-6 w-6 text-[hsl(142,72%,42%)]" />
           </div>
           <h1 className="text-xl font-bold text-white">You're booked!</h1>
-          <p className="text-sm text-white/60">{isMeeting ? "A confirmation email with the meeting link is on its way." : "We've added your appointment. Expect a call shortly."}</p>
+          {selectedSlot && (() => {
+            const d = new Date(selectedSlot);
+            if (isNaN(d.getTime())) return null;
+            return (
+              <div className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3">
+                <p className="text-base font-semibold text-white">
+                  {d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
+                </p>
+                <p className="text-sm text-white/80">
+                  {d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", timeZoneName: "short" })}
+                </p>
+              </div>
+            );
+          })()}
+          <p className="text-sm text-white/60">A confirmation email with the Zoom link is on its way.</p>
         </div>
       </div>
     );
@@ -630,7 +644,7 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
               clientId="public-booking"
             />
 
-            <Field label="Modules of interest">
+            <div>
               <div className="space-y-4">
                 <Field label="Do you have a sales team?" required>
                   <select
@@ -656,7 +670,7 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
                   </select>
                 </Field>
               </div>
-            </Field>
+            </div>
 
 
 

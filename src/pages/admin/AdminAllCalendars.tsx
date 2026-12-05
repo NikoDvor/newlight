@@ -110,6 +110,7 @@ export default function AdminAllCalendars({
           .from("bdr_calendar_events")
           .select("id, starts_at, title, lead_id")
           .eq("calendar_id", c.id)
+          .or("source.is.null,source.neq.dialer")
           .gte("starts_at", nowIso)
           .lte("starts_at", endIso)
           .order("starts_at");
