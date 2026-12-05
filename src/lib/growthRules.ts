@@ -83,7 +83,21 @@ async function websiteRules(clientId: string): Promise<RuleResult[]> {
     title: "Set up website tracking", why: "Add the site under Website Tracking so speed and traffic can be measured." }];
   const live = sites.some((s) => s.published_url || s.custom_domain || s.external_url);
   const events = e.count ?? 0;
+  const [pg, rv] = await Promise.all([
+    sb.rpc("growth_site_pages", { _client_id: clientId, _days: 30 }),
+    sb.from("website_page_reviews").select("path").eq("client_id", clientId).limit(1000),
+  ]);
+  const pages: any[] = pg.data || [];
+  const reviewed = new Set(((rv.data as any[]) || []).map((r) => r.path));
+  const h1Bad = pages.filter((p) => p.h1_count !== null && (p.h1_count !== 1 || p.h1_bold === false));
+  const unreviewed = pages.filter((p) => !reviewed.has(p.path));
   return [
+    { rule_key: "website_h1_standard", active: h1Bad.length > 0, priority: "high",
+      title: `Fix the H1 on ${h1Bad.length} page${h1Bad.length === 1 ? "" : "s"}: ${h1Bad.slice(0, 3).map((p) => p.path).join(", ")}${h1Bad.length > 3 ? "…" : ""}`,
+      why: "Every page needs exactly one bold H1 that says who the business is and what it does." },
+    { rule_key: "website_copy_unreviewed", active: unreviewed.length > 0, priority: "medium",
+      title: `Review the copy on ${unreviewed.length} page${unreviewed.length === 1 ? "" : "s"}`,
+      why: "Every word on the site should be intentional. Log a copy review per page under Website → Traffic & Speed." },
     { rule_key: "website_setup", active: false, priority: "medium", title: "Set up website tracking", why: "" },
     { rule_key: "website_tracker_silent", active: live && events === 0, priority: "high",
       title: "Tracker isn't receiving visits",

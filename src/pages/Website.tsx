@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { SiteTrafficCard } from "@/components/growth/SiteTrafficCard";
 import { SiteSpeedCard } from "@/components/growth/SiteSpeedCard";
+import { WebsiteStandardsCard } from "@/components/growth/WebsiteStandardsCard";
 import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
@@ -719,6 +720,7 @@ export default function Website() {
           {/* ─── Traffic Tab ─── */}
           <TabsContent value="traffic" className="mt-4">
             <div className="grid gap-4">
+              <WebsiteStandardsCard clientId={activeClientId!} />
               <SiteSpeedCard clientId={activeClientId!} />
               <SiteTrafficCard clientId={activeClientId!} title="Traffic Overview" />
             </div>
