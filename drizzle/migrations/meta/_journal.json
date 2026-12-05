@@ -36,6 +36,13 @@
       "when": 1796425294315,
       "tag": "0004_create_website_events_and_speed_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796437726155,
+      "tag": "0005_growth_strategies_research_vault",
+      "breakpoints": true
     }
   ]
 }

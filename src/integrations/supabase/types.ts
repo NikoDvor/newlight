@@ -124,6 +124,7 @@ export type Database = {
           leads: number | null
           notes: string | null
           platform: string
+          research_id: string | null
           roas: number | null
           spend: number | null
           status: string
@@ -143,6 +144,7 @@ export type Database = {
           leads?: number | null
           notes?: string | null
           platform?: string
+          research_id?: string | null
           roas?: number | null
           spend?: number | null
           status?: string
@@ -161,6 +163,7 @@ export type Database = {
           leads?: number | null
           notes?: string | null
           platform?: string
+          research_id?: string | null
           roas?: number | null
           spend?: number | null
           status?: string
@@ -172,6 +175,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_campaigns_research_id_fkey"
+            columns: ["research_id"]
+            isOneToOne: false
+            referencedRelation: "growth_research"
             referencedColumns: ["id"]
           },
         ]
@@ -7385,6 +7395,244 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      growth_research: {
+        Row: {
+          angle: string | null
+          approved_at: string | null
+          approved_by: string | null
+          audience: string | null
+          client_id: string
+          competitors: string | null
+          created_at: string
+          created_by: string | null
+          hypothesis: string | null
+          id: string
+          is_private: boolean
+          notes: string | null
+          sources: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          angle?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          audience?: string | null
+          client_id: string
+          competitors?: string | null
+          created_at?: string
+          created_by?: string | null
+          hypothesis?: string | null
+          id?: string
+          is_private?: boolean
+          notes?: string | null
+          sources?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          angle?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          audience?: string | null
+          client_id?: string
+          competitors?: string | null
+          created_at?: string
+          created_by?: string | null
+          hypothesis?: string | null
+          id?: string
+          is_private?: boolean
+          notes?: string | null
+          sources?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "growth_research_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      growth_strategies: {
+        Row: {
+          category: string
+          client_id: string | null
+          created_at: string
+          description: string | null
+          id: string
+          is_active: boolean
+          name: string
+          playbook: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          category: string
+          client_id?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name: string
+          playbook?: string | null
+          updated_at?: string
+        }
+        Update: {
+          category?: string
+          client_id?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_active?: boolean
+          name?: string
+          playbook?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "growth_strategies_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      growth_vault_items: {
+        Row: {
+          campaign_id: string | null
+          clicks: number | null
+          client_id: string
+          compliance_approved_at: string | null
+          compliance_approved_by: string | null
+          compliance_status: string
+          conversions: number | null
+          copy: string | null
+          created_at: string
+          created_by: string | null
+          drive_url: string | null
+          id: string
+          impressions: number | null
+          kind: string
+          landing_url: string | null
+          leads: number | null
+          media_path: string | null
+          notes: string | null
+          platform: string | null
+          research_id: string | null
+          source_post_id: string | null
+          spend: number | null
+          status: string
+          strategy_id: string | null
+          title: string
+          updated_at: string
+          visits: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          campaign_id?: string | null
+          clicks?: number | null
+          client_id: string
+          compliance_approved_at?: string | null
+          compliance_approved_by?: string | null
+          compliance_status?: string
+          conversions?: number | null
+          copy?: string | null
+          created_at?: string
+          created_by?: string | null
+          drive_url?: string | null
+          id?: string
+          impressions?: number | null
+          kind: string
+          landing_url?: string | null
+          leads?: number | null
+          media_path?: string | null
+          notes?: string | null
+          platform?: string | null
+          research_id?: string | null
+          source_post_id?: string | null
+          spend?: number | null
+          status?: string
+          strategy_id?: string | null
+          title: string
+          updated_at?: string
+          visits?: number | null
+        }
+        Update: {
+          campaign_id?: string | null
+          clicks?: number | null
+          client_id?: string
+          compliance_approved_at?: string | null
+          compliance_approved_by?: string | null
+          compliance_status?: string
+          conversions?: number | null
+          copy?: string | null
+          created_at?: string
+          created_by?: string | null
+          drive_url?: string | null
+          id?: string
+          impressions?: number | null
+          kind?: string
+          landing_url?: string | null
+          leads?: number | null
+          media_path?: string | null
+          notes?: string | null
+          platform?: string | null
+          research_id?: string | null
+          source_post_id?: string | null
+          spend?: number | null
+          status?: string
+          strategy_id?: string | null
+          title?: string
+          updated_at?: string
+          visits?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "growth_vault_items_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ad_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "growth_vault_items_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "growth_vault_items_research_id_fkey"
+            columns: ["research_id"]
+            isOneToOne: false
+            referencedRelation: "growth_research"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "growth_vault_items_source_post_id_fkey"
+            columns: ["source_post_id"]
+            isOneToOne: false
+            referencedRelation: "social_posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "growth_vault_items_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "growth_strategies"
             referencedColumns: ["id"]
           },
         ]
@@ -15844,66 +16092,107 @@ export type Database = {
       }
       social_posts: {
         Row: {
+          account_id: string | null
           approval_status: string | null
+          bookings: number | null
           caption: string | null
           client_id: string
           comments: number | null
+          compliance_approved_at: string | null
+          compliance_approved_by: string | null
           created_at: string
           created_by: string | null
+          dms: number | null
           id: string
+          impressions: number | null
           likes: number | null
           media_url: string | null
           platforms: string[] | null
+          profile_views: number | null
           published_at: string | null
           reach: number | null
+          saves: number | null
           scheduled_at: string | null
           shares: number | null
           status: string | null
+          strategy_id: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          account_id?: string | null
           approval_status?: string | null
+          bookings?: number | null
           caption?: string | null
           client_id: string
           comments?: number | null
+          compliance_approved_at?: string | null
+          compliance_approved_by?: string | null
           created_at?: string
           created_by?: string | null
+          dms?: number | null
           id?: string
+          impressions?: number | null
           likes?: number | null
           media_url?: string | null
           platforms?: string[] | null
+          profile_views?: number | null
           published_at?: string | null
           reach?: number | null
+          saves?: number | null
           scheduled_at?: string | null
           shares?: number | null
           status?: string | null
+          strategy_id?: string | null
           updated_at?: string
         }
         Update: {
+          account_id?: string | null
           approval_status?: string | null
+          bookings?: number | null
           caption?: string | null
           client_id?: string
           comments?: number | null
+          compliance_approved_at?: string | null
+          compliance_approved_by?: string | null
           created_at?: string
           created_by?: string | null
+          dms?: number | null
           id?: string
+          impressions?: number | null
           likes?: number | null
           media_url?: string | null
           platforms?: string[] | null
+          profile_views?: number | null
           published_at?: string | null
           reach?: number | null
+          saves?: number | null
           scheduled_at?: string | null
           shares?: number | null
           status?: string | null
+          strategy_id?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "social_posts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "social_accounts"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "social_posts_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "social_posts_strategy_id_fkey"
+            columns: ["strategy_id"]
+            isOneToOne: false
+            referencedRelation: "growth_strategies"
             referencedColumns: ["id"]
           },
         ]
