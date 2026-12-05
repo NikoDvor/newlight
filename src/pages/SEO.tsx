@@ -200,6 +200,11 @@ export default function SEO() {
         body: { client_id: activeClientId },
       });
       if (error) throw error;
+      if (data?.skipped_reason) {
+        toast({ title: "Keywords not generated", description: data.skipped_reason });
+        fetchData();
+        return;
+      }
       toast({
         title: "SEO plan generated",
         description: `${data.keywords_created} keywords, ${data.content_created} content ideas, ${data.issues_created} issues found`,

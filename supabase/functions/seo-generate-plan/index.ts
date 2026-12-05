@@ -51,6 +51,8 @@ type GenResult = {
   keywords_created: number;
   content_created: number;
   locations_created: number;
+  // Set when keyword/content generation was skipped because the client's firm type is unknown.
+  skipped_reason?: string;
 };
 
 async function runPageSpeedAudit(
@@ -175,7 +177,12 @@ async function generateForClient(
   let locationsCreated = 0;
 
   // 3. Website audit
-  const isFinancial = client.business_type === "financial_firm";
+  // Firm type comes only from the client record — never guessed from the business name
+  // (a name like "NewLight Internal" once produced "internal medicine" keywords).
+  const industryText = (client.industry || "").trim();
+  const isFinancial = client.business_type === "financial_firm"
+    || /financ|advis|wealth|invest|retire|planner|\bria\b|fiduciar/i.test(industryText);
+  const firmTypeKnown = isFinancial || industryText.length > 0;
   if (client.website_url && client.website_url.trim()) {
     const auditTitles = [
       "Missing or poor <title> tag",
@@ -399,7 +406,7 @@ async function generateForClient(
 
   const kwCount = existingKwCount || 0;
   const openContentCount = existingOpenContentCount || 0;
-  const skipAi = kwCount >= KW_CEILING && openContentCount >= CONTENT_CEILING;
+  const skipAi = !firmTypeKnown || (kwCount >= KW_CEILING && openContentCount >= CONTENT_CEILING);
 
 
 
@@ -431,6 +438,8 @@ Return STRICT JSON ONLY (no prose, no markdown fences) with this exact shape:
 
 Requirements:
 
+- Use only the industry and business type given above. Never infer what the business does from its name.
+
 - keywords: 12 to 15 entries targeting national/regional financial services search intent. Focus on: credential-based terms (fiduciary, CFP, CFA, RIA, fee-only), problem-aware terms (retirement planning, estate planning, wealth management, tax strategies), trust-signal terms (independent advisor, fiduciary duty, transparent fees). Do not include city-based local keywords. Mix high/medium/low volume.
 
 - content_opportunities: 6 to 8 entries focused on thought leadership, educational guides, regulatory explainers, and credential spotlights that build E-E-A-T and drive national organic traffic. Content types should be blog_post, new_page, or faq. No location_page entries.`
@@ -456,6 +465,8 @@ Return STRICT JSON ONLY (no prose, no markdown fences) with this exact shape:
 }
 
 Requirements:
+
+- Use only the industry and business type given above. Never infer what the business does from its name.
 
 - keywords: 12 to 15 entries, localized to the cities listed and the industry. Mix high/medium/low volume.
 
@@ -580,6 +591,7 @@ Requirements:
     keywords_created: keywordsCreated,
     content_created: contentCreated,
     locations_created: locationsCreated,
+    ...(firmTypeKnown ? {} : { skipped_reason: "Set the client's industry or firm type first; keywords are not generated from the business name." }),
   };
 }
 
