@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
+import { CampaignsTab } from "@/components/growth/CampaignsTab";
 import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
 import { DataCard } from "@/components/DataCard";
@@ -139,6 +140,8 @@ export default function AIVisibility() {
 
       <GrowthWorkPanel module="ai_visibility" />
 
+      {activeClientId && <CampaignsTab clientId={activeClientId} module="ai_visibility" />}
+
       {!loading && totalChecks === 0 ? (
         <div
           className="rounded-xl p-8 flex flex-col items-center justify-center text-center gap-4 border"
@@ -192,6 +195,10 @@ export default function AIVisibility() {
       </DataCard>
 
       <DataCard title="Recent Citation Checks">
+        <p className="text-[11px] text-muted-foreground -mt-1 mb-3">
+          Checks ask the model directly, without live web search. They show what the model already knows about the firm,
+          which can differ from what ChatGPT or Perplexity show when they search the web.
+        </p>
         {checks.length === 0 ? (
           <p className="text-xs text-muted-foreground py-3">Run a check to see results here.</p>
         ) : (

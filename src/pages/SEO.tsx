@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
+import { CampaignsTab } from "@/components/growth/CampaignsTab";
 import { ModuleHelpPanel } from "@/components/ModuleHelpPanel";
 import { PageHeader } from "@/components/PageHeader";
 import { MetricCard } from "@/components/MetricCard";
@@ -481,12 +482,17 @@ export default function SEO() {
       <div className="mt-6">
         <Tabs defaultValue="rankings">
           <TabsList className="bg-secondary h-10 rounded-lg">
+            <TabsTrigger value="campaigns" className="rounded-md text-sm">Campaigns</TabsTrigger>
             <TabsTrigger value="rankings" className="rounded-md text-sm">Rankings</TabsTrigger>
             <TabsTrigger value="audit" className="rounded-md text-sm">Site Audit</TabsTrigger>
             <TabsTrigger value="content" className="rounded-md text-sm">Content</TabsTrigger>
             <TabsTrigger value="local" className="rounded-md text-sm">Local</TabsTrigger>
             <TabsTrigger value="competitors" className="rounded-md text-sm">Competitors</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="campaigns" className="mt-4">
+            {activeClientId && <CampaignsTab clientId={activeClientId} module="seo" />}
+          </TabsContent>
 
           <TabsContent value="rankings" className="mt-4">
             <DataCard title="Keyword Rankings">

@@ -116,8 +116,44 @@ async function trackingRules(clientId: string): Promise<RuleResult[]> {
   ];
 }
 
+async function campaignRules(clientId: string, module: "seo" | "ai_visibility"): Promise<RuleResult[]> {
+  const { data } = await sb.from("growth_campaigns").select("id, name, status, end_date, targets")
+    .eq("client_id", clientId).eq("module", module);
+  const camps: any[] = data || [];
+  const today = new Date(new Date().toDateString()).getTime();
+  const active = camps.filter((c) => c.status === "active");
+  const pastEnd = active.filter((c) => c.end_date && new Date(c.end_date + "T00:00").getTime() < today);
+  const p = module === "seo" ? "seo" : "ai";
+  const out: RuleResult[] = [
+    { rule_key: `${p}_no_active_campaign`, active: active.length === 0, priority: "medium",
+      title: module === "seo" ? "No active SEO campaign" : "No active AI Visibility campaign",
+      why: "Every Growth module should be working toward a goal. Set up a campaign with targets and a plan." },
+    { rule_key: `${p}_campaign_past_end`, active: pastEnd.length > 0, priority: "medium",
+      title: `Wrap up ${pastEnd.length} campaign${pastEnd.length === 1 ? "" : "s"} past the end date: ${pastEnd.map((c) => c.name).slice(0, 3).join(", ")}`,
+      why: "Record the result and mark it done, or move the end date." },
+  ];
+  const targets = new Set<string>(active.flatMap((c) => (c.targets || []).map((t: string) => t.trim().toLowerCase())));
+  if (module === "seo") {
+    const { data: kws } = await sb.from("seo_keywords").select("keyword").eq("client_id", clientId);
+    const tracked = new Set(((kws as any[]) || []).map((k) => (k.keyword || "").trim().toLowerCase()));
+    const missing = [...targets].filter((t) => !tracked.has(t));
+    out.push({ rule_key: "seo_campaign_keywords_untracked", active: missing.length > 0, priority: "low",
+      title: `Add ${missing.length} campaign keyword${missing.length === 1 ? "" : "s"} to Rankings`,
+      why: "Campaign results come from Rankings; untracked keywords show no position." });
+  } else {
+    const since = new Date(Date.now() - 14 * DAY).toISOString();
+    const { count } = await sb.from("ai_citation_checks").select("id", { count: "exact", head: true })
+      .eq("client_id", clientId).gte("checked_at", since);
+    out.push({ rule_key: "ai_campaign_no_recent_checks", active: active.length > 0 && (count ?? 0) === 0, priority: "medium",
+      title: "Run a citation check: none in 14 days during an active campaign",
+      why: "Campaign results are measured from citation checks." });
+  }
+  return out;
+}
+
 const RULES: Partial<Record<Module, (clientId: string) => Promise<RuleResult[]>>> = {
   social: socialRules, ads: adsRules, website: websiteRules, tracking: trackingRules,
+  seo: (id) => campaignRules(id, "seo"), ai_visibility: (id) => campaignRules(id, "ai_visibility"),
 };
 
 export async function syncGrowthRules(clientId: string, module: Module): Promise<boolean> {
