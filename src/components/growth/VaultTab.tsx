@@ -51,12 +51,25 @@ export function VaultTab({ clientId, kind, strategies, research, campaigns }: {
   const [editing, setEditing] = useState<VaultItem | null>(null);
   const [open, setOpen] = useState(false);
   const [mediaUrls, setMediaUrls] = useState<Record<string, string>>({});
+  const [tracked, setTracked] = useState<Record<string, { views: number; forms: number }>>({});
 
   const load = useCallback(async () => {
     const { data } = await (supabase as any).from("growth_vault_items").select("*")
       .eq("client_id", clientId).eq("kind", kind).order("created_at", { ascending: false });
     const rows = (data as VaultItem[]) || [];
     setItems(rows);
+    if (kind === "landing_page") {
+      // Page views and form submits recorded by the NewLight tracker for this page's path.
+      const entries = await Promise.all(rows.filter((r) => r.landing_url).map(async (r) => {
+        let path = "/";
+        try { path = new URL(r.landing_url!).pathname || "/"; } catch { return null; }
+        const base = () => (supabase as any).from("website_events").select("id", { count: "exact", head: true })
+          .eq("client_id", clientId).eq("path", path).gte("created_at", r.created_at);
+        const [pv, fs] = await Promise.all([base().eq("event_type", "pageview"), base().eq("event_type", "form_submit")]);
+        return [r.id, { views: pv.count ?? 0, forms: fs.count ?? 0 }] as const;
+      }));
+      setTracked(Object.fromEntries(entries.filter(Boolean) as any));
+    }
     const paths = rows.map((r) => r.media_path).filter(Boolean) as string[];
     if (paths.length) {
       const { data: signed } = await supabase.storage.from("growth-media").createSignedUrls(paths, 3600);
@@ -123,6 +136,12 @@ export function VaultTab({ clientId, kind, strategies, research, campaigns }: {
                   </div>
                   {i.landing_url && <a href={i.landing_url} target="_blank" rel="noreferrer" className="text-xs text-primary truncate flex items-center gap-1"><ExternalLink className="h-3 w-3 shrink-0" />{i.landing_url}</a>}
                   {i.copy && <p className="text-xs text-muted-foreground line-clamp-3 whitespace-pre-wrap">{i.copy}</p>}
+                  {kind === "landing_page" && tracked[i.id] && (
+                    <p className="text-[11px] text-muted-foreground">
+                      Tracker since added: <span className="text-foreground font-medium">{tracked[i.id].views.toLocaleString()}</span> page views · <span className="text-foreground font-medium">{tracked[i.id].forms}</span> form submits
+                      {tracked[i.id].views > 0 && <> · {((tracked[i.id].forms / tracked[i.id].views) * 100).toFixed(1)}%</>}
+                    </p>
+                  )}
                   <div className="grid grid-cols-3 gap-2 text-center mt-auto pt-2">
                     {kind === "ad_creative" ? (
                       <>

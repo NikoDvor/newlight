@@ -12,6 +12,7 @@ import { Check, Lock, Plus, X, CalendarDays, ListChecks, StickyNote } from "luci
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { toast } from "@/hooks/use-toast";
+import { syncGrowthRules } from "@/lib/growthRules";
 
 /**
  * Shared Growth Systems panel: Priority actions + Notes (incl. weekly client meetings).
@@ -71,6 +72,14 @@ export function GrowthWorkPanel({ module }: { module: GrowthModule }) {
   }, [activeClientId, module]);
 
   useEffect(() => { load(); }, [load]);
+
+  // Staff only: refresh rule-generated priority actions for this module, then reload.
+  useEffect(() => {
+    if (!activeClientId || !isStaff || module === "general") return;
+    let cancelled = false;
+    syncGrowthRules(activeClientId, module as any).then((changed) => { if (changed && !cancelled) load(); });
+    return () => { cancelled = true; };
+  }, [activeClientId, isStaff, module, load]);
 
   const visibleActions = useMemo(() => {
     const list = actions.filter((a) => (showDone ? a.status !== "open" : a.status === "open"));
