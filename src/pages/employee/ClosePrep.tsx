@@ -162,7 +162,7 @@ export default function ClosePrep() {
         .limit(1000);
       setBooked(((busy || []) as any[])
         .filter((e) => !["rescheduled", "cancelled", "canceled"].includes(e.attendance || ""))
-        .filter((e) => !(ld && e.lead_id === ld.id && e.source === "closing_meeting" && !e.attendance))
+        .filter((e) => !(ld && e.lead_id === ld.id && e.source === "closing_meeting" && (!e.attendance || e.attendance === "pending")))
         .map((e) => ({ start: new Date(e.starts_at), end: new Date(e.ends_at || e.starts_at) })));
 
       const cal = await ensureBdrCalendar();

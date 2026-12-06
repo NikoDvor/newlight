@@ -313,12 +313,12 @@ Deno.serve(async (req) => {
     }
 
     // 4-pre. Re-submitting Form 2 moves the closing meeting instead of adding a second one:
-    //        any earlier closing meeting for this lead with no outcome logged is marked rescheduled.
+    //        any earlier closing meeting for this lead with no outcome logged (attendance empty or 'pending') is marked rescheduled.
     await supabase.from("bdr_calendar_events")
       .update({ attendance: "rescheduled" } as any)
       .eq("lead_id", lead.id)
       .eq("source", "closing_meeting")
-      .is("attendance", null);
+      .or("attendance.is.null,attendance.eq.pending");
 
     // 4. Create the closing-meeting calendar event
     const start = new Date(meeting_starts_at);
