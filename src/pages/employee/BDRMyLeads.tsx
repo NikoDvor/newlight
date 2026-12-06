@@ -788,7 +788,8 @@ export default function BDRMyLeads() {
     (async () => {
       // Leads imported from Lead Sourcing have no CRM deal yet — create it on
       // the first logged outcome so the firm-type label carries into the pipeline.
-      const dealId = lead.crm_deal_id || await createCRMRecords({
+      // Only once per lead: it used to add a new company + contact on EVERY logged outcome (Dec 6 fix).
+      const dealId = lead.crm_deal_id || (lead as any).crm_contact_id ? null : await createCRMRecords({
         business_name: lead.business_name, owner_name: lead.owner_name || undefined,
         phone: lead.owner_direct_phone || lead.front_desk_phone || lead.phone || undefined,
         website: lead.website || undefined, niche: lead.niche, city: lead.city,
