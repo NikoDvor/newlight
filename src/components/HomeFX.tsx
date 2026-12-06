@@ -27,7 +27,8 @@ import * as THREE from "three";
  *  Camera: 35s Lissajous (3:2), Z-roll ±3°/25s, mouse parallax ±35px.
  *  Scroll: opacity ×2.8, speed ×2, tesseract ×2.5, lerp 0.02, 800ms debounce.
  */
-export function HomeFX({ disableScrollOpacityBoost = false }: { disableScrollOpacityBoost?: boolean } = {}) {
+/** speed: 1 = original pace; below 1 slows every motion (timed and per-frame) by that factor. */
+export function HomeFX({ disableScrollOpacityBoost = false, speed = 1 }: { disableScrollOpacityBoost?: boolean; speed?: number } = {}) {
   const mountRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -740,8 +741,9 @@ export function HomeFX({ disableScrollOpacityBoost = false }: { disableScrollOpa
     };
     window.addEventListener("resize", onResize);
 
-    const stateMul  = { opa: 1, spd: 1.4, tess: 1.4 };
-    const target = { opa: 1, spd: 1.4, tess: 1.4 };
+    const BASE_SPD = 1.4 * speed;
+    const stateMul  = { opa: 1, spd: BASE_SPD, tess: 1.4 };
+    const target = { opa: 1, spd: BASE_SPD, tess: 1.4 };
     let scrolling = false;
     let scrollTimer: ReturnType<typeof setTimeout> | null = null;
     let nextScrollRift = 0;
@@ -757,13 +759,13 @@ export function HomeFX({ disableScrollOpacityBoost = false }: { disableScrollOpa
     mount.style.transform = "translateZ(0)";
     let lastWrittenMountOpa = REST_OPA;
     const onScroll = () => {
-      target.opa = 4.0; target.spd = 2.8 * 1.4; target.tess = 3.5 * 1.4;
+      target.opa = 4.0; target.spd = 2.8 * BASE_SPD; target.tess = 3.5 * 1.4;
       scrolling = true;
       qFieldAmpMul = 3;
       containerOpaTarget = ACTIVE_OPA;
       if (scrollTimer) clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
-        target.opa = 1; target.spd = 1.4; target.tess = 1.4;
+        target.opa = 1; target.spd = BASE_SPD; target.tess = 1.4;
         scrolling = false;
         qFieldAmpMul = 1;
         containerOpaTarget = REST_OPA;
@@ -806,7 +808,8 @@ export function HomeFX({ disableScrollOpacityBoost = false }: { disableScrollOpa
       raf = requestAnimationFrame(animate);
       if (paused) { return; }
       frameCount++;
-      const now = performance.now();
+      // Slowed clock: every time-based motion (spins, breaths, bursts) runs at `speed` × real time.
+      const now = startTime + (performance.now() - startTime) * speed;
       const fade = Math.min(1, (now - startTime) / 1500);
 
       // Intro complexity gate: 0 during 0-3s (reduced complexity),

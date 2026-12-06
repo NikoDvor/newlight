@@ -141,9 +141,9 @@ export default function Landing() {
           zIndex: 0,
           isolation: "isolate",
           pointerEvents: "none",
-          animation: "nl-home-breath 4.6s ease-in-out infinite, nl-home-pulse 5s ease-in-out infinite",
+          animation: "nl-home-breath 5.6s ease-in-out infinite, nl-home-pulse 6s ease-in-out infinite",
           willChange: "opacity, filter",
-          opacity: 1,
+          opacity: 0.86,
           filter:
             "invert(1) sepia(1) saturate(22) hue-rotate(188deg) brightness(1.45) contrast(1.28) drop-shadow(0 0 18px rgba(33,150,243,0.92)) drop-shadow(0 0 42px rgba(0,150,255,0.75))",
           mixBlendMode: "multiply",
@@ -152,8 +152,8 @@ export default function Landing() {
       >
         <style>{`
           @keyframes nl-home-breath {
-            0%, 100% { opacity: 0.96; }
-            50%      { opacity: 1; }
+            0%, 100% { opacity: 0.84; }
+            50%      { opacity: 0.88; }
           }
           @keyframes nl-home-pulse {
             0%, 100% {
@@ -161,12 +161,12 @@ export default function Landing() {
                       drop-shadow(0 0 18px rgba(33,150,243,0.90)) drop-shadow(0 0 42px rgba(0,150,255,0.72));
             }
             50% {
-              filter: invert(1) sepia(1) saturate(26) hue-rotate(188deg) brightness(1.70) contrast(1.40)
-                      drop-shadow(0 0 34px rgba(33,150,243,1.0)) drop-shadow(0 0 64px rgba(0,180,255,0.90)) drop-shadow(0 0 104px rgba(0,150,255,0.68));
+              filter: invert(1) sepia(1) saturate(24) hue-rotate(188deg) brightness(1.62) contrast(1.34)
+                      drop-shadow(0 0 30px rgba(33,150,243,0.85)) drop-shadow(0 0 56px rgba(0,180,255,0.75)) drop-shadow(0 0 92px rgba(0,150,255,0.55));
             }
           }
         `}</style>
-        <HomeFX disableScrollOpacityBoost />
+        <HomeFX disableScrollOpacityBoost speed={0.8} />
       </div>
 
 
