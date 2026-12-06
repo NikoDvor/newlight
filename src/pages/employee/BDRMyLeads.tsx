@@ -314,6 +314,43 @@ export default function BDRMyLeads() {
     }
   }, [user?.id]);
 
+  /**
+   * Speed (Dec 6): after an action on ONE lead, re-read only that lead (its row, calls, meetings and
+   * meeting outcomes) and patch it into the list — instead of reloading every lead the rep has.
+   */
+  const refreshLead = useCallback(async (leadId: string | null | undefined) => {
+    if (!user?.id || !leadId) return;
+    const db = supabase as any;
+    const [{ data: row }, { data: calls }, { data: evts }, { data: outs }] = await Promise.all([
+      db.from("nl_bdr_leads").select("*").eq("id", leadId).eq("user_id", user.id).maybeSingle(),
+      db.from("bdr_call_outcomes").select("lead_id").eq("bdr_user_id", user.id).eq("lead_id", leadId).limit(1),
+      db.from("bdr_calendar_events")
+        .select("id, lead_id, starts_at, attendance, source, reschedule_count, meeting_kind, attempt_number, meeting_sequence, created_at, user_id")
+        .eq("lead_id", leadId).order("starts_at", { ascending: false }),
+      db.from("bdr_meeting_outcomes")
+        .select(`${OUTCOME_SELECT}, attendance, meeting_sequence, lost_reasons, rep_user_id`).eq("lead_id", leadId)
+        .order("logged_at", { ascending: false }),
+    ]);
+    if (!row) { setLeads(prev => prev.filter(l => l.id !== leadId)); return; }
+    const fresh = { ...row, outcome_history: row.outcome_history || [] };
+    setLeads(prev => prev.some(l => l.id === leadId) ? prev.map(l => l.id === leadId ? fresh : l) : [fresh, ...prev]);
+    setCalledLeadIds(prev => {
+      const n = new Set(prev);
+      if (row.called || (calls || []).length) n.add(leadId); else n.delete(leadId);
+      return n;
+    });
+    const latest = (evts || [])[0];
+    setLatestMeetingByLead(prev => {
+      const n = { ...prev };
+      if (latest) n[leadId] = { id: latest.id, starts_at: latest.starts_at, attendance: latest.attendance, source: latest.source ?? null, reschedule_count: latest.reschedule_count ?? null, meeting_kind: latest.meeting_kind ?? null, attempt_number: latest.attempt_number ?? null };
+      else delete n[leadId];
+      return n;
+    });
+    setOutcomesByLead(prev => ({ ...prev, [leadId]: (outs || []) as OutcomeRow[] }));
+    const j = buildLeadJourney((evts || []) as any, (outs || []) as any).get(leadId);
+    setJourneyByLead(prev => { const n = new Map(prev); if (j) n.set(leadId, j); else n.delete(leadId); return n; });
+  }, [user?.id]);
+
   /* ─── Attendance / Unattended ─── */
   const markAttendance = useCallback(async (lead: BdrLead, attended: boolean) => {
     const meeting = latestMeetingByLead[lead.id];
@@ -368,7 +405,7 @@ export default function BDRMyLeads() {
         createdId = await rescheduleMeeting({ eventId: existing.id, lead, start, durationMinutes: 60 });
       } catch (e: any) {
         toast({ title: "Could not reschedule", description: e?.message, variant: "destructive" });
-        fetchLeads();
+        refreshLead(lead.id);
         return;
       }
       const nextCount = ((existing as any).reschedule_count ?? 0) + 1;
@@ -416,7 +453,7 @@ export default function BDRMyLeads() {
     if (!existing) await clearUnattended(lead);
     toast({ title: "Meeting rescheduled" });
     setRescheduleLead(null);
-  }, [latestMeetingByLead, user?.id, clearUnattended, fetchLeads]);
+  }, [latestMeetingByLead, user?.id, clearUnattended, refreshLead]);
 
   const handleCancelMeeting = useCallback(async (lead: BdrLead) => {
     const existing = latestMeetingByLead[lead.id];
@@ -524,7 +561,7 @@ export default function BDRMyLeads() {
       .update({ pipeline_stage: stage }).eq("id", lead.id).eq("user_id", user.id);
     if (error) {
       toast({ title: "Couldn't update stage", description: error.message, variant: "destructive" });
-      fetchLeads();
+      refreshLead(lead.id); // puts the real stage back
       return;
     }
     toast({ title: `Moved to ${STAGE_BY_KEY[stage].label}`, description: lead.business_name });
@@ -760,8 +797,13 @@ export default function BDRMyLeads() {
       if (outcome.group === "positive") toast({ title: outcome.status === "closed_won" ? "🎉 Won! Great work." : "📅 Booked! Great work.", description: lead.business_name });
       else if (outcome.createTask) toast({ title: "Got it — follow-up task created for tomorrow.", description: lead.business_name });
       else toast({ title: "Logged.", description: lead.business_name });
-      fetchLeads();
     }
+    // Show the outcome on the card right away, then re-read just this lead (deal links, tasks, etc.).
+    setLeads(prev => prev.map(l => l.id === lead.id ? {
+      ...l, status: outcome.status, outcome_history: newHistory,
+      notes: note ? (lead.notes ? `${lead.notes}\n${note}` : note) : lead.notes,
+    } : l));
+    refreshLead(lead.id);
 
     return { promptObjection: !!outcome.promptObjection, lead, outcomeLabel: outcome.label };
   };
@@ -886,7 +928,9 @@ export default function BDRMyLeads() {
       await (supabase as any).from("nl_bdr_leads").update({ objection_category: category }).eq("id", leadId);
     }
     setOutcomeLead(null);
-    toast({ title: "Logged." }); fetchLeads();
+    toast({ title: "Logged." });
+    if (category) setLeads(prev => prev.map(l => l.id === leadId ? { ...l, objection_category: category } as BdrLead : l));
+    refreshLead(leadId);
   };
 
   const dateLabel = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
@@ -1454,7 +1498,7 @@ export default function BDRMyLeads() {
           email: (extraMeetingLead as any).email ?? null,
         } : null}
         onClose={() => setExtraMeetingLead(null)}
-        onScheduled={() => fetchLeads()}
+        onScheduled={() => refreshLead(extraMeetingLead?.id)}
       />
       <DiscoveryNumbersDialog
         lead={numbersLead ? { id: numbersLead.id, business_name: numbersLead.business_name } : null}
@@ -1470,7 +1514,7 @@ export default function BDRMyLeads() {
           phone: externalLead.owner_direct_phone || externalLead.phone || externalLead.front_desk_phone,
         } : null}
         onClose={() => setExternalLead(null)}
-        onLogged={() => fetchLeads()}
+        onLogged={() => refreshLead(externalLead?.id)}
       />
       <RescheduleModal
         lead={rescheduleLead}
@@ -1485,7 +1529,7 @@ export default function BDRMyLeads() {
           : null}
         lead={outcomeLeadSheet}
         onCancel={() => setOutcomeLeadSheet(null)}
-        onDone={() => { setOutcomeLeadSheet(null); fetchLeads(); }}
+        onDone={() => { const id = outcomeLeadSheet?.id; setOutcomeLeadSheet(null); refreshLead(id); }}
       />
       <MeetingOutcomeSheet
         mode="cancel"
@@ -1494,13 +1538,13 @@ export default function BDRMyLeads() {
           : null}
         lead={cancelLeadSheet}
         onCancel={() => setCancelLeadSheet(null)}
-        onDone={() => { setCancelLeadSheet(null); fetchLeads(); }}
+        onDone={() => { const id = cancelLeadSheet?.id; setCancelLeadSheet(null); refreshLead(id); }}
       />
       <CustomerProfilePanel
         open={!!profileLeadId}
         onOpenChange={(v) => { if (!v) setProfileLeadId(null); }}
         leadId={profileLeadId}
-        onUpdated={fetchLeads}
+        onUpdated={() => refreshLead(profileLeadId)}
       />
 
       <AlertDialog
