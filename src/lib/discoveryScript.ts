@@ -79,10 +79,10 @@ Tap **Calculations** and **share your screen now**.
 **Bring the energy** — this is the big moment.
 
 ## 6. Our contribution
-> "What revenue increase would it take from us to make it worth working together to hit your goal?"
+> "What revenue increase would it take from us each year to make working together worth it?"
 
 ## 7. Confirm
-> "So you're at (x), your goal is (x), the gap is worth (x) this year, and you said you wouldn't be happy staying here. If we can contribute what's needed to support that goal, working together makes sense. Did I get that right?"
+> "So you're at (x) today. The plan we just built adds (x) a year, and you said (x) a year from us would make this worth it. You also said you wouldn't be happy staying where you are — so if we can deliver that, working together makes sense. Did I get that right?"
 
 *(Stop sharing your screen.)*
 

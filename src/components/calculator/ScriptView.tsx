@@ -17,7 +17,8 @@ export default function ScriptView({ script, calc, title, onBack, onCalculations
   const filledBody = (key: string, body: string) => {
     if (key === "1b") return body.replace("(x)", fill(result.avgTicket));
     if (key === "7") {
-      const vals = [result.currentRevenue, result.goalRevenue, result.gapRevenue];
+      // Goal-free confirm (Dec 6): where they are today, what the plan adds, and their number from #6.
+      const vals = [result.currentRevenue, calc.proj.modelRevenue, inputs.their_number];
       let i = 0;
       return body.replace(/\(x\)/g, () => fill(vals[i++]));
     }
@@ -111,9 +112,6 @@ export default function ScriptView({ script, calc, title, onBack, onCalculations
               <div className="mt-3 sm:max-w-sm">
                 <Blank id="their-num" label="Their number" money suffix="/yr" value={inputs.their_number} onChange={(v) => set({ their_number: v })} />
               </div>
-            )}
-            {s.key === "7" && result.goalRevenue == null && (
-              <p className="mt-2 text-[12px] text-white/50">No goal given — skip "your goal is…" and "the gap is worth…", and confirm where they are and what the plan adds instead.</p>
             )}
             {s.key === "7b" && (
               <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-white/45"><Users className="h-3.5 w-3.5" />Add anyone else as an attendee on Form 2.</p>

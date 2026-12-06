@@ -130,7 +130,7 @@ export const PIPELINE: GStop[] = [
     kid: "You pick their package and price, and book the next meeting.", feat: ["Package + price", "Meeting 2 booked", "Lead turns Hot"],
     hang: [["rep", "Pick package + price"], ["rep", "Book Meeting 2 on the call"], ["robot", "Lead turns Hot"]],
     boxes: [b("You do", [["rep", "Growth, Command Center or Enterprise; prices start from their average client value"], ["rep", "Book Meeting 2 with every decision maker"]]),
-      b("Rules", [["", "More than 15% under the default price needs admin approval"], ["", "Won the Discovery but no Form 2 within 24 hours: \"Expired — No Form 2\""]]),
+      b("Rules", [["", "Won the Discovery but no Form 2 within 24 hours: \"Expired — No Form 2\""]]),
       b("Automatic", [["robot", "Deal created, Zoom for Meeting 2, emails to both sides, Pay & Sign link ready"]])] },
   { id: "closing", who: ["sdr"], z: "close", small: "Meeting 2", t: "Closing", results: true,
     d: "Walk them through the plan and the price, and close on the call. Won: send Pay & Sign while you're still on with them.",

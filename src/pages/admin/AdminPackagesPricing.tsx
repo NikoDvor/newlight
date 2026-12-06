@@ -200,7 +200,6 @@ const FIELDS: { k: keyof PackageDefaults; label: string; only?: PackageKey[]; su
   { k: "commission_rate", label: "Commission year 1 (%)", only: ["growth"] },
   { k: "commission_rate_ongoing", label: "Commission after (%)", only: ["growth"] },
   { k: "guarantee_days", label: "Guarantee (days)", only: ["growth"] },
-  { k: "discount_approval_pct", label: "Needs approval if more than (%) under default" },
 ];
 function Defaults({ defs, onSaved }: { defs: Record<PackageKey, PackageDefaults>; onSaved: () => void }) {
   const [draft, setDraft] = useState<Record<PackageKey, PackageDefaults>>(defs);
@@ -325,9 +324,8 @@ function Rules({ defs }: { defs: Record<PackageKey, PackageDefaults> }) {
       "Wires: reminders 30, 7 and 1 day before the due date; alerts on the due date and 1 day late; work pauses at 3 days late.",
       "Every alert goes to 805-836-3557, team@newlightgen.com, the salesman, and every client email and phone on the account (texts only if they opted in).",
     ] },
-    { h: "Prices, approvals and changes", items: [
-      "Prices fill in automatically. Salesmen can edit them; edited prices show a Custom price tag and go into the agreement.",
-      `More than ${g.discount_approval_pct}% under the default needs admin approval before the Pay & Sign link can be sent.`,
+    { h: "Prices and changes", items: [
+      "Prices fill in automatically. Salesmen can edit them; edited prices show a Custom price tag and go into the agreement. No approval step.",
       "Cancelling: 7 days' notice, no refunds. Annual doesn't renew if cancelled 7+ days before the anniversary.",
       "Upgrades are credited within 6 months. Downgrades only at renewal. Existing clients keep their price until renewal.",
       "Salesman pay: BDR 15% / SDR 20% of the setup. On an annual payment plan, half after each payment. Paid manually.",

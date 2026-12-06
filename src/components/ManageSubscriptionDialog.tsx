@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sparkles, HeartCrack, CheckCircle2, Settings2 } from "lucide-react";
 import { toast } from "sonner";
 
-type Step = "menu" | "reason" | "offer" | "confirm" | "done";
+type Step = "menu" | "reason" | "confirm" | "done";
 
 const REASONS = [
   { value: "cost", label: "Cost is too high" },
@@ -109,38 +109,8 @@ export function ManageSubscriptionDialog({
               <Button variant="ghost" onClick={() => setStep("menu")}>
                 Back
               </Button>
-              <Button disabled={!reason} onClick={() => setStep("offer")}>
+              <Button disabled={!reason} onClick={() => setStep("confirm")}>
                 Continue
-              </Button>
-            </div>
-          </>
-        )}
-
-        {step === "offer" && (
-          <>
-            <DialogHeader>
-              <DialogTitle className="flex items-center gap-2">
-                <Sparkles className="h-5 w-5 text-primary" /> Sorry to see you go
-              </DialogTitle>
-              <DialogDescription>Before you cancel — here's a thank-you offer.</DialogDescription>
-            </DialogHeader>
-            <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 my-2 space-y-2">
-              <p className="text-sm font-semibold">Stay with us — get 20% off your next 2 months.</p>
-              <p className="text-xs text-muted-foreground">
-                Applied automatically to your upcoming invoices. Cancel anytime.
-              </p>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" onClick={() => setStep("confirm")}>
-                No thanks, cancel
-              </Button>
-              <Button
-                onClick={() => {
-                  toast.success("Offer applied — welcome back!");
-                  close(false);
-                }}
-              >
-                Accept offer & stay
               </Button>
             </div>
           </>
@@ -157,7 +127,7 @@ export function ManageSubscriptionDialog({
               </DialogDescription>
             </DialogHeader>
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="ghost" onClick={() => setStep("offer")}>
+              <Button variant="ghost" onClick={() => setStep("reason")}>
                 Back
               </Button>
               <Button
