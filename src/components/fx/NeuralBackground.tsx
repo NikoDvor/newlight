@@ -32,7 +32,7 @@ export default function NeuralBackground({ force }: { force?: "calm" }) {
       return localStorage.getItem("nl_bg") === "off";
     } catch { return false; }
   });
-  const calm = force === "calm" || webglFailed || bgOff;
+  const calm = force === "calm" || webglFailed || bgOff || softwareGraphics();
 
   return (
     <div className="nl-bg pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden data-still={still ? "1" : "0"}
@@ -46,6 +46,27 @@ export default function NeuralBackground({ force }: { force?: "calm" }) {
       {!still && <CursorGlow />}
     </div>
   );
+}
+
+/**
+ * Speed (Dec 6): computers with no graphics chip draw 3D in software (SwiftShader / llvmpipe). There the
+ * scene can lock the whole page for minutes (seen on a 2-core machine: one 138-second freeze), so those
+ * computers get the same lines and glow without the 3D layer. Any computer with a real graphics chip is unchanged.
+ */
+let softwareGL: boolean | null = null;
+function softwareGraphics(): boolean {
+  if (softwareGL !== null) return softwareGL;
+  softwareGL = false;
+  try {
+    const c = document.createElement("canvas");
+    const gl = (c.getContext("webgl") || c.getContext("experimental-webgl")) as WebGLRenderingContext | null;
+    if (!gl) return softwareGL;
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    const r = String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER) || "");
+    softwareGL = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(r);
+    gl.getExtension("WEBGL_lose_context")?.loseContext();
+  } catch { /* keep the 3D scene */ }
+  return softwareGL;
 }
 
 /* ---------------- breathing glow (CSS) ---------------- */
@@ -119,11 +140,13 @@ function CursorGlow() {
 // Runs in a Web Worker on an OffscreenCanvas where supported (scrolling/taps never wait on it);
 // otherwise the same scene runs on the main thread. Scene code: ./neuralScene.ts.
 function Scene({ still, onFail }: { still: boolean; onFail: () => void }) {
-  const [useWorker, setUseWorker] = useState(() =>
+  const [useWorker] = useState(() =>
     typeof window !== "undefined" && typeof Worker !== "undefined" && typeof (window as any).OffscreenCanvas !== "undefined"
     && typeof (HTMLCanvasElement.prototype as any).transferControlToOffscreen === "function");
   return useWorker
-    ? <WorkerScene key="w" still={still} onFail={() => setUseWorker(false)} />
+    // Speed (Dec 6): if the off-thread scene stalls, show the calm background (same lines and glow) instead of
+    // re-running the 3D scene on the page's own thread — on a 2-core MacBook Air that locked the page for 2+ minutes.
+    ? <WorkerScene key="w" still={still} onFail={onFail} />
     : <MainScene key="m" still={still} onFail={onFail} />;
 }
 
@@ -211,7 +234,7 @@ function WorkerScene({ still, onFail }: { still: boolean; onFail: () => void }) 
         // switch to drawing on the main thread — the same scene, guaranteed to move.
         const watch = window.setInterval(() => {
           if (document.hidden || stillRef.current) { lastMove = performance.now(); return; }
-          if (performance.now() - lastMove > 3500) giveUp();
+          if (performance.now() - lastMove > 8000) giveUp();
         }, 1000);
         watchRef.current = watch;
         worker.onerror = () => { worker.terminate(); workerRef.current = null; onFail(); };
