@@ -7,229 +7,241 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WorkspaceProvider, useWorkspace } from "@/contexts/WorkspaceContext";
 import { PWAInstallProvider } from "@/hooks/usePWAInstall";
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+
+// Speed (Dec 6): every page component remembers how to load itself, so the pages in your sidebar can be
+// loaded quietly in the background after the app opens — clicking a menu item then opens it immediately
+// instead of first downloading that page.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lazyP<T extends React.ComponentType<any>>(factory: () => Promise<{ default: T }>) {
+  const C = lazy(factory) as React.LazyExoticComponent<T> & { preload: () => Promise<unknown> };
+  C.preload = factory;
+  return C;
+}
 // Portal shells load on demand so each role only downloads its own layout.
-const AppLayout = lazy(() => import("@/components/AppLayout").then(m => ({ default: m.AppLayout })));
-const AdminLayout = lazy(() => import("@/components/AdminLayout").then(m => ({ default: m.AdminLayout })));
-const EmployeeLayout = lazy(() => import("@/components/EmployeeLayout").then(m => ({ default: m.EmployeeLayout })));
+const AppLayout = lazyP(() => import("@/components/AppLayout").then(m => ({ default: m.AppLayout })));
+const AdminLayout = lazyP(() => import("@/components/AdminLayout").then(m => ({ default: m.AdminLayout })));
+const EmployeeLayout = lazyP(() => import("@/components/EmployeeLayout").then(m => ({ default: m.EmployeeLayout })));
 import { PermissionGuard } from "@/components/PermissionGuard";
 import { ClientFlagGate } from "@/components/ClientFlagGate";
 import { ChunkErrorBoundary } from "@/components/ChunkErrorBoundary";
 
 // Pages
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const CRM = lazy(() => import("./pages/CRM"));
-const ContactDetail = lazy(() => import("./pages/ContactDetail"));
-const CompanyDetail = lazy(() => import("./pages/CompanyDetail"));
-const Website = lazy(() => import("./pages/Website"));
-const SocialMedia = lazy(() => import("./pages/SocialMedia"));
-const SEO = lazy(() => import("./pages/SEO"));
-const PaidAds = lazy(() => import("./pages/PaidAds"));
-const Reviews = lazy(() => import("./pages/Reviews"));
-const Meetings = lazy(() => import("./pages/Meetings"));
-const Reports = lazy(() => import("./pages/Reports"));
-const SalesPipelineInsights = lazy(() => import("./pages/SalesPipelineInsights"));
-const AIInsights = lazy(() => import("./pages/AIInsights"));
-const Training = lazy(() => import("./pages/Training"));
-const PipelineGuide = lazy(() => import("./pages/PipelineGuide"));
-const SettingsPage = lazy(() => import("./pages/Settings"));
-const Billing = lazy(() => import("./pages/Billing"));
-const Tasks = lazy(() => import("./pages/Tasks"));
-const Pipeline = lazy(() => import("./pages/Pipeline"));
+const Dashboard = lazyP(() => import("./pages/Dashboard"));
+const CRM = lazyP(() => import("./pages/CRM"));
+const ContactDetail = lazyP(() => import("./pages/ContactDetail"));
+const CompanyDetail = lazyP(() => import("./pages/CompanyDetail"));
+const Website = lazyP(() => import("./pages/Website"));
+const SocialMedia = lazyP(() => import("./pages/SocialMedia"));
+const SEO = lazyP(() => import("./pages/SEO"));
+const PaidAds = lazyP(() => import("./pages/PaidAds"));
+const Reviews = lazyP(() => import("./pages/Reviews"));
+const Meetings = lazyP(() => import("./pages/Meetings"));
+const Reports = lazyP(() => import("./pages/Reports"));
+const SalesPipelineInsights = lazyP(() => import("./pages/SalesPipelineInsights"));
+const AIInsights = lazyP(() => import("./pages/AIInsights"));
+const Training = lazyP(() => import("./pages/Training"));
+const PipelineGuide = lazyP(() => import("./pages/PipelineGuide"));
+const SettingsPage = lazyP(() => import("./pages/Settings"));
+const Billing = lazyP(() => import("./pages/Billing"));
+const Tasks = lazyP(() => import("./pages/Tasks"));
+const Pipeline = lazyP(() => import("./pages/Pipeline"));
 
-const ProspectDetail = lazy(() => import("./pages/ProspectDetail"));
-const AuditPack = lazy(() => import("./pages/AuditPack"));
-const MeetingOutcome = lazy(() => import("./pages/MeetingOutcome"));
-const WebsiteBuilder = lazy(() => import("./pages/WebsiteBuilder"));
-const FunnelBuilder = lazy(() => import("./pages/FunnelBuilder"));
-const LandingPageEditor = lazy(() => import("./pages/LandingPageEditor"));
-const FormBuilder = lazy(() => import("./pages/FormBuilder"));
-const ClientPerformance = lazy(() => import("./pages/ClientPerformance"));
-const ClientReport = lazy(() => import("./pages/ClientReport"));
-const Notifications = lazy(() => import("./pages/Notifications"));
-const AgencyDashboard = lazy(() => import("./pages/AgencyDashboard"));
-const NotFound = lazy(() => import("./pages/NotFound"));
-const BusinessHealth = lazy(() => import("./pages/BusinessHealth"));
-const RevenueOpportunities = lazy(() => import("./pages/RevenueOpportunities"));
-const PriorityActions = lazy(() => import("./pages/PriorityActions"));
-const LiveActivity = lazy(() => import("./pages/LiveActivity"));
-const MarketResearch = lazy(() => import("./pages/MarketResearch"));
-const CompetitorTracking = lazy(() => import("./pages/CompetitorTracking"));
-const MeetingIntelligence = lazy(() => import("./pages/MeetingIntelligence"));
-const Integrations = lazy(() => import("./pages/Integrations"));
-const GrowthAdvisor = lazy(() => import("./pages/GrowthAdvisor"));
-const TrackingAttribution = lazy(() => import("./pages/TrackingAttribution"));
-const LifecycleNurture = lazy(() => import("./pages/LifecycleNurture"));
-const FinancialCompliance = lazy(() => import("./pages/FinancialCompliance"));
-const ReferralProgram = lazy(() => import("./pages/ReferralProgram"));
-const AIVisibility = lazy(() => import("./pages/AIVisibility"));
-const Auth = lazy(() => import("./pages/Auth"));
-const PaySign = lazy(() => import("./pages/PaySign"));
-const MeetingTextsOptIn = lazy(() => import("./pages/MeetingTextsOptIn"));
-const Activation = lazy(() => import("./pages/Activation"));
-const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const AccountSecurity = lazy(() => import("./pages/AccountSecurity"));
-const MyProfilePage = lazy(() => import("./pages/AccountSecurity").then(m => ({ default: m.MyProfilePage })));
+const ProspectDetail = lazyP(() => import("./pages/ProspectDetail"));
+const AuditPack = lazyP(() => import("./pages/AuditPack"));
+const MeetingOutcome = lazyP(() => import("./pages/MeetingOutcome"));
+const WebsiteBuilder = lazyP(() => import("./pages/WebsiteBuilder"));
+const FunnelBuilder = lazyP(() => import("./pages/FunnelBuilder"));
+const LandingPageEditor = lazyP(() => import("./pages/LandingPageEditor"));
+const FormBuilder = lazyP(() => import("./pages/FormBuilder"));
+const ClientPerformance = lazyP(() => import("./pages/ClientPerformance"));
+const ClientReport = lazyP(() => import("./pages/ClientReport"));
+const Notifications = lazyP(() => import("./pages/Notifications"));
+const AgencyDashboard = lazyP(() => import("./pages/AgencyDashboard"));
+const NotFound = lazyP(() => import("./pages/NotFound"));
+const BusinessHealth = lazyP(() => import("./pages/BusinessHealth"));
+const RevenueOpportunities = lazyP(() => import("./pages/RevenueOpportunities"));
+const PriorityActions = lazyP(() => import("./pages/PriorityActions"));
+const LiveActivity = lazyP(() => import("./pages/LiveActivity"));
+const MarketResearch = lazyP(() => import("./pages/MarketResearch"));
+const CompetitorTracking = lazyP(() => import("./pages/CompetitorTracking"));
+const MeetingIntelligence = lazyP(() => import("./pages/MeetingIntelligence"));
+const Integrations = lazyP(() => import("./pages/Integrations"));
+const GrowthAdvisor = lazyP(() => import("./pages/GrowthAdvisor"));
+const TrackingAttribution = lazyP(() => import("./pages/TrackingAttribution"));
+const LifecycleNurture = lazyP(() => import("./pages/LifecycleNurture"));
+const FinancialCompliance = lazyP(() => import("./pages/FinancialCompliance"));
+const ReferralProgram = lazyP(() => import("./pages/ReferralProgram"));
+const AIVisibility = lazyP(() => import("./pages/AIVisibility"));
+const Auth = lazyP(() => import("./pages/Auth"));
+const PaySign = lazyP(() => import("./pages/PaySign"));
+const MeetingTextsOptIn = lazyP(() => import("./pages/MeetingTextsOptIn"));
+const Activation = lazyP(() => import("./pages/Activation"));
+const ResetPassword = lazyP(() => import("./pages/ResetPassword"));
+const AccountSecurity = lazyP(() => import("./pages/AccountSecurity"));
+const MyProfilePage = lazyP(() => import("./pages/AccountSecurity").then(m => ({ default: m.MyProfilePage })));
 
 // Admin pages
-const AdminCombinedDashboard = lazy(() => import("./pages/admin/AdminCombinedDashboard"));
-const AdminPipeline = lazy(() => import("./pages/admin/AdminPipeline"));
-const AdminClientRecords = lazy(() => import("./pages/admin/AdminClientRecords"));
-const AdminClients = lazy(() => import("./pages/admin/AdminClients"));
-const AdminClientProfile = lazy(() => import("./pages/admin/AdminClientProfile"));
+const AdminCombinedDashboard = lazyP(() => import("./pages/admin/AdminCombinedDashboard"));
+const AdminPipeline = lazyP(() => import("./pages/admin/AdminPipeline"));
+const AdminClientRecords = lazyP(() => import("./pages/admin/AdminClientRecords"));
+const AdminClients = lazyP(() => import("./pages/admin/AdminClients"));
+const AdminClientProfile = lazyP(() => import("./pages/admin/AdminClientProfile"));
 
-const AdminClientAcquisitionAnalytics = lazy(() => import("./pages/admin/AdminClientAcquisitionAnalytics"));
-const AdminProvision = lazy(() => import("./pages/admin/AdminProvision"));
-const AdminFixNow = lazy(() => import("./pages/admin/AdminFixNow"));
-const AdminAuditLogs = lazy(() => import("./pages/admin/AdminAuditLogs"));
-const AdminTemplates = lazy(() => import("./pages/admin/AdminTemplates"));
-const AdminSettings = lazy(() => import("./pages/admin/AdminSettings"));
-const AdminMonitoring = lazy(() => import("./pages/admin/AdminMonitoring"));
-const AdminTeam = lazy(() => import("./pages/admin/AdminTeam"));
-const AdminReports = lazy(() => import("./pages/admin/AdminReports"));
-const AdminResults = lazy(() => import("./pages/admin/AdminResults"));
-const AdminPipelineInsights = lazy(() => import("./pages/admin/AdminPipelineInsights"));
-const AdminGrowthAdvisor = lazy(() => import("./pages/admin/AdminGrowthAdvisor"));
-const AdminClientSetup = lazy(() => import("./pages/admin/AdminClientSetup"));
-const AdminChannelTracking = lazy(() => import("./pages/admin/AdminChannelTracking"));
-const AdminClientSOP = lazy(() => import("./pages/admin/AdminClientSOP"));
-const AdminWelcome = lazy(() => import("./pages/admin/AdminWelcome"));
-const AdminAppSettings = lazy(() => import("./pages/admin/AdminAppSettings"));
-const AdminMasterActivation = lazy(() => import("./pages/admin/AdminMasterActivation"));
-const AdminSalesPipeline = lazy(() => import("./pages/admin/AdminSalesPipeline"));
-const AdminDealDetail = lazy(() => import("./pages/admin/AdminDealDetail"));
-const AdminMeetingDetail = lazy(() => import("./pages/admin/AdminMeetingDetail"));
-const AdminProposalDetail = lazy(() => import("./pages/admin/AdminProposalDetail"));
-const AdminProposalTemplates = lazy(() => import("./pages/admin/AdminProposalTemplates"));
-const AdminSalesDemoCreator = lazy(() => import("./pages/admin/AdminSalesDemoCreator"));
-const AdminBilling = lazy(() => import("./pages/admin/AdminBilling"));
-const CalculatorPage = lazy(() => import("./pages/calculator/CalculatorPage"));
-const ClientShowcase = lazy(() => import("./pages/sales/ClientShowcase"));
-const AdminPackagesPricing = lazy(() => import("./pages/admin/AdminPackagesPricing"));
-const AdminClientRevenue = lazy(() => import("./pages/admin/AdminClientRevenue"));
-const AdminAutomations = lazy(() => import("./pages/admin/AdminAutomations"));
-const AdminLaunchChecklist = lazy(() => import("./pages/admin/AdminLaunchChecklist"));
-const AdminArchitecture = lazy(() => import("./pages/admin/AdminArchitecture"));
-const AdminRevenueExpansion = lazy(() => import("./pages/admin/AdminRevenueExpansion"));
-const AdminImplementationRequests = lazy(() => import("./pages/admin/AdminImplementationRequests"));
-const AdminHandoffChecklist = lazy(() => import("./pages/admin/AdminHandoffChecklist"));
-const AdminClientLifecycle = lazy(() => import("./pages/admin/AdminClientLifecycle"));
-const AdminCloseCenter = lazy(() => import("./pages/admin/AdminCloseCenter"));
-const AdminImplementationQueue = lazy(() => import("./pages/admin/AdminImplementationQueue"));
-const AdminImplementationDetail = lazy(() => import("./pages/admin/AdminImplementationDetail"));
-const AdminOnboardingCommandCenter = lazy(() => import("./pages/admin/AdminOnboardingCommandCenter"));
-const AdminRetention = lazy(() => import("./pages/admin/AdminRetention"));
-const AdminMarketingReview = lazy(() => import("./pages/admin/AdminMarketingReview"));
-const AdminMarketingTemplates = lazy(() => import("./pages/admin/AdminMarketingTemplates"));
-const AdminRiskProfiles = lazy(() => import("./pages/admin/AdminRiskProfiles"));
-const AdminPromoters = lazy(() => import("./pages/admin/AdminPromoters"));
-const AdminNotetakerIntegrations = lazy(() => import("./pages/admin/AdminNotetakerIntegrations"));
-const AdminHouseholds = lazy(() => import("./pages/admin/AdminHouseholds"));
-const AdminWebinars = lazy(() => import("./pages/admin/AdminWebinars"));
-const WebinarRegistration = lazy(() => import("./pages/WebinarRegistration"));
-const MeetingCancel = lazy(() => import("./pages/MeetingCancel"));
-const Onboarding = lazy(() => import("./pages/Onboarding"));
-const Enterprise = lazy(() => import("./pages/Enterprise"));
-const ClientSetup = lazy(() => import("./pages/ClientSetup"));
-const BrandAssets = lazy(() => import("./pages/BrandAssets"));
+const AdminClientAcquisitionAnalytics = lazyP(() => import("./pages/admin/AdminClientAcquisitionAnalytics"));
+const AdminProvision = lazyP(() => import("./pages/admin/AdminProvision"));
+const AdminFixNow = lazyP(() => import("./pages/admin/AdminFixNow"));
+const AdminAuditLogs = lazyP(() => import("./pages/admin/AdminAuditLogs"));
+const AdminTemplates = lazyP(() => import("./pages/admin/AdminTemplates"));
+const AdminSettings = lazyP(() => import("./pages/admin/AdminSettings"));
+const AdminMonitoring = lazyP(() => import("./pages/admin/AdminMonitoring"));
+const AdminTeam = lazyP(() => import("./pages/admin/AdminTeam"));
+const AdminReports = lazyP(() => import("./pages/admin/AdminReports"));
+const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
+const AdminPipelineInsights = lazyP(() => import("./pages/admin/AdminPipelineInsights"));
+const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
+const AdminClientSetup = lazyP(() => import("./pages/admin/AdminClientSetup"));
+const AdminChannelTracking = lazyP(() => import("./pages/admin/AdminChannelTracking"));
+const AdminClientSOP = lazyP(() => import("./pages/admin/AdminClientSOP"));
+const AdminWelcome = lazyP(() => import("./pages/admin/AdminWelcome"));
+const AdminAppSettings = lazyP(() => import("./pages/admin/AdminAppSettings"));
+const AdminMasterActivation = lazyP(() => import("./pages/admin/AdminMasterActivation"));
+const AdminSalesPipeline = lazyP(() => import("./pages/admin/AdminSalesPipeline"));
+const AdminDealDetail = lazyP(() => import("./pages/admin/AdminDealDetail"));
+const AdminMeetingDetail = lazyP(() => import("./pages/admin/AdminMeetingDetail"));
+const AdminProposalDetail = lazyP(() => import("./pages/admin/AdminProposalDetail"));
+const AdminProposalTemplates = lazyP(() => import("./pages/admin/AdminProposalTemplates"));
+const AdminSalesDemoCreator = lazyP(() => import("./pages/admin/AdminSalesDemoCreator"));
+const AdminBilling = lazyP(() => import("./pages/admin/AdminBilling"));
+const CalculatorPage = lazyP(() => import("./pages/calculator/CalculatorPage"));
+const ClientShowcase = lazyP(() => import("./pages/sales/ClientShowcase"));
+const AdminPackagesPricing = lazyP(() => import("./pages/admin/AdminPackagesPricing"));
+const AdminClientRevenue = lazyP(() => import("./pages/admin/AdminClientRevenue"));
+const AdminAutomations = lazyP(() => import("./pages/admin/AdminAutomations"));
+const AdminLaunchChecklist = lazyP(() => import("./pages/admin/AdminLaunchChecklist"));
+const AdminArchitecture = lazyP(() => import("./pages/admin/AdminArchitecture"));
+const AdminRevenueExpansion = lazyP(() => import("./pages/admin/AdminRevenueExpansion"));
+const AdminImplementationRequests = lazyP(() => import("./pages/admin/AdminImplementationRequests"));
+const AdminHandoffChecklist = lazyP(() => import("./pages/admin/AdminHandoffChecklist"));
+const AdminClientLifecycle = lazyP(() => import("./pages/admin/AdminClientLifecycle"));
+const AdminCloseCenter = lazyP(() => import("./pages/admin/AdminCloseCenter"));
+const AdminImplementationQueue = lazyP(() => import("./pages/admin/AdminImplementationQueue"));
+const AdminImplementationDetail = lazyP(() => import("./pages/admin/AdminImplementationDetail"));
+const AdminOnboardingCommandCenter = lazyP(() => import("./pages/admin/AdminOnboardingCommandCenter"));
+const AdminRetention = lazyP(() => import("./pages/admin/AdminRetention"));
+const AdminMarketingReview = lazyP(() => import("./pages/admin/AdminMarketingReview"));
+const AdminMarketingTemplates = lazyP(() => import("./pages/admin/AdminMarketingTemplates"));
+const AdminRiskProfiles = lazyP(() => import("./pages/admin/AdminRiskProfiles"));
+const AdminPromoters = lazyP(() => import("./pages/admin/AdminPromoters"));
+const AdminNotetakerIntegrations = lazyP(() => import("./pages/admin/AdminNotetakerIntegrations"));
+const AdminHouseholds = lazyP(() => import("./pages/admin/AdminHouseholds"));
+const AdminWebinars = lazyP(() => import("./pages/admin/AdminWebinars"));
+const WebinarRegistration = lazyP(() => import("./pages/WebinarRegistration"));
+const MeetingCancel = lazyP(() => import("./pages/MeetingCancel"));
+const Onboarding = lazyP(() => import("./pages/Onboarding"));
+const Enterprise = lazyP(() => import("./pages/Enterprise"));
+const ClientSetup = lazyP(() => import("./pages/ClientSetup"));
+const BrandAssets = lazyP(() => import("./pages/BrandAssets"));
 
-const PlaceholderPage = lazy(() => import("./pages/PlaceholderPage"));
-const InternalSystem = lazy(() => import("./pages/InternalSystem"));
-const CalendarPage = lazy(() => import("./pages/CalendarPage"));
-const BrandingSettings = lazy(() => import("./pages/BrandingSettings"));
-const EmailPage = lazy(() => import("./pages/Email"));
-const HowItWorks = lazy(() => import("./pages/HowItWorks"));
-const BookingPage = lazy(() => import("./pages/BookingPage"));
+const PlaceholderPage = lazyP(() => import("./pages/PlaceholderPage"));
+const InternalSystem = lazyP(() => import("./pages/InternalSystem"));
+const CalendarPage = lazyP(() => import("./pages/CalendarPage"));
+const BrandingSettings = lazyP(() => import("./pages/BrandingSettings"));
+const EmailPage = lazyP(() => import("./pages/Email"));
+const HowItWorks = lazyP(() => import("./pages/HowItWorks"));
+const BookingPage = lazyP(() => import("./pages/BookingPage"));
 
-const WorkspaceEntry = lazy(() => import("./pages/WorkspaceEntry"));
-const Workforce = lazy(() => import("./pages/Workforce"));
-const Chat = lazy(() => import("./pages/Chat"));
-const Proposals = lazy(() => import("./pages/Proposals"));
-const ClientDocuments = lazy(() => import("./pages/ClientDocuments"));
-const HelpDesk = lazy(() => import("./pages/HelpDesk"));
-const KnowledgeBase = lazy(() => import("./pages/KnowledgeBase"));
-const CalendarManagement = lazy(() => import("./pages/CalendarManagement"));
-const CalendarDetail = lazy(() => import("./pages/CalendarDetail"));
-const AppointmentDetail = lazy(() => import("./pages/AppointmentDetail"));
-const TeamManagement = lazy(() => import("./pages/TeamManagement"));
-const BDRTeamPipeline = lazy(() => import("./pages/BDRTeamPipeline"));
-const BDRLeadSourcing = lazy(() => import("./pages/BDRLeadSourcing"));
-const SalesTeamPipeline = lazy(() => import("./pages/SalesTeamPipeline"));
-const CalendarIntegrations = lazy(() => import("./pages/CalendarIntegrations"));
-const ProposalView = lazy(() => import("./pages/ProposalView"));
-const ClientCloseAndSign = lazy(() => import("./pages/ClientCloseAndSign"));
-const ClientAgreementTemplate = lazy(() => import("./pages/ClientAgreementTemplate"));
-const ClientPaymentSettings = lazy(() => import("./pages/ClientPaymentSettings"));
-const OnboardingPipelineSetup = lazy(() => import("./pages/OnboardingPipelineSetup"));
-const ClientCloseAndSend = lazy(() => import("./pages/ClientCloseAndSend"));
-const SetupCenter = lazy(() => import("./pages/SetupCenter"));
-const ServiceManager = lazy(() => import("./pages/ServiceManager"));
-const AdminClientSuccess = lazy(() => import("./pages/admin/AdminClientSuccess"));
-const ClientSuccessCenter = lazy(() => import("./pages/ClientSuccessCenter"));
-const SupportTickets = lazy(() => import("./pages/SupportTickets"));
-const ConversationsPage = lazy(() => import("./pages/ConversationsPage"));
-const FollowUpQueue = lazy(() => import("./pages/FollowUpQueue"));
-const MessageTemplates = lazy(() => import("./pages/MessageTemplates"));
-const PublicSite = lazy(() => import("./pages/PublicSite"));
+const WorkspaceEntry = lazyP(() => import("./pages/WorkspaceEntry"));
+const Workforce = lazyP(() => import("./pages/Workforce"));
+const Chat = lazyP(() => import("./pages/Chat"));
+const Proposals = lazyP(() => import("./pages/Proposals"));
+const ClientDocuments = lazyP(() => import("./pages/ClientDocuments"));
+const HelpDesk = lazyP(() => import("./pages/HelpDesk"));
+const KnowledgeBase = lazyP(() => import("./pages/KnowledgeBase"));
+const CalendarManagement = lazyP(() => import("./pages/CalendarManagement"));
+const CalendarDetail = lazyP(() => import("./pages/CalendarDetail"));
+const AppointmentDetail = lazyP(() => import("./pages/AppointmentDetail"));
+const TeamManagement = lazyP(() => import("./pages/TeamManagement"));
+const BDRTeamPipeline = lazyP(() => import("./pages/BDRTeamPipeline"));
+const BDRLeadSourcing = lazyP(() => import("./pages/BDRLeadSourcing"));
+const SalesTeamPipeline = lazyP(() => import("./pages/SalesTeamPipeline"));
+const CalendarIntegrations = lazyP(() => import("./pages/CalendarIntegrations"));
+const ProposalView = lazyP(() => import("./pages/ProposalView"));
+const ClientCloseAndSign = lazyP(() => import("./pages/ClientCloseAndSign"));
+const ClientAgreementTemplate = lazyP(() => import("./pages/ClientAgreementTemplate"));
+const ClientPaymentSettings = lazyP(() => import("./pages/ClientPaymentSettings"));
+const OnboardingPipelineSetup = lazyP(() => import("./pages/OnboardingPipelineSetup"));
+const ClientCloseAndSend = lazyP(() => import("./pages/ClientCloseAndSend"));
+const SetupCenter = lazyP(() => import("./pages/SetupCenter"));
+const ServiceManager = lazyP(() => import("./pages/ServiceManager"));
+const AdminClientSuccess = lazyP(() => import("./pages/admin/AdminClientSuccess"));
+const ClientSuccessCenter = lazyP(() => import("./pages/ClientSuccessCenter"));
+const SupportTickets = lazyP(() => import("./pages/SupportTickets"));
+const ConversationsPage = lazyP(() => import("./pages/ConversationsPage"));
+const FollowUpQueue = lazyP(() => import("./pages/FollowUpQueue"));
+const MessageTemplates = lazyP(() => import("./pages/MessageTemplates"));
+const PublicSite = lazyP(() => import("./pages/PublicSite"));
 
-const SetupPortal = lazy(() => import("./pages/SetupPortal"));
-const Landing = lazy(() => import("./pages/Landing"));
-const Install = lazy(() => import("./pages/Install"));
-const ActivateAccount = lazy(() => import("./pages/ActivateAccount"));
-const AppDownload = lazy(() => import("./pages/AppDownload"));
-const AccountManagerDashboard = lazy(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.AccountManagerDashboard })));
-const BDRDashboard = lazy(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.BDRDashboard })));
-const EmployeePlaceholder = lazy(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.EmployeePlaceholder })));
-const GenericEmployeeDashboard = lazy(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.GenericEmployeeDashboard })));
-const SDRDashboard = lazy(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.SDRDashboard })));
-const SupportEmployeeDashboard = lazy(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.SupportEmployeeDashboard })));
-const AcademyHub = lazy(() => import("./pages/employee/academy/AcademyHub"));
-const AcademyModule = lazy(() => import("./pages/employee/academy/AcademyModule"));
-const AcademyChapter = lazy(() => import("./pages/employee/academy/AcademyChapter"));
-const AcademyVault = lazy(() => import("./pages/employee/academy/AcademyVault"));
-const AcademyGlossary = lazy(() => import("./pages/employee/academy/AcademyGlossary"));
-const AdminTeamTraining = lazy(() => import("./pages/admin/AdminTeamTraining"));
-const EmployeeRecordings = lazy(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.EmployeeRecordings })));
-const AdminRecordings = lazy(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.AdminRecordings })));
-const AdminClientRecordings = lazy(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.AdminClientRecordings })));
-const ClientRecordings = lazy(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.ClientRecordings })));
-const BDRMyLeads = lazy(() => import("./pages/employee/BDRMyLeads"));
-const BDRMyStats = lazy(() => import("./pages/employee/BDRMyStats"));
-const BDRDialer = lazy(() => import("./pages/employee/BDRDialer"));
-const BDREmail = lazy(() => import("./pages/employee/BDREmail"));
-const BDROutreach = lazy(() => import("./pages/employee/BDROutreach"));
-
-
+const SetupPortal = lazyP(() => import("./pages/SetupPortal"));
+const Landing = lazyP(() => import("./pages/Landing"));
+const Install = lazyP(() => import("./pages/Install"));
+const ActivateAccount = lazyP(() => import("./pages/ActivateAccount"));
+const AppDownload = lazyP(() => import("./pages/AppDownload"));
+const AccountManagerDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.AccountManagerDashboard })));
+const BDRDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.BDRDashboard })));
+const EmployeePlaceholder = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.EmployeePlaceholder })));
+const GenericEmployeeDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.GenericEmployeeDashboard })));
+const SDRDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.SDRDashboard })));
+const SupportEmployeeDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.SupportEmployeeDashboard })));
+const AcademyHub = lazyP(() => import("./pages/employee/academy/AcademyHub"));
+const AcademyModule = lazyP(() => import("./pages/employee/academy/AcademyModule"));
+const AcademyChapter = lazyP(() => import("./pages/employee/academy/AcademyChapter"));
+const AcademyVault = lazyP(() => import("./pages/employee/academy/AcademyVault"));
+const AcademyGlossary = lazyP(() => import("./pages/employee/academy/AcademyGlossary"));
+const AdminTeamTraining = lazyP(() => import("./pages/admin/AdminTeamTraining"));
+const EmployeeRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.EmployeeRecordings })));
+const AdminRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.AdminRecordings })));
+const AdminClientRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.AdminClientRecordings })));
+const ClientRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.ClientRecordings })));
+const BDRMyLeads = lazyP(() => import("./pages/employee/BDRMyLeads"));
+const BDRMyStats = lazyP(() => import("./pages/employee/BDRMyStats"));
+const BDRDialer = lazyP(() => import("./pages/employee/BDRDialer"));
+const BDREmail = lazyP(() => import("./pages/employee/BDREmail"));
+const BDROutreach = lazyP(() => import("./pages/employee/BDROutreach"));
 
 
-const BDRCalendar = lazy(() => import("./pages/employee/BDRCalendar"));
-const ClosePrep = lazy(() => import("./pages/employee/ClosePrep"));
-const EmployeePaySign = lazy(() => import("./pages/employee/EmployeePaySign"));
-const MyPaperwork = lazy(() => import("./pages/employee/MyPaperwork"));
-const AdminContractors = lazy(() => import("./pages/admin/AdminContractors"));
-const AdminCommissions = lazy(() => import("./pages/admin/AdminCommissions"));
-const LegalVault = lazy(() => import("./pages/admin/LegalVault"));
-const SellGate = lazy(() => import("./components/employee/SellGate"));
-const BDRBookingPublic = lazy(() => import("./pages/BDRBookingPublic"));
-const AdminBDRPerformance = lazy(() => import("./pages/admin/AdminBDRPerformance"));
-const AdminOutreachStats = lazy(() => import("./pages/admin/AdminOutreachStats"));
-const AdminRevenueCash = lazy(() => import("./pages/admin/AdminRevenueCash"));
-const AdminLeadOrganization = lazy(() => import("./pages/admin/AdminLeadOrganization"));
-const AdminBDRCalendars = lazy(() => import("./pages/admin/AdminBDRCalendars"));
-const AdminCompanyCalendar = lazy(() => import("./pages/admin/AdminCompanyCalendar"));
-const AdminStaffCalendars = lazy(() => import("./pages/admin/AdminStaffCalendars"));
-const AdminStaffCalendarView = lazy(() => import("./pages/admin/AdminStaffCalendarView"));
-const AdminMeetingIntelligence = lazy(() => import("./pages/admin/AdminMeetingIntelligence"));
-const AdminEmployeePerformance = lazy(() => import("./pages/admin/AdminEmployeePerformance"));
-const AdminWebsites = lazy(() => import("./pages/admin/AdminWebsites"));
-const AdminClientHealth = lazy(() => import("./pages/admin/AdminClientHealth"));
-const AdminRevenueGrowth = lazy(() => import("./pages/admin/AdminRevenueGrowth"));
-const AdminPriorityAlerts = lazy(() => import("./pages/admin/AdminPriorityAlerts"));
-const AdminBrokenSetupFlags = lazy(() => import("./pages/admin/AdminBrokenSetupFlags"));
-const AdminWinTracking = lazy(() => import("./pages/admin/AdminWinTracking"));
-const AdminOptimizationFlags = lazy(() => import("./pages/admin/AdminOptimizationFlags"));
-const Approvals = lazy(() => import("./pages/Approvals"));
-const CallTracking = lazy(() => import("./pages/CallTracking"));
-const ClientOverview = lazy(() => import("./pages/ClientOverview"));
+
+
+const BDRCalendar = lazyP(() => import("./pages/employee/BDRCalendar"));
+const ClosePrep = lazyP(() => import("./pages/employee/ClosePrep"));
+const EmployeePaySign = lazyP(() => import("./pages/employee/EmployeePaySign"));
+const MyPaperwork = lazyP(() => import("./pages/employee/MyPaperwork"));
+const AdminContractors = lazyP(() => import("./pages/admin/AdminContractors"));
+const AdminCommissions = lazyP(() => import("./pages/admin/AdminCommissions"));
+const LegalVault = lazyP(() => import("./pages/admin/LegalVault"));
+const SellGate = lazyP(() => import("./components/employee/SellGate"));
+const BDRBookingPublic = lazyP(() => import("./pages/BDRBookingPublic"));
+const AdminBDRPerformance = lazyP(() => import("./pages/admin/AdminBDRPerformance"));
+const AdminOutreachStats = lazyP(() => import("./pages/admin/AdminOutreachStats"));
+const AdminRevenueCash = lazyP(() => import("./pages/admin/AdminRevenueCash"));
+const AdminLeadOrganization = lazyP(() => import("./pages/admin/AdminLeadOrganization"));
+const AdminBDRCalendars = lazyP(() => import("./pages/admin/AdminBDRCalendars"));
+const AdminCompanyCalendar = lazyP(() => import("./pages/admin/AdminCompanyCalendar"));
+const AdminStaffCalendars = lazyP(() => import("./pages/admin/AdminStaffCalendars"));
+const AdminStaffCalendarView = lazyP(() => import("./pages/admin/AdminStaffCalendarView"));
+const AdminMeetingIntelligence = lazyP(() => import("./pages/admin/AdminMeetingIntelligence"));
+const AdminEmployeePerformance = lazyP(() => import("./pages/admin/AdminEmployeePerformance"));
+const AdminWebsites = lazyP(() => import("./pages/admin/AdminWebsites"));
+const AdminClientHealth = lazyP(() => import("./pages/admin/AdminClientHealth"));
+const AdminRevenueGrowth = lazyP(() => import("./pages/admin/AdminRevenueGrowth"));
+const AdminPriorityAlerts = lazyP(() => import("./pages/admin/AdminPriorityAlerts"));
+const AdminBrokenSetupFlags = lazyP(() => import("./pages/admin/AdminBrokenSetupFlags"));
+const AdminWinTracking = lazyP(() => import("./pages/admin/AdminWinTracking"));
+const AdminOptimizationFlags = lazyP(() => import("./pages/admin/AdminOptimizationFlags"));
+const Approvals = lazyP(() => import("./pages/Approvals"));
+const CallTracking = lazyP(() => import("./pages/CallTracking"));
+const ClientOverview = lazyP(() => import("./pages/ClientOverview"));
 import SessionGate from "@/components/SessionGate";
 import { PWAUpdateBanner } from "@/components/PWAUpdateBanner";
 
@@ -243,6 +255,35 @@ const RouteFallback = () => (
 );
 
 
+/** Loads the current portal's sidebar pages in the background, one at a time while the browser is idle. */
+function RoutePreloader() {
+  const { pathname } = useLocation();
+  const portal = pathname.startsWith("/employee") ? "employee" : pathname.startsWith("/admin") ? "admin" : null;
+  useEffect(() => {
+    if (!portal || (window as any).__nl_preloaded?.[portal]) return;
+    ((window as any).__nl_preloaded ||= {})[portal] = true;
+    const list: { preload: () => Promise<unknown> }[] = portal === "employee"
+      ? [BDRMyLeads, BDRDialer, BDRCalendar, BDRMyStats, CalculatorPage, ClientShowcase, BDREmail, BDROutreach, BDRLeadSourcing,
+         ClosePrep, EmployeePaySign, AcademyHub, AcademyModule, AcademyChapter, EmployeeRecordings, MyPaperwork, MyProfilePage, BDRDashboard]
+      : [AdminPipeline, AdminResults, AdminRevenueCash, AdminRecordings, AdminLeadOrganization, AdminBDRPerformance, AdminOutreachStats,
+         CalculatorPage, ClientShowcase, AdminPackagesPricing, AdminClientRecords, AdminCombinedDashboard, AdminClients, AdminCompanyCalendar,
+         AdminStaffCalendars, AdminContractors, AdminCommissions, LegalVault, AdminReports, AdminBilling, AdminClientRevenue, AdminSettings];
+    const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
+    const nextIdle = () => new Promise<void>((r) => (ric ? ric(() => r(), { timeout: 2000 }) : window.setTimeout(r, 200)));
+    let stop = false;
+    // start a few seconds in, after the page you opened has its data
+    const t = window.setTimeout(async () => {
+      for (const c of list) {
+        if (stop) return;
+        await nextIdle();
+        try { await c.preload(); } catch { /* a failed preload just means it loads on click, as before */ }
+      }
+    }, 4000);
+    return () => { stop = true; window.clearTimeout(t); };
+  }, [portal]);
+  return null;
+}
+
 const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
@@ -253,6 +294,7 @@ const App = () => {
           <WorkspaceProvider>
             <PWAInstallProvider>
               <PWAUpdateBanner />
+              <RoutePreloader />
               <ChunkErrorBoundary>
               <Suspense fallback={<RouteFallback />}>
               <Routes>

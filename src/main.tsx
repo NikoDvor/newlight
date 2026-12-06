@@ -7,6 +7,10 @@ import App from "./App.tsx";
 import "./index.css";
 import { BUILD_TAG } from "./buildTag";
 import { installChunkErrorHandler } from "./components/ChunkErrorBoundary";
+import { installFastAuth } from "./lib/fastAuth";
+
+// "Who is logged in" from the saved session instead of a server round trip (see lib/fastAuth).
+installFastAuth();
 
 // Recover from stale lazy-chunk requests after a deploy (outside React render).
 installChunkErrorHandler();

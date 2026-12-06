@@ -77,6 +77,20 @@ export const WorkspaceContext = createContext<WorkspaceContextType>({
   signOut: async () => {},
 });
 
+/* Last known roles + employee profile for this device, so a returning user's app opens without waiting. */
+interface RoleCache { roles: UserRoleRow[]; profile: EmployeeProfile | null }
+const ROLE_CACHE_KEY = "nl_role_cache_v1";
+function readRoleCache(userId: string): RoleCache | null {
+  try {
+    const c = JSON.parse(localStorage.getItem(ROLE_CACHE_KEY) || "null");
+    return c && c.userId === userId && Array.isArray(c.roles) && c.roles.length ? { roles: c.roles, profile: c.profile ?? null } : null;
+  } catch { return null; }
+}
+function writeRoleCache(userId: string, roles: UserRoleRow[], profile: EmployeeProfile | null) {
+  try { localStorage.setItem(ROLE_CACHE_KEY, JSON.stringify({ userId, roles, profile })); } catch { /* storage full/blocked */ }
+}
+function clearRoleCache() { try { localStorage.removeItem(ROLE_CACHE_KEY); } catch { /* ignore */ } }
+
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [viewMode, setViewMode] = useState<ViewMode>("admin");
   const [activeClientId, setActiveClientId] = useState<string | null>(null);
@@ -93,6 +107,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [sessionExpired, setSessionExpired] = useState(false);
 
   const signOut = async () => {
+    clearRoleCache();
     await endSession();
     await supabase.auth.signOut();
     setUser(null);
@@ -126,6 +141,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   // Fetch user role from user_roles table — supports multi-workspace users
   // `attempt` guards against infinite retry loops: one refresh + retry max.
   const fetchUserRole = async (userId: string, attempt = 0, netAttempt = 0): Promise<void> => {
+    // Speed (Dec 6): ask for the employee profile at the same time as the roles instead of after them.
+    // For admins and client users it simply comes back empty and is ignored.
+    const profileP = supabase
+      .from("employee_profiles")
+      .select("full_name, email, department, job_title, employee_role, client_id")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then((r) => r); // .then() sends it now (query builders only run when awaited)
     // Fetch ALL roles for this user (multi-workspace support)
     const { data: roles, error: rolesError } = await supabase
       .from("user_roles")
@@ -172,16 +195,13 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         const adminRole = roles.find(r => adminRoles.includes(r.role));
         setUserRole(adminRole?.role || "admin");
         setIsAdmin(true);
+        writeRoleCache(userId, rolesRef.current, null);
       } else if (employeeRole) {
         setUserRole(employeeRole.role);
         setIsAdmin(false);
         setViewMode("employee");
         setActiveClientId(null);
-        const { data: profile, error: profileError } = await supabase
-          .from("employee_profiles")
-          .select("full_name, email, department, job_title, employee_role, client_id")
-          .eq("user_id", userId)
-          .maybeSingle();
+        const { data: profile, error: profileError } = await profileP;
         if (profileError) {
           if (isAuthError(profileError) && attempt === 0) {
             const { data: refreshed, error: refreshError } = await supabase.auth.refreshSession();
@@ -201,6 +221,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
         }
         primeEmployeeClientId(userId, (profile as any)?.client_id);
         setEmployeeProfile(profile ?? null);
+        writeRoleCache(userId, rolesRef.current, profile ?? null);
       } else {
         // Client user — prefer a role row that carries an explicit client_id
         // (e.g. the client_owner row from provisioning) over the default
@@ -214,6 +235,7 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
           setActiveClientId(withClient.client_id);
           setViewMode("workspace");
         }
+        writeRoleCache(userId, rolesRef.current, null);
       }
     } else {
       // Genuinely empty result (no error) — real "no workspace assigned" case.
@@ -232,6 +254,26 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const promise = fetchUserRole(userId);
     roleLoadRef.current = { userId, promise };
     return promise;
+  };
+
+  const applyCachedRoles = (userId: string, c: RoleCache) => {
+    rolesRef.current = c.roles;
+    setRoles(c.roles);
+    setRolesLoaded(true);
+    const adminRoles = ["admin", "operator"];
+    const employeeRoles = ["marketing_staff", "support_staff"];
+    const adminRole = c.roles.find(r => adminRoles.includes(r.role));
+    const employeeRole = c.roles.find(r => employeeRoles.includes(r.role));
+    if (adminRole) { setUserRole(adminRole.role); setIsAdmin(true); }
+    else if (employeeRole) {
+      setUserRole(employeeRole.role); setIsAdmin(false); setViewMode("employee"); setActiveClientId(null);
+      primeEmployeeClientId(userId, c.profile?.client_id);
+      setEmployeeProfile(c.profile);
+    } else if (c.roles.length) {
+      const withClient = c.roles.find(r => !!r.client_id) || c.roles[0];
+      setUserRole(withClient.role); setIsAdmin(false);
+      if (withClient.client_id) { setActiveClientId(withClient.client_id); setViewMode("workspace"); }
+    }
   };
 
   useEffect(() => {
@@ -268,6 +310,14 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
       setUser((prev: any) => (prev?.id === u?.id && prev?.email_confirmed_at === u?.email_confirmed_at ? prev : u));
       (window as any).__nl_token__ = session?.access_token;
       if (u) {
+        // Speed (Dec 6): open the app right away with the roles saved from the last visit on this
+        // device; the fresh lookup below runs in the background and corrects anything that changed.
+        // (Only decides which screens to show — the database checks every request on its own.)
+        const cached = readRoleCache(u.id);
+        if (cached) {
+          applyCachedRoles(u.id, cached);
+          setIsSessionLoading(false);
+        }
         loadRolesOnce(u.id).finally(() => {
           setIsSessionLoading(false);
           initialCheckDone.current = true;

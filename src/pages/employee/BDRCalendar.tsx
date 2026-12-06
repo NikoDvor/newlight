@@ -111,7 +111,32 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
         .from("bdr_calendars").select("*").eq("id", calendarId).maybeSingle();
       cal = (data as BdrCalendar) || null;
     } else {
-      cal = await ensureBdrCalendar();
+      // Speed (Dec 6): your own calendar — start reading your events while the calendar record loads.
+      const { data: { user: me } } = await supabase.auth.getUser();
+      const ensureP = ensureBdrCalendar();
+      if (me) {
+        const evP = (supabase as any)
+          .from("bdr_calendar_events")
+          .select("id, title, description, starts_at, ends_at, source, outcome, stage, lead_id, notes, meeting_kind, attempt_number, is_external, attendance")
+          .eq("user_id", me.id)
+          .or("source.is.null,source.neq.dialer")
+          .order("starts_at", { ascending: true })
+          .then((r: any) => r);
+        cal = await ensureP;
+        if (cal && cal.user_id === me.id) {
+          setCalendar(cal);
+          const [{ data: eventRows }, { data: allCals }] = await Promise.all([
+            evP,
+            (supabase as any).from("bdr_calendars").select("*").eq("user_id", cal.user_id).order("created_at", { ascending: true }),
+          ]);
+          setEvents(visibleEvents(eventRows));
+          setExtraCalendars(((allCals || []) as BdrCalendar[]).filter((c) => c.id !== cal!.id));
+          setLoading(false);
+          return;
+        }
+      } else {
+        cal = await ensureP;
+      }
     }
     setCalendar(cal);
     if (cal) {

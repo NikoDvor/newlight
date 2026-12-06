@@ -250,59 +250,68 @@ export default function BDRMyLeads() {
 
   const fetchLeads = useCallback(async () => {
     if (!user?.id) return;
+    // Speed (Dec 6): independent reads run at the same time instead of one after another, and the
+    // list shows as soon as the leads arrive — meeting badges and outcomes fill in a moment later.
+    const pageAll = async (build: (from: number) => any, cap: number) => {
+      const rows: any[] = [];
+      for (let from = 0; from < cap; from += 1000) {
+        const { data: page } = await build(from);
+        rows.push(...(page || []));
+        if (!page || page.length < 1000) break;
+      }
+      return rows;
+    };
     // Page past Supabase's 1000-row cap (salesmen get 150 new leads every work day).
-    const data: any[] = [];
-    for (let from = 0; from < 50000; from += 1000) {
-      const { data: page } = await (supabase as any).from("nl_bdr_leads")
-        .select("*").eq("user_id", user.id).order("created_at", { ascending: false }).order("id").range(from, from + 999);
-      data.push(...(page || []));
-      if (!page || page.length < 1000) break;
-    }
-    setLeads((data || []).map((d: any) => ({ ...d, outcome_history: d.outcome_history || [] })));
-    const calls: any[] = [];
-    for (let from = 0; from < 100000; from += 1000) {
-      const { data: page } = await (supabase as any).from("bdr_call_outcomes")
-        .select("lead_id").eq("bdr_user_id", user.id).order("id").range(from, from + 999);
-      calls.push(...(page || []));
-      if (!page || page.length < 1000) break;
-    }
+    const leadsP = pageAll((from) => (supabase as any).from("nl_bdr_leads")
+      .select("*").eq("user_id", user.id).order("created_at", { ascending: false }).order("id").range(from, from + 999), 50000);
+    const callsP = pageAll((from) => (supabase as any).from("bdr_call_outcomes")
+      .select("lead_id").eq("bdr_user_id", user.id).order("id").range(from, from + 999), 100000);
+
+    const data = await leadsP;
+    setLeads(data.map((d: any) => ({ ...d, outcome_history: d.outcome_history || [] })));
+    setLoading(false);
+
+    const leadIds = data.map((d: any) => d.id).filter(Boolean);
+    const CHUNK = 200;
+    const chunks: string[][] = [];
+    for (let i = 0; i < leadIds.length; i += CHUNK) chunks.push(leadIds.slice(i, i + CHUNK));
+    const [calls, evtPages, outPages] = await Promise.all([
+      callsP,
+      Promise.all(chunks.map((ids) => (supabase as any).from("bdr_calendar_events")
+        .select("id, lead_id, starts_at, attendance, source, reschedule_count, meeting_kind, attempt_number, meeting_sequence, created_at, user_id")
+        .in("lead_id", ids)
+        .order("starts_at", { ascending: false }).then((r: any) => r.data || []))),
+      Promise.all(chunks.map((ids) => (supabase as any).from("bdr_meeting_outcomes")
+        .select(`${OUTCOME_SELECT}, attendance, meeting_sequence, lost_reasons, rep_user_id`).in("lead_id", ids)
+        .order("logged_at", { ascending: false }).then((r: any) => r.data || []))),
+    ]);
+
     const calledSet = new Set<string>((calls || []).map((c: any) => c.lead_id).filter(Boolean));
-    (data || []).forEach((d: any) => { if (d.called) calledSet.add(d.id); });
+    data.forEach((d: any) => { if (d.called) calledSet.add(d.id); });
     setCalledLeadIds(calledSet);
 
-    // Latest calendar event per lead (for attendance / unattended tracking)
-    const leadIds = (data || []).map((d: any) => d.id).filter(Boolean);
     if (leadIds.length > 0) {
       const meetingMap: Record<string, LatestMeeting> = {};
-      const allEvts: any[] = [];
-      const CHUNK = 200;
-      for (let i = 0; i < leadIds.length; i += CHUNK) {
-        const { data: evts } = await (supabase as any).from("bdr_calendar_events")
-          .select("id, lead_id, starts_at, attendance, source, reschedule_count, meeting_kind, attempt_number, meeting_sequence, created_at, user_id")
-          .in("lead_id", leadIds.slice(i, i + CHUNK))
-          .order("starts_at", { ascending: false });
-        allEvts.push(...(evts || []));
-        (evts || []).forEach((e: any) => {
-          if (!e.lead_id) return;
-          const prev = meetingMap[e.lead_id];
-          if (!prev || new Date(e.starts_at).getTime() > new Date(prev.starts_at).getTime()) {
-            meetingMap[e.lead_id] = { id: e.id, starts_at: e.starts_at, attendance: e.attendance, source: e.source ?? null, reschedule_count: e.reschedule_count ?? null, meeting_kind: e.meeting_kind ?? null, attempt_number: e.attempt_number ?? null };
-          }
-        });
-      }
+      const allEvts: any[] = ([] as any[]).concat(...evtPages);
+      allEvts.forEach((e: any) => {
+        if (!e.lead_id) return;
+        const prev = meetingMap[e.lead_id];
+        if (!prev || new Date(e.starts_at).getTime() > new Date(prev.starts_at).getTime()) {
+          meetingMap[e.lead_id] = { id: e.id, starts_at: e.starts_at, attendance: e.attendance, source: e.source ?? null, reschedule_count: e.reschedule_count ?? null, meeting_kind: e.meeting_kind ?? null, attempt_number: e.attempt_number ?? null };
+        }
+      });
       setLatestMeetingByLead(meetingMap);
-      const { data: outs } = await (supabase as any).from("bdr_meeting_outcomes")
-        .select(`${OUTCOME_SELECT}, attendance, meeting_sequence, lost_reasons, rep_user_id`).in("lead_id", leadIds).order("logged_at", { ascending: false });
-      setJourneyByLead(buildLeadJourney(allEvts, (outs || []) as any));
+      // newest first across chunks, like the single query used to return
+      const outs = ([] as any[]).concat(...outPages).sort((a: any, b: any) => String(b.logged_at || "").localeCompare(String(a.logged_at || "")));
+      setJourneyByLead(buildLeadJourney(allEvts, outs as any));
       const om: Record<string, OutcomeRow[]> = {};
-      (outs || []).forEach((o: OutcomeRow) => { if (o.lead_id) (om[o.lead_id] ||= []).push(o); });
+      outs.forEach((o: OutcomeRow) => { if (o.lead_id) (om[o.lead_id] ||= []).push(o); });
       setOutcomesByLead(om);
     } else {
       setLatestMeetingByLead({});
       setOutcomesByLead({});
       setJourneyByLead(new Map());
     }
-    setLoading(false);
   }, [user?.id]);
 
   /* ─── Attendance / Unattended ─── */

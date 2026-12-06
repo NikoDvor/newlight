@@ -170,9 +170,18 @@ function useSceneInputs(send: (type: string, payload: Record<string, unknown>) =
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
+// Speed (Dec 6): the 3D scene (≈720 KB of code) starts only after the page has loaded and its first
+// data requests have had ~1.5 s to go out, so it never competes with the page for the network or CPU.
+// Later page changes reuse the running scene, so this only affects the very first second or two.
+let sceneGate: Promise<void> | null = null;
+const afterPageSettles = () => sceneGate ||= new Promise<void>((resolve) => {
+  const go = () => window.setTimeout(resolve, 1500);
+  if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
+});
 const idle = (cb: () => void) => {
   const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
-  return ric ? ric(cb, { timeout: 1200 }) : window.setTimeout(cb, 300);
+  afterPageSettles().then(() => (ric ? ric(cb, { timeout: 1200 }) : window.setTimeout(cb, 300)));
+  return 0;
 };
 
 function WorkerScene({ still, onFail }: { still: boolean; onFail: () => void }) {

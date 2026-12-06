@@ -239,8 +239,9 @@ export default function BDRDialer() {
           });
           setListOrder(lists); setTownOrder(towns);
         });
-      const cid = activeClientId || await resolveEmployeeClientId(user.id);
-      setClientId(cid);
+      // Speed (Dec 6): resolve the workspace at the same time as the lead reads, not before them.
+      const cidP = activeClientId ? Promise.resolve(activeClientId) : resolveEmployeeClientId(user.id);
+      cidP.then((cid) => setClientId(cid));
       // Supabase returns at most 1000 rows per request. With 150 new leads a day the Dialer passes that within a week,
       // so read every table in pages.
       const db = supabase as any;
@@ -275,23 +276,26 @@ export default function BDRDialer() {
         if (r.lead_id && !latest[r.lead_id]) latest[r.lead_id] = r.outcome;
       }
       setLatestOutcomeByLead(latest);
+      // Show the Dialer now; the extra flags below fill in a moment later.
+      setLoading(false);
       // Defensive: flag any of my leads whose phone also exists under another rep
       const ids = (leadRows || []).map((l: any) => l.id).filter(Boolean);
       if (ids.length) {
-        const { data: conflicts } = await (supabase as any).rpc("list_lead_conflicts", { _lead_ids: ids });
-        const conflictIds = new Set((conflicts || []).map((r: any) => r.lead_id));
-        if (conflictIds.size > 0) {
-          setLeads(prev => prev.map(l => conflictIds.has(l.id) ? { ...l, _claimConflict: true } : l));
-        }
+        (supabase as any).rpc("list_lead_conflicts", { _lead_ids: ids }).then(({ data: conflicts }: any) => {
+          const conflictIds = new Set((conflicts || []).map((r: any) => r.lead_id));
+          if (conflictIds.size > 0) {
+            setLeads(prev => prev.map(l => conflictIds.has(l.id) ? { ...l, _claimConflict: true } : l));
+          }
+        });
       }
       // Batch-load pool-lead details (decision makers, firm intel, call history) in one RPC.
       const firmIds = Array.from(new Set((leadRows || []).map((l: any) => l.pool_firm_id).filter(Boolean))) as string[];
       (async () => {
         const merged: Record<string, any> = {};
-        for (let i = 0; i < firmIds.length; i += 400) {
-          const { data } = await (supabase as any).rpc("nl_text_flags", { _firm_ids: firmIds.slice(i, i + 400) });
-          if (data) Object.assign(merged, data);
-        }
+        const parts: string[][] = [];
+        for (let i = 0; i < firmIds.length; i += 400) parts.push(firmIds.slice(i, i + 400));
+        const results = await Promise.all(parts.map((p) => (supabase as any).rpc("nl_text_flags", { _firm_ids: p })));
+        results.forEach(({ data }: any) => { if (data) Object.assign(merged, data); });
         setTextFlags(merged);
       })().catch(() => {});
       const poolIds = (leadRows || []).filter((l: any) => l.pool_firm_id).map((l: any) => l.id);
