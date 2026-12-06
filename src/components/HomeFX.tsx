@@ -670,6 +670,7 @@ export function HomeFX({ disableScrollOpacityBoost = false, speed = 1 }: { disab
 
     // ============================================================
     // Dimensional rift lines (2D canvas)
+    const NO_RIFTS = true;
     // ============================================================
     type Rift = {
       angle: number; born: number; life: number;
@@ -677,6 +678,8 @@ export function HomeFX({ disableScrollOpacityBoost = false, speed = 1 }: { disab
     const rifts: Rift[] = [];
     let nextRiftBurst = performance.now() + 4000;
     const fireRiftBurst = (now: number, count: number) => {
+      // Removed (Niko, Dec 6): the straight lines bursting out from the center. Everything else stays.
+      if (NO_RIFTS) return;
       const base = Math.random() * Math.PI * 2;
       for (let i = 0; i < count; i++) {
         rifts.push({ angle: base + (Math.PI * 2 / count) * i + rand(-0.2, 0.2), born: now, life: 800 });
