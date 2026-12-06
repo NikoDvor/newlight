@@ -29,7 +29,13 @@ export function createScene(THREE: THREEns, canvas: HTMLCanvasElement | Offscree
   // calm = admin/client computers: ~40% fewer objects, no glow copies, steady 30fps (same scene and colors)
   const calm = !!o.calm && !phone;
   const mul = phone ? 0.45 : calm ? 0.6 : 1;
-  let baseCap = phone || calm ? 30 : 50;
+  // Dec 6: 40fps on desktop (was 50) — the motion is slower, so fewer frames look the same and cost less.
+  const REF_GAP = 1000 / (phone || calm ? 30 : 50); // frame gap the per-frame motion was tuned at
+  let baseCap = phone || calm ? 30 : 40;
+  // Everything moves at 75% of the original pace (Niko, Dec 6), and per-frame motion is scaled by the real
+  // time between frames so the pace is the same at 30, 40 or 50fps.
+  const SPEED = 0.75;
+  let k = SPEED; // per-frame motion multiplier, set each frame from the real frame gap
   const vis = phone ? 1.45 : calm ? 1.25 : 1; // no glow pass → lines draw a bit brighter instead
 
   const renderer = new THREE.WebGLRenderer({ canvas: canvas as any, alpha: true, antialias: !phone, powerPreference: "low-power" });
@@ -149,25 +155,26 @@ export function createScene(THREE: THREEns, canvas: HTMLCanvasElement | Offscree
 
   let mx = 0, my = 0, frame = 0;
   const step = (now: number) => {
+    // time-based motion uses a slowed clock
     spheres.forEach((s) => {
       const ph = ((now + s.off) * Math.PI * 2) / 6000;
       s.mesh.scale.setScalar(1 + Math.sin(ph) * 0.12);
       s.mat.opacity = s.base * (1 + Math.sin(ph) * 0.6);
-      s.mesh.rotation.x += s.rx; s.mesh.rotation.y += s.ry;
+      s.mesh.rotation.x += s.rx * k; s.mesh.rotation.y += s.ry * k;
     });
     rings.forEach((r, i) => {
       const ph = ((now + r.off) * Math.PI * 2) / 6000;
       r.line.scale.setScalar(1 + Math.sin(ph) * 0.08);
       r.mat.opacity = Math.min(1, 0.5 * vis * (1 + Math.sin(ph) * 0.5));
-      r.line.rotation.z += i ? -0.0016 : 0.0012;
+      r.line.rotation.z += (i ? -0.0016 : 0.0012) * k;
     });
-    cubes[0].rotation.x += 0.004; cubes[0].rotation.y += 0.003;
-    cubes[1].rotation.x -= 0.006; cubes[1].rotation.z += 0.005;
-    core.rotation.y += 0.0008;
+    cubes[0].rotation.x += 0.004 * k; cubes[0].rotation.y += 0.003 * k;
+    cubes[1].rotation.x -= 0.006 * k; cubes[1].rotation.z += 0.005 * k;
+    core.rotation.y += 0.0008 * k;
     for (const h of halos) h.mat.opacity = Math.min(1, h.src.opacity * h.k);
     shards.forEach((s) => {
-      s.rotation.x += s.userData.rx; s.rotation.y += s.userData.ry;
-      s.position.x += s.userData.vx; s.position.y += s.userData.vy;
+      s.rotation.x += s.userData.rx * k; s.rotation.y += s.userData.ry * k;
+      s.position.x += s.userData.vx * k; s.position.y += s.userData.vy * k;
       if (s.position.x > 10) s.position.x = -10; if (s.position.x < -10) s.position.x = 10;
       if (s.position.y > 6) s.position.y = -6; if (s.position.y < -6) s.position.y = 6;
     });
@@ -196,7 +203,7 @@ export function createScene(THREE: THREEns, canvas: HTMLCanvasElement | Offscree
       linkGeo.setDrawRange(0, n * 2);
       linkGeo.attributes.position.needsUpdate = true;
     }
-    anchors.forEach((a) => { a.phase += a.speed * 16; a.p.set(Math.cos(a.phase) * a.rx, Math.sin(a.phase * 1.3) * a.ry, a.z); });
+    anchors.forEach((a) => { a.phase += a.speed * 16 * k; a.p.set(Math.cos(a.phase) * a.rx, Math.sin(a.phase * 1.3) * a.ry, a.z); });
     if (now - arcAt > 110) {
       arcAt = now;
       let seg = 0;
@@ -238,6 +245,7 @@ export function createScene(THREE: THREEns, canvas: HTMLCanvasElement | Offscree
     scene.rotation.x += (my * 0.03 - scene.rotation.x) * 0.05;
   };
 
+  const t0 = performance.now();
   let id = 0, last = 0, running = false, still = false, hidden = false, scrolling = false, disposed = false;
   const loop = (t: number) => {
     if (disposed || hidden) { running = false; return; }
@@ -246,9 +254,11 @@ export function createScene(THREE: THREEns, canvas: HTMLCanvasElement | Offscree
     const cap = baseCap;                          // keeps moving at full pace while scrolling
     if (last > 0 && t - last < 1000 / cap - 2) return;
     if (last > 0 && o.adaptive) adapt(t - last);
+    // per-frame motion: scaled to the real frame gap (capped so a stall doesn't jump), at 75% pace
+    k = SPEED * (last > 0 ? Math.min(3, (t - last) / REF_GAP) : 1);
     last = t;
     frame++;
-    step(t);
+    step(t0 + (t - t0) * SPEED);
     renderer.render(scene, camera);
   };
   // Silent quality guard: if frames keep arriving late (busy laptop GPU, big Retina window),

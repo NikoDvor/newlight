@@ -87,22 +87,22 @@ export default function Install() {
           zIndex: 0,
           isolation: "isolate",
           pointerEvents: "none",
-          animation: "nl-home-breath 4.6s ease-in-out infinite",
+          animation: "nl-home-breath 6.1s ease-in-out infinite",
           willChange: "opacity",
         }}
         aria-hidden
       >
         <style>{`
           @keyframes nl-home-breath {
-            0%, 100% { opacity: 0.85; }
-            50%      { opacity: 1; }
+            0%, 100% { opacity: 0.765; }
+            50%      { opacity: 0.9; }
           }
           @keyframes nl-logo-glow {
             0%, 100% { filter: drop-shadow(0 0 18px rgba(77,163,255,0.45)); }
             50%      { filter: drop-shadow(0 0 32px rgba(77,163,255,0.75)); }
           }
         `}</style>
-        <HomeFX />
+        <HomeFX speed={0.75} />
       </div>
 
       <main

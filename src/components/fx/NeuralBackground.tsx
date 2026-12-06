@@ -80,7 +80,7 @@ function CurrentLines({ still }: { still: boolean }) {
   const [streaks] = useState(() => {
     const n = typeof window !== "undefined" && window.innerWidth < 768 ? 5 : 10;
     return Array.from({ length: n }, (_, i) => ({
-      id: i, d: organicPath(), dur: 5 + Math.random() * 5, delay: -((i / n) * 8 + Math.random()),
+      id: i, d: organicPath(), dur: (5 + Math.random() * 5) / 0.75, delay: -((i / n) * 8 + Math.random()), // 75% pace (Dec 6)
       op: 0.55 + Math.random() * 0.35, w: 1.2 + Math.random() * 0.9,
     }));
   });
@@ -250,13 +250,14 @@ function BgStyles() {
     <style>{`
 .nl-bg-streak{stroke-dasharray:8 400;animation-name:nl-bg-flow;animation-timing-function:linear;animation-iteration-count:infinite}
 @keyframes nl-bg-flow{0%{stroke-dashoffset:410}100%{stroke-dashoffset:0}}
-.nl-bg-glow{animation:nl-bg-breathe 8s ease-in-out infinite}
-.nl-bg-glow2{animation:nl-bg-breathe 8s ease-in-out -4s infinite}
+.nl-bg-glow{animation:nl-bg-breathe 10.5s ease-in-out infinite}
+.nl-bg-glow2{animation:nl-bg-breathe 10.5s ease-in-out -5.25s infinite}
 @keyframes nl-bg-breathe{0%,100%{opacity:.55}50%{opacity:1}}
 .nl-bg-paused,.nl-bg-paused *{animation-play-state:paused!important}
-.nl-bg-core{animation:nl-bg-core 6s ease-in-out infinite}
-@keyframes nl-bg-core{0%,100%{opacity:.6;transform:translate(-50%,-50%) scale(.92)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
+.nl-bg-core{animation:nl-bg-core 8s ease-in-out infinite}
+@keyframes nl-bg-core{0%,100%{opacity:.54;transform:translate(-50%,-50%) scale(.92)}50%{opacity:.9;transform:translate(-50%,-50%) scale(1.06)}}
 .nl-bg[data-still="1"] .nl-bg-streak{animation-play-state:paused}
+.nl-bg-scene{opacity:.9}
 `}</style>
   );
 }

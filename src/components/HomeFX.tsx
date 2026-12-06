@@ -804,12 +804,17 @@ export function HomeFX({ disableScrollOpacityBoost = false, speed = 1 }: { disab
       };
     };
 
+    let lastFrameAt = 0;
     const animate = () => {
       raf = requestAnimationFrame(animate);
       if (paused) { return; }
+      // 40fps cap (Dec 6): the scene moves slowly, so fewer frames look the same and free up the page.
+      const realNow = performance.now();
+      if (realNow - lastFrameAt < 1000 / 40 - 2) return;
+      lastFrameAt = realNow;
       frameCount++;
       // Slowed clock: every time-based motion (spins, breaths, bursts) runs at `speed` × real time.
-      const now = startTime + (performance.now() - startTime) * speed;
+      const now = startTime + (realNow - startTime) * speed;
       const fade = Math.min(1, (now - startTime) / 1500);
 
       // Intro complexity gate: 0 during 0-3s (reduced complexity),

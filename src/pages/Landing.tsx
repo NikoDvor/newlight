@@ -141,9 +141,9 @@ export default function Landing() {
           zIndex: 0,
           isolation: "isolate",
           pointerEvents: "none",
-          animation: "nl-home-breath 5.6s ease-in-out infinite, nl-home-pulse 6s ease-in-out infinite",
+          animation: "nl-home-breath 6.2s ease-in-out infinite, nl-home-pulse 6.7s ease-in-out infinite",
           willChange: "opacity, filter",
-          opacity: 0.86,
+          opacity: 0.78,
           filter:
             "invert(1) sepia(1) saturate(22) hue-rotate(188deg) brightness(1.45) contrast(1.28) drop-shadow(0 0 18px rgba(33,150,243,0.92)) drop-shadow(0 0 42px rgba(0,150,255,0.75))",
           mixBlendMode: "multiply",
@@ -152,8 +152,8 @@ export default function Landing() {
       >
         <style>{`
           @keyframes nl-home-breath {
-            0%, 100% { opacity: 0.84; }
-            50%      { opacity: 0.88; }
+            0%, 100% { opacity: 0.76; }
+            50%      { opacity: 0.8; }
           }
           @keyframes nl-home-pulse {
             0%, 100% {
@@ -166,7 +166,7 @@ export default function Landing() {
             }
           }
         `}</style>
-        <HomeFX disableScrollOpacityBoost speed={0.8} />
+        <HomeFX disableScrollOpacityBoost speed={0.75} />
       </div>
 
 
