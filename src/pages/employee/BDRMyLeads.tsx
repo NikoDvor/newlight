@@ -772,38 +772,41 @@ export default function BDRMyLeads() {
       return { promptObjection: false, lead, outcomeLabel: "" };
     }
 
-    // Leads imported from Lead Sourcing have no CRM deal yet — create it on
-    // the first logged outcome so the firm-type label carries into the pipeline.
-    const dealId = lead.crm_deal_id || await createCRMRecords({
-      business_name: lead.business_name, owner_name: lead.owner_name || undefined,
-      phone: lead.owner_direct_phone || lead.front_desk_phone || lead.phone || undefined,
-      website: lead.website || undefined, niche: lead.niche, city: lead.city,
-    }, lead.id);
-    // Outcomes never move the deal's stage (same rule as the dialer): only forms, booked meetings and lost meetings do.
-    void dealId;
-
-    if (outcome.createTask) {
-      const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(9, 0, 0, 0);
-      await supabase.from("crm_tasks").insert({
-        title: `Follow up with ${lead.business_name}`,
-        description: `Outcome: ${outcome.label}${note ? `\nNote: ${note}` : ""}`,
-        related_type: "lead", related_id: lead.id, assigned_user: user.id,
-        due_date: tomorrow.toISOString(), status: "open", priority: "medium",
-      } as any);
-    }
-
+    // Speed (Dec 6): the outcome is saved — show it on the card and close the sheet now.
+    // The CRM records and follow-up task below are created in the background, then this one lead is re-read.
+    setLeads(prev => prev.map(l => l.id === lead.id ? {
+      ...l, status: outcome.status, outcome_history: newHistory,
+      notes: note ? (lead.notes ? `${lead.notes}\n${note}` : note) : lead.notes,
+    } : l));
     if (!outcome.promptObjection) {
       setOutcomeLead(null);
       if (outcome.group === "positive") toast({ title: outcome.status === "closed_won" ? "🎉 Won! Great work." : "📅 Booked! Great work.", description: lead.business_name });
       else if (outcome.createTask) toast({ title: "Got it — follow-up task created for tomorrow.", description: lead.business_name });
       else toast({ title: "Logged.", description: lead.business_name });
     }
-    // Show the outcome on the card right away, then re-read just this lead (deal links, tasks, etc.).
-    setLeads(prev => prev.map(l => l.id === lead.id ? {
-      ...l, status: outcome.status, outcome_history: newHistory,
-      notes: note ? (lead.notes ? `${lead.notes}\n${note}` : note) : lead.notes,
-    } : l));
-    refreshLead(lead.id);
+
+    (async () => {
+      // Leads imported from Lead Sourcing have no CRM deal yet — create it on
+      // the first logged outcome so the firm-type label carries into the pipeline.
+      const dealId = lead.crm_deal_id || await createCRMRecords({
+        business_name: lead.business_name, owner_name: lead.owner_name || undefined,
+        phone: lead.owner_direct_phone || lead.front_desk_phone || lead.phone || undefined,
+        website: lead.website || undefined, niche: lead.niche, city: lead.city,
+      }, lead.id);
+      // Outcomes never move the deal's stage (same rule as the dialer): only forms, booked meetings and lost meetings do.
+      void dealId;
+
+      if (outcome.createTask) {
+        const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1); tomorrow.setHours(9, 0, 0, 0);
+        await supabase.from("crm_tasks").insert({
+          title: `Follow up with ${lead.business_name}`,
+          description: `Outcome: ${outcome.label}${note ? `\nNote: ${note}` : ""}`,
+          related_type: "lead", related_id: lead.id, assigned_user: user.id,
+          due_date: tomorrow.toISOString(), status: "open", priority: "medium",
+        } as any);
+      }
+      refreshLead(lead.id);
+    })().catch(() => refreshLead(lead.id));
 
     return { promptObjection: !!outcome.promptObjection, lead, outcomeLabel: outcome.label };
   };
