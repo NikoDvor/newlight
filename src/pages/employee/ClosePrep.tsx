@@ -16,6 +16,25 @@ import { cleanDrafts, type AttendeeDraft } from "@/lib/meetingAttendees";
 import { computeDiscovery } from "@/lib/discoveryNumbers";
 import PlanBuilder, { initialPlanState, type PlanState } from "@/components/packages/PlanBuilder";
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
+import { defaultPrices } from "@/lib/packages";
+
+// What an earlier Form 2 submission saved on the deal (re-opening Form 2 starts from these numbers).
+interface SavedDeal {
+  package: string | null;
+  avg_client_value: number | null;
+  billing_cadence: string | null;
+  payment_plan: boolean | null;
+  initial_fee: number | null;
+  recurring_fee: number | null;
+  pricing_model: string | null;
+  commission_rate: number | null;
+  commission_rate_ongoing: number | null;
+  retainer_kpi: string | null;
+  closing_notes: string | null;
+  close_prep_completed_at: string | null;
+  close_prep_meeting_id: string | null;
+  pay_sign_status: string | null;
+}
 
 interface Lead {
   id: string;
@@ -54,6 +73,11 @@ export default function ClosePrep() {
   const [away, setAway] = useState(false);
   const [awayWhen, setAwayWhen] = useState("");
   const [attendees, setAttendees] = useState<AttendeeDraft[]>([]);
+  // Times already taken on the rep's calendar, so Form 2 never offers a booked slot.
+  const [booked, setBooked] = useState<{ start: Date; end: Date }[]>([]);
+  // A Form 2 that was already submitted for this lead.
+  const [saved, setSaved] = useState<SavedDeal | null>(null);
+  const [savedMeetingAt, setSavedMeetingAt] = useState<string | null>(null);
 
   // Skip-Form-1 path: client details the booking form would normally have collected.
   const [skippedDiscovery, setSkippedDiscovery] = useState(false);
@@ -107,6 +131,40 @@ export default function ClosePrep() {
         }
       }
 
+      if (ld?.crm_deal_id) {
+        const { data: d } = await (supabase as any)
+          .from("crm_deals")
+          .select("package, avg_client_value, billing_cadence, payment_plan, initial_fee, recurring_fee, pricing_model, commission_rate, commission_rate_ongoing, retainer_kpi, closing_notes, close_prep_completed_at, close_prep_meeting_id, pay_sign_status")
+          .eq("id", ld.crm_deal_id)
+          .maybeSingle();
+        if (d?.close_prep_completed_at) {
+          setSaved(d as SavedDeal);
+          setKpiTarget(d.retainer_kpi || "");
+          setNotes(d.closing_notes || "");
+          if (d.close_prep_meeting_id) {
+            const { data: m } = await (supabase as any)
+              .from("bdr_calendar_events").select("starts_at, is_external").eq("id", d.close_prep_meeting_id).maybeSingle();
+            if (m?.starts_at) setSavedMeetingAt(m.starts_at);
+          }
+        }
+      }
+
+      // Busy times on this rep's calendar for the next 15 days. Dialer outcomes aren't meetings, and this
+      // lead's own un-logged closing meeting is left out because re-submitting moves it.
+      const horizon = new Date(Date.now() + 15 * 86_400_000).toISOString();
+      const { data: busy } = await (supabase as any)
+        .from("bdr_calendar_events")
+        .select("starts_at, ends_at, lead_id, source, attendance")
+        .eq("user_id", uid)
+        .gte("ends_at", new Date().toISOString())
+        .lte("starts_at", horizon)
+        .or("source.is.null,source.neq.dialer")
+        .limit(1000);
+      setBooked(((busy || []) as any[])
+        .filter((e) => !["rescheduled", "cancelled", "canceled"].includes(e.attendance || ""))
+        .filter((e) => !(ld && e.lead_id === ld.id && e.source === "closing_meeting" && !e.attendance))
+        .map((e) => ({ start: new Date(e.starts_at), end: new Date(e.ends_at || e.starts_at) })));
+
       const cal = await ensureBdrCalendar();
       setAvailability(cal?.availability || null);
       setCalTimezone(cal?.timezone || "America/Los_Angeles");
@@ -116,8 +174,33 @@ export default function ClosePrep() {
 
   // Start the plan once defaults (and any Discovery average) are loaded.
   useEffect(() => {
-    if (defsLoaded && !loading && !plan) setPlan(initialPlanState(defs, discoveryAvg ?? 0));
-  }, [defsLoaded, loading, plan, defs, discoveryAvg]);
+    if (!defsLoaded || loading || plan) return;
+    const base = initialPlanState(defs, discoveryAvg ?? 0);
+    const pkg = saved?.package as PlanState["pkg"] | null;
+    if (saved && pkg && defs[pkg]) {
+      // Re-opened Form 2: start from what was saved, not from blank defaults.
+      const avg = Number(saved.avg_client_value) || base.avgClient;
+      const d = defaultPrices(defs[pkg], avg);
+      const setup = saved.initial_fee != null ? Number(saved.initial_fee) : d.setup;
+      const monthly = saved.recurring_fee != null ? Number(saved.recurring_fee) : d.monthly;
+      setPlan({
+        ...base,
+        pkg,
+        avgClient: avg,
+        setup,
+        monthly,
+        editSetup: Math.abs(setup - d.setup) > 0.5,
+        editMonthly: saved.recurring_fee != null && Math.abs(monthly - d.monthly) > 0.5,
+        cadence: saved.billing_cadence === "annual" ? "annual" : "monthly",
+        paymentPlan: saved.billing_cadence === "annual" && !!saved.payment_plan,
+        ongoing: saved.pricing_model === "commission" ? "commission" : "retainer",
+        commissionRate: saved.commission_rate != null ? Number(saved.commission_rate) : base.commissionRate,
+        commissionRateOngoing: saved.commission_rate_ongoing != null ? Number(saved.commission_rate_ongoing) : base.commissionRateOngoing,
+      });
+      return;
+    }
+    setPlan(base);
+  }, [defsLoaded, loading, plan, defs, discoveryAvg, saved]);
 
   const slots = useMemo(() => {
     if (!availability) return [];
@@ -127,19 +210,21 @@ export default function ClosePrep() {
       minNoticeMinutes: 0,
       daysAhead: 14,
       timeZone: calTimezone,
+      booked,
     }).map((d) => ({
       date: d,
       label: d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
     }));
-  }, [availability, calTimezone]);
+  }, [availability, calTimezone, booked]);
 
   const isCommission = !!plan && plan.pkg === "growth" && plan.cadence === "monthly" && plan.ongoing === "commission";
   const cdValid = !skippedDiscovery || (
     !!cdName.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cdEmail.trim()) && !!cdPhone.trim()
   );
   const meetingStart = away ? (awayWhen ? new Date(awayWhen).toISOString() : "") : selectedSlot;
+  const lockedSigned = ["signed", "paid", "paid_signed"].includes(saved?.pay_sign_status || "");
   const canSubmit =
-    !!lead && !!meetingStart && cdValid && !!plan && plan.setup > 0 &&
+    !lockedSigned && !!lead && !!meetingStart && cdValid && !!plan && plan.setup > 0 &&
     plan.avgClient > 0 &&
     (isCommission ? plan.commissionRate > 0 : plan.monthly > 0);
 
@@ -281,6 +366,25 @@ export default function ClosePrep() {
         </div>
       </div>
 
+      {saved && (
+        <section className={`p-4 rounded-xl border text-sm ${lockedSigned ? "border-[hsla(142,72%,42%,.4)] bg-[hsla(142,72%,42%,.08)]" : "border-[hsla(38,92%,55%,.35)] bg-[hsla(38,92%,55%,.06)]"}`}>
+          <div className="font-semibold text-white">
+            {lockedSigned ? "This client already signed or paid" : "Form 2 was already submitted"}
+            {saved.close_prep_completed_at && <span className="font-normal text-white/55"> · {new Date(saved.close_prep_completed_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
+          </div>
+          {savedMeetingAt && (
+            <div className="text-white/70 mt-1">
+              Closing meeting: {new Date(savedMeetingAt).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+            </div>
+          )}
+          <p className="text-xs text-white/55 mt-1.5">
+            {lockedSigned
+              ? "The terms are locked. Change them from the deal page instead."
+              : "The saved terms are loaded below. Submitting again updates the deal, moves the closing meeting to the time you pick, and replaces the Pay & Sign link — the old link stops working."}
+          </p>
+        </section>
+      )}
+
       {skippedDiscovery && (
         <section className="space-y-3 p-4 rounded-xl border border-[hsla(38,92%,55%,.35)] bg-[hsla(38,92%,55%,.06)]">
           <div>
@@ -386,7 +490,9 @@ export default function ClosePrep() {
           </div>
         ) : slots.length === 0 ? (
           <div className="text-sm text-white/60 p-3 rounded-md bg-white/5 border border-white/10">
-            No availability configured on your calendar yet. Set your availability first, then come back.
+            {availability
+              ? "No open times in the next 14 days — your calendar is full or your hours are too narrow. Add hours, or turn on “Meeting away from our Zoom” to pick any time."
+              : "No availability configured on your calendar yet. Set your availability first, then come back."}
             <div className="mt-2">
               <Button size="sm" variant="outline" onClick={() => navigate("/employee/calendar")}>Open Calendar</Button>
             </div>
@@ -413,9 +519,9 @@ export default function ClosePrep() {
         disabled={submitting || !canSubmit}
         className="w-full bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]"
       >
-        {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Complete Close Prep"}
+        {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? "Update Close Prep" : "Complete Close Prep"}
       </Button>
-      {!canSubmit && (
+      {!canSubmit && !lockedSigned && (
         <p className="text-xs text-red-400 text-center">
           Fill in all required fields and pick a closing meeting time.
         </p>

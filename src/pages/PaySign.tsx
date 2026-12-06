@@ -147,6 +147,9 @@ export default function PaySign() {
     });
     if (error || data?.error) {
       setErr(error?.message || data?.error || "Unable to load");
+    } else if (["expired", "declined"].includes(String(data?.envelope?.status || ""))) {
+      // Replaced by a newer agreement (Form 2 re-submitted) or declined: never show old terms as payable.
+      setErr("This Pay & Sign link has been replaced with an updated agreement. Use the newest link from your rep.");
     } else {
       setCtx(data);
       setSignerName(data?.envelope?.recipient_name || "");

@@ -189,6 +189,16 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Not your lead" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    // 1a. Re-submitting Form 2: never rewrite terms the client already signed or paid.
+    if (lead.crm_deal_id) {
+      const { data: prior } = await supabase.from("crm_deals").select("pay_sign_status").eq("id", lead.crm_deal_id).maybeSingle();
+      if (["signed", "paid", "paid_signed"].includes(String((prior as any)?.pay_sign_status || ""))) {
+        return new Response(JSON.stringify({ error: "This client already signed or paid. Change the terms from the deal page instead of re-submitting Form 2." }), {
+          status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+
     // 1b. Skip-Form-1 path: no discovery meeting was ever booked for this lead.
     //     The rep supplies the client's details here instead, and the client's
     //     account is created below exactly as a Form 1 booking would have.
@@ -301,6 +311,14 @@ Deno.serve(async (req) => {
       if (dealErr) throw dealErr;
       dealId = deal!.id as string;
     }
+
+    // 4-pre. Re-submitting Form 2 moves the closing meeting instead of adding a second one:
+    //        any earlier closing meeting for this lead with no outcome logged is marked rescheduled.
+    await supabase.from("bdr_calendar_events")
+      .update({ attendance: "rescheduled" } as any)
+      .eq("lead_id", lead.id)
+      .eq("source", "closing_meeting")
+      .is("attendance", null);
 
     // 4. Create the closing-meeting calendar event
     const start = new Date(meeting_starts_at);
@@ -464,6 +482,15 @@ Deno.serve(async (req) => {
     if (envErr) throw envErr;
     const envelopeId = envelope!.id as string;
     const envelopeToken = envelope!.share_token as string;
+
+    // Older unsigned agreements for this deal stop working, so an old Pay & Sign link can't be used with outdated terms.
+    await supabase.from("document_envelopes")
+      .update({ status: "expired" } as any)
+      .eq("related_type", "crm_deal")
+      .eq("related_id", dealId)
+      .eq("envelope_type", "service_agreement")
+      .in("status", ["draft", "sent", "viewed"])
+      .neq("id", envelopeId);
 
     await supabase.from("document_envelope_items").insert([
       { envelope_id: envelopeId, document_name: "Service Agreement", document_url: summaryDataUrl, display_order: 0 },

@@ -613,6 +613,11 @@ Deno.serve(async (req) => {
       booking_source: string | null;
     } | null = null;
 
+    // A prospect booked by a NewLight rep (Form 1) is NewLight's lead, not a lead of their own
+    // business. Don't seed them as a contact/deal/lead inside their own demo workspace CRM —
+    // NewLight's deal for them is created on NewLight's side by Form 2 (close-prep-submit).
+    const isBdrBooking = booking_source === "bdr_booking";
+    if (!isBdrBooking) {
     const { data: existingContact, error: existingContactError } = await adminClient
       .from("crm_contacts")
       .select("id, number_of_appointments")
@@ -755,6 +760,7 @@ Deno.serve(async (req) => {
         leadAction = "created";
       }
     }
+    } // end: skip CRM seeding for BDR bookings
 
     if (calendar_id && appointment_start && appointment_end) {
       const { data: createdAppointment, error: appointmentError } = await adminClient
