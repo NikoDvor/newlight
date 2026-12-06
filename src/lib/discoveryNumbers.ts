@@ -101,8 +101,7 @@ export function computeDiscovery(i: DiscoveryInputs): DiscoveryResult {
   const shortAtPace = gapRevenue != null && newRevenue != null ? Math.max(0, gapRevenue - newRevenue) : null;
   const clientWord = "clients";
   const missing: string[] = [];
-  if (i.goal_revenue == null) missing.push("goal revenue");
-  if (i.goal_clients == null) missing.push(`goal ${clientWord}`);
+  // The goal is optional (Niko, Dec 6): it never blocks the calculator.
   if (i.current_revenue == null) missing.push("current revenue");
   if (i.current_clients == null) missing.push(`current ${clientWord}`);
   if (i.new_leads == null && i.new_clients_12m == null) missing.push("new clients (last 12 months)");

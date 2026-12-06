@@ -17,7 +17,7 @@ export default function CalculationsView({ calc, title, onBack }: { calc: Calc; 
   const [showValue, setShowValue] = useState(false);
   const [plan, setPlan] = useState<PlanSnap | null>(null);
   const snap = (): PlanSnap => ({
-    leads: m.leads, closeRate: m.closeRate, ticket: m.ticket, gap: gap ?? 0, current: cur ?? 0, goal: goal ?? 0,
+    leads: m.leads, closeRate: m.closeRate, ticket: m.ticket, current: cur ?? 0,
     clients: proj.modelClients, revenue: proj.modelRevenue, todayRevenue: result.newRevenue ?? 0,
     ltv: calc.ltv.plan, ltvToday: calc.ltv.today, ltvYears: calc.ltv.years, ltvRetention: calc.ltv.retention,
     before: { leads: base.leads, closeRate: base.closeRate, ticket: base.ticket, clients: result.newClients ?? 0 },
@@ -27,10 +27,15 @@ export default function CalculationsView({ calc, title, onBack }: { calc: Calc; 
     setPlan(snap());
     setTimeout(() => document.getElementById("calc-plan")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
   };
-  const goal = result.goalRevenue, cur = result.currentRevenue, gap = result.gapRevenue;
-  const progress = goal && cur != null ? Math.min(1, cur / goal) : 0;
+  // No goal on this page: everything is "what the plan adds" vs. today's pace, from their numbers and the sliders.
+  const cur = result.currentRevenue;
+  const today = result.newRevenue ?? 0;
+  const lift = proj.modelRevenue - today;
+  const multiple = today > 0 ? proj.modelRevenue / today : null;
   const target = inputs.their_number ?? null;
-  const targetMax = Math.max(100000, Math.round(((gap || 0) * 1.5) / 10000) * 10000);
+  const targetMax = Math.max(100000, Math.round((Math.max(target || 0, proj.modelRevenue) * 1.5) / 10000) * 10000);
+  const missing = result.missing; // the goal is optional and never listed
+
 
   const moves = [
     { k: "Double the leads", icon: Rocket, run: () => setM({ leads: Math.max(1, Math.round(m.leads * 2)) }) },
@@ -58,21 +63,24 @@ export default function CalculationsView({ calc, title, onBack }: { calc: Calc; 
         <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full opacity-40 blur-3xl calc-pulse" style={{ background: "radial-gradient(circle, hsla(197,100%,55%,.55), transparent 65%)" }} aria-hidden />
         <div className="relative flex flex-col items-start gap-6 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
-            <Kick>The gap to your goal · per year</Kick>
-            <CountUp value={gap} format={money}
+            <Kick>New revenue this plan brings in · per year</Kick>
+            <CountUp value={proj.modelRevenue} format={money}
               className="mt-2 block text-[44px] font-black leading-none tabular-nums sm:text-[64px]"
               style={{ backgroundImage: "linear-gradient(120deg, hsl(205,100%,96%), hsl(197,100%,62%) 55%, hsl(217,90%,62%))", WebkitBackgroundClip: "text", backgroundClip: "text", color: "transparent", filter: "drop-shadow(0 4px 24px hsla(197,100%,55%,.45))" }} />
-            <p className="mt-2 text-sm text-white/55">
-              {result.missing.length ? `Add ${result.missing.join(", ")} on the script page` : <>From <b className="text-white/85">{money(cur)}</b> today to <b className="text-[hsl(205,100%,90%)]">{money(goal)}</b></>}
-            </p>
+            <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-white/55">
+              {missing.length ? `Add ${missing.join(", ")} on the script page` : <>
+                <Delta now={proj.modelRevenue} before={today} format={money} />
+                <span>Today's pace adds <b className="text-white/85">{money(today)}</b> a year</span>
+              </>}
+            </div>
           </div>
-          <Ring progress={progress} />
+          <Multiple multiple={multiple} />
         </div>
         <div className="grid-preserve relative mt-6 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           <Stat icon={Wallet} label="Average client" value={result.avgTicket} f={money} sub="per year" color={C.sky} />
           <Stat icon={Target} label="Close rate" value={result.closeRate} f={(n) => pct(n)} sub={inputs.leads_per_client ? `1 in ${numFmt(inputs.leads_per_client, 1)} leads` : ""} color={C.blue} />
           <Stat icon={Users} label="Today's pace" value={result.newRevenue} f={money} sub={`${numFmt(result.newClients, 1)} new clients / yr`} color={C.green} />
-          <Stat icon={Zap} label="Still short" value={result.shortAtPace} f={money} sub="at today's pace" color={C.red} />
+          <Stat icon={Zap} label="New clients · plan" value={proj.modelClients} f={(n) => numFmt(n, 1)} sub="per year" color={C.gold} />
         </div>
       </motion.section>
 
@@ -110,11 +118,11 @@ export default function CalculationsView({ calc, title, onBack }: { calc: Calc; 
           <span className="calc-sheen" aria-hidden />
           <Send className="h-5 w-5" /> {plan ? (planStale ? "Update plan" : "Plan submitted") : "Submit plan"}
         </button>
-        <p className="text-[11px] text-white/40">Set the leads, close rate and average client that close the gap, then submit.</p>
+        <p className="text-[11px] text-white/40">Set the leads, close rate and average client you'll work toward, then submit.</p>
       </div>
 
-      {/* target (#6) */}
-      <section className={`${glass} mt-4 p-5 sm:p-6`}>
+      {/* target (#6) — optional: only shown once the rep has their number */}
+      {target != null && target > 0 && <section className={`${glass} mt-4 p-5 sm:p-6`}>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <Kick color={C.green}>Your target increase · per year</Kick>
@@ -129,20 +137,20 @@ export default function CalculationsView({ calc, title, onBack }: { calc: Calc; 
             <CountUp value={target != null && m.ticket > 0 ? Math.ceil(target / m.ticket) : null} format={(n) => numFmt(Math.ceil(n))} className="text-xl font-bold tabular-nums text-white" />
           </div>
           <div className={`${glassSoft} px-3.5 py-2.5`}>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Of the gap</p>
-            <CountUp value={target != null && gap ? target / gap : null} format={(n) => pct(n, 0)} className="text-xl font-bold tabular-nums text-white" />
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">This plan covers</p>
+            <CountUp value={target ? proj.modelRevenue / target : null} format={(n) => pct(n, 0)} className="text-xl font-bold tabular-nums text-white" />
           </div>
         </div>
-      </section>
+      </section>}
 
       {/* summary (#7) */}
       <section className={`${glass} mt-4 p-4 sm:p-5`}>
         <div className="grid-preserve grid grid-cols-2 gap-2 sm:flex sm:items-stretch sm:gap-0">
           {[
             { k: "Today", v: cur, c: "hsl(192,90%,62%)" },
-            { k: "Goal", v: goal, c: C.gold },
-            { k: "The gap", v: gap, c: C.red },
-            { k: "Target", v: target, c: C.green },
+            { k: "Plan adds", v: proj.modelRevenue, c: C.green },
+            { k: "New total", v: cur != null ? cur + proj.modelRevenue : null, c: C.gold },
+            { k: "Lifetime", v: calc.ltv.plan, c: C.ice },
           ].map((x, i, a) => (
             <div key={x.k} className="flex items-center sm:flex-1">
               <div className="w-full rounded-xl px-3 py-2.5 text-center" style={{ background: `color-mix(in srgb, ${x.c} 10%, transparent)`, border: `1px solid color-mix(in srgb, ${x.c} 35%, transparent)` }}>
@@ -178,11 +186,7 @@ export default function CalculationsView({ calc, title, onBack }: { calc: Calc; 
               <Delta now={proj.modelRevenue} before={result.newRevenue} format={money} />
             </div>
             <div className="mt-1 flex items-center gap-2">
-              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-                <motion.div className="h-full rounded-full" animate={{ width: `${Math.min(1, proj.gapClosedShare ?? 0) * 100}%` }} transition={{ duration: 0.35 }}
-                  style={{ background: (proj.gapClosedShare ?? 0) >= 1 ? C.green : `linear-gradient(90deg, ${C.gold}, ${C.green})` }} />
-              </div>
-              <span className="shrink-0 text-[11px] tabular-nums text-white/55">{numFmt(proj.modelClients, 1)} clients · {pct(Math.min(1, proj.gapClosedShare ?? 0), 0)} of gap</span>
+              <span className="shrink-0 text-[11px] tabular-nums text-white/55">{numFmt(proj.modelClients, 1)} new clients / yr{multiple != null ? ` · ${multiple >= 9.95 ? Math.round(multiple) : multiple.toFixed(1)}× today's pace` : ""}{lift > 0 ? ` · +${money(lift)} vs today` : ""}</span>
             </div>
             <div className="mt-0.5 text-[11px] text-white/55">
               Lifetime <CountUp value={calc.ltv.plan} format={money} className="font-bold tabular-nums text-[hsl(205,100%,90%)]" /> <span className="text-white/35">· {calc.ltv.years} yrs at {pct(calc.ltv.retention, 0)} kept</span>
@@ -199,19 +203,15 @@ export default function CalculationsView({ calc, title, onBack }: { calc: Calc; 
   );
 }
 
-function Ring({ progress }: { progress: number }) {
-  const r = 52, c = 2 * Math.PI * r;
+/** How many times today's pace the plan brings in — replaces the old "% of goal" ring. */
+function Multiple({ multiple }: { multiple: number | null }) {
+  const txt = multiple == null ? "—" : multiple >= 9.95 ? `${Math.round(multiple)}×` : `${multiple.toFixed(1)}×`;
   return (
-    <div className="relative mx-auto h-[132px] w-[132px] shrink-0 md:mx-0" role="img" aria-label={`${Math.round(progress * 100)}% of the goal today`}>
-      <svg viewBox="0 0 120 120" className="h-full w-full -rotate-90">
-        <circle cx="60" cy="60" r={r} fill="none" stroke="hsla(0,0%,100%,.08)" strokeWidth="9" />
-        <motion.circle cx="60" cy="60" r={r} fill="none" stroke="url(#calc-ring)" strokeWidth="9" strokeLinecap="round"
-          strokeDasharray={c} initial={{ strokeDashoffset: c }} animate={{ strokeDashoffset: c * (1 - progress) }} transition={{ duration: 1.1, ease }}
-          style={{ filter: "drop-shadow(0 0 8px hsla(197,100%,60%,.7))" }} />
-        <defs><linearGradient id="calc-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="hsl(187,90%,55%)" /><stop offset="1" stopColor="hsl(205,100%,90%)" /></linearGradient></defs>
-      </svg>
-      <div className="absolute inset-0 grid place-items-center text-center">
-        <div><CountUp value={progress} format={(n) => `${Math.round(n * 100)}%`} className="text-2xl font-black tabular-nums text-white" /><p className="mx-auto max-w-[78px] text-[9px] uppercase leading-tight tracking-[0.12em] text-white/45">of goal<br />today</p></div>
+    <div className="relative mx-auto grid h-[132px] w-[132px] shrink-0 place-items-center rounded-full border-[9px] border-[hsla(188,95%,58%,.35)] text-center shadow-[0_0_30px_-8px_hsla(188,95%,58%,.8)] md:mx-0"
+      role="img" aria-label={`${txt} today's pace`}>
+      <div>
+        <p className="text-2xl font-black tabular-nums text-white">{txt}</p>
+        <p className="mx-auto max-w-[78px] text-[9px] uppercase leading-tight tracking-[0.12em] text-white/45">today's<br />pace</p>
       </div>
     </div>
   );
@@ -239,7 +239,7 @@ function ValuePanel({ calc }: { calc: Calc }) {
     const p = buildPlan({ pkg: d, setup: pr.setup, monthly: pr.monthly, cadence: "monthly", paymentPlan: false, ongoing: "retainer", signDate: new Date() } as any);
     return { ...pr, firstYear: p.firstYearTotal };
   }, [d, result.avgTicket]);
-  const yearly = inputs.their_number ?? (proj.missedOpportunity || result.gapRevenue || 0);
+  const yearly = inputs.their_number ?? proj.missedOpportunity ?? 0;
   const worth = life ? yearly * calc.ltv.mult : yearly;
   const ratio = plan.firstYear ? worth / plan.firstYear : null;
   const ratioTxt = ratio == null ? "—" : ratio >= 9.95 ? `${Math.round(ratio)}×` : `${ratio.toFixed(1)}×`;
@@ -267,7 +267,7 @@ function ValuePanel({ calc }: { calc: Calc }) {
         <div className="text-center sm:text-left">
           <Kick color={C.green}>What it's worth · {life ? `over ${calc.ltv.years} years` : "year one"}</Kick>
           <CountUp value={worth} format={money} className="block text-3xl font-black tabular-nums text-white" />
-          <p className="text-[11px] text-white/45">{inputs.their_number != null ? "your target increase" : "from your numbers"}{life ? ` · ${pct(calc.ltv.retention, 0)} of clients kept each year` : ""}</p>
+          <p className="text-[11px] text-white/45">{inputs.their_number != null ? "your target increase" : "what the plan adds over today"}{life ? ` · ${pct(calc.ltv.retention, 0)} of clients kept each year` : ""}</p>
         </div>
         <div className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-[hsla(205,100%,88%,.5)] text-[15px] font-black text-[hsl(205,100%,90%)] shadow-[0_0_30px_-8px_hsla(205,100%,88%,.9)]">
           {ratioTxt}
@@ -282,15 +282,14 @@ function ValuePanel({ calc }: { calc: Calc }) {
   );
 }
 
-interface PlanSnap { ltv: number; ltvToday: number; ltvYears: number; ltvRetention: number; leads: number; closeRate: number; ticket: number; gap: number; current: number; goal: number; clients: number; revenue: number; todayRevenue: number; before: { leads: number; closeRate: number; ticket: number; clients: number } }
+interface PlanSnap { ltv: number; ltvToday: number; ltvYears: number; ltvRetention: number; leads: number; closeRate: number; ticket: number; current: number; clients: number; revenue: number; todayRevenue: number; before: { leads: number; closeRate: number; ticket: number; clients: number } }
 
-/** Opens at the bottom after "Submit plan": the levers they chose and a 12-month build-up against the gap. */
+/** Opens at the bottom after "Submit plan": the levers they chose and a 12-month build-up vs. today's pace. */
 function PlanPanel({ plan, stale, onClose }: { plan: PlanSnap; stale: boolean; onClose: () => void }) {
   const months = Array.from({ length: 12 }, (_, i) => i + 1);
   const monthly = plan.revenue / 12, todayMonthly = plan.todayRevenue / 12;
-  const top = Math.max(plan.gap, plan.revenue, plan.todayRevenue, 1) * 1.08;
-  const hitMonth = plan.gap > 0 && monthly > 0 ? Math.ceil(plan.gap / monthly) : null;
-  const covered = plan.gap > 0 ? Math.min(1, plan.revenue / plan.gap) : 1;
+  const top = Math.max(plan.revenue, plan.todayRevenue, 1) * 1.08;
+  const added = plan.revenue - plan.todayRevenue;
   const pillars = [
     { k: "Leads", v: `${numFmt(plan.leads)} / yr`, s: `${numFmt(plan.leads / 12, 1)} a month`, c: C.green, d: <Delta now={plan.leads} before={plan.before.leads} format={(n) => numFmt(n)} /> },
     { k: "Close rate", v: pct(plan.closeRate), s: plan.closeRate > 0 ? `1 in ${numFmt(1 / plan.closeRate, 1)} leads` : "", c: C.blue, d: <Delta now={plan.closeRate * 100} before={plan.before.closeRate * 100} format={(n) => `${numFmt(n, 1)} pts`} /> },
@@ -303,11 +302,12 @@ function PlanPanel({ plan, stale, onClose }: { plan: PlanSnap; stale: boolean; o
       <span className="calc-sheen" aria-hidden />
       <div className="relative flex items-start justify-between gap-3">
         <div>
-          <Kick color={C.green}>Your plan to close the gap</Kick>
+          <Kick color={C.green}>Your plan</Kick>
           <h2 className="mt-1 flex items-center gap-2 text-xl font-black text-white sm:text-2xl">
             <CheckCircle2 className="h-6 w-6 text-[hsl(188,95%,72%)]" />
-            {covered >= 1 ? (hitMonth ? `Gap closed in month ${hitMonth}` : "Gap closed") : `${pct(covered, 0)} of the gap in year one`}
+            {`${money(plan.revenue)} new revenue in year one`}
           </h2>
+          {added > 0 && <p className="mt-0.5 text-[13px] text-white/60">+{money(added)} more than today's pace</p>}
           {stale && <p className="mt-1 text-[12px] text-[hsl(205,100%,90%)]">Numbers changed — tap Update plan to refresh.</p>}
         </div>
         <button onClick={onClose} aria-label="Close plan" className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-white/45 hover:text-white"><X className="h-4 w-4" /></button>
@@ -331,20 +331,12 @@ function PlanPanel({ plan, stale, onClose }: { plan: PlanSnap; stale: boolean; o
           <span className="flex items-center gap-3 text-white/50">
             <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm" style={{ background: C.green }} />Plan</span>
             <span className="inline-flex items-center gap-1"><i className="inline-block h-2 w-3 rounded-sm bg-white/25" />Today's pace</span>
-            <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3" style={{ background: C.gold }} />Gap</span>
           </span>
         </div>
-        <div className="relative h-48 sm:h-56" role="img" aria-label={`Plan adds ${money(plan.revenue)} over 12 months against a gap of ${money(plan.gap)}`}>
-          {plan.gap > 0 && (
-            <div className="absolute inset-x-0 z-10 border-t-2 border-dashed" style={{ bottom: `${(plan.gap / top) * 100}%`, borderColor: C.gold }}>
-              {/* Label sits on the left, where the bars are shortest, so it never collides with the tall later months;
-                  near the top of the chart it drops below the line instead of running into the legend. */}
-              <span className={`absolute left-0 rounded bg-black/70 px-1.5 text-[10px] font-bold tabular-nums ${plan.gap / top > 0.85 ? "top-1" : "-top-5"}`} style={{ color: C.gold }}>Gap {moneyShort(plan.gap)}</span>
-            </div>
-          )}
+        <div className="relative h-48 sm:h-56" role="img" aria-label={`Plan adds ${money(plan.revenue)} over 12 months vs ${money(plan.todayRevenue)} at today's pace`}>
           <div className="absolute inset-0 flex items-end gap-1 sm:gap-1.5">
             {months.map((mo) => {
-              const v = monthly * mo, t = todayMonthly * mo, done = plan.gap > 0 && v >= plan.gap;
+              const v = monthly * mo, t = todayMonthly * mo, done = mo === 12;
               return (
                 <div key={mo} className="relative flex h-full flex-1 items-end justify-center">
                   <div className="absolute bottom-0 w-full rounded-t-sm bg-white/[0.12]" style={{ height: `${(t / top) * 100}%` }} />

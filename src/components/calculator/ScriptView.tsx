@@ -65,11 +65,13 @@ export default function ScriptView({ script, calc, title, onBack, onCalculations
             <div className="flex items-center gap-3">
               <span className={`grid h-9 min-w-9 place-items-center rounded-xl px-2 text-sm font-black tabular-nums ${done[s.key] ? "bg-[hsla(188,95%,58%,.18)] text-[hsl(188,95%,72%)]" : "bg-[hsla(197,100%,55%,.16)] text-[hsl(197,100%,72%)]"}`}>{s.key}</span>
               {s.title && <h2 className="text-[17px] font-bold text-white">{s.title}</h2>}
+              {s.key === "1" && <span className="rounded-full border border-white/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-white/50">Optional</span>}
             </div>
             {s.body && <div className="mt-2 [&_blockquote]:my-2.5"><SlideBody slide={filledBody(s.key, s.body)} /></div>}
 
             {s.key === "1" && (
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <p className="text-[11.5px] text-white/45 sm:col-span-2">Skip if they don't have a goal — the calculations don't use it.</p>
                 <Blank id="goal-rev" label="Goal revenue" money value={inputs.goal_revenue} onChange={(v) => set({ goal_revenue: v })}
                   period={inputs.goal_revenue_period} onPeriod={(p) => set({ goal_revenue_period: p })} />
                 <Blank id="goal-hh" label="Goal households" value={inputs.goal_clients} onChange={(v) => set({ goal_clients: v })} />
@@ -109,6 +111,9 @@ export default function ScriptView({ script, calc, title, onBack, onCalculations
               <div className="mt-3 sm:max-w-sm">
                 <Blank id="their-num" label="Their number" money suffix="/yr" value={inputs.their_number} onChange={(v) => set({ their_number: v })} />
               </div>
+            )}
+            {s.key === "7" && result.goalRevenue == null && (
+              <p className="mt-2 text-[12px] text-white/50">No goal given — skip "your goal is…" and "the gap is worth…", and confirm where they are and what the plan adds instead.</p>
             )}
             {s.key === "7b" && (
               <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-white/45"><Users className="h-3.5 w-3.5" />Add anyone else as an attendee on Form 2.</p>
