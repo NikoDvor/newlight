@@ -337,7 +337,9 @@ function PlanPanel({ plan, stale, onClose }: { plan: PlanSnap; stale: boolean; o
         <div className="relative h-48 sm:h-56" role="img" aria-label={`Plan adds ${money(plan.revenue)} over 12 months against a gap of ${money(plan.gap)}`}>
           {plan.gap > 0 && (
             <div className="absolute inset-x-0 z-10 border-t-2 border-dashed" style={{ bottom: `${(plan.gap / top) * 100}%`, borderColor: C.gold }}>
-              <span className="absolute -top-5 right-0 rounded bg-black/60 px-1.5 text-[10px] font-bold tabular-nums" style={{ color: C.gold }}>{moneyShort(plan.gap)}</span>
+              {/* Label sits on the left, where the bars are shortest, so it never collides with the tall later months;
+                  near the top of the chart it drops below the line instead of running into the legend. */}
+              <span className={`absolute left-0 rounded bg-black/70 px-1.5 text-[10px] font-bold tabular-nums ${plan.gap / top > 0.85 ? "top-1" : "-top-5"}`} style={{ color: C.gold }}>Gap {moneyShort(plan.gap)}</span>
             </div>
           )}
           <div className="absolute inset-0 flex items-end gap-1 sm:gap-1.5">

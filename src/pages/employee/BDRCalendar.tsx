@@ -73,6 +73,12 @@ function toLocalInput(d: Date) {
   return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+// A meeting that was moved (marked "rescheduled") is replaced by its new event, so it isn't shown —
+// the row stays in the data for stats.
+function visibleEvents<T extends { attendance?: string | null }>(rows: T[] | null | undefined): T[] {
+  return (rows || []).filter((e) => e.attendance !== "rescheduled");
+}
+
 export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}) {
   const isMobile = useIsMobile();
   const [calendar, setCalendar] = useState<BdrCalendar | null>(null);
@@ -122,7 +128,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
           .eq("user_id", cal.user_id)
           .order("created_at", { ascending: true }),
       ]);
-      setEvents(eventRows || []);
+      setEvents(visibleEvents(eventRows));
       setExtraCalendars(((allCals || []) as BdrCalendar[]).filter((c) => c.id !== cal.id));
     }
     setLoading(false);
@@ -146,7 +152,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
       .eq("user_id", calendar.user_id)
       .or("source.is.null,source.neq.dialer") // Dialer call outcomes stay in the data (stats) but never show on a calendar (Niko, Dec 5)
       .order("starts_at", { ascending: true });
-    setEvents(data || []);
+    setEvents(visibleEvents(data));
   }, [calendar]);
 
   const visibleEvents = useMemo(() => {

@@ -224,6 +224,10 @@ export default function BDRMyLeads() {
   const [profileLeadId, setProfileLeadId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"leads" | "objections">("leads");
   const [activeList, setActiveList] = useState<string>("__all__");
+  // Render leads 50 at a time — drawing hundreds of cards at once makes the page slow.
+  const PAGE = 50;
+  const [shown, setShown] = useState(PAGE);
+  useEffect(() => { setShown(PAGE); }, [filter, search, activeList]);
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [latestMeetingByLead, setLatestMeetingByLead] = useState<Record<string, LatestMeeting>>({});
@@ -495,8 +499,11 @@ export default function BDRMyLeads() {
     const scope = listScopedLeads;
     const total = scope.length;
     const contacted = scope.filter(l => l.status === "contacted").length;
-    const booked = scope.filter(l => l.status === "appointment_booked").length;
-    const won = scope.filter(l => l.status === "closed_won").length;
+    // A lead counts as booked once it has a meeting: a Form 1 booking moves it to Warm without changing
+    // its call status, so read the pipeline stage too, not only the "Booked" call outcome.
+    const booked = scope.filter(l => l.status === "appointment_booked" || l.status === "closed_won" ||
+      ["warm", "hot", "won", "expired_no_close_prep"].includes(derivePipelineStage(l))).length;
+    const won = scope.filter(l => l.status === "closed_won" || derivePipelineStage(l) === "won").length;
     return { total, contacted, booked, won, rate: total ? Math.round((booked / total) * 100) : 0 };
   }, [listScopedLeads]);
 
@@ -1067,7 +1074,7 @@ export default function BDRMyLeads() {
             <div className="text-center py-16"><p className="text-muted-foreground">No leads yet. Add your first lead or import from Claude.</p></div>
           ) : (
             <div className="space-y-2">
-              {filtered.map(lead => {
+              {filtered.slice(0, shown).map(lead => {
                 const cfg = STATUS_CFG[lead.status] || STATUS_CFG.new_lead;
                 const stage = STAGE_BY_KEY[derivePipelineStage(lead)];
                 const history = lead.outcome_history || [];
@@ -1409,6 +1416,14 @@ export default function BDRMyLeads() {
                   </div>
                 );
               })}
+              {filtered.length > shown && (
+                <div className="flex flex-col items-center gap-1 pt-2">
+                  <Button variant="outline" size="sm" onClick={() => setShown(n => n + PAGE)}>
+                    Show {Math.min(PAGE, filtered.length - shown)} more
+                  </Button>
+                  <span className="text-[11px] text-muted-foreground">Showing {shown} of {filtered.length} · search to find a lead faster</span>
+                </div>
+              )}
             </div>
           )}
         </>
