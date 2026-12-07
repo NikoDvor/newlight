@@ -91,7 +91,7 @@ export function LeadFunnelCard({ clientId, days, onDaysChange }: { clientId: str
       )}
       <p className="text-[11px] text-muted-foreground mt-3">
         Contacts created in the period, grouped by the lead source on each contact. Booked = has a meeting that wasn't cancelled.
-        Won = has a closed-won deal. Website form submissions are counted above by the tracker but don't create CRM contacts yet.
+        Won = has a closed-won deal. Website lead forms (data-nl-lead) appear as "Website · channel", e.g. "Website · Organic search".
       </p>
     </DataCard>
   );
