@@ -241,6 +241,7 @@ function ValuePanel({ calc }: { calc: Calc }) {
   const [ongoing, setOngoing] = useState<"retainer" | "commission">("retainer");
   const [life, setLife] = useState(false);
   const [edit, setEdit] = useState<{ setup: number | null; monthly: number | null }>({ setup: null, monthly: null });
+  const [adjust, setAdjust] = useState(false); // rep-only price editor, closed by default so the client sees clean numbers
   const d = defs[pkg];
   const dflt = useMemo(() => defaultPrices(d, result.avgTicket ?? 0), [d, result.avgTicket]);
   const setup = edit.setup ?? dflt.setup;
@@ -257,11 +258,13 @@ function ValuePanel({ calc }: { calc: Calc }) {
   const ratioTxt = ratio == null ? "—" : ratio >= 9.95 ? `${Math.round(ratio)}×` : `${ratio.toFixed(1)}×`;
   const net = worth - fee;
   const payback = contribution > 0 ? Math.ceil(fee / (contribution / 12)) : null;
+  // Client-facing: only the first year, never what we'd earn over the years.
   const terms = isCommission
-    ? `${money(setup)} setup · then ${d.commission_rate ?? 25}% of each new client (year one), ${d.commission_rate_ongoing ?? 10}% after`
+    ? `${money(setup)} setup · then a share of each new client we bring you`
     : cadence === "annual"
-      ? `${money(setup)} setup · ${money(monthly)}/mo, paid yearly · first 3 months free`
-      : pkg === "growth" ? `${money(setup)} setup · ${money(monthly)}/mo after the 90-day guarantee` : `${money(setup)} setup · ${money(monthly)}/mo`;
+      ? `${money(setup)} setup · ${money(monthly)}/mo · first 3 months free`
+      : pkg === "growth" ? `${money(setup)} setup · ${money(monthly)}/mo, starting after your 90-day guarantee` : `${money(setup)} setup · ${money(monthly)}/mo`;
+  const perDollar = fee > 0 && worth > 0 ? worth / fee : null;
   const pill = (on: boolean) => `min-h-[34px] rounded-lg px-3 text-[12px] font-semibold transition ${on ? "bg-[hsla(197,100%,55%,.2)] text-white" : "text-white/45 hover:text-white"}`;
   return (
     <motion.section initial={{ opacity: 0, y: 12, height: 0 }} animate={{ opacity: 1, y: 0, height: "auto" }} exit={{ opacity: 0, y: 8, height: 0 }} transition={{ duration: 0.45, ease }}
@@ -286,8 +289,12 @@ function ValuePanel({ calc }: { calc: Calc }) {
         </>}
       </div>
 
-      {/* Our fee — prices fill in from their average client value (same as Form 2); Edit for a negotiated number */}
-      <div className="mx-4 mt-3 grid gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 sm:grid-cols-2">
+      {/* Rep-only: prices fill in from their average client value (same as Form 2); open "Adjust" for a negotiated number */}
+      <div className="mt-2 flex justify-center">
+        <button onClick={() => setAdjust((a) => !a)} aria-expanded={adjust}
+          className="text-[11px] font-semibold text-white/30 underline-offset-2 transition hover:text-white/70 hover:underline">{adjust ? "Done" : "Adjust"}</button>
+      </div>
+      {adjust && <div className="mx-4 mt-2 grid gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 sm:grid-cols-2">
         <label className="flex items-center justify-between gap-2 text-[12px] text-white/65">Setup
           <MiniInput label="Setup fee" prefix="$" value={setup} onChange={(v) => setEdit((e) => ({ ...e, setup: v }))} />
         </label>
@@ -296,42 +303,51 @@ function ValuePanel({ calc }: { calc: Calc }) {
             <MiniInput label="Monthly fee" prefix="$" value={monthly} onChange={(v) => setEdit((e) => ({ ...e, monthly: v }))} />
           </label>
         )}
-        <p className="text-[11px] text-white/40 sm:col-span-2">
-          {terms}{(edit.setup != null || edit.monthly != null) && <> · <button className="underline underline-offset-2 hover:text-white" onClick={() => setEdit({ setup: null, monthly: null })}>reset to default</button></>}
-        </p>
-      </div>
+        {(edit.setup != null || edit.monthly != null) && (
+          <button className="text-left text-[11px] text-white/40 underline underline-offset-2 hover:text-white sm:col-span-2" onClick={() => setEdit({ setup: null, monthly: null })}>Reset to standard price</button>
+        )}
+      </div>}
 
       <div className="mt-3 flex justify-center gap-1" role="group" aria-label="Value period">
-        {[["Year one", false], ["Lifetime", true]].map(([l, v]) => (
+        {[["Year one", false], ["Lifetime of new clients", true]].map(([l, v]) => (
           <button key={l as string} onClick={() => setLife(v as boolean)} aria-pressed={life === v} className={pill(life === v)}>{l as string}</button>
         ))}
       </div>
-      <div className="grid gap-3 p-5 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:p-6">
-        <div className="text-center sm:text-left">
-          <Kick color={C.green}>What we add · {life ? `over ${calc.ltv.years} years` : "year one"}</Kick>
-          <CountUp value={worth} format={money} className="block text-3xl font-black tabular-nums text-white" />
-          <p className="text-[11px] text-white/45">new revenue above today's pace{life ? ` · ${pct(calc.ltv.retention, 0)} of clients kept each year` : ""}</p>
+
+      {/* Hero: their return first */}
+      <div className="px-5 pt-4 text-center sm:px-6">
+        <Kick color={C.green}>Your return</Kick>
+        <p className="mt-1 text-5xl font-black tabular-nums text-white drop-shadow-[0_0_24px_hsla(188,95%,58%,.45)]">{ratioTxt}</p>
+        <p className="mt-1 text-[13px] text-white/60">
+          {perDollar != null ? <>Every <b className="text-white">$1</b> you invest brings back <b className="text-[hsl(188,95%,72%)]">{money(perDollar)}</b></> : "Move the sliders to show what we add"}
+        </p>
+      </div>
+
+      <div className="grid gap-2 p-5 sm:grid-cols-3 sm:p-6">
+        <div className="rounded-xl border border-[hsla(188,95%,58%,.35)] bg-[hsla(188,95%,58%,.07)] p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/50">You gain</p>
+          <CountUp value={worth} format={money} className="block text-2xl font-black tabular-nums text-white" />
+          <p className="text-[10.5px] text-white/45">{life ? `the new clients from year one, over ${calc.ltv.years} years` : "new revenue in year one"}</p>
         </div>
-        <div className="mx-auto grid h-20 w-20 place-items-center rounded-full border border-[hsla(205,100%,88%,.5)] text-center shadow-[0_0_30px_-8px_hsla(205,100%,88%,.9)]">
-          <div><p className="text-[17px] font-black text-[hsl(205,100%,90%)]">{ratioTxt}</p><p className="text-[8.5px] uppercase tracking-[0.12em] text-white/45">return</p></div>
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/50">Your profit</p>
+          <p className={`text-2xl font-black tabular-nums ${net >= 0 ? "text-[hsl(188,95%,72%)]" : "text-white/70"}`}>{net >= 0 ? "+" : "−"}{money(Math.abs(net))}</p>
+          <p className="text-[10.5px] text-white/45">after your investment</p>
         </div>
-        <div className="text-center sm:text-right">
-          <Kick color={C.gold}>Our fee · first year</Kick>
-          <CountUp value={fee} format={money} className="block text-3xl font-black tabular-nums text-white" />
-          <p className="text-[11px] text-white/45">{d.label}{isCommission ? " · commission on what we bring" : cadence === "annual" ? " · annual" : " · monthly"}</p>
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/50">Pays for itself</p>
+          <p className="text-2xl font-black tabular-nums text-white">{payback == null ? "—" : payback <= 12 ? `Month ${Math.max(1, payback)}` : "Year 2"}</p>
+          <p className="text-[10.5px] text-white/45">then it's all upside</p>
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-2 px-5 pb-5 sm:px-6">
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">They keep</p>
-          <p className={`text-xl font-black tabular-nums ${net >= 0 ? "text-[hsl(188,95%,72%)]" : "text-[hsl(228,70%,80%)]"}`}>{net >= 0 ? "+" : "−"}{money(Math.abs(net))}</p>
-          <p className="text-[10.5px] text-white/40">after our fee{life ? ", lifetime vs year-one fee" : ""}</p>
+
+      {/* Their investment — first year only, shown last and calmly */}
+      <div className="mx-5 mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:mx-6">
+        <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Your investment · first year · {d.label}</p>
+          <p className="text-[11px] text-white/45">{terms}</p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Pays for itself</p>
-          <p className="text-xl font-black tabular-nums text-white">{payback == null ? "—" : payback <= 12 ? `Month ${Math.max(1, payback)}` : "Year 2+"}</p>
-          <p className="text-[10.5px] text-white/40">{contribution > 0 ? "from what we add each month" : "move the sliders to show what we add"}</p>
-        </div>
+        <CountUp value={fee} format={money} className="text-xl font-bold tabular-nums text-white/90" />
       </div>
     </motion.section>
   );
