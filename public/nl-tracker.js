@@ -1,5 +1,9 @@
-/*! NewLight website tracker. Records page views, where visitors came from, and form submissions
- *  (never the form's contents). Install on a client site:
+/*! NewLight website tracker. Records page views, where visitors came from, and form submissions.
+ *  Form contents are never read, EXCEPT on forms the site marks as lead forms with data-nl-lead:
+ *  there only the fields named name / first_name / last_name / email / phone / message are sent,
+ *  so the lead lands in the client's CRM with the channel that brought the visitor.
+ *  A hidden field named nl_hp is a spam trap: if it has a value, nothing is sent.
+ *  Install on a client site:
  *  <script async src="https://newlight-app.com/nl-tracker.js" data-client="CLIENT_ID"></script>
  */
 (function () {
@@ -78,9 +82,31 @@
     history.pushState = function () { push.apply(this, arguments); setTimeout(onRoute, 0); };
     window.addEventListener("popstate", onRoute);
 
+    function val(f, names) {
+      for (var i = 0; i < names.length; i++) {
+        var el = f.elements && f.elements.namedItem(names[i]);
+        if (el && typeof el.value === "string" && el.value.trim()) return el.value.trim();
+      }
+      return "";
+    }
+
     document.addEventListener("submit", function (e) {
       var f = e.target;
-      var name = (f && (f.getAttribute("name") || f.getAttribute("id"))) || "";
+      if (!f || f.tagName !== "FORM") return;
+      var name = f.getAttribute("name") || f.getAttribute("id") || "";
+      if (f.hasAttribute("data-nl-lead")) {
+        if (val(f, ["nl_hp"])) return; // spam trap filled: a bot
+        var full = val(f, ["name", "full_name", "fullname"]) ||
+          (val(f, ["first_name", "firstname"]) + " " + val(f, ["last_name", "lastname"])).trim();
+        send("lead", {
+          f: String(name).slice(0, 80),
+          ln: full.slice(0, 120),
+          le: val(f, ["email"]).slice(0, 200),
+          lp: val(f, ["phone", "tel"]).slice(0, 40),
+          lm: val(f, ["message", "comments", "notes"]).slice(0, 2000),
+        });
+        return;
+      }
       send("form_submit", { f: String(name).slice(0, 80) });
     }, true);
   } catch (e) {}

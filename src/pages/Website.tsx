@@ -504,6 +504,12 @@ export default function Website() {
                 <DataCard title="Install Tracking Snippet">
                   <div className="space-y-3">
                     <p className="text-xs text-muted-foreground">Add this line to the site's &lt;head&gt;. It records page views, where visitors came from and form submissions (never what was typed). Status switches to installed by itself on the first visit.</p>
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-medium text-foreground">Lead forms → CRM:</span> add <code className="font-mono">data-nl-lead</code> to a contact form and name its fields
+                      {" "}<code className="font-mono">name</code>, <code className="font-mono">email</code>, <code className="font-mono">phone</code>, <code className="font-mono">message</code>.
+                      Each submission then becomes a CRM contact with lead source "Website · channel" (only those four fields are sent). Add a hidden
+                      {" "}<code className="font-mono">nl_hp</code> field as a spam trap.
+                    </p>
                     <div className="relative">
                       <pre className="text-[11px] bg-secondary rounded-lg p-3 overflow-x-auto text-foreground font-mono leading-relaxed whitespace-pre-wrap">{snippetCode}</pre>
                       <Button size="sm" variant="ghost" className="absolute top-2 right-2 h-7 gap-1"

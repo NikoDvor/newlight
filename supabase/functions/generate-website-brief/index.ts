@@ -94,6 +94,7 @@ NewLight website standards (must be followed and stated in the prompt):
 - Financial-industry compliance: no performance or return claims, no guarantees, no testimonials or client reviews, no "best"/"#1" superlatives, no specific investment recommendations. Use credentials, process and service descriptions instead.
 - Tracking: add this exact line inside <head> in index.html: <script async src="https://newlight-app.com/nl-tracker.js" data-client="${client_id}"></script>
 - Every form must be a real <form> element with a submit button (the NewLight tracker counts form submissions).
+- Contact and consultation forms are lead forms: add the attribute data-nl-lead to the <form>, name the fields exactly name, email, phone and message, and include a hidden spam-trap input <input type="text" name="nl_hp" tabindex="-1" autocomplete="off" style="display:none">. The NewLight tracker sends these leads straight into the client's CRM with the channel the visitor came from. Do not ask for account numbers, SSNs, balances or other sensitive financial details in any form.
 
 The prompt should be self-contained — someone should be able to paste it directly into a new Lovable project and get a complete working website. Be specific about colors, fonts, layout, and copy. Use the actual business name and details throughout.`;
 
