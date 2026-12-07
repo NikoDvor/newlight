@@ -242,7 +242,7 @@ function ValuePanel({ calc }: { calc: Calc }) {
   const [life, setLife] = useState(false);
   const [edit, setEdit] = useState<{ setup: number | null; monthly: number | null }>({ setup: null, monthly: null });
   const [adjust, setAdjust] = useState(false);
-  const [revealed, setRevealed] = useState(false); // the rep taps "Reveal" for the moment of truth // rep-only price editor, closed by default so the client sees clean numbers
+  const revealed = true; // the faint Value button is the reveal; everything shows as soon as the panel opens // rep-only price editor, closed by default so the client sees clean numbers
   const d = defs[pkg];
   const dflt = useMemo(() => defaultPrices(d, result.avgTicket ?? 0), [d, result.avgTicket]);
   const setup = edit.setup ?? dflt.setup;
@@ -315,21 +315,12 @@ function ValuePanel({ calc }: { calc: Calc }) {
         ))}
       </div>
 
-      {/* Hero: a reveal — the rep taps it on the call, the return counts up and the $1 bar grows into $X */}
+      {/* Hero: $1 in vs. what comes back — shows as soon as the Value panel opens */}
       <div className="px-5 pt-4 text-center sm:px-6">
-        {!revealed ? (
-          <button onClick={() => setRevealed(true)} disabled={ratio == null}
-            className="group relative mx-auto my-3 flex min-h-[120px] w-full max-w-md flex-col items-center justify-center overflow-hidden rounded-2xl border border-[hsla(188,95%,58%,.4)] bg-[hsla(188,95%,58%,.06)] px-6 py-6 transition hover:border-[hsla(188,95%,58%,.8)] disabled:opacity-50">
-            <span className="calc-sheen" aria-hidden />
-            <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[hsl(188,95%,72%)]">Every $1 you put in comes back as…</span>
-            <span className="mt-2 text-4xl font-black text-white/90 blur-[6px] transition group-hover:blur-[4px]" aria-hidden>$?.??</span>
-            <span className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[hsl(188,95%,58%)] px-4 py-1.5 text-[12px] font-black uppercase tracking-wider text-[hsl(215,50%,10%)]">
-              {ratio == null ? "Move the sliders first" : "Reveal your return"}
-            </span>
-          </button>
-        ) : (
+        {(
           <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease }}>
-            <Kick color={C.green}>Your return</Kick>
+            <Kick color={C.green}>What you get out of it</Kick>
+            {ratio == null && <p className="mt-1 text-[12px] text-white/50">Move the sliders above to show what we add.</p>}
             <div className="mx-auto mt-2 flex max-w-md items-end justify-center gap-6">
               <div className="flex flex-col items-center">
                 <div className="flex h-36 items-end"><div className="h-6 w-10 rounded-t-md bg-white/25" /></div>
