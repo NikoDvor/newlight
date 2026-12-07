@@ -40,7 +40,7 @@ export default function GrowthTree({ calc }: { calc: Calc }) {
           <Node i={1} color="rgba(255,255,255,.6)" label="Today's pace adds" value={result.newRevenue} format={money}
             sub={`${numFmt(result.newClients, 1)} new clients / yr`} />
           <VLine color={C.green} />
-          <Node i={2} color={C.green} label="This plan adds" value={proj.modelRevenue} format={money} sub={`${numFmt(proj.modelClients, 1)} new clients / yr`} glow
+          <Node i={2} color={C.green} label="With NewLight" value={proj.modelRevenue} format={money} sub={`${numFmt(proj.modelClients, 1)} new clients / yr`} glow
             delta={<Delta now={proj.modelRevenue} before={today} format={money} />} />
         </div>
         <Branch from={[75]} to={[17, 50, 83]} colors={[C.green, C.blue, C.sky]} />
@@ -73,7 +73,7 @@ export default function GrowthTree({ calc }: { calc: Calc }) {
 
         {/* Row 3 — what it adds up to */}
         <div className="flex flex-col md:grid md:grid-cols-2 md:gap-4">
-          <Node i={6} color={C.green} label="Added vs. today" value={lift} format={(n) => `${n >= 0 ? "+" : "−"}${money(Math.abs(n))}`}
+          <Node i={6} color={C.green} label="Our contribution" value={lift} format={(n) => `${n >= 0 ? "+" : "−"}${money(Math.abs(n))}`}
             sub={liftPct != null ? `${liftPct >= 0 ? "+" : "−"}${pct(Math.abs(liftPct), 0)} more new revenue a year` : "per year"} />
           <VLine color={C.gold} />
           <Node i={7} color={C.gold} label="New total revenue" value={cur != null ? cur + proj.modelRevenue : null} format={money}
@@ -120,9 +120,10 @@ function Lever({ label, display, value, min, max, step, onChange, input, color, 
         <span className="text-[11px] font-medium text-white/65">{label}</span>
         {input}
       </div>
-      <GlowSlider label={label} value={value} min={min} max={max} step={step} color={color} onChange={onChange} />
+      <GlowSlider label={label} value={value} min={min} max={max} step={step} color={color} onChange={onChange}
+        base={before ?? null} />
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        {before != null && now != null && fmt ? <Delta now={now} before={before} format={fmt} /> : <span />}
+        {before != null && now != null && fmt ? <Delta now={now} before={before} format={fmt} unit="with NewLight" /> : <span />}
         <p className="text-right text-[10.5px] tabular-nums text-white/45">{display}</p>
       </div>
     </div>

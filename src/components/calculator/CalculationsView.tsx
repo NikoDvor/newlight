@@ -228,54 +228,109 @@ function Stat({ icon: Icon, label, value, f, sub, color }: { icon: any; label: s
 }
 
 /** Hidden until tapped: what the target is worth next to each package's first year. */
+/**
+ * Value (Dec 6): our fee and the client's return. The rep picks the package and how they pay; prices fill in
+ * from their average client value exactly like Form 2 (and can be edited). Return = what the plan adds over
+ * today's pace — our contribution — against what they pay us.
+ */
 function ValuePanel({ calc }: { calc: Calc }) {
   const { defs } = usePackageDefaults();
-  const { result, inputs, proj } = calc;
-  const [pkg, setPkg] = useState<PackageKey>("growth");
-  const [life, setLife] = useState(true);
+  const { result, proj } = calc;
+  const [pkg, setPkg] = useState<PackageKey>("command_center");
+  const [cadence, setCadence] = useState<"monthly" | "annual">("monthly");
+  const [ongoing, setOngoing] = useState<"retainer" | "commission">("retainer");
+  const [life, setLife] = useState(false);
+  const [edit, setEdit] = useState<{ setup: number | null; monthly: number | null }>({ setup: null, monthly: null });
   const d = defs[pkg];
-  const plan = useMemo(() => {
-    const pr = defaultPrices(d, result.avgTicket ?? 0);
-    const p = buildPlan({ pkg: d, setup: pr.setup, monthly: pr.monthly, cadence: "monthly", paymentPlan: false, ongoing: "retainer", signDate: new Date() } as any);
-    return { ...pr, firstYear: p.firstYearTotal };
-  }, [d, result.avgTicket]);
-  const yearly = inputs.their_number ?? proj.missedOpportunity ?? 0;
-  const worth = life ? yearly * calc.ltv.mult : yearly;
-  const ratio = plan.firstYear ? worth / plan.firstYear : null;
+  const dflt = useMemo(() => defaultPrices(d, result.avgTicket ?? 0), [d, result.avgTicket]);
+  const setup = edit.setup ?? dflt.setup;
+  const monthly = edit.monthly ?? dflt.monthly;
+  const isCommission = pkg === "growth" && ongoing === "commission";
+  const contribution = Math.max(0, proj.modelRevenue - (result.newRevenue ?? 0)); // what we add a year
+  const fee = useMemo(() => {
+    if (isCommission) return setup + contribution * ((d.commission_rate ?? 25) / 100);
+    const p = buildPlan({ pkg: d, setup, monthly, cadence, paymentPlan: false, ongoing: "retainer", signDate: new Date() } as any);
+    return p.firstYearTotal ?? setup + monthly * 12;
+  }, [isCommission, setup, monthly, cadence, d, contribution]);
+  const worth = life ? contribution * calc.ltv.mult : contribution;
+  const ratio = fee > 0 && worth > 0 ? worth / fee : null;
   const ratioTxt = ratio == null ? "—" : ratio >= 9.95 ? `${Math.round(ratio)}×` : `${ratio.toFixed(1)}×`;
-  const terms = pkg === "growth"
-    ? `${money(plan.setup)} setup · ${money(plan.monthly)}/mo after the 90-day guarantee`
-    : `${money(plan.setup)} setup · ${money(plan.monthly)}/mo`;
+  const net = worth - fee;
+  const payback = contribution > 0 ? Math.ceil(fee / (contribution / 12)) : null;
+  const terms = isCommission
+    ? `${money(setup)} setup · then ${d.commission_rate ?? 25}% of each new client (year one), ${d.commission_rate_ongoing ?? 10}% after`
+    : cadence === "annual"
+      ? `${money(setup)} setup · ${money(monthly)}/mo, paid yearly · first 3 months free`
+      : pkg === "growth" ? `${money(setup)} setup · ${money(monthly)}/mo after the 90-day guarantee` : `${money(setup)} setup · ${money(monthly)}/mo`;
+  const pill = (on: boolean) => `min-h-[34px] rounded-lg px-3 text-[12px] font-semibold transition ${on ? "bg-[hsla(197,100%,55%,.2)] text-white" : "text-white/45 hover:text-white"}`;
   return (
     <motion.section initial={{ opacity: 0, y: 12, height: 0 }} animate={{ opacity: 1, y: 0, height: "auto" }} exit={{ opacity: 0, y: 8, height: 0 }} transition={{ duration: 0.45, ease }}
       className={`${glass} mt-2 overflow-hidden`}>
       <div className="flex flex-wrap justify-center gap-1.5 px-4 pt-4" role="tablist" aria-label="Package">
         {PACKAGE_ORDER.map((k) => (
-          <button key={k} role="tab" aria-selected={pkg === k} onClick={() => setPkg(k)}
+          <button key={k} role="tab" aria-selected={pkg === k} onClick={() => { setPkg(k); setEdit({ setup: null, monthly: null }); }}
             className={`min-h-[40px] rounded-xl border px-4 text-[13px] font-bold transition ${pkg === k ? "border-[hsla(205,100%,88%,.6)] bg-[hsla(205,100%,88%,.14)] text-white" : "border-white/10 text-white/55 hover:text-white"}`}>
             {defs[k].label}
           </button>
         ))}
       </div>
-      <div className="mt-2 flex justify-center gap-1" role="group" aria-label="Value period">
+      <div className="mt-2 flex flex-wrap justify-center gap-1" role="group" aria-label="How they pay">
+        {pkg === "growth" && <>
+          <button className={pill(ongoing === "retainer")} aria-pressed={ongoing === "retainer"} onClick={() => setOngoing("retainer")}>Retainer</button>
+          <button className={pill(ongoing === "commission")} aria-pressed={ongoing === "commission"} onClick={() => setOngoing("commission")}>Commission</button>
+          <span className="mx-1 w-px bg-white/10" />
+        </>}
+        {!isCommission && <>
+          <button className={pill(cadence === "monthly")} aria-pressed={cadence === "monthly"} onClick={() => setCadence("monthly")}>Monthly</button>
+          <button className={pill(cadence === "annual")} aria-pressed={cadence === "annual"} onClick={() => setCadence("annual")}>Annual · 3 months free</button>
+        </>}
+      </div>
+
+      {/* Our fee — prices fill in from their average client value (same as Form 2); Edit for a negotiated number */}
+      <div className="mx-4 mt-3 grid gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 sm:grid-cols-2">
+        <label className="flex items-center justify-between gap-2 text-[12px] text-white/65">Setup
+          <MiniInput label="Setup fee" prefix="$" value={setup} onChange={(v) => setEdit((e) => ({ ...e, setup: v }))} />
+        </label>
+        {!isCommission && (
+          <label className="flex items-center justify-between gap-2 text-[12px] text-white/65">Monthly
+            <MiniInput label="Monthly fee" prefix="$" value={monthly} onChange={(v) => setEdit((e) => ({ ...e, monthly: v }))} />
+          </label>
+        )}
+        <p className="text-[11px] text-white/40 sm:col-span-2">
+          {terms}{(edit.setup != null || edit.monthly != null) && <> · <button className="underline underline-offset-2 hover:text-white" onClick={() => setEdit({ setup: null, monthly: null })}>reset to default</button></>}
+        </p>
+      </div>
+
+      <div className="mt-3 flex justify-center gap-1" role="group" aria-label="Value period">
         {[["Year one", false], ["Lifetime", true]].map(([l, v]) => (
-          <button key={l as string} onClick={() => setLife(v as boolean)} aria-pressed={life === v}
-            className={`min-h-[36px] rounded-lg px-3 text-[12px] font-semibold transition ${life === v ? "bg-[hsla(197,100%,55%,.2)] text-white" : "text-white/45 hover:text-white"}`}>{l as string}</button>
+          <button key={l as string} onClick={() => setLife(v as boolean)} aria-pressed={life === v} className={pill(life === v)}>{l as string}</button>
         ))}
       </div>
       <div className="grid gap-3 p-5 sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:p-6">
         <div className="text-center sm:text-left">
-          <Kick color={C.green}>What it's worth · {life ? `over ${calc.ltv.years} years` : "year one"}</Kick>
+          <Kick color={C.green}>What we add · {life ? `over ${calc.ltv.years} years` : "year one"}</Kick>
           <CountUp value={worth} format={money} className="block text-3xl font-black tabular-nums text-white" />
-          <p className="text-[11px] text-white/45">{inputs.their_number != null ? "your target increase" : "what the plan adds over today"}{life ? ` · ${pct(calc.ltv.retention, 0)} of clients kept each year` : ""}</p>
+          <p className="text-[11px] text-white/45">new revenue above today's pace{life ? ` · ${pct(calc.ltv.retention, 0)} of clients kept each year` : ""}</p>
         </div>
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-full border border-[hsla(205,100%,88%,.5)] text-[15px] font-black text-[hsl(205,100%,90%)] shadow-[0_0_30px_-8px_hsla(205,100%,88%,.9)]">
-          {ratioTxt}
+        <div className="mx-auto grid h-20 w-20 place-items-center rounded-full border border-[hsla(205,100%,88%,.5)] text-center shadow-[0_0_30px_-8px_hsla(205,100%,88%,.9)]">
+          <div><p className="text-[17px] font-black text-[hsl(205,100%,90%)]">{ratioTxt}</p><p className="text-[8.5px] uppercase tracking-[0.12em] text-white/45">return</p></div>
         </div>
         <div className="text-center sm:text-right">
-          <Kick color={C.gold}>{d.label} · first year</Kick>
-          <CountUp value={plan.firstYear ?? null} format={money} className="block text-3xl font-black tabular-nums text-white" />
-          <p className="text-[11px] text-white/45">{terms}</p>
+          <Kick color={C.gold}>Our fee · first year</Kick>
+          <CountUp value={fee} format={money} className="block text-3xl font-black tabular-nums text-white" />
+          <p className="text-[11px] text-white/45">{d.label}{isCommission ? " · commission on what we bring" : cadence === "annual" ? " · annual" : " · monthly"}</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 px-5 pb-5 sm:px-6">
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">They keep</p>
+          <p className={`text-xl font-black tabular-nums ${net >= 0 ? "text-[hsl(188,95%,72%)]" : "text-[hsl(228,70%,80%)]"}`}>{net >= 0 ? "+" : "−"}{money(Math.abs(net))}</p>
+          <p className="text-[10.5px] text-white/40">after our fee{life ? ", lifetime vs year-one fee" : ""}</p>
+        </div>
+        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Pays for itself</p>
+          <p className="text-xl font-black tabular-nums text-white">{payback == null ? "—" : payback <= 12 ? `Month ${Math.max(1, payback)}` : "Year 2+"}</p>
+          <p className="text-[10.5px] text-white/40">{contribution > 0 ? "from what we add each month" : "move the sliders to show what we add"}</p>
         </div>
       </div>
     </motion.section>

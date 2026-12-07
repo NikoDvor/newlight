@@ -118,15 +118,27 @@ export function MiniInput({ value, onChange, label, prefix, width = "w-24" }: { 
 }
 
 /** Native range styled as a glowing track (big thumb for phones). */
-export function GlowSlider({ value, min, max, step, onChange, label, color = C.sky }: {
-  value: number; min: number; max: number; step: number; onChange: (v: number) => void; label: string; color?: string;
+/**
+ * Slider. With `base` (where they are today) the track shows two parts: white up to today, and the
+ * colored stretch from today to the slider = our contribution. A small tick marks today.
+ */
+export function GlowSlider({ value, min, max, step, onChange, label, color = C.sky, base }: {
+  value: number; min: number; max: number; step: number; onChange: (v: number) => void; label: string; color?: string; base?: number | null;
 }) {
-  const p = max > min ? Math.max(0, Math.min(100, ((value - min) / (max - min)) * 100)) : 0;
+  const pos = (v: number) => (max > min ? Math.max(0, Math.min(100, ((v - min) / (max - min)) * 100)) : 0);
+  const p = pos(value);
+  const b = base != null && Number.isFinite(base) ? pos(base) : null;
   return (
-    <input type="range" aria-label={label} min={min} max={max} step={step} value={Math.max(min, Math.min(max, value))}
-      onChange={(e) => onChange(Number(e.target.value))}
-      className="calc-range w-full"
-      style={{ ["--p" as any]: `${p}%`, ["--c" as any]: color }} />
+    <div className="relative">
+      <input type="range" aria-label={label} min={min} max={max} step={step} value={Math.max(min, Math.min(max, value))}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className={`calc-range w-full ${b != null ? "calc-range-base" : ""}`}
+        style={{ ["--p" as any]: `${p}%`, ["--b" as any]: `${b != null ? Math.min(b, p) : 0}%`, ["--c" as any]: color }} />
+      {b != null && (
+        <span aria-hidden className="pointer-events-none absolute top-1/2 h-3.5 w-[2px] -translate-y-1/2 rounded bg-white/80 shadow-[0_0_6px_rgba(255,255,255,.8)]"
+          style={{ left: `calc(${b}% + ${(0.5 - b / 100) * 24}px - 1px)` }} title="Today" />
+      )}
+    </div>
   );
 }
 
@@ -146,6 +158,8 @@ export function CalcStyles() {
 .calc-range{-webkit-appearance:none;appearance:none;height:28px;background:transparent;cursor:pointer}
 .calc-range::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--c) 0,var(--c) var(--p),hsla(0,0%,100%,.1) var(--p));box-shadow:0 0 14px -2px var(--c)}
 .calc-range::-moz-range-track{height:6px;border-radius:99px;background:linear-gradient(90deg,var(--c) 0,var(--c) var(--p),hsla(0,0%,100%,.1) var(--p))}
+.calc-range-base::-webkit-slider-runnable-track{background:linear-gradient(90deg,hsla(0,0%,100%,.55) 0,hsla(0,0%,100%,.55) var(--b),var(--c) var(--b),var(--c) var(--p),hsla(0,0%,100%,.1) var(--p))}
+.calc-range-base::-moz-range-track{background:linear-gradient(90deg,hsla(0,0%,100%,.55) 0,hsla(0,0%,100%,.55) var(--b),var(--c) var(--b),var(--c) var(--p),hsla(0,0%,100%,.1) var(--p))}
 .calc-range::-webkit-slider-thumb{-webkit-appearance:none;margin-top:-9px;width:24px;height:24px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--c));box-shadow:0 0 0 4px hsla(0,0%,100%,.08),0 0 20px var(--c);transition:transform .15s}
 .calc-range::-moz-range-thumb{width:22px;height:22px;border:0;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--c));box-shadow:0 0 20px var(--c)}
 .calc-range:active::-webkit-slider-thumb{transform:scale(1.15)}
