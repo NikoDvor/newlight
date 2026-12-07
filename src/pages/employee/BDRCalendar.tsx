@@ -75,7 +75,7 @@ function toLocalInput(d: Date) {
 
 // A meeting that was moved (marked "rescheduled") is replaced by its new event, so it isn't shown —
 // the row stays in the data for stats.
-function visibleEvents<T extends { attendance?: string | null }>(rows: T[] | null | undefined): T[] {
+function dropMovedEvents<T extends { attendance?: string | null }>(rows: T[] | null | undefined): T[] {
   return (rows || []).filter((e) => e.attendance !== "rescheduled");
 }
 
@@ -129,7 +129,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
             evP,
             (supabase as any).from("bdr_calendars").select("*").eq("user_id", cal.user_id).order("created_at", { ascending: true }),
           ]);
-          setEvents(visibleEvents(eventRows));
+          setEvents(dropMovedEvents(eventRows));
           setExtraCalendars(((allCals || []) as BdrCalendar[]).filter((c) => c.id !== cal!.id));
           setLoading(false);
           return;
@@ -153,7 +153,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
           .eq("user_id", cal.user_id)
           .order("created_at", { ascending: true }),
       ]);
-      setEvents(visibleEvents(eventRows));
+      setEvents(dropMovedEvents(eventRows));
       setExtraCalendars(((allCals || []) as BdrCalendar[]).filter((c) => c.id !== cal.id));
     }
     setLoading(false);
@@ -177,7 +177,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
       .eq("user_id", calendar.user_id)
       .or("source.is.null,source.neq.dialer") // Dialer call outcomes stay in the data (stats) but never show on a calendar (Niko, Dec 5)
       .order("starts_at", { ascending: true });
-    setEvents(visibleEvents(data));
+    setEvents(dropMovedEvents(data));
   }, [calendar]);
 
   const visibleEvents = useMemo(() => {
