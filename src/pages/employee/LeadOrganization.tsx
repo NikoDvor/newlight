@@ -3,18 +3,23 @@ import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   AlarmClock, ArrowDown, ArrowUp, CalendarClock, CheckSquare, ChevronRight, Clock, Columns3, Flame, LayoutGrid, ListChecks,
-  Loader2, Phone, RefreshCw, Search, Snowflake, Sun, Table2, Trophy, Video, X,
+  Loader2, MessageCircleReply, Phone, RefreshCw, Search, Skull, Snowflake, Sun, Table2, Trophy, Video, X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import CustomerProfilePanel from "@/components/CustomerProfilePanel";
 import FormsMenu from "@/components/employee/FormsMenu";
+import LeadProfileSheet from "@/components/leadorg/LeadProfileSheet";
+import { DEAD_LABELS, REPAIR_LABELS, ago, buildTouches, reviveAfterDays, summarize, type Touch, type TouchSummary } from "@/components/leadorg/touches";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "@/hooks/use-toast";
 
 /* ───────────────────────── types & constants ───────────────────────── */
 
-type Stage = "cold" | "warm" | "hot" | "won" | "expired";
+type Stage = "cold" | "warm" | "hot" | "won" | "expired" | "dead";
 interface Lead {
-  id: string; business_name: string | null; owner_name: string | null; phone: string | null; owner_direct_phone: string | null;
+  id: string; client_id: string | null; front_desk_phone: string | null; website: string | null; notes: string | null; objection_category: string | null; closed_out_reason: string | null;
+  business_name: string | null; owner_name: string | null; phone: string | null; owner_direct_phone: string | null;
   email: string | null; city: string | null; state: string | null; niche: string | null; list_name: string | null;
   pipeline_stage: string | null; status: string | null; called: boolean | null; callback_at: string | null;
   crm_deal_id: string | null; created_at: string; updated_at: string; outcome_history: { label: string; timestamp: string }[] | null;
@@ -33,16 +38,27 @@ const STAGES: { key: Stage; label: string; c: string; icon: any; note: string }[
   { key: "hot", label: "Hot", c: "hsl(0,85%,60%)", icon: Flame, note: "Form 2 done" },
   { key: "won", label: "Won", c: "hsl(142,72%,50%)", icon: Trophy, note: "Paid & signed" },
   { key: "expired", label: "Expired", c: "hsl(215,12%,55%)", icon: Clock, note: "No Form 2 in 24h" },
+  { key: "dead", label: "Dead", c: "hsl(270,15%,58%)", icon: Skull, note: "Lost / closed" },
 ];
 const STAGE = Object.fromEntries(STAGES.map((s) => [s.key, s])) as Record<Stage, (typeof STAGES)[number]>;
 const KIND: Record<string, string> = { discovery: "Discovery", closing: "Closing", onboarding: "Onboarding", check_in: "Check-in" };
 
+const lastOutcomeOf = (l: Lead) => (l.outcome_history || [])[(l.outcome_history || []).length - 1];
+/** Why a lead is dead, or null if it isn't. Expired leads are shown in their own column, not as dead. */
+const deadReason = (l: Lead): string | null => {
+  const lo = lastOutcomeOf(l)?.label || "";
+  if (l.closed_out_at) return l.closed_out_reason || lo || "Closed out";
+  if (l.status === "closed_lost") return lo || "Lost";
+  if (DEAD_LABELS.includes(lo.toLowerCase()) || /^lost at /i.test(lo)) return lo;
+  return null;
+};
 const stageOf = (l: Lead): Stage => {
   const s = (l.pipeline_stage || "").toLowerCase();
   if (s === "won" || l.status === "closed_won") return "won";
   if (s === "hot") return "hot";
   if (s === "warm" || l.status === "appointment_booked") return "warm";
   if (s === "expired_no_close_prep") return "expired";
+  if (deadReason(l)) return "dead";
   return "cold";
 };
 const isMeeting = (e: Ev) => !!e.meeting_kind && e.source !== "dialer" && !["cancelled", "rescheduled"].includes(e.attendance || "");
@@ -91,11 +107,11 @@ const chip = (on: boolean) => `inline-flex h-8 items-center gap-1.5 rounded-lg b
 
 function useOrgData() {
   const { user } = useWorkspace();
-  const [state, setState] = useState<{ loading: boolean; leads: Lead[]; events: Ev[]; deals: Record<string, Deal>; tasks: Task[] }>({ loading: true, leads: [], events: [], deals: {}, tasks: [] });
+  const [state, setState] = useState<{ loading: boolean; leads: Lead[]; events: Ev[]; deals: Record<string, Deal>; tasks: Task[]; touches: Record<string, Touch[]>; sums: Record<string, TouchSummary>; linkedin: Record<string, string> }>({ loading: true, leads: [], events: [], deals: {}, tasks: [], touches: {}, sums: {}, linkedin: {} });
   const load = useCallback(async () => {
     if (!user?.id) return;
     const db = supabase as any;
-    const leadCols = "id,business_name,owner_name,phone,owner_direct_phone,email,city,state,niche,list_name,pipeline_stage,status,called,callback_at,crm_deal_id,created_at,updated_at,outcome_history,unattended_since,estimated_annual_value,closed_out_at";
+    const leadCols = "id,client_id,front_desk_phone,website,notes,objection_category,closed_out_reason,business_name,owner_name,phone,owner_direct_phone,email,city,state,niche,list_name,pipeline_stage,status,called,callback_at,crm_deal_id,created_at,updated_at,outcome_history,unattended_since,estimated_annual_value,closed_out_at";
     const pageLeads = async () => {
       const out: Lead[] = [];
       for (let from = 0; from < 50000; from += 1000) {
@@ -105,20 +121,44 @@ function useOrgData() {
       }
       return out;
     };
-    const since = new Date(Date.now() - 120 * 86400_000).toISOString();
-    const [leads, { data: events }, { data: tasks }] = await Promise.all([
+    const since = new Date(Date.now() - 365 * 86400_000).toISOString();
+    const all = async (build: (from: number) => any) => {
+      const out: any[] = [];
+      for (let from = 0; from < 50000; from += 1000) { const { data } = await build(from); out.push(...(data || [])); if (!data || data.length < 1000) break; }
+      return out;
+    };
+    // Every source of a touch, read at the same time (see components/leadorg/touches.ts).
+    const [leads, events, { data: tasks }, callOuts, dials, dialerTexts, outreach, manual] = await Promise.all([
       pageLeads(),
-      db.from("bdr_calendar_events").select("id,lead_id,title,starts_at,ends_at,meeting_kind,attendance,source,zoom_join_url,zoom_start_url,is_external")
-        .eq("user_id", user.id).neq("source", "dialer").gte("starts_at", since).order("starts_at", { ascending: true }).limit(5000),
+      all((f) => db.from("bdr_calendar_events").select("id,lead_id,title,starts_at,ends_at,meeting_kind,attendance,source,zoom_join_url,zoom_start_url,is_external")
+        .eq("user_id", user.id).or("source.is.null,source.neq.dialer").gte("starts_at", since).order("starts_at", { ascending: true }).range(f, f + 999)),
       db.from("crm_tasks").select("id,title,due_date,related_id,priority").eq("assigned_user", user.id).eq("status", "open").order("due_date", { ascending: true }).limit(500),
+      all((f) => db.from("bdr_call_outcomes").select("lead_id,outcome,logged_at").eq("bdr_user_id", user.id).order("logged_at").range(f, f + 999)),
+      all((f) => db.from("nl_bdr_dial_log").select("lead_id,dialed_at").eq("bdr_user_id", user.id).order("dialed_at").range(f, f + 999)),
+      all((f) => db.from("nl_lead_texts").select("lead_id,created_at").eq("rep_user_id", user.id).order("created_at").range(f, f + 999)),
+      all((f) => db.from("nl_text_leads").select("lead_id,linkedin_url,text_sent_at,li_sent_at,li_accepted_at,outcome,outcome_at,outcome_channel").eq("rep_user_id", user.id).not("lead_id", "is", null).range(f, f + 999)),
+      all((f) => db.from("crm_activities").select("related_id,activity_type,activity_note,created_at").eq("related_type", "bdr_lead").eq("created_by", user.id).order("created_at").range(f, f + 999)),
     ]);
+    const group = (rows: any[]) => { const m: Record<string, any[]> = {}; rows.forEach((r) => { const k = r.lead_id || r.related_id; if (k) (m[k] ||= []).push(r); }); return m; };
+    const gCalls = group(callOuts), gDials = group(dials), gTexts = group(dialerTexts), gOut = group(outreach), gMan = group(manual), gEv = group(events.filter((e: Ev) => isMeeting(e)));
+    const touches: Record<string, Touch[]> = {};
+    const sums: Record<string, TouchSummary> = {};
+    const linkedin: Record<string, string> = {};
+    for (const l of leads) {
+      touches[l.id] = buildTouches({
+        outcomeHistory: l.outcome_history, callOutcomes: gCalls[l.id] || [], dials: gDials[l.id] || [], dialerTexts: gTexts[l.id] || [],
+        outreach: gOut[l.id] || [], meetings: gEv[l.id] || [], manual: gMan[l.id] || [],
+      });
+      sums[l.id] = summarize(touches[l.id]);
+      const li = (gOut[l.id] || []).find((o: any) => o.linkedin_url)?.linkedin_url; if (li) linkedin[l.id] = li;
+    }
     const dealIds = [...new Set(leads.map((l) => l.crm_deal_id).filter(Boolean))] as string[];
     const deals: Record<string, Deal> = {};
     const chunks: string[][] = [];
     for (let i = 0; i < dealIds.length; i += 200) chunks.push(dealIds.slice(i, i + 200));
     const res = await Promise.all(chunks.map((ids) => db.from("crm_deals").select("id,pay_sign_status,close_prep_completed_at,initial_fee,recurring_fee,billing_cadence").in("id", ids)));
     res.forEach(({ data }: any) => (data || []).forEach((d: Deal) => { deals[d.id] = d; }));
-    setState({ loading: false, leads, events: (events || []) as Ev[], deals, tasks: (tasks || []) as Task[] });
+    setState({ loading: false, leads, events: (events || []) as Ev[], deals, tasks: (tasks || []) as Task[], touches, sums, linkedin });
   }, [user?.id]);
   useEffect(() => { load(); }, [load]);
   return { ...state, reload: load };
@@ -132,6 +172,7 @@ const TABS = [
   { key: "table", label: "All leads", icon: Table2 },
   { key: "meetings", label: "Meetings", icon: CalendarClock },
   { key: "followups", label: "Follow-ups", icon: ListChecks },
+  { key: "dead", label: "Dead leads", icon: Skull },
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
@@ -141,7 +182,8 @@ export default function LeadOrganization() {
   const go = (t: Tab, extra: Record<string, string> = {}) => setParams({ tab: t, ...extra });
   const data = useOrgData();
   const now = useNow(1000);
-  const [profile, setProfile] = useState<string | null>(null);
+  const [profile, setProfile] = useState<string | null>(null); // Lead profile sheet
+  const [full, setFull] = useState<string | null>(null);       // full record (edit) panel
 
   // Per-lead facts used on every page
   const facts = useMemo(() => {
@@ -191,10 +233,26 @@ export default function LeadOrganization() {
           {tab === "table" && <LeadTable data={data} facts={facts} now={now} openLead={setProfile} preset={params.get("preset")} stageParam={params.get("stage")} />}
           {tab === "meetings" && <Meetings data={data} now={now} openLead={setProfile} leadById={leadById} />}
           {tab === "followups" && <FollowUps data={data} facts={facts} now={now} openLead={setProfile} leadById={leadById} />}
+          {tab === "dead" && <DeadLeads data={data} now={now} openLead={setProfile} />}
         </>
       )}
 
-      <CustomerProfilePanel open={!!profile} onOpenChange={(v) => { if (!v) setProfile(null); }} leadId={profile} onUpdated={() => data.reload()} />
+      {(() => {
+        const l = profile ? leadById[profile] : null;
+        const f = profile ? facts[profile] : undefined;
+        const st = l ? STAGE[stageOf(l)] : STAGE.cold;
+        const dr = l ? deadReason(l) : null;
+        const rv = dr ? reviveAfterDays(dr) : null;
+        return (
+          <LeadProfileSheet open={!!l} onClose={() => setProfile(null)} lead={l as any} stageLabel={st.label} stageColor={st.c}
+            touches={l ? data.touches[l.id] || [] : []} summary={l ? data.sums[l.id] : null} nextMeeting={f?.next as any}
+            countdown={f?.next ? <Countdown to={f.next.starts_at} now={now} size="sm" /> : null}
+            linkedin={l ? data.linkedin[l.id] : null}
+            dead={dr ? { reason: dr, revive: rv?.days == null ? rv?.angle || "" : `Revive: ${rv.angle}.` } : null}
+            onLogged={() => data.reload()} onOpenFull={() => { setFull(profile); setProfile(null); }} />
+        );
+      })()}
+      <CustomerProfilePanel open={!!full} onOpenChange={(v) => { if (!v) setFull(null); }} leadId={full} onUpdated={() => data.reload()} />
     </div>
   );
 }
@@ -238,40 +296,118 @@ function MeetingCard({ e, lead, now, onOpen }: { e: Ev; lead?: Lead; now: number
 
 /* ───────────────────────── Overview ───────────────────────── */
 
+interface Acct { lead: Lead; why: string; due?: string; overdueLabel?: string }
+
+/** Accounts (not dollars) that are at risk right now, or that slipped away this week — each one clickable. */
+function useRiskBuckets(data: Data, facts: Facts, now: number) {
+  return useMemo(() => {
+    const L = data.leads;
+    const weekAgo = now - 7 * 86400_000;
+    const atRisk: { k: string; items: Acct[] }[] = [
+      { k: "Form 2 about to expire", items: L.filter((l) => stageOf(l) === "warm").flatMap((l) => {
+        const f = facts[l.id]; if (!f?.last || f.next || f.last.meeting_kind !== "discovery") return [];
+        const exp = new Date(f.last.starts_at).getTime() + 24 * 3600_000; if (exp < now) return [];
+        return [{ lead: l, why: "Discovery done — Form 2 not filled", due: new Date(exp).toISOString() }];
+      }) },
+      { k: "No-shows to rebook", items: L.filter((l) => l.unattended_since).map((l) => ({ lead: l, why: "No-show — drops to Cold at 72h", due: new Date(new Date(l.unattended_since!).getTime() + 72 * 3600_000).toISOString(), overdueLabel: "dropped" })) },
+      { k: "Hot — waiting on Pay & Sign", items: L.filter((l) => stageOf(l) === "hot").flatMap((l) => {
+        const d = l.crm_deal_id ? data.deals[l.crm_deal_id] : undefined; if (d?.pay_sign_status === "paid_signed") return [];
+        return [{ lead: l, why: `Pay & Sign ${(d?.pay_sign_status || "not sent").replace(/_/g, " ")}`, due: facts[l.id]?.next?.starts_at }];
+      }) },
+      { k: "Meetings with no outcome", items: L.filter((l) => facts[l.id]?.open.length).map((l) => ({ lead: l, why: `${KIND[facts[l.id]!.open[0].meeting_kind || ""] || "Meeting"} not logged`, due: facts[l.id]!.open[0].starts_at, overdueLabel: "since" })) },
+      { k: "Replies waiting on you", items: L.flatMap((l) => {
+        const s = data.sums[l.id]; if (!s?.lastReply || (s.lastOutbound && s.lastOutbound.at > s.lastReply.at)) return [];
+        return [{ lead: l, why: s.lastReply.label, due: s.lastReply.at, overdueLabel: "waiting" }];
+      }) },
+      { k: "Warm/Hot with no next step", items: L.filter((l) => ["warm", "hot"].includes(stageOf(l)) && !facts[l.id]?.next && !l.callback_at && !facts[l.id]?.open.length).map((l) => ({ lead: l, why: "Nothing scheduled" })) },
+    ];
+    const diedAt = (l: Lead) => lastOutcomeOf(l)?.timestamp || l.closed_out_at || l.updated_at;
+    const lost: { k: string; items: Acct[] }[] = [
+      { k: "Expired (no Form 2)", items: L.filter((l) => stageOf(l) === "expired" && new Date(l.updated_at).getTime() >= weekAgo).map((l) => ({ lead: l, why: "Discovery held, Form 2 never filled" })) },
+      { k: "Went dead", items: L.filter((l) => stageOf(l) === "dead" && new Date(diedAt(l)).getTime() >= weekAgo).map((l) => ({ lead: l, why: deadReason(l) || "Lost" })) },
+      { k: "Dead after too few touches", items: L.filter((l) => stageOf(l) === "dead" && data.sums[l.id]?.killedEarly && new Date(diedAt(l)).getTime() >= weekAgo).map((l) => ({ lead: l, why: `${data.sums[l.id].calls} calls · ${data.sums[l.id].total} touches` })) },
+      { k: "Never touched yet", items: L.filter((l) => stageOf(l) === "cold" && !data.sums[l.id]?.total).map((l) => ({ lead: l, why: `Added ${fmtDay(l.created_at)}` })) },
+    ];
+    return { atRisk, lost };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.leads, data.deals, data.sums, facts, Math.floor(now / 60_000)]);
+}
+
+function AccountsDialog({ title, items, now, onClose, openLead }: { title: string; items: Acct[]; now: number; onClose: () => void; openLead: (id: string) => void }) {
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[85dvh] max-w-xl overflow-y-auto border-white/10 bg-[hsl(215,45%,9%)] text-white">
+        <DialogHeader><DialogTitle>{title} · {items.length}</DialogTitle></DialogHeader>
+        <div className="space-y-1.5">
+          {items.length === 0 && <p className="py-6 text-center text-sm text-white/45">None right now.</p>}
+          {items.map((it) => (
+            <button key={it.lead.id + it.why} onClick={() => { onClose(); openLead(it.lead.id); }}
+              className="flex w-full items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.03] p-2.5 text-left transition hover:border-[hsla(197,100%,60%,.5)]">
+              <span className="min-w-0"><span className="block truncate text-[13px] font-semibold">{it.lead.business_name || "Unnamed"}</span><span className="block truncate text-[11px] text-white/50">{[it.lead.owner_name, it.why].filter(Boolean).join(" · ")}</span></span>
+              <span className="flex shrink-0 items-center gap-2">{it.due && <Countdown to={it.due} now={now} size="sm" overdueLabel={it.overdueLabel || "overdue"} />}<StagePill stage={stageOf(it.lead)} /></span>
+            </button>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; facts: Facts; now: number; go: (t: Tab, x?: Record<string, string>) => void; openLead: (id: string) => void; leadById: Record<string, Lead> }) {
   const counts = useMemo(() => {
-    const c: Record<Stage, number> = { cold: 0, warm: 0, hot: 0, won: 0, expired: 0 };
+    const c: Record<Stage, number> = { cold: 0, warm: 0, hot: 0, won: 0, expired: 0, dead: 0 };
     data.leads.forEach((l) => { c[stageOf(l)]++; });
     return c;
   }, [data.leads]);
+  const [allUp, setAllUp] = useState(false);
+  const [dlg, setDlg] = useState<{ title: string; items: Acct[] } | null>(null);
+  const { atRisk, lost } = useRiskBuckets(data, facts, now);
   const upcoming = data.events.filter((e) => isMeeting(e) && new Date(e.starts_at).getTime() >= now - 60 * 60_000 && (!e.attendance || e.attendance === "pending"));
   const today = upcoming.filter((e) => new Date(e.starts_at).toDateString() === new Date(now).toDateString()).length;
   const next24 = upcoming.filter((e) => new Date(e.starts_at).getTime() - now < 86400_000).length;
-  const open = data.events.filter((e) => needsOutcome(e, now)).length;
-  const callbacksDue = data.leads.filter((l) => l.callback_at && new Date(l.callback_at).getTime() < now + 86400_000).length;
-  const pipelineValue = data.leads.filter((l) => stageOf(l) === "hot").reduce((a, l) => a + dealValue(l.crm_deal_id ? data.deals[l.crm_deal_id] : undefined), 0);
-  const wonValue = data.leads.filter((l) => stageOf(l) === "won").reduce((a, l) => a + dealValue(l.crm_deal_id ? data.deals[l.crm_deal_id] : undefined), 0);
+  const uniq = (b: { items: Acct[] }[]) => new Set(b.flatMap((x) => x.items.map((i) => i.lead.id))).size;
+  const riskN = uniq(atRisk), lostN = uniq(lost.filter((b) => b.k !== "Never touched yet"));
 
-  const tiles: { k: string; v: string | number; sub: string; c: string; on: () => void }[] = [
+  const tiles: { k: string; v: number; sub: string; c: string; on: () => void }[] = [
     { k: "All leads", v: data.leads.length, sub: "everything you own", c: "hsl(197,100%,68%)", on: () => go("table") },
-    ...STAGES.filter((s) => s.key !== "expired").map((s) => ({ k: s.label, v: counts[s.key], sub: s.note, c: s.c, on: () => go("pipeline", { stage: s.key }) })),
+    ...STAGES.map((s) => ({ k: s.label, v: counts[s.key], sub: s.note, c: s.c, on: () => (s.key === "dead" ? go("dead") : go("pipeline", { stage: s.key })) })),
     { k: "Meetings today", v: today, sub: `${next24} in the next 24h`, c: "hsl(197,100%,68%)", on: () => go("meetings") },
-    { k: "Need an outcome", v: open, sub: "past meetings not logged", c: open ? "hsl(0,85%,65%)" : "hsl(142,72%,55%)", on: () => go("followups") },
-    { k: "Callbacks due", v: callbacksDue, sub: "today or overdue", c: callbacksDue ? "hsl(38,95%,60%)" : "hsl(142,72%,55%)", on: () => go("followups") },
-    { k: "Hot pipeline", v: money(pipelineValue), sub: "first-year value at Form 2", c: "hsl(0,85%,65%)", on: () => go("pipeline", { stage: "hot" }) },
-    { k: "Won", v: money(wonValue), sub: "first-year value closed", c: "hsl(142,72%,55%)", on: () => go("pipeline", { stage: "won" }) },
   ];
   const total = Math.max(1, data.leads.length);
   const funnel = (["cold", "warm", "hot", "won"] as Stage[]).map((k) => ({ ...STAGE[k], n: counts[k] }));
   const reached = (i: number) => funnel.slice(i).reduce((a, f) => a + f.n, 0);
+  const shownUp = allUp ? upcoming : upcoming.slice(0, 5);
+
+  const Bucket = ({ title, n, tone, groups, note }: { title: string; n: number; tone: string; groups: { k: string; items: Acct[] }[]; note: string }) => (
+    <section className={`${box} p-4`} style={{ borderTop: `3px solid ${tone}` }}>
+      <button onClick={() => setDlg({ title, items: groups.flatMap((g) => g.items) })} className="block w-full text-left">
+        <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-white/55">{title}</p>
+        <p className="text-4xl font-black tabular-nums" style={{ color: tone }}>{n}<span className="ml-1.5 text-sm font-semibold text-white/45">accounts</span></p>
+        <p className="text-[11px] text-white/45">{note}</p>
+      </button>
+      <div className="mt-3 grid grid-cols-2 gap-1.5">
+        {groups.map((g) => (
+          <button key={g.k} onClick={() => setDlg({ title: g.k, items: g.items })} disabled={!g.items.length}
+            className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-2 text-left text-[12px] transition hover:border-[hsla(197,100%,60%,.5)] disabled:opacity-45">
+            <span className="text-white/75">{g.k}</span><b className="tabular-nums" style={{ color: g.items.length ? tone : undefined }}>{g.items.length}</b>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2">
+        <Bucket title="Accounts at risk now" n={riskN} tone="hsl(0,85%,65%)" groups={atRisk} note="Act on these today or they slip" />
+        <Bucket title="Left on the table · last 7 days" n={lostN} tone="hsl(38,95%,60%)" groups={lost} note="Accounts that slipped, plus leads nobody has touched" />
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-8">
         {tiles.map((t) => (
-          <button key={t.k} onClick={t.on} className={`${box} aspect-[4/3] p-3 text-left transition hover:border-[hsla(197,100%,60%,.45)]`}>
+          <button key={t.k} onClick={t.on} className={`${box} aspect-square p-3 text-left transition hover:border-[hsla(197,100%,60%,.45)]`}>
             <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">{t.k}</p>
-            <p className="mt-1 text-3xl font-black tabular-nums" style={{ color: t.c }}>{typeof t.v === "number" ? t.v.toLocaleString() : t.v}</p>
+            <p className="mt-1 text-3xl font-black tabular-nums" style={{ color: t.c }}>{t.v.toLocaleString()}</p>
             <p className="mt-1 text-[11px] text-white/45">{t.sub}</p>
           </button>
         ))}
@@ -279,12 +415,32 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <section className={`${box} p-4`}>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-white">Up next</h2>
-            <button onClick={() => go("meetings")} className="inline-flex items-center gap-1 text-[12px] text-[hsl(197,100%,68%)] hover:underline">All meetings <ChevronRight className="h-3.5 w-3.5" /></button>
+          <div className="mb-2 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-white">Up next · {upcoming.length}</h2>
+            <button onClick={() => go("meetings")} className="inline-flex items-center gap-1 text-[12px] text-[hsl(197,100%,68%)] hover:underline">Meetings page <ChevronRight className="h-3.5 w-3.5" /></button>
           </div>
-          {upcoming.length === 0 ? <p className="py-8 text-center text-sm text-white/45">No meetings booked. Pull leads and dial — every booking shows here with a countdown.</p> : (
-            <div className="grid gap-2 sm:grid-cols-2">{upcoming.slice(0, 4).map((e) => <MeetingCard key={e.id} e={e} lead={e.lead_id ? leadById[e.lead_id] : undefined} now={now} onOpen={() => e.lead_id && openLead(e.lead_id)} />)}</div>
+          {upcoming.length === 0 ? <p className="py-8 text-center text-sm text-white/45">No meetings booked. Every booking shows here in order with a countdown.</p> : (
+            <>
+              <ul className="divide-y divide-white/[0.07]">
+                {shownUp.map((e) => {
+                  const l = e.lead_id ? leadById[e.lead_id] : undefined; const join = e.zoom_start_url || e.zoom_join_url;
+                  return (
+                    <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <button onClick={() => e.lead_id && openLead(e.lead_id)} className="min-w-0 flex-1 text-left">
+                        <p className="truncate text-[13px] font-semibold text-white hover:underline">{l?.business_name || e.title || "Meeting"}</p>
+                        <p className="truncate text-[11px] text-white/50">{KIND[e.meeting_kind || ""] || "Meeting"} · {fmtWhen(e.starts_at)}{l?.owner_name ? ` · ${l.owner_name}` : ""}</p>
+                      </button>
+                      <span className="flex items-center gap-1.5">
+                        <Countdown to={e.starts_at} now={now} size="sm" overdueLabel="started" />
+                        {join && !e.is_external && <a href={join} target="_blank" rel="noopener noreferrer" aria-label="Join Zoom" className="grid h-7 w-7 place-items-center rounded-full border border-white/15 text-white/70 hover:text-white"><Video className="h-3.5 w-3.5" /></a>}
+                        {l && <FormsMenu lead={formsLead(l)} />}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {upcoming.length > 5 && <button onClick={() => setAllUp((v) => !v)} className="mt-2 w-full rounded-lg border border-white/10 py-2 text-[12px] font-semibold text-white/70 hover:text-white">{allUp ? "Show less" : `See all ${upcoming.length} meetings`}</button>}
+            </>
           )}
         </section>
 
@@ -308,6 +464,7 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
       </div>
 
       <FollowUps data={data} facts={facts} now={now} openLead={openLead} leadById={leadById} compact go={go} />
+      {dlg && <AccountsDialog title={dlg.title} items={dlg.items} now={now} onClose={() => setDlg(null)} openLead={openLead} />}
     </div>
   );
 }
@@ -359,7 +516,7 @@ function Pipeline({ data, facts, now, openLead, initialStage }: { data: Data; fa
         {STAGES.map((s) => <button key={s.key} className={chip(focus === s.key)} onClick={() => setFocus(s.key)}><span className="h-2 w-2 rounded-full" style={{ background: s.c }} />{s.label}</button>)}
       </div>
       <p className="text-[11px] text-white/40">Leads move up only when the next form is filled in (Form 1 → Warm, Form 2 → Hot, Form 3 → Won). Use <b>Forms ▾</b> on a card to do the next step.</p>
-      <div className={`grid gap-3 ${cols.length === 1 ? "" : "lg:grid-cols-5 md:grid-cols-3"}`}>
+      <div className={`grid gap-3 ${cols.length === 1 ? "" : "md:grid-cols-3 xl:grid-cols-6"}`}>
         {cols.map((s) => {
           const list = data.leads.filter((l) => stageOf(l) === s.key && match(l))
             .sort((a, b) => (facts[a.id]?.next ? new Date(facts[a.id]!.next!.starts_at).getTime() : 9e15) - (facts[b.id]?.next ? new Date(facts[b.id]!.next!.starts_at).getTime() : 9e15)
@@ -373,7 +530,7 @@ function Pipeline({ data, facts, now, openLead, initialStage }: { data: Data; fa
                 <span className="text-[11px] tabular-nums text-white/55">{list.length.toLocaleString()}{value ? ` · ${money(value)}` : ""}</span>
               </header>
               <div className={`flex-1 space-y-2 overflow-y-auto p-2 ${cols.length === 1 ? "grid gap-2 space-y-0 sm:grid-cols-2 lg:grid-cols-4" : ""}`}>
-                {list.slice(0, n).map((l) => <LeadCard key={l.id} l={l} f={facts[l.id]} now={now} deal={l.crm_deal_id ? data.deals[l.crm_deal_id] : undefined} onOpen={() => openLead(l.id)} />)}
+                {list.slice(0, n).map((l) => <LeadCard key={l.id} l={l} f={facts[l.id]} sum={data.sums[l.id]} now={now} deal={l.crm_deal_id ? data.deals[l.crm_deal_id] : undefined} onOpen={() => openLead(l.id)} />)}
                 {list.length === 0 && <p className="py-6 text-center text-[12px] text-white/35">None</p>}
                 {list.length > n && <button onClick={() => setLimit((x) => ({ ...x, [s.key]: n + 50 }))} className="w-full rounded-lg border border-white/10 py-2 text-[12px] text-white/60 hover:text-white">Show {Math.min(50, list.length - n)} more of {list.length - n}</button>}
               </div>
@@ -385,8 +542,12 @@ function Pipeline({ data, facts, now, openLead, initialStage }: { data: Data; fa
   );
 }
 
-function LeadCard({ l, f, now, deal, onOpen }: { l: Lead; f?: Facts[string]; now: number; deal?: Deal; onOpen: () => void }) {
+function LeadCard({ l, f, sum, now, deal, onOpen }: { l: Lead; f?: Facts[string]; sum?: TouchSummary; now: number; deal?: Deal; onOpen: () => void }) {
   const lo = lastOutcome(l);
+  const idleH = sum?.lastOutbound ? (now - new Date(sum.lastOutbound.at).getTime()) / 3600_000 : null;
+  const st = stageOf(l);
+  const idleLimit = st === "hot" ? 12 : st === "warm" ? 24 : null;
+  const idle = idleLimit != null && !f?.next && (idleH == null || idleH > idleLimit);
   return (
     <div className="rounded-lg border border-white/10 bg-white/[0.035] p-2.5 transition hover:border-[hsla(197,100%,60%,.45)]">
       <div className="flex items-start justify-between gap-2">
@@ -400,6 +561,15 @@ function LeadCard({ l, f, now, deal, onOpen }: { l: Lead; f?: Facts[string]; now
       {f && f.open.length > 0 && <p className="mt-2 rounded-md bg-[hsla(0,85%,60%,.12)] px-2 py-1 text-[11px] font-semibold text-[hsl(0,85%,72%)]">Log outcome · {KIND[f.open[0].meeting_kind || ""] || "meeting"} {fmtDay(f.open[0].starts_at)}</p>}
       {l.callback_at && <p className="mt-2 flex items-center gap-1 text-[11px] text-[hsl(38,95%,65%)]"><AlarmClock className="h-3.5 w-3.5" /> Callback {fmtWhen(l.callback_at)}</p>}
       {deal && stageOf(l) === "hot" && <p className="mt-2 text-[11px] text-white/55">Pay &amp; Sign: <b className="text-white/80">{(deal.pay_sign_status || "not sent").replace(/_/g, " ")}</b> · {money(dealValue(deal))}</p>}
+      {sum && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-white/50">
+          <span className={sum.calls < 6 && st === "cold" ? "text-[hsl(38,95%,65%)]" : ""}>Calls {sum.calls}/6</span>
+          <span>Touches {sum.total}/8</span>
+          <span>Last {ago(sum.lastOutbound?.at, now)}</span>
+          {sum.reached && <span className="text-[hsl(142,72%,60%)]">Reached</span>}
+        </p>
+      )}
+      {idle && <p className="mt-1.5 rounded-md bg-[hsla(38,95%,55%,.14)] px-2 py-1 text-[11px] font-semibold text-[hsl(38,95%,68%)]">Idle — no touch in {idleLimit}h and nothing booked</p>}
       {lo && <p className="mt-1.5 truncate text-[10.5px] text-white/40">Last: {lo.label} · {fmtDay(lo.timestamp)}</p>}
     </div>
   );
@@ -419,7 +589,7 @@ function SearchBox({ value, onChange, placeholder = "Search client, owner, email
 
 /* ───────────────────────── Table ───────────────────────── */
 
-type SortKey = "business" | "stage" | "next" | "last" | "added" | "updated" | "value";
+type SortKey = "business" | "stage" | "next" | "last" | "added" | "updated" | "value" | "touches" | "touched";
 function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: Data; facts: Facts; now: number; openLead: (id: string) => void; preset: string | null; stageParam: string | null }) {
   const [q, setQ] = useState("");
   const [stages, setStages] = useState<Set<Stage>>(new Set(stageParam ? [stageParam as Stage] : []));
@@ -453,6 +623,12 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: D
       if (flag === "callback" && !l.callback_at) return false;
       if (flag === "notcalled" && l.called) return false;
       if (flag === "called" && !l.called) return false;
+      const sm = data.sums[l.id];
+      if (flag === "undertouched" && !(sm && sm.total < 8 && !["won", "dead"].includes(stageOf(l)))) return false;
+      if (flag === "never" && sm?.total) return false;
+      if (flag === "reached" && !sm?.reached) return false;
+      if (flag === "notreached" && sm?.reached) return false;
+      if (flag === "idle" && !(sm?.lastOutbound && now - new Date(sm.lastOutbound.at).getTime() > 7 * 86400_000)) return false;
       if (fromT || toT) {
         const iso = dateField === "next" ? f?.next?.starts_at : dateField === "added" ? l.created_at : l.updated_at;
         if (!iso) return false; const t = new Date(iso).getTime();
@@ -469,10 +645,12 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: D
         case "added": return new Date(l.created_at).getTime();
         case "updated": return new Date(l.updated_at).getTime();
         case "value": return dealValue(l.crm_deal_id ? data.deals[l.crm_deal_id] : undefined);
+        case "touches": return data.sums[l.id]?.total || 0;
+        case "touched": return data.sums[l.id]?.lastOutbound ? new Date(data.sums[l.id].lastOutbound!.at).getTime() : 0;
       }
     };
     return out.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
-  }, [data.leads, data.deals, facts, q, stages, list, state, firm, flag, dateField, from, to, sort]);
+  }, [data.leads, data.deals, data.sums, facts, q, stages, list, state, firm, flag, dateField, from, to, sort]);
   useEffect(() => setPage(0), [q, stages, list, state, firm, flag, dateField, from, to]);
 
   const Th = ({ k, children, className = "" }: { k: SortKey; children: any; className?: string }) => (
@@ -483,7 +661,7 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: D
     </th>
   );
   const sel = "h-9 rounded-lg border border-white/10 bg-[hsl(215,40%,12%)] px-2 text-[12.5px] text-white outline-none";
-  const presets: [string, string][] = [["all", "All"], ["meeting", "Has a meeting"], ["nomeeting", "No meeting"], ["outcome", "Needs outcome"], ["callback", "Callback set"], ["notcalled", "Not called"], ["called", "Called"]];
+  const presets: [string, string][] = [["all", "All"], ["meeting", "Has a meeting"], ["nomeeting", "No meeting"], ["outcome", "Needs outcome"], ["callback", "Callback set"], ["never", "Never touched"], ["undertouched", "Under 8 touches"], ["idle", "No touch in 7+ days"], ["reached", "Reached"], ["notreached", "Never reached"], ["notcalled", "Not called"], ["called", "Called"]];
 
   return (
     <div className="space-y-3">
@@ -516,9 +694,9 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: D
       </div>
 
       <div className={`${box} overflow-x-auto`}>
-        <table className="w-full min-w-[980px] text-[13px]">
+        <table className="w-full min-w-[1180px] text-[13px]">
           <thead className="border-b border-white/10 bg-white/[0.03]">
-            <tr><Th k="business">Client</Th><Th k="stage">Stage</Th><Th k="next">Next meeting</Th><Th k="last">Last outcome</Th><th className="px-3 py-2 text-left text-[10.5px] font-bold uppercase tracking-wider text-white/55">Follow-up</th><Th k="value">Value</Th><Th k="added">Added</Th><th className="px-3 py-2" /></tr>
+            <tr><Th k="business">Client</Th><Th k="stage">Stage</Th><Th k="next">Next meeting</Th><Th k="touches">Touches</Th><Th k="touched">Last touch</Th><Th k="last">Last outcome</Th><th className="px-3 py-2 text-left text-[10.5px] font-bold uppercase tracking-wider text-white/55">Follow-up</th><Th k="value">Value</Th><Th k="added">Added</Th><th className="px-3 py-2" /></tr>
           </thead>
           <tbody>
             {rows.slice(page * PER, page * PER + PER).map((l) => {
@@ -528,6 +706,8 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: D
                   <td className="px-3 py-2"><button onClick={() => openLead(l.id)} className="text-left"><p className="font-semibold text-white hover:underline">{l.business_name || "Unnamed"}</p><p className="text-[11px] text-white/45">{[l.owner_name, l.city && `${l.city}${l.state ? `, ${l.state}` : ""}`, l.list_name].filter(Boolean).join(" · ")}</p></button></td>
                   <td className="px-3 py-2"><StagePill stage={stageOf(l)} /></td>
                   <td className="px-3 py-2">{f?.next ? <div><p className="mb-1 text-[11px] text-white/55">{KIND[f.next.meeting_kind || ""] || "Meeting"} · {fmtWhen(f.next.starts_at)}</p><Countdown to={f.next.starts_at} now={now} size="sm" /></div> : <span className="text-white/30">—</span>}</td>
+                  <td className="px-3 py-2 text-[11.5px] tabular-nums text-white/70">{(() => { const sm = data.sums[l.id]; return sm ? <><b className="text-white">{sm.total}</b><p className="text-[10.5px] text-white/40">{sm.calls}c · {sm.texts}t · {sm.linkedin}li · {sm.emails}e</p></> : "—"; })()}</td>
+                  <td className="px-3 py-2 text-[11.5px] text-white/65">{(() => { const t = data.sums[l.id]?.lastOutbound; return t ? <>{ago(t.at, now)}<p className="text-[10.5px] text-white/40">{t.channel}</p></> : <span className="text-white/30">never</span>; })()}</td>
                   <td className="px-3 py-2 text-[12px] text-white/70">{lo ? <>{lo.label}<p className="text-[10.5px] text-white/40">{fmtDay(lo.timestamp)}</p></> : <span className="text-white/30">—</span>}</td>
                   <td className="px-3 py-2 text-[12px]">
                     {f && f.open.length > 0 ? <span className="font-semibold text-[hsl(0,85%,72%)]">Log outcome</span>
@@ -539,7 +719,7 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: D
                 </tr>
               );
             })}
-            {rows.length === 0 && <tr><td colSpan={8} className="py-10 text-center text-white/40">No leads match these filters.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={10} className="py-10 text-center text-white/40">No leads match these filters.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -622,13 +802,21 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
       key: `n${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: "No-show — reschedule before it drops to Cold",
       due: new Date(new Date(l.unattended_since!).getTime() + 72 * 3600_000).toISOString(), tone: "hsl(0,85%,65%)", overdueLabel: "dropped",
     }));
+    const replies: Item[] = data.leads.flatMap((l) => {
+      const sm = data.sums[l.id]; if (!sm?.lastReply || (sm.lastOutbound && sm.lastOutbound.at > sm.lastReply.at)) return [];
+      return [{ key: `r${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: sm.lastReply.label, due: sm.lastReply.at, tone: "hsl(142,72%,55%)", overdueLabel: "waiting" }];
+    });
+    const nostep: Item[] = data.leads.filter((l) => ["warm", "hot"].includes(stageOf(l)) && !facts[l.id]?.next && !l.callback_at && !facts[l.id]?.open.length)
+      .map((l) => ({ key: `s${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: `${STAGE[stageOf(l)].label} with nothing scheduled — book the next step`, tone: "hsl(38,95%,60%)" }));
     const tasks: Item[] = data.tasks.map((t) => ({ key: `t${t.id}`, leadId: t.related_id && leadById[t.related_id] ? t.related_id : null, title: t.title, sub: t.related_id && leadById[t.related_id] ? name(t.related_id) : "Task", due: t.due_date || undefined, tone: "hsl(197,100%,65%)" }));
     return [
+      { k: "Replies waiting on you", icon: MessageCircleReply, items: replies },
       { k: "Needs an outcome", icon: CheckSquare, items: outcomes },
       { k: "Callbacks", icon: Phone, items: callbacks },
       { k: "Form 2 before it expires", icon: Clock, items: expiring },
       { k: "Hot — waiting on Pay & Sign", icon: Flame, items: paysign },
       { k: "No-shows to rebook", icon: AlarmClock, items: noshow },
+      { k: "No next step", icon: CalendarClock, items: nostep },
       { k: "Tasks", icon: ListChecks, items: tasks },
     ];
   }, [data, facts, leadById, Math.floor(now / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -673,5 +861,91 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
         ))}
       </div>
     </section>
+  );
+}
+
+/* ───────────────────────── Dead leads ───────────────────────── */
+
+function DeadLeads({ data, now, openLead }: { data: Data; now: number; openLead: (id: string) => void }) {
+  const [view, setView] = useState<"all" | "early" | "due" | "repair" | "reached" | "never">("all");
+  const [q, setQ] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const rows = useMemo(() => data.leads.filter((l) => stageOf(l) === "dead").map((l) => {
+    const reason = deadReason(l) || "Lost";
+    const diedAt = lastOutcomeOf(l)?.timestamp || l.closed_out_at || l.updated_at;
+    const rv = reviveAfterDays(reason);
+    const reviveAt = rv.days == null ? null : new Date(new Date(diedAt).getTime() + rv.days * 86400_000).toISOString();
+    return { l, reason, diedAt, rv, reviveAt, repair: REPAIR_LABELS.includes(reason.toLowerCase()), sm: data.sums[l.id] };
+  }).sort((a, b) => b.diedAt.localeCompare(a.diedAt)), [data.leads, data.sums]);
+
+  const counts = {
+    all: rows.length, early: rows.filter((r) => r.sm?.killedEarly && !r.repair).length,
+    due: rows.filter((r) => r.reviveAt && new Date(r.reviveAt).getTime() <= now).length, repair: rows.filter((r) => r.repair).length,
+    reached: rows.filter((r) => r.sm?.reached).length, never: rows.filter((r) => !r.sm?.reached).length,
+  };
+  const qq = q.trim().toLowerCase();
+  const shown = rows.filter((r) => {
+    if (qq && ![r.l.business_name, r.l.owner_name, r.l.email, r.l.phone].some((v) => (v || "").toLowerCase().includes(qq))) return false;
+    if (view === "early") return !!r.sm?.killedEarly && !r.repair;
+    if (view === "due") return !!r.reviveAt && new Date(r.reviveAt).getTime() <= now;
+    if (view === "repair") return r.repair;
+    if (view === "reached") return !!r.sm?.reached;
+    if (view === "never") return !r.sm?.reached;
+    return true;
+  });
+
+  // Revive: back to work with a callback due now and a note of the angle to use.
+  const revive = async (r: (typeof rows)[number]) => {
+    setBusy(r.l.id);
+    const db = supabase as any;
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await db.from("nl_bdr_leads").update({ status: "contacted", closed_out_at: null, closed_out_reason: null, callback_at: new Date().toISOString(), callback_set_at: new Date().toISOString() }).eq("id", r.l.id);
+    if (!error) await db.from("crm_activities").insert({ client_id: r.l.client_id, related_type: "bdr_lead", related_id: r.l.id, activity_type: "note", activity_note: `Revived (was: ${r.reason}). ${r.rv.angle}`, created_by: user?.id ?? null });
+    setBusy(null);
+    if (error) { toast({ title: "Couldn't revive", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Revived", description: `${r.l.business_name || "Lead"} is in your callbacks now.` });
+    data.reload();
+  };
+
+  const tabsDef: [typeof view, string][] = [["all", "All dead"], ["early", "Killed early"], ["due", "Revive due"], ["reached", "Were reached"], ["never", "Never reached"], ["repair", "Fix data"]];
+  return (
+    <div className="space-y-3">
+      <div className={`${box} space-y-2 p-3`}>
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBox value={q} onChange={setQ} />
+          {tabsDef.map(([k, label]) => <button key={k} className={chip(view === k)} onClick={() => setView(k)}>{label} <b className="tabular-nums">{counts[k]}</b></button>)}
+        </div>
+        <p className="text-[11px] text-white/45"><b className="text-white/70">Killed early</b> = fewer than 6 calls and fewer than 8 total touches before it died — most of these were never really worked. <b className="text-white/70">Revive due</b> = the right time to try again for why it died.</p>
+      </div>
+      <div className={`${box} overflow-x-auto`}>
+        <table className="w-full min-w-[1080px] text-[13px]">
+          <thead className="border-b border-white/10 bg-white/[0.03] text-[10.5px] font-bold uppercase tracking-wider text-white/55">
+            <tr><th className="px-3 py-2 text-left">Client</th><th className="px-3 py-2 text-left">Why it died</th><th className="px-3 py-2 text-left">Reached?</th><th className="px-3 py-2 text-left">Follow-ups</th><th className="px-3 py-2 text-left">Touch dates</th><th className="px-3 py-2 text-left">Revive</th><th className="px-3 py-2" /></tr>
+          </thead>
+          <tbody>
+            {shown.slice(0, 300).map((r) => {
+              const t = (data.touches[r.l.id] || []).filter((x) => x.outbound);
+              return (
+                <tr key={r.l.id} className="border-b border-white/[0.06] align-top hover:bg-white/[0.03]">
+                  <td className="px-3 py-2.5"><button onClick={() => openLead(r.l.id)} className="text-left"><p className="font-semibold text-white hover:underline">{r.l.business_name || "Unnamed"}</p><p className="text-[11px] text-white/45">{[r.l.owner_name, r.l.city].filter(Boolean).join(" · ")}</p></button>
+                    {r.sm?.killedEarly && !r.repair && <span className="mt-1 inline-block rounded-full bg-[hsla(38,95%,55%,.16)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[hsl(38,95%,68%)]">Killed early</span>}</td>
+                  <td className="px-3 py-2.5 text-[12px] text-white/75">{r.reason}<p className="text-[10.5px] text-white/40">{fmtDay(r.diedAt)}{r.l.objection_category ? ` · ${r.l.objection_category}` : ""}</p></td>
+                  <td className="px-3 py-2.5 text-[12px]">{r.sm?.reached ? <span className="text-[hsl(142,72%,60%)]">Yes</span> : <span className="text-white/50">Never</span>}</td>
+                  <td className="px-3 py-2.5 text-[11.5px] tabular-nums text-white/70"><b className="text-white">{r.sm?.total || 0}</b> touches<p className="text-[10.5px] text-white/40">{r.sm?.calls || 0} calls · {r.sm?.texts || 0} texts · {r.sm?.linkedin || 0} LinkedIn · {r.sm?.emails || 0} emails · {r.sm?.meetings || 0} mtgs</p></td>
+                  <td className="px-3 py-2.5 text-[11px] text-white/60">{t.length ? <ul className="space-y-0.5">{t.slice(0, 4).map((x, i) => <li key={i}>{fmtDay(x.at)} · {x.channel} · <span className="text-white/45">{x.label}</span></li>)}{t.length > 4 && <li className="text-white/40">+{t.length - 4} more (open profile)</li>}</ul> : <span className="text-white/35">No touches logged</span>}</td>
+                  <td className="px-3 py-2.5 text-[11.5px]">{r.repair ? <span className="text-white/55">Fix the contact details</span> : r.reviveAt ? <div><Countdown to={r.reviveAt} now={now} size="sm" overdueLabel="due" /><p className="mt-1 max-w-[220px] text-[10.5px] text-white/45">{r.rv.angle}</p></div> : "—"}</td>
+                  <td className="px-3 py-2.5 text-right">
+                    {r.repair ? <button onClick={() => openLead(r.l.id)} className={chip(false)}>Fix data</button>
+                      : <button disabled={busy === r.l.id} onClick={() => revive(r)} className={chip(false)}>{busy === r.l.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Revive"}</button>}
+                  </td>
+                </tr>
+              );
+            })}
+            {shown.length === 0 && <tr><td colSpan={7} className="py-10 text-center text-white/40">No dead leads here.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {shown.length > 300 && <p className="text-center text-[11px] text-white/40">Showing 300 of {shown.length} — search or pick a filter to narrow it.</p>}
+    </div>
   );
 }
