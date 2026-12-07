@@ -26,7 +26,11 @@ async function runPsi(url: string, strategy: "mobile" | "desktop", key: string) 
   const api = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=${encodeURIComponent(url)}&strategy=${strategy}&category=performance&key=${key}`;
   const res = await fetch(api);
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body?.error?.message || `PageSpeed ${res.status}`);
+  if (!res.ok) {
+    // Keep Google's reason (e.g. SERVICE_DISABLED, API_KEY_SERVICE_BLOCKED) so key problems are diagnosable.
+    const reasons = (body?.error?.details || []).map((d: any) => d?.reason).filter(Boolean).join(", ");
+    throw new Error(`${body?.error?.message || `PageSpeed ${res.status}`}${reasons ? ` [${reasons}]` : ""}`);
+  }
   const lh = body.lighthouseResult || {};
   const a = lh.audits || {};
   const num = (k: string) => (typeof a[k]?.numericValue === "number" ? a[k].numericValue : null);
