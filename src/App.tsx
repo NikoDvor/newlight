@@ -210,6 +210,7 @@ const BDRMyStats = lazyP(() => import("./pages/employee/BDRMyStats"));
 const BDRDialer = lazyP(() => import("./pages/employee/BDRDialer"));
 const BDREmail = lazyP(() => import("./pages/employee/BDREmail"));
 const BDROutreach = lazyP(() => import("./pages/employee/BDROutreach"));
+const PostLibrary = lazyP(() => import("./pages/employee/PostLibrary"));
 
 
 
@@ -479,6 +480,7 @@ const App = () => {
                 <Route path="dialer" element={<ClientFlagGate flag="has_sales_team" source="employee"><SellGate><BDRDialer /></SellGate></ClientFlagGate>} />
                 <Route path="email" element={<ClientFlagGate flag="has_sales_team" source="employee"><SellGate><BDREmail /></SellGate></ClientFlagGate>} />
                 <Route path="outreach" element={<ClientFlagGate flag="has_sales_team" source="employee"><SellGate><BDROutreach /></SellGate></ClientFlagGate>} />
+                <Route path="posts" element={<ClientFlagGate flag="has_sales_team" source="employee"><SellGate><PostLibrary /></SellGate></ClientFlagGate>} />
 
 
 
