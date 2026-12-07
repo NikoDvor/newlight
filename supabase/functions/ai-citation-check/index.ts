@@ -43,7 +43,7 @@ async function post(url: string, headers: Record<string, string>, body: unknown)
   try {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body), signal: ctrl.signal });
     const txt = await res.text();
-    if (!res.ok) throw new Error(`${res.status}: ${txt.slice(0, 240)}`);
+    if (!res.ok) throw new Error(`${res.status}: ${txt.replace(/\s+/g, " ").slice(0, 400)}`);
     return JSON.parse(txt);
   } finally {
     clearTimeout(t);
@@ -88,7 +88,8 @@ async function askClaude(key: string, model: string, q: string): Promise<Answer>
 }
 
 async function askGemini(key: string, model: string, q: string): Promise<Answer> {
-  const r = await post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`, {}, {
+  // Key goes in the x-goog-api-key header: new AI Studio "AQ." keys are rejected in the URL.
+  const r = await post(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { "x-goog-api-key": key }, {
     systemInstruction: { parts: [{ text: SYSTEM }] },
     contents: [{ role: "user", parts: [{ text: q }] }],
     tools: [{ google_search: {} }],
