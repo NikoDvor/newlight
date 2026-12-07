@@ -70,6 +70,7 @@ const ADMIN_NAV: NavEntry[] = [
 // Sourced from src/components/EmployeeLayout.tsx (navItems + BDR Certification).
 const EMPLOYEE_NAV: NavEntry[] = [
   { title: "My Pipeline", url: "/employee", icon: BarChart3, groupLabel: "Employee Portal" },
+  { title: "Lead Organization", url: "/employee/lead-organization", icon: ClipboardList, groupLabel: "Employee Portal" },
   { title: "My Leads", url: "/employee/leads", icon: ClipboardList, groupLabel: "Employee Portal" },
   { title: "Dialer", url: "/employee/dialer", icon: Phone, groupLabel: "Employee Portal" },
   { title: "Training Center", url: "/employee/training", icon: GraduationCap, groupLabel: "Employee Portal" },

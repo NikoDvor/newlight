@@ -205,6 +205,7 @@ const AdminRecordings = lazyP(() => import("./pages/recordings/RecordingsPages")
 const AdminClientRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.AdminClientRecordings })));
 const ClientRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.ClientRecordings })));
 const BDRMyLeads = lazyP(() => import("./pages/employee/BDRMyLeads"));
+const LeadOrganization = lazyP(() => import("./pages/employee/LeadOrganization"));
 const BDRMyStats = lazyP(() => import("./pages/employee/BDRMyStats"));
 const BDRDialer = lazyP(() => import("./pages/employee/BDRDialer"));
 const BDREmail = lazyP(() => import("./pages/employee/BDREmail"));
@@ -263,7 +264,7 @@ function RoutePreloader() {
     if (!portal || (window as any).__nl_preloaded?.[portal]) return;
     ((window as any).__nl_preloaded ||= {})[portal] = true;
     const list: { preload: () => Promise<unknown> }[] = portal === "employee"
-      ? [BDRMyLeads, BDRDialer, BDRCalendar, BDRMyStats, CalculatorPage, ClientShowcase, BDREmail, BDROutreach, BDRLeadSourcing,
+      ? [LeadOrganization, BDRMyLeads, BDRDialer, BDRCalendar, BDRMyStats, CalculatorPage, ClientShowcase, BDREmail, BDROutreach, BDRLeadSourcing,
          ClosePrep, EmployeePaySign, AcademyHub, AcademyModule, AcademyChapter, EmployeeRecordings, MyPaperwork, MyProfilePage, BDRDashboard]
       : [AdminPipeline, AdminResults, AdminRevenueCash, AdminRecordings, AdminLeadOrganization, AdminBDRPerformance, AdminOutreachStats,
          CalculatorPage, ClientShowcase, AdminPackagesPricing, AdminClientRecords, AdminCombinedDashboard, AdminClients, AdminCompanyCalendar,
@@ -471,6 +472,7 @@ const App = () => {
                 <Route path="training/*" element={<Navigate to="/employee/training" replace />} />
                 <Route path="certification/bdr" element={<Navigate to="/employee/training/m/10" replace />} />
                 <Route path="leads" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRMyLeads /></ClientFlagGate>} />
+                <Route path="lead-organization" element={<ClientFlagGate flag="has_sales_team" source="employee"><LeadOrganization /></ClientFlagGate>} />
                 <Route path="my-stats" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRMyStats /></ClientFlagGate>} />
                 <Route path="lead-sourcing" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRLeadSourcing /></ClientFlagGate>} />
                 <Route path="team-pipeline" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRTeamPipeline /></ClientFlagGate>} />
