@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  AlarmClock, ArrowDown, ArrowUp, CalendarClock, CheckSquare, ChevronRight, Clock, Columns3, Flame, LayoutGrid, ListChecks,
-  Loader2, MessageCircleReply, Phone, RefreshCw, Search, Skull, Snowflake, Sun, Table2, Trophy, Video, X,
+  AlarmClock, ArrowDown, ArrowUp, Bookmark, CalendarClock, Check, CheckSquare, ChevronRight, ClipboardCheck, Clock, Columns3, Copy, EyeOff, Flame, LayoutGrid, ListChecks,
+  Loader2, MessageCircleReply, Phone, RefreshCw, Search, Send, Skull, Snowflake, Sun, Table2, Target, Trophy, Users, Video, X,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -18,7 +18,7 @@ import { toast } from "@/hooks/use-toast";
 
 type Stage = "cold" | "warm" | "hot" | "won" | "expired" | "dead";
 interface Lead {
-  id: string; client_id: string | null; front_desk_phone: string | null; website: string | null; notes: string | null; objection_category: string | null; closed_out_reason: string | null;
+  id: string; user_id: string; client_id: string | null; front_desk_phone: string | null; website: string | null; notes: string | null; objection_category: string | null; closed_out_reason: string | null;
   business_name: string | null; owner_name: string | null; phone: string | null; owner_direct_phone: string | null;
   email: string | null; city: string | null; state: string | null; niche: string | null; list_name: string | null;
   pipeline_stage: string | null; status: string | null; called: boolean | null; callback_at: string | null;
@@ -26,11 +26,11 @@ interface Lead {
   unattended_since: string | null; estimated_annual_value: number | null; closed_out_at: string | null;
 }
 interface Ev {
-  id: string; lead_id: string | null; title: string | null; starts_at: string; ends_at: string | null; meeting_kind: string | null;
+  id: string; user_id?: string; lead_id: string | null; title: string | null; starts_at: string; ends_at: string | null; meeting_kind: string | null;
   attendance: string | null; source: string | null; zoom_join_url: string | null; zoom_start_url: string | null; is_external: boolean | null;
 }
 interface Deal { id: string; pay_sign_status: string | null; close_prep_completed_at: string | null; initial_fee: number | null; recurring_fee: number | null; billing_cadence: string | null }
-interface Task { id: string; title: string; due_date: string | null; related_id: string | null; priority: string | null }
+interface Task { id: string; title: string; due_date: string | null; related_id: string | null; priority: string | null; assigned_user?: string | null }
 
 const STAGES: { key: Stage; label: string; c: string; icon: any; note: string }[] = [
   { key: "cold", label: "Cold", c: "hsl(210,25%,62%)", icon: Snowflake, note: "Not booked yet" },
@@ -105,17 +105,19 @@ const chip = (on: boolean) => `inline-flex h-8 items-center gap-1.5 rounded-lg b
 
 /* ───────────────────────── data ───────────────────────── */
 
-function useOrgData() {
+/** admin = every salesman's leads (admin/operator RLS); otherwise only the signed-in salesman's. */
+function useOrgData(admin = false) {
   const { user } = useWorkspace();
   const [state, setState] = useState<{ loading: boolean; leads: Lead[]; events: Ev[]; deals: Record<string, Deal>; tasks: Task[]; touches: Record<string, Touch[]>; sums: Record<string, TouchSummary>; linkedin: Record<string, string> }>({ loading: true, leads: [], events: [], deals: {}, tasks: [], touches: {}, sums: {}, linkedin: {} });
   const load = useCallback(async () => {
     if (!user?.id) return;
     const db = supabase as any;
-    const leadCols = "id,client_id,front_desk_phone,website,notes,objection_category,closed_out_reason,business_name,owner_name,phone,owner_direct_phone,email,city,state,niche,list_name,pipeline_stage,status,called,callback_at,crm_deal_id,created_at,updated_at,outcome_history,unattended_since,estimated_annual_value,closed_out_at";
+    const mine = (q: any, col: string) => (admin ? q : q.eq(col, user.id));
+    const leadCols = "id,user_id,client_id,front_desk_phone,website,notes,objection_category,closed_out_reason,business_name,owner_name,phone,owner_direct_phone,email,city,state,niche,list_name,pipeline_stage,status,called,callback_at,crm_deal_id,created_at,updated_at,outcome_history,unattended_since,estimated_annual_value,closed_out_at";
     const pageLeads = async () => {
       const out: Lead[] = [];
       for (let from = 0; from < 50000; from += 1000) {
-        const { data } = await db.from("nl_bdr_leads").select(leadCols).eq("user_id", user.id).order("updated_at", { ascending: false }).range(from, from + 999);
+        const { data } = await mine(db.from("nl_bdr_leads").select(leadCols), "user_id").order("updated_at", { ascending: false }).range(from, from + 999);
         out.push(...(data || []));
         if (!data || data.length < 1000) break;
       }
@@ -130,14 +132,14 @@ function useOrgData() {
     // Every source of a touch, read at the same time (see components/leadorg/touches.ts).
     const [leads, events, { data: tasks }, callOuts, dials, dialerTexts, outreach, manual] = await Promise.all([
       pageLeads(),
-      all((f) => db.from("bdr_calendar_events").select("id,lead_id,title,starts_at,ends_at,meeting_kind,attendance,source,zoom_join_url,zoom_start_url,is_external")
-        .eq("user_id", user.id).or("source.is.null,source.neq.dialer").gte("starts_at", since).order("starts_at", { ascending: true }).range(f, f + 999)),
-      db.from("crm_tasks").select("id,title,due_date,related_id,priority").eq("assigned_user", user.id).eq("status", "open").order("due_date", { ascending: true }).limit(500),
-      all((f) => db.from("bdr_call_outcomes").select("lead_id,outcome,logged_at").eq("bdr_user_id", user.id).order("logged_at").range(f, f + 999)),
-      all((f) => db.from("nl_bdr_dial_log").select("lead_id,dialed_at").eq("bdr_user_id", user.id).order("dialed_at").range(f, f + 999)),
-      all((f) => db.from("nl_lead_texts").select("lead_id,created_at").eq("rep_user_id", user.id).order("created_at").range(f, f + 999)),
-      all((f) => db.from("nl_text_leads").select("lead_id,linkedin_url,text_sent_at,li_sent_at,li_accepted_at,outcome,outcome_at,outcome_channel").eq("rep_user_id", user.id).not("lead_id", "is", null).range(f, f + 999)),
-      all((f) => db.from("crm_activities").select("related_id,activity_type,activity_note,created_at").eq("related_type", "bdr_lead").eq("created_by", user.id).order("created_at").range(f, f + 999)),
+      all((f) => mine(db.from("bdr_calendar_events").select("id,user_id,lead_id,title,starts_at,ends_at,meeting_kind,attendance,source,zoom_join_url,zoom_start_url,is_external"), "user_id")
+        .or("source.is.null,source.neq.dialer").gte("starts_at", since).order("starts_at", { ascending: true }).range(f, f + 999)),
+      mine(db.from("crm_tasks").select("id,title,due_date,related_id,priority,assigned_user"), "assigned_user").eq("status", "open").order("due_date", { ascending: true }).limit(2000),
+      all((f) => mine(db.from("bdr_call_outcomes").select("lead_id,outcome,logged_at"), "bdr_user_id").order("logged_at").range(f, f + 999)),
+      all((f) => mine(db.from("nl_bdr_dial_log").select("lead_id,dialed_at"), "bdr_user_id").order("dialed_at").range(f, f + 999)),
+      all((f) => mine(db.from("nl_lead_texts").select("lead_id,created_at"), "rep_user_id").order("created_at").range(f, f + 999)),
+      all((f) => mine(db.from("nl_text_leads").select("lead_id,linkedin_url,text_sent_at,li_sent_at,li_accepted_at,outcome,outcome_at,outcome_channel"), "rep_user_id").not("lead_id", "is", null).range(f, f + 999)),
+      all((f) => mine(db.from("crm_activities").select("related_id,activity_type,activity_note,created_at"), "created_by").eq("related_type", "bdr_lead").order("created_at").range(f, f + 999)),
     ]);
     const group = (rows: any[]) => { const m: Record<string, any[]> = {}; rows.forEach((r) => { const k = r.lead_id || r.related_id; if (k) (m[k] ||= []).push(r); }); return m; };
     const gCalls = group(callOuts), gDials = group(dials), gTexts = group(dialerTexts), gOut = group(outreach), gMan = group(manual), gEv = group(events.filter((e: Ev) => isMeeting(e)));
@@ -159,7 +161,7 @@ function useOrgData() {
     const res = await Promise.all(chunks.map((ids) => db.from("crm_deals").select("id,pay_sign_status,close_prep_completed_at,initial_fee,recurring_fee,billing_cadence").in("id", ids)));
     res.forEach(({ data }: any) => (data || []).forEach((d: Deal) => { deals[d.id] = d; }));
     setState({ loading: false, leads, events: (events || []) as Ev[], deals, tasks: (tasks || []) as Task[], touches, sums, linkedin });
-  }, [user?.id]);
+  }, [user?.id, admin]);
   useEffect(() => { load(); }, [load]);
   return { ...state, reload: load };
 }
@@ -176,11 +178,26 @@ const TABS = [
 ] as const;
 type Tab = (typeof TABS)[number]["key"];
 
-export default function LeadOrganization() {
+export default function LeadOrganization({ admin = false }: { admin?: boolean } = {}) {
   const [params, setParams] = useSearchParams();
   const tab = (TABS.some((t) => t.key === params.get("tab")) ? params.get("tab") : "overview") as Tab;
-  const go = (t: Tab, extra: Record<string, string> = {}) => setParams({ tab: t, ...extra });
-  const data = useOrgData();
+  const repParam = params.get("rep") || "all";
+  const go = (t: Tab, extra: Record<string, string> = {}) => setParams({ tab: t, ...(admin && repParam !== "all" ? { rep: repParam } : {}), ...extra });
+  const setRep = (r: string) => setParams({ tab, ...(r !== "all" ? { rep: r } : {}) });
+  const raw = useOrgData(admin);
+  const [reps, setReps] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!admin) return;
+    (supabase as any).from("employee_profiles").select("user_id,full_name,email").then(({ data }: any) => {
+      const m: Record<string, string> = {}; (data || []).forEach((r: any) => { if (r.user_id) m[r.user_id] = r.full_name || r.email || "Salesman"; }); setReps(m);
+    });
+  }, [admin]);
+  // Admin: narrow everything to one salesman when picked.
+  const data = useMemo(() => {
+    if (!admin || repParam === "all") return raw;
+    return { ...raw, leads: raw.leads.filter((l) => l.user_id === repParam), events: raw.events.filter((e) => e.user_id === repParam), tasks: raw.tasks.filter((t) => t.assigned_user === repParam) };
+  }, [raw, admin, repParam]);
+  const repIds = useMemo(() => [...new Set(raw.leads.map((l) => l.user_id))].sort((a, b) => (reps[a] || "").localeCompare(reps[b] || "")), [raw.leads, reps]);
   const now = useNow(1000);
   const [profile, setProfile] = useState<string | null>(null); // Lead profile sheet
   const [full, setFull] = useState<string | null>(null);       // full record (edit) panel
@@ -199,7 +216,7 @@ export default function LeadOrganization() {
     return byLead;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.events, Math.floor(now / 60_000)]);
-  const leadById = useMemo(() => Object.fromEntries(data.leads.map((l) => [l.id, l])), [data.leads]);
+  const leadById = useMemo(() => Object.fromEntries(raw.leads.map((l) => [l.id, l])), [raw.leads]);
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-4 pb-16">
@@ -207,9 +224,18 @@ export default function LeadOrganization() {
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[hsl(197,100%,65%)]">Work the pipeline</p>
           <h1 className="text-2xl font-bold text-white sm:text-3xl">Lead Organization</h1>
-          <p className="text-xs text-white/50">Every lead, meeting and follow-up in one place — nothing slips.</p>
+          <p className="text-xs text-white/50">{admin ? "Every salesman's leads, meetings and follow-ups in one place." : "Every lead, meeting and follow-up in one place — nothing slips."}</p>
         </div>
-        <button onClick={() => data.reload()} className={chip(false)}><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
+        <div className="flex flex-wrap items-center gap-2">
+          {admin && (
+            <select aria-label="Salesman" value={repParam} onChange={(e) => setRep(e.target.value)}
+              className="h-9 rounded-lg border border-white/10 bg-[hsl(215,40%,12%)] px-2 text-[13px] text-white outline-none">
+              <option value="all">All salesmen</option>
+              {repIds.map((id) => <option key={id} value={id}>{reps[id] || "Salesman"}</option>)}
+            </select>
+          )}
+          <button onClick={() => data.reload()} className={chip(false)}><RefreshCw className="h-3.5 w-3.5" /> Refresh</button>
+        </div>
       </div>
 
       <nav className="flex gap-1 overflow-x-auto rounded-xl border border-white/10 bg-white/[0.03] p-1" aria-label="Lead Organization pages">
@@ -228,9 +254,10 @@ export default function LeadOrganization() {
         <div className="grid place-items-center py-24"><Loader2 className="h-6 w-6 animate-spin text-white/40" /></div>
       ) : (
         <>
+          {tab === "overview" && admin && repParam === "all" && <SalesmenBoard data={raw} now={now} reps={reps} repIds={repIds} onPick={setRep} openLead={setProfile} />}
           {tab === "overview" && <Overview data={data} facts={facts} now={now} go={go} openLead={setProfile} leadById={leadById} />}
           {tab === "pipeline" && <Pipeline data={data} facts={facts} now={now} openLead={setProfile} initialStage={params.get("stage") as Stage | null} />}
-          {tab === "table" && <LeadTable data={data} facts={facts} now={now} openLead={setProfile} preset={params.get("preset")} stageParam={params.get("stage")} />}
+          {tab === "table" && <LeadTable data={data} facts={facts} now={now} openLead={setProfile} preset={params.get("preset")} stageParam={params.get("stage")} admin={admin} />}
           {tab === "meetings" && <Meetings data={data} now={now} openLead={setProfile} leadById={leadById} />}
           {tab === "followups" && <FollowUps data={data} facts={facts} now={now} openLead={setProfile} leadById={leadById} />}
           {tab === "dead" && <DeadLeads data={data} now={now} openLead={setProfile} />}
@@ -270,7 +297,7 @@ const lastOutcome = (l: Lead) => (l.outcome_history || [])[(l.outcome_history ||
 const leadPhone = (l: Lead) => l.owner_direct_phone || l.phone || "";
 const formsLead = (l: Lead) => ({ id: l.id, business_name: l.business_name, owner_name: l.owner_name, phone: leadPhone(l), email: l.email, crm_deal_id: l.crm_deal_id });
 
-function MeetingCard({ e, lead, now, onOpen }: { e: Ev; lead?: Lead; now: number; onOpen: () => void }) {
+function MeetingCard({ e, lead, now, onOpen, onPrep, confirm }: { e: Ev; lead?: Lead; now: number; onOpen: () => void; onPrep?: () => void; confirm?: { done: number; total: number; due: boolean } }) {
   const join = e.zoom_start_url || e.zoom_join_url;
   const live = new Date(e.starts_at).getTime() <= now && now <= new Date(e.ends_at || e.starts_at).getTime() + 5 * 60_000;
   return (
@@ -289,6 +316,11 @@ function MeetingCard({ e, lead, now, onOpen }: { e: Ev; lead?: Lead; now: number
         {join && !e.is_external && <a href={join} target="_blank" rel="noopener noreferrer" className={chip(false)}><Video className="h-3.5 w-3.5" /> Zoom</a>}
         {lead && leadPhone(lead) && <a href={`tel:${leadPhone(lead)}`} className={chip(false)}><Phone className="h-3.5 w-3.5" /> Call</a>}
         {lead && <FormsMenu lead={formsLead(lead)} className="h-8" />}
+        {lead && onPrep && (
+          <button onClick={onPrep} className={chip(!!confirm?.due)} title="Confirmations and prep">
+            <ClipboardCheck className="h-3.5 w-3.5" /> Confirm & prep{confirm && confirm.total > 0 && <span className="tabular-nums text-white/55">{confirm.done}/{confirm.total}</span>}
+          </button>
+        )}
       </div>
     </div>
   );
@@ -398,6 +430,7 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
 
   return (
     <div className="space-y-4">
+      <GamePlan data={data} facts={facts} now={now} openLead={openLead} />
       <div className="grid gap-4 md:grid-cols-2">
         <Bucket title="Accounts at risk now" n={riskN} tone="hsl(0,85%,65%)" groups={atRisk} note="Act on these today or they slip" />
         <Bucket title="Left on the table · last 7 days" n={lostN} tone="hsl(38,95%,60%)" groups={lost} note="Accounts that slipped, plus leads nobody has touched" />
@@ -590,7 +623,12 @@ function SearchBox({ value, onChange, placeholder = "Search client, owner, email
 /* ───────────────────────── Table ───────────────────────── */
 
 type SortKey = "business" | "stage" | "next" | "last" | "added" | "updated" | "value" | "touches" | "touched";
-function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: Data; facts: Facts; now: number; openLead: (id: string) => void; preset: string | null; stageParam: string | null }) {
+interface SavedView { name: string; q: string; stages: Stage[]; list: string; state: string; firm: string; flag: string; dateField: "next" | "added" | "updated"; from: string; to: string; sort: { k: SortKey; dir: 1 | -1 } }
+const VIEWS_KEY = "nl_leadorg_views_v1";
+const readViews = (): SavedView[] => { try { const v = JSON.parse(localStorage.getItem(VIEWS_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
+const writeViews = (v: SavedView[]) => { try { localStorage.setItem(VIEWS_KEY, JSON.stringify(v)); } catch { /* ignore */ } };
+function LeadTable({ data, facts, now, openLead, preset, stageParam, admin }: { data: Data; facts: Facts; now: number; openLead: (id: string) => void; preset: string | null; stageParam: string | null; admin?: boolean }) {
+  const navigate = useNavigate();
   const [q, setQ] = useState("");
   const [stages, setStages] = useState<Set<Stage>>(new Set(stageParam ? [stageParam as Stage] : []));
   const [list, setList] = useState("all");
@@ -653,6 +691,26 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: D
   }, [data.leads, data.deals, data.sums, facts, q, stages, list, state, firm, flag, dateField, from, to, sort]);
   useEffect(() => setPage(0), [q, stages, list, state, firm, flag, dateField, from, to]);
 
+  // Saved views: this browser only (localStorage). Each one is a set of filters + sort.
+  const [views, setViews] = useState<SavedView[]>(readViews);
+  const [naming, setNaming] = useState<string | null>(null);
+  const current = (): Omit<SavedView, "name"> => ({ q, stages: [...stages], list, state, firm, flag, dateField, from, to, sort });
+  const [activeView, setActiveView] = useState<string | null>(null);
+  const applyView = (v: SavedView) => { setQ(v.q); setStages(new Set(v.stages)); setList(v.list); setState(v.state); setFirm(v.firm); setFlag(v.flag); setDateField(v.dateField); setFrom(v.from); setTo(v.to); setSort(v.sort); setActiveView(v.name); };
+  const saveView = () => {
+    const name = (naming || "").trim(); if (!name) return;
+    const next = [...views.filter((v) => v.name !== name), { name, ...current() }];
+    setViews(next); writeViews(next); setNaming(null); setActiveView(name);
+    toast({ title: "View saved", description: name });
+  };
+  const deleteView = (name: string) => { const next = views.filter((v) => v.name !== name); setViews(next); writeViews(next); if (activeView === name) setActiveView(null); };
+  const sendToDialer = () => {
+    const ids = rows.filter((l) => !["won", "dead"].includes(stageOf(l))).slice(0, 500).map((l) => l.id);
+    if (!ids.length) { toast({ title: "Nothing to dial", description: "No open leads in this view." }); return; }
+    try { sessionStorage.setItem("nl_dialer_queue", JSON.stringify({ name: activeView || "Lead Organization view", ids })); } catch { /* ignore */ }
+    navigate("/employee/dialer");
+  };
+
   const Th = ({ k, children, className = "" }: { k: SortKey; children: any; className?: string }) => (
     <th className={`px-3 py-2 text-left ${className}`}>
       <button onClick={() => setSort((s) => ({ k, dir: s.k === k ? (s.dir === 1 ? -1 : 1) : 1 }))} className="inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-wider text-white/55 hover:text-white">
@@ -687,9 +745,34 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: D
           <span className="text-white/40">–</span>
           <input aria-label="To date" type="date" value={to} onChange={(e) => setTo(e.target.value)} className={sel} />
           {(q || stages.size || list !== "all" || state !== "all" || firm !== "all" || flag !== "all" || from || to) ? (
-            <button className={chip(false)} onClick={() => { setQ(""); setStages(new Set()); setList("all"); setState("all"); setFirm("all"); setFlag("all"); setFrom(""); setTo(""); }}><X className="h-3.5 w-3.5" /> Clear</button>
+            <button className={chip(false)} onClick={() => { setQ(""); setStages(new Set()); setList("all"); setState("all"); setFirm("all"); setFlag("all"); setFrom(""); setTo(""); setActiveView(null); }}><X className="h-3.5 w-3.5" /> Clear</button>
           ) : null}
           <span className="ml-auto text-[12px] tabular-nums text-white/50">{rows.length.toLocaleString()} leads</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-white/[0.07] pt-2">
+          <Bookmark className="h-3.5 w-3.5 text-white/40" />
+          {views.length === 0 && naming === null && <span className="text-[12px] text-white/40">No saved views yet</span>}
+          {views.map((v) => (
+            <span key={v.name} className={`${chip(activeView === v.name)} pr-1`}>
+              <button onClick={() => applyView(v)}>{v.name}</button>
+              <button onClick={() => deleteView(v.name)} aria-label={`Delete view ${v.name}`} className="grid h-5 w-5 place-items-center rounded text-white/40 hover:text-white"><X className="h-3 w-3" /></button>
+            </span>
+          ))}
+          {naming === null ? (
+            <button className={chip(false)} onClick={() => setNaming(activeView || "")}>+ Save this view</button>
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") saveView(); if (e.key === "Escape") setNaming(null); }}
+                placeholder="Name this view" aria-label="View name" className="h-8 w-44 rounded-lg border border-white/15 bg-[hsl(215,40%,12%)] px-2 text-[12.5px] text-white outline-none" />
+              <button className={chip(true)} onClick={saveView}>Save</button>
+              <button className={chip(false)} onClick={() => setNaming(null)}>Cancel</button>
+            </span>
+          )}
+          {!admin && (
+            <button onClick={sendToDialer} className="ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg bg-[hsl(197,100%,45%)] px-3 text-[12px] font-bold text-white hover:bg-[hsl(197,100%,50%)]" title="Open these leads in the Dialer, in this order (up to 500)">
+              <Send className="h-3.5 w-3.5" /> Send to Dialer
+            </button>
+          )}
         </div>
       </div>
 
@@ -738,6 +821,7 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam }: { data: D
 
 function Meetings({ data, now, openLead, leadById }: { data: Data; now: number; openLead: (id: string) => void; leadById: Record<string, Lead> }) {
   const [kind, setKind] = useState("all");
+  const [prep, setPrep] = useState<Ev | null>(null);
   const up = data.events.filter((e) => isMeeting(e) && new Date(e.starts_at).getTime() >= now - 60 * 60_000 && (!e.attendance || e.attendance === "pending") && (kind === "all" || e.meeting_kind === kind));
   const startOf = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime(); };
   const t0 = startOf(new Date(now));
@@ -768,17 +852,24 @@ function Meetings({ data, now, openLead, leadById }: { data: Data; now: number; 
         <section key={label}>
           <h2 className="mb-2 text-[12px] font-bold uppercase tracking-[0.14em] text-white/55">{label} · {list.length}</h2>
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {list.map((e) => <MeetingCard key={e.id} e={e} lead={e.lead_id ? leadById[e.lead_id] : undefined} now={now} onOpen={() => e.lead_id && openLead(e.lead_id)} />)}
+            {list.map((e) => {
+              const lead = e.lead_id ? leadById[e.lead_id] : undefined;
+              const st = lead ? confirmSteps(e, data.touches[lead.id] || [], now) : [];
+              const live = st.filter((x) => !x.skipped);
+              return <MeetingCard key={e.id} e={e} lead={lead} now={now} onOpen={() => e.lead_id && openLead(e.lead_id)} onPrep={() => setPrep(e)}
+                confirm={{ done: live.filter((x) => x.done).length, total: live.length, due: live.some((x) => x.dueNow) }} />;
+            })}
           </div>
         </section>
       ))}
+      {prep && prep.lead_id && leadById[prep.lead_id] && <MeetingPrep e={prep} lead={leadById[prep.lead_id]} data={data} now={now} onClose={() => setPrep(null)} openLead={openLead} />}
     </div>
   );
 }
 
 /* ───────────────────────── Follow-ups ───────────────────────── */
 
-interface Item { key: string; leadId?: string | null; title: string; sub: string; due?: string; tone: string; overdueLabel?: string }
+interface Item { key: string; leadId?: string | null; title: string; sub: string; due?: string; tone: string; overdueLabel?: string; ladder?: { label: string; done: boolean }[] }
 
 function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data: Data; facts: Facts; now: number; openLead: (id: string) => void; leadById: Record<string, Lead>; compact?: boolean; go?: (t: Tab) => void }) {
   const lanes = useMemo(() => {
@@ -798,10 +889,15 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
       const f = facts[l.id];
       return [{ key: `p${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: `Pay & Sign ${(d.pay_sign_status || "not sent").replace(/_/g, " ")} · ${money(dealValue(d))}`, due: f?.next?.starts_at, tone: "hsl(0,85%,65%)" }];
     });
-    const noshow: Item[] = data.leads.filter((l) => l.unattended_since).map((l) => ({
-      key: `n${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: "No-show — reschedule before it drops to Cold",
-      due: new Date(new Date(l.unattended_since!).getTime() + 72 * 3600_000).toISOString(), tone: "hsl(0,85%,65%)", overdueLabel: "dropped",
-    }));
+    const noshow: Item[] = data.leads.filter((l) => l.unattended_since).map((l) => {
+      const lad = noShowLadder(l, data.touches[l.id] || [], now);
+      return {
+        key: `n${l.id}`, leadId: l.id, title: l.business_name || "Lead",
+        sub: lad.next ? `Next: ${lad.next.label}${lad.next.due > now ? ` · ${fmtWhen(new Date(lad.next.due).toISOString())}` : ""}` : "Ladder done — rebook or let it drop to Cold",
+        due: new Date(new Date(l.unattended_since!).getTime() + 72 * 3600_000).toISOString(), tone: "hsl(0,85%,65%)", overdueLabel: "dropped",
+        ladder: lad.steps.map((x) => ({ label: x.label, done: x.done })),
+      };
+    });
     const replies: Item[] = data.leads.flatMap((l) => {
       const sm = data.sums[l.id]; if (!sm?.lastReply || (sm.lastOutbound && sm.lastOutbound.at > sm.lastReply.at)) return [];
       return [{ key: `r${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: sm.lastReply.label, due: sm.lastReply.at, tone: "hsl(142,72%,55%)", overdueLabel: "waiting" }];
@@ -851,6 +947,7 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
                       </button>
                       {lead && <FormsMenu lead={formsLead(lead)} />}
                     </div>
+                    {it.ladder && <Ladder steps={it.ladder} />}
                     {it.due && <div className="mt-1.5"><Countdown to={it.due} now={now} size="sm" overdueLabel={it.overdueLabel || "overdue"} /></div>}
                   </div>
                 );
@@ -947,5 +1044,286 @@ function DeadLeads({ data, now, openLead }: { data: Data; now: number; openLead:
       </div>
       {shown.length > 300 && <p className="text-center text-[11px] text-white/40">Showing 300 of {shown.length} — search or pick a filter to narrow it.</p>}
     </div>
+  );
+}
+
+/* ───────────────────────── Daily game plan ───────────────────────── */
+
+const H = 3600_000;
+
+/** No-show rebook ladder. A step is done once a matching touch is logged after the no-show. */
+function noShowLadder(l: Lead, t: Touch[], now: number) {
+  const s = new Date(l.unattended_since || 0).getTime();
+  const out = (from: number) => t.filter((x) => x.outbound && ["call", "text", "email", "linkedin"].includes(x.channel) && new Date(x.at).getTime() >= from && new Date(x.at).getTime() <= now);
+  const a0 = out(s);
+  const steps = [
+    { label: "Call + text now", due: s, done: a0.some((x) => x.channel === "call") && a0.some((x) => x.channel === "text") },
+    { label: "Email the same day", due: s + 3 * H, done: a0.some((x) => x.channel === "email") },
+    { label: "Call again (+24h)", due: s + 24 * H, done: out(s + 20 * H).some((x) => x.channel === "call") },
+    { label: "Final attempt (+48h)", due: s + 48 * H, done: out(s + 44 * H).length > 0 },
+  ];
+  return { steps, next: steps.find((x) => !x.done) };
+}
+
+function Ladder({ steps }: { steps: { label: string; done: boolean }[] }) {
+  return (
+    <div className="mt-1.5 flex flex-wrap gap-1" aria-label="Rebook steps">
+      {steps.map((x, i) => (
+        <span key={i} title={x.label} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] ${x.done ? "border-[hsla(142,72%,50%,.5)] text-[hsl(142,72%,65%)]" : "border-white/10 text-white/45"}`}>
+          {x.done ? <Check className="h-2.5 w-2.5" /> : <span className="tabular-nums">{i + 1}</span>}{x.label}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+interface PlanItem { key: string; lead: Lead; rank: number; action: string; why: string; due?: string; overdueLabel?: string; tone: string }
+const RANKS = ["Hot deadline", "Reply waiting", "Rebook no-show", "Form 2 expiring", "Callback due", "Log outcome", "Under-touched"];
+const SKIP_KEY = "nl_gameplan_skip";
+const todayKey = () => new Date().toLocaleDateString("en-CA");
+const readSkips = (): Set<string> => { try { const v = JSON.parse(localStorage.getItem(SKIP_KEY) || "null"); return new Set(v?.date === todayKey() ? v.keys : []); } catch { return new Set(); } };
+
+/** One ranked list of what to do today — the most urgent money first. */
+function useGamePlan(data: Data, facts: Facts, now: number): PlanItem[] {
+  return useMemo(() => {
+    const items: PlanItem[] = [];
+    const endOfDay = new Date(now); endOfDay.setHours(23, 59, 59, 999);
+    for (const l of data.leads) {
+      const st = stageOf(l); const f = facts[l.id]; const sm = data.sums[l.id];
+      if (st === "hot") {
+        const d = l.crm_deal_id ? data.deals[l.crm_deal_id] : undefined;
+        if (d?.pay_sign_status !== "paid_signed") items.push({ key: `h${l.id}`, lead: l, rank: 0, action: "Get Pay & Sign done", why: `Pay & Sign ${(d?.pay_sign_status || "not sent").replace(/_/g, " ")}${d ? ` · ${money(dealValue(d))}` : ""}`, due: f?.next?.starts_at, tone: "hsl(0,85%,65%)" });
+      }
+      if (sm?.lastReply && !(sm.lastOutbound && sm.lastOutbound.at > sm.lastReply.at)) items.push({ key: `r${l.id}`, lead: l, rank: 1, action: "Reply", why: sm.lastReply.label, due: sm.lastReply.at, overdueLabel: "waiting", tone: "hsl(142,72%,55%)" });
+      if (l.unattended_since) {
+        const lad = noShowLadder(l, data.touches[l.id] || [], now);
+        items.push({ key: `n${l.id}`, lead: l, rank: 2, action: lad.next?.label || "Rebook", why: "No-show — drops to Cold at 72h", due: new Date(new Date(l.unattended_since).getTime() + 72 * H).toISOString(), overdueLabel: "dropped", tone: "hsl(0,85%,65%)" });
+      }
+      if (st === "warm" && f?.last && !f.next && f.last.meeting_kind === "discovery") {
+        const exp = new Date(f.last.starts_at).getTime() + 24 * H;
+        if (exp > now) items.push({ key: `x${l.id}`, lead: l, rank: 3, action: "Fill Form 2", why: "Discovery done — expires at 24h", due: new Date(exp).toISOString(), overdueLabel: "expired", tone: "hsl(45,100%,55%)" });
+      }
+      if (l.callback_at && new Date(l.callback_at).getTime() <= endOfDay.getTime()) items.push({ key: `c${l.id}`, lead: l, rank: 4, action: "Call back", why: `Callback ${fmtWhen(l.callback_at)}`, due: l.callback_at, tone: "hsl(38,95%,60%)" });
+      if (f?.open.length) items.push({ key: `o${l.id}`, lead: l, rank: 5, action: "Log the outcome", why: `${KIND[f.open[0].meeting_kind || ""] || "Meeting"} on ${fmtWhen(f.open[0].starts_at)}`, due: f.open[0].starts_at, overdueLabel: "since", tone: "hsl(0,85%,65%)" });
+      if (["cold", "warm"].includes(st) && sm && sm.total > 0 && sm.total < 8 && !l.callback_at && !f?.next && sm.lastOutbound && now - new Date(sm.lastOutbound.at).getTime() > 2 * 86400_000)
+        items.push({ key: `u${l.id}`, lead: l, rank: 6, action: "Touch again", why: `${sm.total} touch${sm.total === 1 ? "" : "es"} · last ${ago(sm.lastOutbound.at, now)} (${sm.lastOutbound.channel})`, tone: "hsl(197,100%,65%)" });
+    }
+    const seen = new Set<string>();
+    const ts = (x: PlanItem) => (x.due ? new Date(x.due).getTime() : 9e15);
+    return items.sort((a, b) => a.rank - b.rank || ts(a) - ts(b)).filter((x) => (seen.has(x.lead.id) ? false : (seen.add(x.lead.id), true)));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.leads, data.deals, data.sums, data.touches, facts, Math.floor(now / 60_000)]);
+}
+
+function GamePlan({ data, facts, now, openLead }: { data: Data; facts: Facts; now: number; openLead: (id: string) => void }) {
+  const all = useGamePlan(data, facts, now);
+  const [skips, setSkips] = useState<Set<string>>(readSkips);
+  const [more, setMore] = useState(false);
+  const list = all.filter((x) => !skips.has(x.key));
+  const skip = (k: string) => {
+    const n = new Set(skips); n.add(k); setSkips(n);
+    try { localStorage.setItem(SKIP_KEY, JSON.stringify({ date: todayKey(), keys: [...n] })); } catch { /* ignore */ }
+  };
+  const shown = more ? list : list.slice(0, 10);
+  const byRank = RANKS.map((r, i) => ({ r, n: list.filter((x) => x.rank === i).length })).filter((x) => x.n);
+  return (
+    <section className={`${box} p-4`} style={{ borderTop: "3px solid hsl(197,100%,60%)" }}>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-1.5 text-sm font-bold text-white"><Target className="h-4 w-4 text-[hsl(197,100%,65%)]" /> Today's game plan · {list.length}</h2>
+        <div className="flex flex-wrap gap-1">{byRank.map((x) => <span key={x.r} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[10.5px] text-white/60">{x.r} <b className="tabular-nums text-white">{x.n}</b></span>)}</div>
+      </div>
+      {list.length === 0 ? <p className="py-6 text-center text-sm text-white/45">Nothing urgent. Work new leads in the Dialer.</p> : (
+        <ol className="divide-y divide-white/[0.07]">
+          {shown.map((it, i) => (
+            <li key={it.key} className="flex flex-wrap items-center gap-2 py-2">
+              <span className="w-5 shrink-0 text-right text-[11px] font-bold tabular-nums text-white/35">{i + 1}</span>
+              <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: it.tone }} />
+              <button onClick={() => openLead(it.lead.id)} className="min-w-0 flex-1 text-left">
+                <p className="truncate text-[13px] font-semibold text-white hover:underline"><span style={{ color: it.tone }}>{it.action}</span> · {it.lead.business_name || "Unnamed"}</p>
+                <p className="truncate text-[11px] text-white/50">{[it.lead.owner_name, it.why].filter(Boolean).join(" · ")}</p>
+              </button>
+              <span className="flex shrink-0 items-center gap-1.5">
+                {it.due && <Countdown to={it.due} now={now} size="sm" overdueLabel={it.overdueLabel || "overdue"} />}
+                {leadPhone(it.lead) && <a href={`tel:${leadPhone(it.lead)}`} aria-label={`Call ${it.lead.business_name}`} className="grid h-7 w-7 place-items-center rounded-full border border-white/15 text-white/70 hover:text-white"><Phone className="h-3.5 w-3.5" /></a>}
+                <FormsMenu lead={formsLead(it.lead)} />
+                <button onClick={() => skip(it.key)} title="Skip for today" aria-label="Skip for today" className="grid h-7 w-7 place-items-center rounded-full border border-white/10 text-white/40 hover:text-white"><EyeOff className="h-3.5 w-3.5" /></button>
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="mt-2 flex gap-2">
+        {list.length > 10 && <button onClick={() => setMore((v) => !v)} className="flex-1 rounded-lg border border-white/10 py-2 text-[12px] font-semibold text-white/70 hover:text-white">{more ? "Show top 10" : `See all ${list.length}`}</button>}
+        {skips.size > 0 && <button onClick={() => { setSkips(new Set()); try { localStorage.removeItem(SKIP_KEY); } catch { /* ignore */ } }} className="rounded-lg border border-white/10 px-3 py-2 text-[12px] text-white/50 hover:text-white">Show {skips.size} skipped</button>}
+      </div>
+    </section>
+  );
+}
+
+/* ───────────────────────── Meeting confirm & prep ───────────────────────── */
+
+const CONFIRMS = [
+  { key: "booked", label: "At booking", before: Infinity },
+  { key: "24h", label: "24 hours before", before: 24 * H },
+  { key: "1h", label: "1 hour before", before: 1 * H },
+  { key: "5m", label: "5 minutes before", before: 5 * 60_000 },
+];
+const confirmNote = (key: string, e: Ev) => `Confirm sent (${key}) · ${fmtWhen(e.starts_at)}`;
+function confirmSteps(e: Ev, t: Touch[], now: number) {
+  const start = new Date(e.starts_at).getTime();
+  return CONFIRMS.map((c) => {
+    const dueAt = c.before === Infinity ? 0 : start - c.before;
+    const done = t.some((x) => x.label === confirmNote(c.key, e));
+    const passed = now > start;
+    return { ...c, dueAt, done, skipped: !done && passed, dueNow: !done && !passed && now >= dueAt };
+  });
+}
+function confirmText(key: string, e: Ev, l: Lead) {
+  const first = (l.owner_name || "").trim().split(/\s+/)[0] || "there";
+  const when = fmtWhen(e.starts_at); const time = new Date(e.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const link = !e.is_external && e.zoom_join_url ? ` Zoom: ${e.zoom_join_url}` : "";
+  const what = e.meeting_kind === "closing" ? "our follow-up call" : "our call";
+  switch (key) {
+    case "booked": return `Hi ${first}, you're confirmed for ${what} on ${when}.${link} Reply here if anything changes.`;
+    case "24h": return `Hi ${first}, looking forward to ${what} tomorrow at ${time}.${link}`;
+    case "1h": return `Hi ${first}, quick reminder — we're on at ${time}, about an hour from now.${link}`;
+    default: return `Hi ${first}, jumping on now.${link}`;
+  }
+}
+
+function MeetingPrep({ e, lead, data, now, onClose, openLead }: { e: Ev; lead: Lead; data: Data; now: number; onClose: () => void; openLead: (id: string) => void }) {
+  const { user } = useWorkspace();
+  const [dn, setDn] = useState<any>(null);
+  const [marked, setMarked] = useState<Set<string>>(new Set());
+  const [copied, setCopied] = useState<string | null>(null);
+  useEffect(() => {
+    (supabase as any).from("nl_discovery_numbers").select("current_revenue,current_revenue_period,current_clients,new_clients_12m,their_number,goal_revenue,goal_revenue_period").eq("lead_id", lead.id).maybeSingle()
+      .then(({ data: d }: any) => setDn(d || false));
+  }, [lead.id]);
+  const steps = confirmSteps(e, data.touches[lead.id] || [], now).map((x) => (marked.has(x.key) ? { ...x, done: true, dueNow: false, skipped: false } : x));
+  const copy = async (key: string) => { try { await navigator.clipboard.writeText(confirmText(key, e, lead)); setCopied(key); setTimeout(() => setCopied(null), 1500); } catch { toast({ title: "Couldn't copy", variant: "destructive" }); } };
+  const mark = async (key: string) => {
+    setMarked((m) => new Set(m).add(key));
+    const { error } = await (supabase as any).from("crm_activities").insert({ client_id: lead.client_id, related_type: "bdr_lead", related_id: lead.id, activity_type: "text", activity_note: confirmNote(key, e), created_by: user?.id ?? null });
+    if (error) { setMarked((m) => { const n = new Set(m); n.delete(key); return n; }); toast({ title: "Couldn't log it", description: error.message, variant: "destructive" }); return; }
+    data.reload();
+  };
+  const sm = data.sums[lead.id]; const lo = lastOutcome(lead);
+  const resched = data.events.filter((x) => x.lead_id === lead.id && x.attendance === "rescheduled").length;
+  const noShows = data.events.filter((x) => x.lead_id === lead.id && x.attendance === "no_show").length;
+  const per = (p: string | null) => (p === "month" ? "/mo" : "/yr");
+  const num = (v: any) => (v == null ? null : Number(v));
+  const facts: [string, string | null][] = dn ? [
+    ["Revenue today", num(dn.current_revenue) != null ? `${money(num(dn.current_revenue)!)}${per(dn.current_revenue_period)}` : null],
+    ["Clients today", num(dn.current_clients) != null ? String(num(dn.current_clients)) : null],
+    ["New clients, last 12 mo", num(dn.new_clients_12m) != null ? String(num(dn.new_clients_12m)) : null],
+    ["Their number", num(dn.their_number) != null ? `${money(num(dn.their_number)!)}/yr` : null],
+    ["Goal", num(dn.goal_revenue) != null ? `${money(num(dn.goal_revenue)!)}${per(dn.goal_revenue_period)}` : null],
+  ] : [];
+  const phone = leadPhone(lead);
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="max-h-[88dvh] max-w-xl overflow-y-auto border-white/10 bg-[hsl(215,45%,9%)] text-white">
+        <DialogHeader><DialogTitle>{lead.business_name || "Meeting"} · {KIND[e.meeting_kind || ""] || "Meeting"}</DialogTitle></DialogHeader>
+        <p className="-mt-2 text-[12px] text-white/55">{[lead.owner_name, fmtWhen(e.starts_at)].filter(Boolean).join(" · ")}</p>
+        <div className="flex items-center gap-2"><Countdown to={e.starts_at} now={now} size="sm" overdueLabel="started" />{phone && <a href={`sms:${phone}`} className={chip(false)}>Open text</a>}{phone && <a href={`tel:${phone}`} className={chip(false)}><Phone className="h-3.5 w-3.5" /> Call</a>}</div>
+
+        <section>
+          <h3 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/55">Confirmations</h3>
+          <div className="space-y-1.5">
+            {steps.map((x) => (
+              <div key={x.key} className="rounded-lg border border-white/10 bg-white/[0.03] p-2.5" style={{ borderLeft: `3px solid ${x.done ? "hsl(142,72%,50%)" : x.dueNow ? "hsl(38,95%,60%)" : "hsla(0,0%,100%,.15)"}` }}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold">{x.label}
+                    <span className="ml-2 text-[11px] font-normal text-white/45">{x.done ? "sent" : x.skipped ? "missed" : x.dueNow ? "due now" : x.dueAt ? `at ${fmtWhen(new Date(x.dueAt).toISOString())}` : ""}</span>
+                  </span>
+                  <span className="flex gap-1.5">
+                    <button onClick={() => copy(x.key)} className={chip(false)}>{copied === x.key ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />} {copied === x.key ? "Copied" : "Copy text"}</button>
+                    {!x.done && <button onClick={() => mark(x.key)} className={chip(x.dueNow)}><Check className="h-3.5 w-3.5" /> Mark sent</button>}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11.5px] text-white/50">{confirmText(x.key, e, lead)}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section>
+          <h3 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/55">Prep snapshot</h3>
+          <div className="grid grid-cols-2 gap-1.5 text-[12px]">
+            {[
+              ["Touches", sm ? `${sm.total} · ${sm.calls} calls, ${sm.texts} texts, ${sm.emails} emails` : "—"],
+              ["Reached", sm?.reached ? "Yes" : "Never"],
+              ["Last outcome", lo ? `${lo.label} · ${fmtDay(lo.timestamp)}` : "—"],
+              ["Objection", lead.objection_category || "—"],
+              ["Rescheduled", resched ? `${resched}×` : "Never"],
+              ["No-shows", noShows ? `${noShows}×` : "None"],
+              ...facts.filter(([, v]) => v),
+            ].map(([k, v]) => (
+              <div key={k as string} className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5"><p className="text-[10px] uppercase tracking-wider text-white/40">{k}</p><p className="text-white/85">{v}</p></div>
+            ))}
+          </div>
+          {dn === false && <p className="mt-1.5 text-[11px] text-white/40">No discovery numbers saved yet — fill them in the Calculator.</p>}
+          {lead.notes && <p className="mt-2 whitespace-pre-wrap rounded-lg border border-white/10 bg-white/[0.03] p-2.5 text-[12px] text-white/70">{lead.notes}</p>}
+        </section>
+        <div className="flex justify-between gap-2"><button onClick={() => { onClose(); openLead(lead.id); }} className={chip(false)}>Open profile</button><FormsMenu lead={formsLead(lead)} className="h-8" /></div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/* ───────────────────────── Admin: salesmen board ───────────────────────── */
+
+function SalesmenBoard({ data, now, reps, repIds, onPick, openLead }: { data: Data; now: number; reps: Record<string, string>; repIds: string[]; onPick: (id: string) => void; openLead: (id: string) => void }) {
+  const [dlg, setDlg] = useState<{ title: string; items: Acct[] } | null>(null);
+  const rows = useMemo(() => repIds.map((id) => {
+    const L = data.leads.filter((l) => l.user_id === id);
+    const by: Record<Stage, Lead[]> = { cold: [], warm: [], hot: [], won: [], expired: [], dead: [] };
+    L.forEach((l) => by[stageOf(l)].push(l));
+    const evs = data.events.filter((e) => e.user_id === id && isMeeting(e));
+    const wk = evs.filter((e) => { const t = new Date(e.starts_at).getTime(); return t >= now && t < now + 7 * 86400_000 && (!e.attendance || e.attendance === "pending"); });
+    const open = evs.filter((e) => needsOutcome(e, now));
+    const byId = Object.fromEntries(L.map((l) => [l.id, l]));
+    const never = L.filter((l) => stageOf(l) === "cold" && !data.sums[l.id]?.total);
+    const early = by.dead.filter((l) => data.sums[l.id]?.killedEarly);
+    const replies = L.filter((l) => { const s = data.sums[l.id]; return s?.lastReply && !(s.lastOutbound && s.lastOutbound.at > s.lastReply.at); });
+    return { id, name: reps[id] || "Salesman", total: L.length, by, wk, open, byId, never, early, replies };
+  }), [data, repIds, reps, Math.floor(now / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const acct = (ls: Lead[], why: (l: Lead) => string): Acct[] => ls.map((l) => ({ lead: l, why: why(l) }));
+  const cell = (n: number, title: string, items: () => Acct[], tone?: string) => (
+    <td className="px-2 py-2 text-center">
+      <button disabled={!n} onClick={() => setDlg({ title, items: items() })} className="min-w-[2.5rem] rounded-md px-2 py-1 font-bold tabular-nums transition hover:bg-white/[0.06] disabled:font-normal disabled:text-white/25" style={{ color: n ? tone : undefined }}>{n}</button>
+    </td>
+  );
+  const evAcct = (r: (typeof rows)[number], evs: Ev[], label: string): Acct[] => evs.flatMap((e) => (e.lead_id && r.byId[e.lead_id] ? [{ lead: r.byId[e.lead_id], why: `${KIND[e.meeting_kind || ""] || "Meeting"} · ${label}`, due: e.starts_at, overdueLabel: "since" }] : []));
+  return (
+    <section className={`${box} overflow-x-auto`}>
+      <div className="flex items-center gap-1.5 px-4 pt-3 text-sm font-bold text-white"><Users className="h-4 w-4 text-[hsl(197,100%,65%)]" /> Salesmen · click a number to see the accounts, a name to open their view</div>
+      <table className="mt-2 w-full min-w-[980px] text-[13px]">
+        <thead className="border-y border-white/10 bg-white/[0.03] text-[10.5px] font-bold uppercase tracking-wider text-white/55">
+          <tr>
+            <th className="px-3 py-2 text-left">Salesman</th><th className="px-2 py-2">Leads</th>
+            {STAGES.map((s) => <th key={s.key} className="px-2 py-2" style={{ color: s.c }}>{s.label}</th>)}
+            <th className="px-2 py-2">Never touched</th><th className="px-2 py-2">Dead early</th><th className="px-2 py-2">Meetings 7d</th><th className="px-2 py-2">Needs outcome</th><th className="px-2 py-2">Replies waiting</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="border-b border-white/[0.06] hover:bg-white/[0.03]">
+              <td className="px-3 py-2"><button onClick={() => onPick(r.id)} className="font-semibold text-white hover:underline">{r.name}</button></td>
+              <td className="px-2 py-2 text-center tabular-nums text-white/75">{r.total.toLocaleString()}</td>
+              {STAGES.map((s) => <Fragment key={s.key}>{cell(r.by[s.key].length, `${r.name} · ${s.label}`, () => acct(r.by[s.key], (l) => s.key === "dead" ? deadReason(l) || "Lost" : `${data.sums[l.id]?.total || 0} touches`), s.c)}</Fragment>)}
+              {cell(r.never.length, `${r.name} · never touched`, () => acct(r.never, (l) => `Added ${fmtDay(l.created_at)}`), "hsl(38,95%,60%)")}
+              {cell(r.early.length, `${r.name} · dead after too few touches`, () => acct(r.early, (l) => `${data.sums[l.id].calls} calls · ${data.sums[l.id].total} touches`), "hsl(0,85%,65%)")}
+              {cell(r.wk.length, `${r.name} · meetings next 7 days`, () => evAcct(r, r.wk, "upcoming"), "hsl(197,100%,68%)")}
+              {cell(r.open.length, `${r.name} · meetings with no outcome`, () => evAcct(r, r.open, "not logged"), "hsl(0,85%,65%)")}
+              {cell(r.replies.length, `${r.name} · replies waiting`, () => acct(r.replies, (l) => data.sums[l.id].lastReply!.label), "hsl(142,72%,55%)")}
+            </tr>
+          ))}
+          {rows.length === 0 && <tr><td colSpan={14} className="py-8 text-center text-white/40">No salesmen with leads yet.</td></tr>}
+        </tbody>
+      </table>
+      {dlg && <AccountsDialog title={dlg.title} items={dlg.items} now={now} onClose={() => setDlg(null)} openLead={openLead} />}
+    </section>
   );
 }

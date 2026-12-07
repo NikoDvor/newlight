@@ -372,7 +372,16 @@ export default function BDRDialer() {
   const filtersOn = activeNiche !== ALL_NICHES || activeState !== ALL_STATES || activeCity !== ALL_CITIES;
   const clearFilters = () => { setActiveNiche(ALL_NICHES); setActiveState(ALL_STATES); setActiveCity(ALL_CITIES); };
 
+  // A saved view sent from Lead Organization: work exactly those leads, in that order, until cleared.
+  const [queue, setQueue] = useState<{ name: string; ids: string[] } | null>(() => {
+    try { const q = JSON.parse(sessionStorage.getItem("nl_dialer_queue") || "null"); return q && Array.isArray(q.ids) && q.ids.length ? q : null; } catch { return null; }
+  });
+  const clearQueue = () => { try { sessionStorage.removeItem("nl_dialer_queue"); } catch { /* ignore */ } setQueue(null); };
   const visibleLeads = useMemo(() => {
+    if (queue) {
+      const byId = new Map(leads.map((l) => [l.id, l]));
+      return queue.ids.map((id) => byId.get(id)).filter(Boolean) as typeof leads;
+    }
     const base = filtersOn ? listLeads.filter(l => okNiche(l) && okState(l) && okCity(l)) : listLeads;
     if (aumSort !== "off") {
       const aumOf = (l: any) => { const v = l.pool_firm_id ? detailsByLead[l.id]?.firm?.aum : null; return v != null && isFinite(v) ? Number(v) : 0; };
@@ -387,7 +396,7 @@ export default function BDRDialer() {
       if (ta === tb) return 0;
       return tb > ta ? 1 : -1;
     });
-  }, [listLeads, filtersOn, okNiche, okState, okCity, showDialed, aumSort, detailsByLead]);
+  }, [queue, leads, listLeads, filtersOn, okNiche, okState, okCity, showDialed, aumSort, detailsByLead]);
 
   useEffect(() => { if (!highlightId) setRenderCount(PAGE); }, [activeList, activeNiche, activeState, activeCity, showDialed, aumSort]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -785,6 +794,14 @@ export default function BDRDialer() {
           </Button>
         </div>
       </div>
+
+      {queue && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm"
+          style={{ background: "hsla(197,100%,55%,.12)", border: "1px solid hsla(197,100%,60%,.45)" }}>
+          <span className="text-white">Working view <b>{queue.name}</b> · {visibleLeads.length} lead{visibleLeads.length !== 1 ? "s" : ""} in order</span>
+          <button onClick={clearQueue} className="rounded-md border border-white/20 px-2.5 py-1 text-xs font-semibold text-white/80 hover:text-white">Clear · back to all lists</button>
+        </div>
+      )}
 
       {/* Owner search */}
       <div className="relative">

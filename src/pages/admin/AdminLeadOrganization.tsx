@@ -12,9 +12,12 @@ import type { CanonStage } from "@/lib/pipelineRevenue";
 // Loaded only when their tab is opened (Import pulls in the ~360KB spreadsheet library).
 const AdminTerritories = lazy(() => import("@/pages/admin/AdminTerritories"));
 const AdminLeadImport = lazy(() => import("@/pages/admin/AdminLeadImport"));
+// The salesman's Lead Organization, opened across every salesman.
+const LeadOrganization = lazy(() => import("@/pages/employee/LeadOrganization"));
 
 const TABS = [
   { key: "organize", label: "Organize", url: "/admin/lead-organization" },
+  { key: "reassign", label: "Reassign", url: "/admin/lead-organization/reassign" },
   { key: "territories", label: "Territories", url: "/admin/lead-organization/territories" },
   { key: "import", label: "Import", url: "/admin/lead-organization/import" },
 ];
@@ -41,7 +44,8 @@ export default function AdminLeadOrganization() {
           </NavLink>
         ))}
       </div>
-      {tab === "organize" && <Organize />}
+      {tab === "organize" && <Suspense fallback={<div className="text-sm text-muted-foreground p-6">Loading…</div>}><LeadOrganization admin /></Suspense>}
+      {tab === "reassign" && <Organize />}
       {tab === "territories" && <Suspense fallback={<div className="text-sm text-muted-foreground p-6">Loading…</div>}><AdminTerritories /></Suspense>}
       {tab === "import" && <Suspense fallback={<div className="text-sm text-muted-foreground p-6">Loading…</div>}><AdminLeadImport /></Suspense>}
     </div>
