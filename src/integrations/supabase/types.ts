@@ -11560,6 +11560,28 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_post_log: {
+        Row: {
+          id: string
+          post_n: number
+          posted_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          post_n: number
+          posted_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          post_n?: number
+          posted_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       nl_practice_recordings: {
         Row: {
           chapter_id: string
