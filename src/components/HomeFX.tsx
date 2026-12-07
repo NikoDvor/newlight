@@ -96,7 +96,9 @@ export function HomeFX({ disableScrollOpacityBoost = false, speed = 1 }: { disab
     const ctx = fx2d.getContext("2d")!;
     const sizeOverlay = () => {
       const dpr = isMobile ? Math.min(window.devicePixelRatio, 2) : Math.min(window.devicePixelRatio, 1.25);
-      const { w, h } = introLogicalSize();
+      // Always the full window: the 2D effects draw in window coordinates, so the intro's reduced size
+      // (meant for the 3D canvas only) cut them off part-way across the screen.
+      const w = window.innerWidth, h = window.innerHeight;
       fx2d.width = Math.floor(w * dpr);
       fx2d.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -133,6 +133,17 @@ export default function Landing() {
       className="relative min-h-screen overflow-x-hidden"
       style={{ fontFamily: body, background: PAGE_BG, color: INK }}
     >
+      {/* Dec 6: where many lines stack up (when the scene expands) they went dark grey. This floor keeps every line at
+          least the same light steel-blue as the rest; lines already lighter than that are untouched. */}
+      <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden focusable="false">
+        <filter id="nl-line-floor" colorInterpolationFilters="sRGB">
+          <feComponentTransfer>
+            <feFuncR type="table" tableValues="0.55 0.55 0.55 0.55 0.55 0.55 0.6 0.7 0.8 0.9 1" />
+            <feFuncG type="table" tableValues="0.72 0.72 0.72 0.72 0.72 0.72 0.72 0.72 0.8 0.9 1" />
+            <feFuncB type="table" tableValues="0.88 0.88 0.88 0.88 0.88 0.88 0.88 0.88 0.88 0.9 1" />
+          </feComponentTransfer>
+        </filter>
+      </svg>
       {/* Dec 6: brightness up / contrast down so the darkest grey lines lift into the same light-blue shading as the rest. */}
       {/* HomeFX — pushed to high opacity/saturation so the blue linework is immediately visible at rest; the 5s pulse layer is unchanged. */}
       <div
@@ -146,7 +157,7 @@ export default function Landing() {
           willChange: "opacity, filter",
           opacity: 0.78,
           filter:
-            "invert(1) sepia(1) saturate(22) hue-rotate(188deg) brightness(1.62) contrast(1.12) drop-shadow(0 0 18px rgba(33,150,243,0.92)) drop-shadow(0 0 42px rgba(0,150,255,0.75))",
+            "invert(1) sepia(1) saturate(22) hue-rotate(188deg) brightness(1.62) contrast(1.12) url(#nl-line-floor) drop-shadow(0 0 18px rgba(33,150,243,0.92)) drop-shadow(0 0 42px rgba(0,150,255,0.75))",
           mixBlendMode: "multiply",
         }}
         aria-hidden
@@ -158,11 +169,11 @@ export default function Landing() {
           }
           @keyframes nl-home-pulse {
             0%, 100% {
-              filter: invert(1) sepia(1) saturate(22) hue-rotate(188deg) brightness(1.6) contrast(1.1)
+              filter: invert(1) sepia(1) saturate(22) hue-rotate(188deg) brightness(1.6) contrast(1.1) url(#nl-line-floor)
                       drop-shadow(0 0 18px rgba(33,150,243,0.90)) drop-shadow(0 0 42px rgba(0,150,255,0.72));
             }
             50% {
-              filter: invert(1) sepia(1) saturate(24) hue-rotate(188deg) brightness(1.76) contrast(1.16)
+              filter: invert(1) sepia(1) saturate(24) hue-rotate(188deg) brightness(1.76) contrast(1.16) url(#nl-line-floor)
                       drop-shadow(0 0 30px rgba(33,150,243,0.85)) drop-shadow(0 0 56px rgba(0,180,255,0.75)) drop-shadow(0 0 92px rgba(0,150,255,0.55));
             }
           }
