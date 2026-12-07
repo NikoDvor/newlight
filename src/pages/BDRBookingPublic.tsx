@@ -191,7 +191,21 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
   const [requiresPayment, setRequiresPayment] = useState(false);
 
   // Step 2 (time slot + contact) state
-  const [contact, setContact] = useState({ customer_name: "", business_name: "", phone: "", email: "", notes: "" });
+  // Prefill from the link when a rep opens Form 1 for a specific lead (Dialer / Calendar "Forms" menu).
+  const [contact, setContact] = useState(() => {
+    // The lead's details are handed over through this browser's storage (key in ?pf=), never in the link itself.
+    const empty = { customer_name: "", business_name: "", phone: "", email: "", notes: "" };
+    try {
+      const key = new URLSearchParams(window.location.search).get("pf");
+      if (!key || !/^[a-z0-9]{8,40}$/i.test(key)) return empty;
+      const raw = localStorage.getItem(`nl_form1_prefill_${key}`);
+      localStorage.removeItem(`nl_form1_prefill_${key}`);
+      const p = raw ? JSON.parse(raw) : null;
+      if (!p || Date.now() - (p.at || 0) > 30 * 60_000) return empty;
+      const v = (x: any) => String(x || "").slice(0, 200);
+      return { customer_name: v(p.name), business_name: v(p.business), phone: v(p.phone), email: v(p.email), notes: "" };
+    } catch { return empty; }
+  });
   const [smsConsent, setSmsConsent] = useState(false);
   const [hpWebsite, setHpWebsite] = useState("");
   const formStartedAt = useRef(Date.now());

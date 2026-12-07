@@ -48,6 +48,12 @@ function Session({ base, leadId }: { base: string; leadId: string | null }) {
   );
 }
 
+const STAGE_RING: Record<string, { c: string; label: string }> = {
+  won: { c: "hsl(142,72%,50%)", label: "Won" },
+  hot: { c: "hsl(0,85%,58%)", label: "Hot" },
+  warm: { c: "hsl(45,100%,55%)", label: "Warm" },
+};
+
 function LeadPicker({ base, admin }: { base: string; admin: boolean }) {
   const navigate = useNavigate();
   const [q, setQ] = useState("");
@@ -59,12 +65,19 @@ function LeadPicker({ base, admin }: { base: string; admin: boolean }) {
     const t = setTimeout(async () => {
       const db = supabase as any;
       const { data: u } = await supabase.auth.getUser();
-      let query = db.from("nl_bdr_leads").select("id, business_name, owner_name, city, pipeline_stage").order("updated_at", { ascending: false }).limit(40);
-      if (!admin && u.user) query = query.eq("user_id", u.user.id);
-      if (q.trim()) query = query.or(`business_name.ilike.%${q.trim().replace(/[%,()]/g, "")}%,owner_name.ilike.%${q.trim().replace(/[%,()]/g, "")}%`);
-      const { data } = await query;
+      // Booked leads first (Won → Hot → Warm), every one of them; then the 40 most recent cold leads.
+      const build = () => {
+        let query = db.from("nl_bdr_leads").select("id, business_name, owner_name, city, pipeline_stage").order("updated_at", { ascending: false });
+        if (!admin && u.user) query = query.eq("user_id", u.user.id);
+        if (q.trim()) query = query.or(`business_name.ilike.%${q.trim().replace(/[%,()]/g, "")}%,owner_name.ilike.%${q.trim().replace(/[%,()]/g, "")}%`);
+        return query;
+      };
+      const [{ data: booked }, { data: cold }] = await Promise.all([
+        build().in("pipeline_stage", ["won", "hot", "warm"]).limit(300),
+        build().or("pipeline_stage.is.null,pipeline_stage.not.in.(won,hot,warm)").limit(40),
+      ]);
       if (cancelled) return;
-      const list = data || [];
+      const list = [...(booked || []), ...(cold || [])];
       setRows(list);
       const ids = list.map((l: any) => l.id);
       if (ids.length) {
@@ -75,7 +88,10 @@ function LeadPicker({ base, admin }: { base: string; admin: boolean }) {
     return () => { cancelled = true; clearTimeout(t); };
   }, [q, admin]);
 
-  const sorted = useMemo(() => [...(rows || [])].sort((a, b) => Number(!!withNumbers[b.id]) - Number(!!withNumbers[a.id])), [rows, withNumbers]);
+  // Won (green) → Hot (red) → Warm (yellow) → cold; inside each group, leads with saved numbers first.
+  const rank = (st: string | null) => (st === "won" ? 0 : st === "hot" ? 1 : st === "warm" ? 2 : 3);
+  const sorted = useMemo(() => [...(rows || [])].sort((a, b) =>
+    rank(a.pipeline_stage) - rank(b.pipeline_stage) || Number(!!withNumbers[b.id]) - Number(!!withNumbers[a.id])), [rows, withNumbers]);
   const yearly = (v: any, p: string) => (v == null ? null : p === "month" ? Number(v) * 12 : Number(v));
 
   return (
@@ -104,17 +120,20 @@ function LeadPicker({ base, admin }: { base: string; admin: boolean }) {
           : sorted.length === 0 ? <p className="py-8 text-center text-sm text-white/45">{q ? "No clients match that." : "No leads yet."}</p>
           : sorted.map((l, i) => {
             const n = withNumbers[l.id];
+            const ring = STAGE_RING[l.pipeline_stage as string];
             return (
               <motion.button key={l.id} onClick={() => navigate(`${base}/${l.id}`)} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 12) * 0.025 }}
+                style={ring ? { borderColor: ring.c, boxShadow: `0 0 0 1px ${ring.c}, 0 0 14px -6px ${ring.c}` } : undefined}
                 className="flex min-h-[60px] w-full items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] px-4 py-3 text-left transition hover:border-[hsla(197,100%,60%,.4)] hover:bg-[hsla(197,100%,55%,.06)]">
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold text-white">{l.business_name || "Unnamed"}</span>
                   <span className="block truncate text-[12px] text-white/45">{[l.owner_name, l.city].filter(Boolean).join(" · ")}</span>
                 </span>
+                {ring && <span className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: ring.c, border: `1px solid ${ring.c}` }}>{ring.label}</span>}
                 {n && (
                   <span className="shrink-0 text-right">
                     <span className="block text-[10px] font-bold uppercase tracking-wider text-[hsl(188,95%,72%)]">Numbers saved</span>
-                    <span className="block text-[11px] tabular-nums text-white/50">{money(yearly(n.current_revenue, n.current_revenue_period))} → {money(yearly(n.goal_revenue, n.goal_revenue_period))}</span>
+                    <span className="block text-[11px] tabular-nums text-white/50">{money(yearly(n.current_revenue, n.current_revenue_period))}{n.goal_revenue != null ? ` → ${money(yearly(n.goal_revenue, n.goal_revenue_period))}` : " today"}</span>
                   </span>
                 )}
                 <ChevronRight className="h-4 w-4 shrink-0 text-white/30" />

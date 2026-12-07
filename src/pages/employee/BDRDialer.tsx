@@ -17,6 +17,7 @@ import CallScript from "@/components/employee/CallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
 import { OUTCOMES } from "@/lib/bdrOutcomes";
 import { BookingSystemBadge } from "@/components/employee/LeadFields";
+import FormsMenu from "@/components/employee/FormsMenu";
 import DialerLeadDetail, { type DialerLeadDetails, FIRM_TYPE_LABEL, SIGNAL_LABEL, fmtAum } from "@/components/employee/DialerLeadDetail";
 
 
@@ -149,6 +150,17 @@ const DIALER_TABLE_WIDTH = DIALER_COLS.reduce((a, b) => a + b, 0);
 export default function BDRDialer() {
   const navigate = useNavigate();
   const { activeClientId } = useWorkspace();
+  // The rep's Form 1 (booking page) link for the Forms menu on each lead.
+  const [bookingUrl, setBookingUrl] = useState("");
+  useEffect(() => {
+    (async () => {
+      const { data: { user: me } } = await supabase.auth.getUser();
+      if (!me) return;
+      const { data } = await (supabase as any).from("bdr_calendars").select("booking_slug").eq("user_id", me.id)
+        .not("booking_slug", "is", null).order("created_at", { ascending: true }).limit(1).maybeSingle();
+      if (data?.booking_slug) setBookingUrl(`${window.location.origin}/bdr/book/${data.booking_slug}`);
+    })();
+  }, []);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [outcomes, setOutcomes] = useState<OutcomeRow[]>([]);
   const [dialLog, setDialLog] = useState<DialLogRow[]>([]);
@@ -1405,15 +1417,13 @@ export default function BDRDialer() {
                           ))}
                         </optgroup>
                       </select>
-                      {( /* Close Prep on every lead — Cold leads can skip Form 1 */
-                        <Button
-                          size="sm"
-                          className="mt-2 w-full h-7 text-xs bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]"
-                          onClick={(e) => { e.stopPropagation(); navigate(`/employee/close-prep/${lead.id}`); }}
-                        >
-                          Close Prep
-                        </Button>
-                      )}
+                      {/* Forms on every lead: Form 1 (booking, filled in for this lead) and Form 2 (Close Prep). */}
+                      <div className="mt-2 flex justify-end">
+                        <FormsMenu bookingUrl={bookingUrl} lead={{
+                          id: lead.id, business_name: lead.business_name, owner_name: (lead as any).owner_name,
+                          phone: (lead as any).owner_direct_phone || (lead as any).phone, email: (lead as any).email,
+                        }} />
+                      </div>
                     </td>
                     <td className="px-3 py-3 border-b border-white/5">
                       <NotesCell

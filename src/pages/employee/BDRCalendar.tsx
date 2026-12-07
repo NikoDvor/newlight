@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
-import { Loader2, ChevronLeft, ChevronRight, Plus, Link2, Copy, Check, X, Trash2, Settings, ExternalLink, ChevronDown, Share2 } from "lucide-react";
+import FormsMenu from "@/components/employee/FormsMenu";
+import { Loader2, ChevronLeft, ChevronRight, Plus, Link2, Copy, Check, X, Trash2, Settings, ExternalLink, ChevronDown, Share2, ClipboardList, FileSignature } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -269,50 +270,40 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
           <p className="text-xs text-white/50 mt-1">Your personal pipeline calendar</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Split button: primary click opens booking link; dropdown exposes copy/share/manage */}
-          <div className="inline-flex items-stretch rounded-full overflow-hidden border border-white/10 bg-white/[0.04]">
-            <button
-              onClick={openPrimaryBookingLink}
-              disabled={!bookingUrl}
-              title={bookingUrl ? "Open booking link in new tab" : "No booking link yet"}
-              className="flex items-center gap-1.5 px-4 h-9 text-xs font-medium text-white/85 hover:bg-white/[0.08] hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <ExternalLink className="h-3.5 w-3.5" /> Open Booking Link
-            </button>
-            <div className="w-px bg-white/10" />
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  aria-label="Booking link options"
-                  className="flex items-center px-2 h-9 text-white/70 hover:bg-white/[0.08] hover:text-white transition-colors"
-                >
-                  <ChevronDown className="h-4 w-4" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="min-w-[200px]">
-                <DropdownMenuItem onClick={openPrimaryBookingLink} disabled={!bookingUrl}>
-                  <ExternalLink className="h-4 w-4 mr-2" /> Open in new tab
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={async () => {
-                    if (!bookingUrl) return;
-                    try { await navigator.clipboard.writeText(bookingUrl); toast({ title: "Link copied" }); }
-                    catch { toast({ title: "Couldn't copy", variant: "destructive" }); }
-                  }}
-                  disabled={!bookingUrl}
-                >
-                  <Copy className="h-4 w-4 mr-2" /> Copy link
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => setShowShare(true)}>
-                  <Share2 className="h-4 w-4 mr-2" /> Share & manage links
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={addAnotherBookingLink} disabled={creatingExtra}>
-                  <Plus className="h-4 w-4 mr-2" /> Add another booking link
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          {/* Forms: one small button with a dropdown (Form 1 booking link + its options). Form 2 lives on each meeting. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" aria-label="Forms"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 text-[12px] font-semibold text-white/85 transition hover:bg-white/[0.09] hover:text-white">
+                <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-[220px]">
+              <DropdownMenuItem onClick={openPrimaryBookingLink} disabled={!bookingUrl}>
+                <ExternalLink className="h-4 w-4 mr-2" /> Form 1 · Open booking form
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={async () => {
+                  if (!bookingUrl) return;
+                  try { await navigator.clipboard.writeText(bookingUrl); toast({ title: "Form 1 link copied" }); }
+                  catch { toast({ title: "Couldn't copy", variant: "destructive" }); }
+                }}
+                disabled={!bookingUrl}
+              >
+                <Copy className="h-4 w-4 mr-2" /> Copy Form 1 link
+              </DropdownMenuItem>
+              <DropdownMenuItem disabled className="text-[11px] opacity-60">
+                <FileSignature className="h-4 w-4 mr-2" /> Form 2 · open a meeting to use it
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => setShowShare(true)}>
+                <Share2 className="h-4 w-4 mr-2" /> Share & manage links
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={addAnotherBookingLink} disabled={creatingExtra}>
+                <Plus className="h-4 w-4 mr-2" /> Add another booking link
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button variant="ghost" size="icon" onClick={() => setShowSettings(true)}
             aria-label="Calendar settings"
             className="h-9 w-9 text-white/65 hover:text-white hover:bg-white/5 rounded-full">
@@ -427,7 +418,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
         onExtrasChanged={reloadCalendars}
       />
 
-      <EventDetailDialog event={selected} onClose={() => setSelected(null)} onDeleted={() => { setSelected(null); refresh(); }} />
+      <EventDetailDialog event={selected} bookingUrl={bookingUrl} onClose={() => setSelected(null)} onDeleted={() => { setSelected(null); refresh(); }} />
 
       <CustomerProfilePanel
         open={!!profileLeadId}
@@ -796,7 +787,7 @@ function ShareDialog({ open, onOpenChange, origin, primary, extras, onExtrasChan
 }
 
 
-function EventDetailDialog({ event, onClose, onDeleted }: { event: Event | null; onClose: () => void; onDeleted: () => void; }) {
+function EventDetailDialog({ event, onClose, onDeleted, bookingUrl = "" }: { event: Event | null; onClose: () => void; onDeleted: () => void; bookingUrl?: string }) {
   const [deleting, setDeleting] = useState(false);
   const [cancelLead, setCancelLead] = useState<OutcomeLead | null>(null);
   const [numbersOpen, setNumbersOpen] = useState(false);
@@ -843,6 +834,7 @@ function EventDetailDialog({ event, onClose, onDeleted }: { event: Event | null;
             {event.is_external && <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">Away from our Zoom</span>}
             {event.outcome && <span className="text-white/60">Outcome: {event.outcome}</span>}
             {event.stage && <span className="text-white/60">Stage: {event.stage}</span>}
+            {event.lead_id && <span className="ml-auto"><FormsMenu bookingUrl={bookingUrl} lead={{ id: event.lead_id }} /></span>}
           </div>
           {event.description && <p className="text-white/70 whitespace-pre-wrap">{event.description}</p>}
           {event.notes && event.notes !== event.description && <p className="text-white/60 text-xs whitespace-pre-wrap">{event.notes}</p>}
