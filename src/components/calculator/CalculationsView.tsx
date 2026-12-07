@@ -256,7 +256,6 @@ function ValuePanel({ calc }: { calc: Calc }) {
   }, [isCommission, setup, monthly, cadence, d, contribution]);
   const worth = life ? contribution * calc.ltv.mult : contribution;
   const ratio = fee > 0 && worth > 0 ? worth / fee : null;
-  const ratioTxt = ratio == null ? "—" : ratio >= 9.95 ? `${Math.round(ratio)}×` : `${ratio.toFixed(1)}×`;
   const net = worth - fee;
   const payback = contribution > 0 ? Math.ceil(fee / (contribution / 12)) : null;
   // Client-facing: only the first year, never what we'd earn over the years.
@@ -265,7 +264,6 @@ function ValuePanel({ calc }: { calc: Calc }) {
     : cadence === "annual"
       ? `${money(setup)} setup · ${money(monthly)}/mo · first 3 months free`
       : pkg === "growth" ? `${money(setup)} setup · ${money(monthly)}/mo, starting after your 90-day guarantee` : `${money(setup)} setup · ${money(monthly)}/mo`;
-  const perDollar = fee > 0 && worth > 0 ? worth / fee : null;
   const pill = (on: boolean) => `min-h-[34px] rounded-lg px-3 text-[12px] font-semibold transition ${on ? "bg-[hsla(197,100%,55%,.2)] text-white" : "text-white/45 hover:text-white"}`;
   return (
     <motion.section initial={{ opacity: 0, y: 12, height: 0 }} animate={{ opacity: 1, y: 0, height: "auto" }} exit={{ opacity: 0, y: 8, height: 0 }} transition={{ duration: 0.45, ease }}
@@ -310,68 +308,49 @@ function ValuePanel({ calc }: { calc: Calc }) {
       </div>}
 
       <div className="mt-3 flex justify-center gap-1" role="group" aria-label="Value period">
-        {[["Year one", false], ["Lifetime of new clients", true]].map(([l, v]) => (
+        {[["Year one", false], ["Lifetime", true]].map(([l, v]) => (
           <button key={l as string} onClick={() => setLife(v as boolean)} aria-pressed={life === v} className={pill(life === v)}>{l as string}</button>
         ))}
       </div>
 
-      {/* Hero: $1 in vs. what comes back — shows as soon as the Value panel opens */}
-      <div className="px-5 pt-4 text-center sm:px-6">
-        {(
-          <motion.div initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, ease }}>
-            <Kick color={C.green}>What you get out of it</Kick>
-            {ratio == null && <p className="mt-1 text-[12px] text-white/50">Move the sliders above to show what we add.</p>}
-            <div className="mx-auto mt-2 flex max-w-md items-end justify-center gap-6">
-              <div className="flex flex-col items-center">
-                <div className="flex h-36 items-end"><div className="h-6 w-10 rounded-t-md bg-white/25" /></div>
-                <p className="mt-1 text-[12px] font-bold text-white/60">$1 in</p>
-              </div>
-              <div className="flex flex-col items-center">
-                <div className="flex h-36 items-end">
-                  <motion.div className="w-14 rounded-t-md" initial={{ height: 24 }}
-                    animate={{ height: Math.max(28, Math.min(144, 24 * (perDollar ?? 1))) }} transition={{ duration: 1.4, ease }}
-                    style={{ background: `linear-gradient(180deg, hsl(188,95%,70%), hsl(211,96%,50%))`, boxShadow: "0 0 28px -4px hsla(188,95%,58%,.8)" }} />
-                </div>
-                <CountUp value={perDollar} format={(n) => `$${n.toFixed(2)} back`} className="mt-1 block text-[13px] font-black tabular-nums text-[hsl(188,95%,72%)]" />
-              </div>
-              <div className="pb-6 text-left">
-                <CountUp value={ratio} format={(n) => (n >= 9.95 ? `${Math.round(n)}×` : `${n.toFixed(1)}×`)} className="block text-5xl font-black tabular-nums text-white drop-shadow-[0_0_24px_hsla(188,95%,58%,.45)]" />
-                <p className="text-[11px] text-white/50">{life ? "on the clients you win in year one" : "in year one"}</p>
-              </div>
-            </div>
-          </motion.div>
-        )}
+      {/* Headline numbers — plain and professional: ROI, gain, investment */}
+      <div className="px-5 pt-4 sm:px-6">
+        {ratio == null && <p className="mb-2 text-center text-[12px] text-white/50">Move the sliders above to show what we add.</p>}
+        <div className="grid grid-cols-3 divide-x divide-white/10 rounded-xl border border-white/10 bg-white/[0.025]">
+          <div className="px-3 py-3 text-center">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">ROI</p>
+            <CountUp value={ratio} format={(n) => `${n >= 9.95 ? Math.round(n) : n.toFixed(1)}×`} className="block text-3xl font-bold tabular-nums text-[hsl(197,100%,72%)]" />
+            <p className="text-[10.5px] text-white/40">{life ? "lifetime of year-one clients" : "year one"}</p>
+          </div>
+          <div className="px-3 py-3 text-center">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Projected gain</p>
+            <CountUp value={worth} format={money} className="block text-2xl font-bold tabular-nums text-white" />
+            <p className="text-[10.5px] text-white/40">new revenue above today's pace</p>
+          </div>
+          <div className="px-3 py-3 text-center">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Investment</p>
+            <CountUp value={fee} format={money} className="block text-2xl font-bold tabular-nums text-white/85" />
+            <p className="text-[10.5px] text-white/40">first year · {d.label}</p>
+          </div>
+        </div>
       </div>
 
       {revealed && <BreakEvenChart fee={fee} setup={setup} monthly={monthly} cadence={cadence} isCommission={isCommission}
         commissionPct={d.commission_rate ?? 25} contribution={contribution} growthDelay={pkg === "growth"} />}
 
-      {revealed && <div className="grid gap-2 p-5 sm:grid-cols-3 sm:p-6">
-        <div className="rounded-xl border border-[hsla(188,95%,58%,.35)] bg-[hsla(188,95%,58%,.07)] p-3 text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/50">You gain</p>
-          <CountUp value={worth} format={money} className="block text-2xl font-black tabular-nums text-white" />
-          <p className="text-[10.5px] text-white/45">{life ? `the new clients from year one, over ${calc.ltv.years} years` : "new revenue in year one"}</p>
+      {revealed && <div className="grid grid-cols-2 gap-2 px-5 pt-3 sm:px-6">
+        <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Net return</p>
+          <p className="text-xl font-bold tabular-nums text-[hsl(188,80%,70%)]">{net >= 0 ? "+" : "−"}{money(Math.abs(net))}</p>
+          <p className="text-[10.5px] text-white/40">after investment</p>
         </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/50">Your profit</p>
-          <p className={`text-2xl font-black tabular-nums ${net >= 0 ? "text-[hsl(188,95%,72%)]" : "text-white/70"}`}>{net >= 0 ? "+" : "−"}{money(Math.abs(net))}</p>
-          <p className="text-[10.5px] text-white/45">after your investment</p>
-        </div>
-        <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/50">Pays for itself</p>
-          <p className="text-2xl font-black tabular-nums text-white">{payback == null ? "—" : payback <= 12 ? `Month ${Math.max(1, payback)}` : "Year 2"}</p>
-          <p className="text-[10.5px] text-white/45">then it's all upside</p>
+        <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3 text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Payback period</p>
+          <p className="text-xl font-bold tabular-nums text-white">{payback == null ? "—" : payback <= 12 ? `${Math.max(1, payback)} month${Math.max(1, payback) === 1 ? "" : "s"}` : "12+ months"}</p>
+          <p className="text-[10.5px] text-white/40">from added revenue</p>
         </div>
       </div>}
-
-      {/* Their investment — first year only, shown last and calmly */}
-      {revealed && <div className="mx-5 mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.025] px-4 py-3 sm:mx-6">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">Your investment · first year · {d.label}</p>
-          <p className="text-[11px] text-white/45">{terms}</p>
-        </div>
-        <CountUp value={fee} format={money} className="text-xl font-bold tabular-nums text-white/90" />
-      </div>}
+      {revealed && <p className="px-5 pb-5 pt-3 text-center text-[11px] text-white/40 sm:px-6">{d.label} · {terms}</p>}
       {!revealed && <div className="pb-4" />}
     </motion.section>
   );
@@ -396,22 +375,22 @@ function BreakEvenChart({ fee, setup, monthly, cadence, isCommission, commission
   return (
     <div className="mx-5 mt-4 rounded-xl border border-white/10 bg-white/[0.025] p-3 sm:mx-6">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[10.5px] text-white/55">
-        <span className="font-semibold uppercase tracking-[0.14em] text-white/45">Your first 12 months</span>
+        <span className="font-semibold uppercase tracking-[0.14em] text-white/45">First 12 months · cumulative</span>
         <span className="flex gap-3">
-          <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3" style={{ background: C.green }} />What you gain</span>
-          <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3 bg-white/50" />Your investment</span>
+          <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3 bg-[hsl(197,100%,65%)]" />Added revenue</span>
+          <span className="inline-flex items-center gap-1"><i className="inline-block h-0.5 w-3 bg-white/50" />Investment</span>
         </span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 w-full" role="img" aria-label={cross ? `Paid back in month ${cross}` : "Gain and investment over 12 months"}>
-        <defs><linearGradient id="be-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="hsl(188,95%,58%)" stopOpacity=".35" /><stop offset="1" stopColor="hsl(188,95%,58%)" stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id="be-g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="hsl(197,100%,60%)" stopOpacity=".18" /><stop offset="1" stopColor="hsl(188,95%,58%)" stopOpacity="0" /></linearGradient></defs>
         <motion.path d={`${line(gainAt)} L${x(12)},${y(0)} L${x(0)},${y(0)} Z`} fill="url(#be-g)" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 1.2, delay: 0.3 }} />
         <path d={line(investAt)} fill="none" stroke="rgba(255,255,255,.5)" strokeWidth="2" strokeDasharray="5 5" />
-        <motion.path d={line(gainAt)} fill="none" stroke="hsl(188,95%,62%)" strokeWidth="3" strokeLinecap="round"
-          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.6, ease: "easeOut" }} style={{ filter: "drop-shadow(0 0 6px hsla(188,95%,58%,.8))" }} />
+        <motion.path d={line(gainAt)} fill="none" stroke="hsl(197,100%,65%)" strokeWidth="2.5" strokeLinecap="round"
+          initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1.2, ease: "easeOut" }} />
         {cross != null && (
           <motion.g initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 1.5, duration: 0.4 }} style={{ transformOrigin: `${x(cross)}px ${y(gainAt(cross))}px` }}>
-            <circle cx={x(cross)} cy={y(gainAt(cross))} r="7" fill="hsl(45,100%,60%)" style={{ filter: "drop-shadow(0 0 8px hsl(45,100%,60%))" }} />
-            <text x={x(cross)} y={y(gainAt(cross)) - 14} textAnchor="middle" fontSize="13" fontWeight="800" fill="hsl(45,100%,70%)">Paid back · month {cross}</text>
+            <circle cx={x(cross)} cy={y(gainAt(cross))} r="5" fill="hsl(211,96%,60%)" stroke="white" strokeWidth="1.5" />
+            <text x={x(cross)} y={y(gainAt(cross)) - 12} textAnchor="middle" fontSize="12" fontWeight="600" fill="rgba(255,255,255,.8)">Break-even · month {cross}</text>
           </motion.g>
         )}
         {[0, 3, 6, 9, 12].map((m) => <text key={m} x={x(m)} y={H - 4} textAnchor="middle" fontSize="11" fill="rgba(255,255,255,.4)">{m === 0 ? "Start" : `M${m}`}</text>)}
