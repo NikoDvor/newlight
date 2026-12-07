@@ -150,17 +150,6 @@ const DIALER_TABLE_WIDTH = DIALER_COLS.reduce((a, b) => a + b, 0);
 export default function BDRDialer() {
   const navigate = useNavigate();
   const { activeClientId } = useWorkspace();
-  // The rep's Form 1 (booking page) link for the Forms menu on each lead.
-  const [bookingUrl, setBookingUrl] = useState("");
-  useEffect(() => {
-    (async () => {
-      const { data: { user: me } } = await supabase.auth.getUser();
-      if (!me) return;
-      const { data } = await (supabase as any).from("bdr_calendars").select("booking_slug").eq("user_id", me.id)
-        .not("booking_slug", "is", null).order("created_at", { ascending: true }).limit(1).maybeSingle();
-      if (data?.booking_slug) setBookingUrl(`${window.location.origin}/bdr/book/${data.booking_slug}`);
-    })();
-  }, []);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [outcomes, setOutcomes] = useState<OutcomeRow[]>([]);
   const [dialLog, setDialLog] = useState<DialLogRow[]>([]);
@@ -1419,9 +1408,10 @@ export default function BDRDialer() {
                       </select>
                       {/* Forms on every lead: Form 1 (booking, filled in for this lead) and Form 2 (Close Prep). */}
                       <div className="mt-2 flex justify-end">
-                        <FormsMenu bookingUrl={bookingUrl} lead={{
+                        <FormsMenu lead={{
                           id: lead.id, business_name: lead.business_name, owner_name: (lead as any).owner_name,
                           phone: (lead as any).owner_direct_phone || (lead as any).phone, email: (lead as any).email,
+                          crm_deal_id: (lead as any).crm_deal_id ?? null,
                         }} />
                       </div>
                     </td>

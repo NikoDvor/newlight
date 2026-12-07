@@ -270,40 +270,8 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
           <p className="text-xs text-white/50 mt-1">Your personal pipeline calendar</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Forms: one small button with a dropdown (Form 1 booking link + its options). Form 2 lives on each meeting. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button type="button" aria-label="Forms"
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-3 text-[12px] font-semibold text-white/85 transition hover:bg-white/[0.09] hover:text-white">
-                <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className="h-3.5 w-3.5 opacity-70" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-[220px]">
-              <DropdownMenuItem onClick={openPrimaryBookingLink} disabled={!bookingUrl}>
-                <ExternalLink className="h-4 w-4 mr-2" /> Form 1 · Open booking form
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={async () => {
-                  if (!bookingUrl) return;
-                  try { await navigator.clipboard.writeText(bookingUrl); toast({ title: "Form 1 link copied" }); }
-                  catch { toast({ title: "Couldn't copy", variant: "destructive" }); }
-                }}
-                disabled={!bookingUrl}
-              >
-                <Copy className="h-4 w-4 mr-2" /> Copy Form 1 link
-              </DropdownMenuItem>
-              <DropdownMenuItem disabled className="text-[11px] opacity-60">
-                <FileSignature className="h-4 w-4 mr-2" /> Form 2 · open a meeting to use it
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => setShowShare(true)}>
-                <Share2 className="h-4 w-4 mr-2" /> Share & manage links
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={addAnotherBookingLink} disabled={creatingExtra}>
-                <Plus className="h-4 w-4 mr-2" /> Add another booking link
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          {/* Forms: one small button with a dropdown of all four forms (Form 2/3 ask which lead here). */}
+          <FormsMenu onManage={() => setShowShare(true)} className="h-8 px-3 text-[12px]" />
           <Button variant="ghost" size="icon" onClick={() => setShowSettings(true)}
             aria-label="Calendar settings"
             className="h-9 w-9 text-white/65 hover:text-white hover:bg-white/5 rounded-full">
@@ -834,7 +802,7 @@ function EventDetailDialog({ event, onClose, onDeleted, bookingUrl = "" }: { eve
             {event.is_external && <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">Away from our Zoom</span>}
             {event.outcome && <span className="text-white/60">Outcome: {event.outcome}</span>}
             {event.stage && <span className="text-white/60">Stage: {event.stage}</span>}
-            {event.lead_id && <span className="ml-auto"><FormsMenu bookingUrl={bookingUrl} lead={{ id: event.lead_id }} /></span>}
+            {event.lead_id && <span className="ml-auto"><FormsMenu lead={{ id: event.lead_id }} /></span>}
           </div>
           {event.description && <p className="text-white/70 whitespace-pre-wrap">{event.description}</p>}
           {event.notes && event.notes !== event.description && <p className="text-white/60 text-xs whitespace-pre-wrap">{event.notes}</p>}

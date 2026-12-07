@@ -1,15 +1,33 @@
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ChevronDown, ClipboardList, Copy, ExternalLink, FileSignature, Settings2 } from "lucide-react";
+import { CalendarPlus, ChevronDown, ClipboardCheck, ClipboardList, Copy, ScrollText, Settings2, Users } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { ensureBdrCalendar } from "@/lib/bdrCalendar";
+import { fetchEligible, type Kind, type LeadRow } from "@/components/employee/FormLeadPicker";
 
-export interface FormsLead { id: string; business_name?: string | null; owner_name?: string | null; phone?: string | null; email?: string | null }
+export interface FormsLead { id: string; business_name?: string | null; owner_name?: string | null; phone?: string | null; email?: string | null; crm_deal_id?: string | null }
+
+/* The rep's booking slug, looked up once per page (the Dialer shows this menu on every row). */
+let slugP: Promise<string | null> | null = null;
+function useBookingSlug() {
+  const [slug, setSlug] = useState<string | null>(null);
+  useEffect(() => {
+    slugP ||= ensureBdrCalendar().then((c) => c?.booking_slug || null).catch(() => { slugP = null; return null; });
+    let on = true;
+    slugP.then((s) => { if (on) setSlug(s); });
+    return () => { on = false; };
+  }, []);
+  return slug;
+}
 
 /** Opens Form 1 (the rep's booking page) in a new tab, filled in with the lead's details when a lead is given. */
 export function openForm1(bookingUrl: string, lead?: FormsLead | null) {
   if (!bookingUrl) { toast({ title: "No booking link yet", description: "Set one up under My Calendar → Settings." }); return; }
   let url = bookingUrl;
-  if (lead) {
+  if (lead && (lead.owner_name || lead.business_name || lead.phone || lead.email)) {
     // Handed over through this browser's storage (same site), so no client details end up in the link.
     const key = Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
     try {
@@ -22,46 +40,94 @@ export function openForm1(bookingUrl: string, lead?: FormsLead | null) {
   window.open(url, "_blank", "noopener");
 }
 
+const copy = async (url: string, what: string) => {
+  if (!url) return;
+  try { await navigator.clipboard.writeText(url); toast({ title: `${what} link copied` }); }
+  catch { toast({ title: "Couldn't copy", variant: "destructive" }); }
+};
+
 /**
- * Small "Forms" button with a dropdown: Form 1 (booking) and Form 2 (Close Prep).
- * With a lead: Form 1 opens filled in for that lead and Form 2 opens that lead's Close Prep.
- * Without a lead (calendar header): Form 1 open / copy, and the booking-link settings.
+ * Small "Forms" button with a dropdown of the four forms:
+ *   Form 1 · Discovery (booking link) · Form 2 · Close Prep · Form 3 · Pay & Sign · Meeting link (any extra meeting).
+ * With a lead, each opens for that lead; without one (calendar header), Form 2 and 3 ask which lead.
  */
-export default function FormsMenu({ bookingUrl, lead, onManage, align = "end", className = "" }: {
-  bookingUrl: string; lead?: FormsLead | null; onManage?: () => void; align?: "start" | "end"; className?: string;
+export default function FormsMenu({ lead, onManage, align = "end", className = "" }: {
+  lead?: FormsLead | null; onManage?: () => void; align?: "start" | "end"; className?: string; bookingUrl?: string;
 }) {
   const navigate = useNavigate();
+  const slug = useBookingSlug();
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const form1Url = slug ? `${origin}/bdr/book/${slug}` : "";
+  const meetUrl = slug ? `${origin}/bdr/meet/${slug}` : "";
+  const [picker, setPicker] = useState<{ kind: Kind; rows: LeadRow[] } | null>(null);
+
+  const pick = async (kind: Kind) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (!user) return;
+    try {
+      const rows = await fetchEligible(user.id, kind);
+      if (!rows.length) toast({ title: kind === "close-prep" ? "No leads yet" : "No deals ready yet — complete Form 2 first." });
+      else setPicker({ kind, rows });
+    } catch (e: any) { toast({ title: "Couldn't load leads", description: e?.message, variant: "destructive" }); }
+  };
+  const openForm3 = async () => {
+    if (!lead) return pick("pay-sign");
+    let deal = lead.crm_deal_id ?? null;
+    if (!deal) { // not loaded on this screen (or really none yet) — check
+      const { data } = await (supabase as any).from("nl_bdr_leads").select("crm_deal_id").eq("id", lead.id).maybeSingle();
+      deal = data?.crm_deal_id ?? null;
+    }
+    if (!deal) { toast({ title: "Pay & Sign opens after Form 2", description: "Fill in Close Prep for this lead first." }); return; }
+    navigate(`/employee/pay-sign/${deal}`);
+  };
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <button type="button" onClick={(e) => e.stopPropagation()}
-          className={`inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-white/80 transition hover:bg-white/[0.09] hover:text-white ${className}`}>
-          <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className="h-3 w-3 opacity-70" />
-        </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} className="min-w-[210px]" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuLabel className="text-[11px] text-muted-foreground">{lead?.business_name || "Forms"}</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => openForm1(bookingUrl, lead)} disabled={!bookingUrl}>
-          <ExternalLink className="mr-2 h-4 w-4" /> Form 1 · Book discovery
-        </DropdownMenuItem>
-        {!lead && (
-          <DropdownMenuItem disabled={!bookingUrl} onClick={async () => {
-            try { await navigator.clipboard.writeText(bookingUrl); toast({ title: "Form 1 link copied" }); }
-            catch { toast({ title: "Couldn't copy", variant: "destructive" }); }
-          }}>
-            <Copy className="mr-2 h-4 w-4" /> Copy Form 1 link
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button type="button" onClick={(e) => e.stopPropagation()}
+            className={`inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-white/80 transition hover:bg-white/[0.09] hover:text-white ${className}`}>
+            <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className="h-3 w-3 opacity-70" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align={align} className="min-w-[240px]" onClick={(e) => e.stopPropagation()}>
+          {lead?.business_name && <DropdownMenuLabel className="truncate text-[11px] text-muted-foreground">{lead.business_name}</DropdownMenuLabel>}
+          <DropdownMenuItem onClick={() => openForm1(form1Url, lead)} disabled={!form1Url}>
+            <Users className="mr-2 h-4 w-4" /> Form 1 · Discovery
           </DropdownMenuItem>
-        )}
-        {lead && (
-          <DropdownMenuItem onClick={() => navigate(`/employee/close-prep/${lead.id}`)}>
-            <FileSignature className="mr-2 h-4 w-4" /> Form 2 · Close Prep
+          <DropdownMenuItem onClick={() => (lead ? navigate(`/employee/close-prep/${lead.id}`) : pick("close-prep"))}>
+            <ClipboardCheck className="mr-2 h-4 w-4" /> Form 2 · Close Prep
           </DropdownMenuItem>
-        )}
-        {onManage && (<>
+          <DropdownMenuItem onClick={openForm3}>
+            <ScrollText className="mr-2 h-4 w-4" /> Form 3 · Pay &amp; Sign
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => meetUrl && window.open(meetUrl, "_blank", "noopener")} disabled={!meetUrl}>
+            <CalendarPlus className="mr-2 h-4 w-4" /> Form 4 · Meeting link (extra meeting)
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={onManage}><Settings2 className="mr-2 h-4 w-4" /> Manage booking links</DropdownMenuItem>
-        </>)}
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <DropdownMenuItem onClick={() => copy(form1Url, "Form 1")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> Copy Form 1 link</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => copy(meetUrl, "Meeting")} disabled={!meetUrl}><Copy className="mr-2 h-4 w-4" /> Copy meeting link</DropdownMenuItem>
+          {onManage && <DropdownMenuItem onClick={onManage}><Settings2 className="mr-2 h-4 w-4" /> Manage booking links</DropdownMenuItem>}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <Dialog open={!!picker} onOpenChange={(v) => !v && setPicker(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle>{picker?.kind === "close-prep" ? "Pick a lead for Form 2 · Close Prep" : "Pick a deal for Form 3 · Pay & Sign"}</DialogTitle></DialogHeader>
+          <div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
+            {(picker?.rows || []).map((l) => (
+              <button key={l.id} onClick={() => {
+                const k = picker!.kind; setPicker(null);
+                navigate(k === "close-prep" ? `/employee/close-prep/${l.id}` : `/employee/pay-sign/${l.crm_deal_id}`);
+              }} className="rounded-lg border border-border/60 bg-card/70 p-3 text-left transition-colors hover:border-primary/40 hover:bg-primary/10">
+                <p className="truncate text-sm font-semibold text-foreground">{l.business_name || "(no business name)"}</p>
+                {l.owner_name && <p className="truncate text-xs text-muted-foreground">{l.owner_name}</p>}
+                <p className="mt-1 text-[10px] uppercase tracking-wide text-primary">{l.pipeline_stage || l.status || "—"}</p>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

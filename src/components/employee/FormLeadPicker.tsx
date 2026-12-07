@@ -8,9 +8,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { toast } from "sonner";
 
-type Kind = "close-prep" | "pay-sign";
+export type Kind = "close-prep" | "pay-sign";
 
-type LeadRow = {
+export type LeadRow = {
   id: string;
   business_name: string | null;
   owner_name: string | null;
@@ -19,7 +19,7 @@ type LeadRow = {
   crm_deal_id: string | null;
 };
 
-async function fetchEligible(userId: string, kind: Kind): Promise<LeadRow[]> {
+export async function fetchEligible(userId: string, kind: Kind): Promise<LeadRow[]> {
   let q = (supabase as any)
     .from("nl_bdr_leads")
     .select("id,business_name,owner_name,pipeline_stage,status,crm_deal_id")
