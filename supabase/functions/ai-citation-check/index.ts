@@ -149,9 +149,11 @@ Deno.serve(async (req) => {
   if (!fromCron && !req.headers.get("Authorization")?.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);
 
   const engines: Array<{ engine: Engine; model: string; ask: (q: string) => Promise<Answer> }> = [];
-  const openaiKey = Deno.env.get("OPENAI_API_KEY");
-  const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
-  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  // Trim stray spaces/quotes from pasted secrets; Google rejects keys with either.
+  const secret = (n: string) => (Deno.env.get(n) || "").trim().replace(/^["']|["']$/g, "") || undefined;
+  const openaiKey = secret("OPENAI_API_KEY");
+  const anthropicKey = secret("ANTHROPIC_API_KEY");
+  const geminiKey = secret("GEMINI_API_KEY");
   if (openaiKey) {
     const m = Deno.env.get("AI_VIS_OPENAI_MODEL") || "gpt-6.2-sol";
     engines.push({ engine: "chatgpt", model: m, ask: (q) => askChatGPT(openaiKey, m, q) });
