@@ -230,7 +230,7 @@ Deno.serve(async (req) => {
             email,
             employee_role: role,
             status: "active",
-            client_id: "00000000-0000-0000-0000-0000000000ff",
+            client_id: null, // NewLight staff are admin-owned, not in a sub-account (Dec 2026)
           },
           { onConflict: "user_id" }
         );

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckSquare, Plus, Square, Trash2, Timer, Pencil, Check, X } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { NEWLIGHT_INTERNAL_CLIENT_ID, clientScope } from "@/lib/newlightInternal";
+import { NEWLIGHT_INTERNAL_CLIENT_ID, clientScope, ownerClientId } from "@/lib/newlightInternal";
 
 /**
  * Admin Dashboard task box (Dec 8 2026): everyone's tasks for today in NewLight's own workspace
@@ -54,7 +54,7 @@ export default function TaskBox({ repNames, category = "dashboard", title: headi
     if (!title.trim()) return;
     const { data: { user } } = await supabase.auth.getUser();
     const { error } = await db.from("crm_tasks").insert({
-      client_id: NEWLIGHT_INTERNAL_CLIENT_ID, title: title.trim(), status: "open", priority: "medium", task_category: category,
+      client_id: ownerClientId(NEWLIGHT_INTERNAL_CLIENT_ID), title: title.trim(), status: "open", priority: "medium", task_category: category,
       due_date: time ? atToday(time) : (() => { const d = new Date(); d.setHours(23, 59, 0, 0); return d.toISOString(); })(),
       assigned_user: assignee || null, created_by: user?.id ?? null,
     });

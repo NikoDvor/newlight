@@ -1,4 +1,5 @@
 // Daily 24-hour-ahead payment reminders (pg_cron).
+import { billClientId } from "../_shared/nlBilling.ts";
 // Covers non-package deals (retainer / commission) via crm_deals.next_charge_at. Package deals and legacy
 // annual deals are NOT handled here (nl-billing sends its own reminders for packages).
 // A deal whose charge lands 23–25 hours from now gets one email + one SMS.

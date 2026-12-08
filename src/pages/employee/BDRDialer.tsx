@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import { ownerClientId } from "@/lib/newlightInternal";
 import { useNavigate } from "react-router-dom";
 import { Loader2, BookOpen, Phone, Calendar, CalendarClock, Search, X, Trash2, Trophy, ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -642,7 +643,7 @@ export default function BDRDialer() {
     try {
       const { error } = await (supabase as any).from("bdr_call_outcomes").insert({
         bdr_user_id: userId,
-        client_id: clientId,
+        client_id: ownerClientId(clientId),
         lead_id: lead.id,
         outcome: def.label,
         objection_type: def.objection,

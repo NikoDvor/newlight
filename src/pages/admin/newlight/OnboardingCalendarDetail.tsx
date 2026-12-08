@@ -1,6 +1,6 @@
 // Admin copy of src/pages/CalendarDetail.tsx (Dec 2026): NewLight's own system runs in admin, not the sub-account.
 // Reads NewLight's rows (admin-owned + legacy internal). The client-app page is left unchanged.
-import { clientScope } from "@/lib/newlightInternal";
+import { clientScope, ownerClientId } from "@/lib/newlightInternal";
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/PageHeader";
@@ -128,7 +128,7 @@ export default function OnboardingCalendarDetail() {
       await supabase.from("calendar_availability").update(dayData).eq("id", existing.id);
     } else {
       await supabase.from("calendar_availability").insert({
-        client_id: activeClientId, calendar_id: calendarId, timezone: cal?.timezone || "America/Los_Angeles", ...dayData,
+        client_id: ownerClientId(activeClientId), calendar_id: calendarId, timezone: cal?.timezone || "America/Los_Angeles", ...dayData,
       });
     }
     toast.success(`${DAYS[dayData.day_of_week]} availability saved`);
@@ -139,7 +139,7 @@ export default function OnboardingCalendarDetail() {
     // Delete existing, insert M-F 9-5
     await supabase.from("calendar_availability").delete().eq("calendar_id", calendarId);
     const defaults = [1, 2, 3, 4, 5].map(d => ({
-      client_id: activeClientId!, calendar_id: calendarId!,
+      client_id: ownerClientId(activeClientId), calendar_id: calendarId!,
       day_of_week: d, start_time: "09:00", end_time: "17:00",
       slot_interval_minutes: 30, is_active: true, timezone: cal?.timezone || "America/Los_Angeles",
     }));
@@ -162,7 +162,7 @@ export default function OnboardingCalendarDetail() {
       return;
     }
     const { error } = await supabase.from("calendar_users").insert({
-      client_id: activeClientId,
+      client_id: ownerClientId(activeClientId),
       calendar_id: calendarId,
       user_id: userId,
       role: newUser.role,
@@ -183,7 +183,7 @@ export default function OnboardingCalendarDetail() {
   const addBlackout = async () => {
     if (!newBlackout.start || !newBlackout.end) { toast.error("Start and end required"); return; }
     await supabase.from("calendar_blackout_dates").insert({
-      client_id: activeClientId, calendar_id: calendarId,
+      client_id: ownerClientId(activeClientId), calendar_id: calendarId,
       start_datetime: newBlackout.start, end_datetime: newBlackout.end,
       reason: newBlackout.reason || null,
     });
@@ -203,7 +203,7 @@ export default function OnboardingCalendarDetail() {
     if (!newType.name.trim()) { toast.error("Name required"); return; }
     const { data: { user } } = await supabase.auth.getUser();
     await supabase.from("calendar_appointment_types").insert({
-      client_id: activeClientId, calendar_id: calendarId,
+      client_id: ownerClientId(activeClientId), calendar_id: calendarId,
       name: newType.name, description: newType.description || null,
       duration_minutes: parseInt(newType.duration_minutes),
       buffer_before: parseInt(newType.buffer_before),
@@ -213,7 +213,7 @@ export default function OnboardingCalendarDetail() {
       reminders_enabled: newType.reminders_enabled,
     });
     await supabase.from("audit_logs").insert({
-      client_id: activeClientId, action: "appointment_type_created", module: "calendar",
+      client_id: ownerClientId(activeClientId), action: "appointment_type_created", module: "calendar",
       user_id: user?.id || null, metadata: { calendar_id: calendarId, name: newType.name },
     });
     toast.success("Appointment type created");
@@ -248,7 +248,7 @@ export default function OnboardingCalendarDetail() {
       is_active: editingType.is_active,
     }).eq("id", editingType.id);
     await supabase.from("audit_logs").insert({
-      client_id: activeClientId, action: "appointment_type_updated", module: "calendar",
+      client_id: ownerClientId(activeClientId), action: "appointment_type_updated", module: "calendar",
       user_id: user?.id || null, metadata: { calendar_id: calendarId, name: editingType.name },
     });
     toast.success("Appointment type updated");
@@ -272,7 +272,7 @@ export default function OnboardingCalendarDetail() {
   const addBookingLink = async () => {
     if (!newLink.slug.trim()) { toast.error("Slug required"); return; }
     const { error } = await supabase.from("calendar_booking_links").insert({
-      client_id: activeClientId, calendar_id: calendarId,
+      client_id: ownerClientId(activeClientId), calendar_id: calendarId,
       slug: newLink.slug.toLowerCase().replace(/[^a-z0-9-]/g, "-"),
       is_public: newLink.is_public, is_active: true,
     });
@@ -297,7 +297,7 @@ export default function OnboardingCalendarDetail() {
 
   const addReminder = async () => {
     await supabase.from("calendar_reminder_rules").insert({
-      client_id: activeClientId, calendar_id: calendarId,
+      client_id: ownerClientId(activeClientId), calendar_id: calendarId,
       reminder_type: newReminder.reminder_type,
       offset_minutes: parseInt(newReminder.offset_minutes),
       channel: newReminder.channel, is_active: true,

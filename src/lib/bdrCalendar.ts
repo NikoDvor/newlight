@@ -1,4 +1,5 @@
 import { resolveEmployeeClientId as sharedResolveEmployeeClientId } from "@/hooks/useEmployeeClientId";
+import { ownerClientId } from "@/lib/newlightInternal";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Daily dial expectation for BDRs/Salesmen — matches Role training module. */
@@ -80,7 +81,7 @@ export async function ensureBdrCalendar(opts?: { firstName?: string | null; full
     .from("bdr_calendars")
     .insert({
       user_id: user.id,
-      client_id: clientId,
+      client_id: ownerClientId(clientId),
       name: `${display}'s Pipeline Calendar`,
       booking_slug: baseSlug,
     })

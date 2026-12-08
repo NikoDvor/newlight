@@ -3,7 +3,7 @@ import {
   ensureStripeCustomer,
   savePaymentMethodFromSession,
 } from "../_shared/stripe-billing.ts";
-import { markRowPaid, failRow } from "../_shared/nlBilling.ts";
+import { markRowPaid, failRow, billClientId } from "../_shared/nlBilling.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",

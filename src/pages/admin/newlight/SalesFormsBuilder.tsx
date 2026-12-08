@@ -1,6 +1,6 @@
 // Admin copy of src/pages/FormBuilder.tsx (Dec 2026): NewLight's own system runs in admin, not the sub-account.
 // Reads NewLight's rows (admin-owned + legacy internal). The client-app page is left unchanged.
-import { clientScope } from "@/lib/newlightInternal";
+import { clientScope, ownerClientId } from "@/lib/newlightInternal";
 import { useState, useEffect, useCallback } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { ModuleHelpPanel } from "@/components/ModuleHelpPanel";
@@ -79,7 +79,7 @@ export default function SalesFormsBuilder() {
     const { data: form, error } = await supabase
       .from("forms")
       .insert({
-        client_id: activeClientId,
+        client_id: ownerClientId(activeClientId),
         form_name: template.template_name,
         form_type: template.form_type,
         description: `Created from ${template.template_name} template`,
@@ -90,7 +90,7 @@ export default function SalesFormsBuilder() {
     if (error || !form) { toast.error("Failed to create form"); return; }
 
     const fields = (config.fields || []).map((f: any, i: number) => ({
-      client_id: activeClientId,
+      client_id: ownerClientId(activeClientId),
       form_id: form.id,
       field_label: f.label,
       field_key: f.key,
@@ -114,7 +114,7 @@ export default function SalesFormsBuilder() {
     const { data: newForm } = await supabase
       .from("forms")
       .insert({
-        client_id: activeClientId,
+        client_id: ownerClientId(activeClientId),
         form_name: `${form.form_name} (Copy)`,
         form_type: form.form_type,
         description: form.description,
@@ -137,7 +137,7 @@ export default function SalesFormsBuilder() {
     if (fields && fields.length > 0) {
       await supabase.from("form_fields").insert(
         fields.map((f: any) => ({
-          client_id: activeClientId,
+          client_id: ownerClientId(activeClientId),
           form_id: newForm.id,
           field_label: f.field_label,
           field_key: f.field_key,

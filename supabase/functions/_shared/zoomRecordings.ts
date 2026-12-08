@@ -64,7 +64,7 @@ export async function saveZoomRecording(sb: any, payload: any): Promise<string> 
   }
 
   const base = {
-    client_id: NEWLIGHT_CLIENT_ID,
+    client_id: null, // admin-owned: NewLight system, not a sub-account (Dec 2026)
     owner_user_id: ev?.user_id ?? null,
     event_id: ev?.id ?? null,
     lead_id: ev?.lead_id ?? null,
@@ -84,7 +84,7 @@ export async function saveZoomRecording(sb: any, payload: any): Promise<string> 
     .upsert(base, { onConflict: "zoom_uuid" }).select("id").single();
   if (error) throw error;
 
-  const folder = `${NEWLIGHT_CLIENT_ID}/${ev?.user_id ?? "unassigned"}/${row.id}`;
+  const folder = `admin/${ev?.user_id ?? "unassigned"}/${row.id}`; // NewLight's own files live under "admin" (Dec 2026)
   const errors: string[] = [];
   const patch: Record<string, unknown> = {};
   let total = 0;

@@ -627,7 +627,7 @@ Deno.serve(async (req) => {
     let originBase = ""; try { originBase = origin ? new URL(origin).origin : ""; } catch { originBase = ""; }
     if (!originBase) originBase = (Deno.env.get("SITE_URL") || "https://newlight-app.com").replace(/\/$/, "");
     const back = `${originBase}/pay-sign/${share_token}`;
-    const realClientId = deal.provisioned_client_id || deal.client_id;
+    const realClientId = deal.provisioned_client_id || (deal.client_id && deal.client_id !== "00000000-0000-0000-0000-0000000000ff" ? deal.client_id : null);
     const ensureCustomer = async () => stripe ? await ensureStripeCustomer(stripe, supabase, {
       clientId: realClientId, email: envelope.recipient_email, name: client?.name || deal.deal_name,
     }) : null;
@@ -697,7 +697,7 @@ Deno.serve(async (req) => {
     const sess: any = await stripe.checkout.sessions.retrieve(body.session_id, { expand: ["setup_intent"] });
     if (sess.metadata?.deal_id !== deal.id) return json({ error: "Session does not belong to this agreement" }, 403);
     const cust = typeof sess.customer === "string" ? sess.customer : sess.customer?.id;
-    const realClientId = deal.provisioned_client_id || deal.client_id;
+    const realClientId = deal.provisioned_client_id || (deal.client_id && deal.client_id !== "00000000-0000-0000-0000-0000000000ff" ? deal.client_id : null);
     if (action === "confirm_method") {
       const pm = typeof sess.setup_intent?.payment_method === "string" ? sess.setup_intent.payment_method : sess.setup_intent?.payment_method?.id;
       if (sess.status !== "complete" || !pm || !cust) return json({ ok: false, status: sess.status });

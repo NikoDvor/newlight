@@ -199,7 +199,7 @@ Deno.serve(async (req) => {
     // Tenant assignment for employee_profiles (BDR/SDR/Admin/Operator share the platform-wide user_roles row,
     // but their *data* is scoped to a client workspace — default to NewLight Internal).
     const employeeClientId = ["bdr", "sdr", "service_manager", "admin", "marketing_staff", "service_poc"].includes(rolePreset)
-      ? (clientId || NEWLIGHT_INTERNAL_CLIENT_ID)
+      ? (clientId && clientId !== NEWLIGHT_INTERNAL_CLIENT_ID ? clientId : null) // NewLight staff are admin-owned (Dec 2026)
       : null;
 
     const { error: roleError } = await adminClient.from("user_roles").insert({

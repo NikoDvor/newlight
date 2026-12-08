@@ -30,7 +30,7 @@ export async function ensureServicePocCalendar(supabase: any, userId: string) {
       calendar_name: name,
       calendar_type: SERVICE_POC_CALENDAR_TYPE,
       owner_user_id: userId,
-      client_id: ADMIN_OPS_CLIENT_ID,
+      client_id: null, // admin-owned: NewLight system, not a sub-account (Dec 2026)
       is_active: true,
     })
     .select("*")

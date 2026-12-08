@@ -151,20 +151,7 @@ export default function AgencyBusinessHealth() {
       revenue: totalRevenue,
     });
 
-    // Save to health scores table
-    const overallScore = Math.round(cats.reduce((s, c) => s + c.score * (c.weight / 100), 0));
-    await supabase.from("client_health_scores").upsert({
-      client_id: activeClientId,
-      overall_score: overallScore,
-      website_score: websiteScore,
-      seo_score: seoScore,
-      leads_score: leadScore,
-      reviews_score: reviewScore,
-      social_score: 50,
-      ads_score: c.length > 0 ? 70 : 20,
-      automation_score: intg.length > 0 ? 60 : 20,
-      conversion_score: apptScore,
-    }, { onConflict: "client_id" });
+    // Admin copy: NewLight's score is shown here only (no sub-account health record is saved).
 
     setLoading(false);
   };

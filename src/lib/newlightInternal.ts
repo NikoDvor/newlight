@@ -21,3 +21,8 @@ export const NEWLIGHT_SCOPE_FILTER = `client_id.is.null,client_id.eq.${NEWLIGHT_
 export function clientScope(clientId: string | null | undefined): string {
   return isNewLightInternal(clientId) ? NEWLIGHT_SCOPE_FILTER : `client_id.eq.${clientId}`;
 }
+
+/** The client_id to store on a new row: null (admin-owned) for NewLight's own system, else the client's id. */
+export function ownerClientId(clientId: string | null | undefined): string | null {
+  return isNewLightInternal(clientId) || !clientId ? null : clientId;
+}

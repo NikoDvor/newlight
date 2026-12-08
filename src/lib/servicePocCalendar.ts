@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
+import { NEWLIGHT_INTERNAL_CLIENT_ID, ownerClientId } from "@/lib/newlightInternal";
 
 export const SERVICE_POC_CALENDAR_TYPE = "service_poc";
 
@@ -35,7 +35,7 @@ export async function ensureServicePocCalendar(userId: string) {
       calendar_name: `${profile?.full_name || "Service POC"} — Service Calendar`,
       calendar_type: SERVICE_POC_CALENDAR_TYPE,
       owner_user_id: userId,
-      client_id: NEWLIGHT_INTERNAL_CLIENT_ID,
+      client_id: ownerClientId(NEWLIGHT_INTERNAL_CLIENT_ID),
       is_active: true,
     })
     .select("*")

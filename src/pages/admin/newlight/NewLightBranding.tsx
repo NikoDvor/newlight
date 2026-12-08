@@ -14,7 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useResolvedClientId } from "@/hooks/useResolvedClientId";
 import { ResolvedClientEmpty } from "@/components/ResolvedClientEmpty";
-import { NEWLIGHT_INTERNAL_CLIENT_ID, clientScope } from "@/lib/newlightInternal";
+import { NEWLIGHT_INTERNAL_CLIENT_ID, clientScope, ownerClientId } from "@/lib/newlightInternal";
 import { toast } from "sonner";
 import { emitEvent } from "@/lib/automationEngine";
 
@@ -98,16 +98,18 @@ export default function NewLightBranding() {
     }
     setSaving(true);
     try {
-      const { error } = await supabase.from("client_branding").upsert({
-        client_id: effectiveClientId,
-        ...form,
-      } as any, { onConflict: "client_id" });
+      // Admin-owned branding row (client_id null); legacy row may still carry the internal id.
+      const { data: existing } = await (supabase as any).from("client_branding").select("id")
+        .or(clientScope(effectiveClientId)).order("client_id", { ascending: true, nullsFirst: true }).limit(1).maybeSingle();
+      const { error } = existing
+        ? await (supabase as any).from("client_branding").update({ ...form }).eq("id", existing.id)
+        : await (supabase as any).from("client_branding").insert({ client_id: ownerClientId(effectiveClientId), ...form });
       if (error) { toast.error(error.message); return; }
 
       // Audit log
       const { data: { user } } = await supabase.auth.getUser();
       await supabase.from("audit_logs").insert({
-        user_id: user?.id, client_id: effectiveClientId, action: "branding_updated",
+        user_id: user?.id, client_id: ownerClientId(effectiveClientId), action: "branding_updated",
         module: "branding", metadata: { updated_fields: Object.keys(form) },
       });
 

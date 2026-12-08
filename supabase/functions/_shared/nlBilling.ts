@@ -223,9 +223,15 @@ export async function stripeClient(): Promise<any | null> {
   return new Stripe(key, { apiVersion: "2024-04-10" });
 }
 
+/** The client account a NewLight sale is billed to: the client's own account, never NewLight's internal one (Dec 2026). */
+export function billClientId(deal: any): string | null {
+  return deal?.provisioned_client_id || (deal?.client_id && deal.client_id !== "00000000-0000-0000-0000-0000000000ff" ? deal.client_id : null);
+}
+
 /** Customer + saved method for the client's real workspace. */
 export async function savedMethod(sb: SB, deal: any): Promise<{ customerId: string | null; paymentMethodId: string | null }> {
-  const cid = deal.provisioned_client_id || deal.client_id;
+  const cid = billClientId(deal);
+  if (!cid) return { customerId: null, paymentMethodId: null };
   const { data: c } = await sb.from("clients").select("stripe_customer_id, stripe_payment_method_id").eq("id", cid).maybeSingle();
   return { customerId: c?.stripe_customer_id ?? null, paymentMethodId: c?.stripe_payment_method_id ?? null };
 }
@@ -373,10 +379,13 @@ async function firstPaymentFollowUps(sb: SB, deal: any, row: any) {
   try {
     let invId = deal.payment_invoice_id as string | null;
     if (!invId) {
-      let { data: ba } = await sb.from("billing_accounts").select("id").eq("client_id", deal.client_id).order("created_at").limit(1).maybeSingle();
-      if (!ba) ba = (await sb.from("billing_accounts").insert({ client_id: deal.client_id }).select("id").single()).data;
+      // The invoice belongs to the client being sold (their own account), never NewLight's internal account (Dec 2026).
+      const billCid = billClientId(deal);
+      if (!billCid) throw new Error(`Deal ${deal.id} has no client account to bill yet`);
+      let { data: ba } = await sb.from("billing_accounts").select("id").eq("client_id", billCid).order("created_at").limit(1).maybeSingle();
+      if (!ba) ba = (await sb.from("billing_accounts").insert({ client_id: billCid }).select("id").single()).data;
       const { data: inv } = await sb.from("invoices").insert({
-        client_id: deal.client_id, billing_account_id: ba.id, invoice_number: `INV-${Date.now().toString(36).toUpperCase()}`,
+        client_id: billCid, billing_account_id: ba.id, invoice_number: `INV-${Date.now().toString(36).toUpperCase()}`,
         provisioned_client_id: deal.provisioned_client_id ?? null, invoice_type: row.kind === "annual" ? "annual" : "initial_fee",
         invoice_status: "pending", subtotal_amount: row.amount, tax_amount: 0, total_amount: row.amount, amount_paid: 0,
         issued_at: new Date().toISOString(), deal_id: deal.id,
@@ -397,7 +406,7 @@ async function firstPaymentFollowUps(sb: SB, deal: any, row: any) {
     if (invId) await sendPaymentConfirmation(sb, deal.id, { invoiceId: invId, paySignUrl });
     if (envStatus === "signed") await notifyPaidSignedIfTransition(sb, deal.id, { envelopeId: deal.service_agreement_envelope_id, paySignUrl });
     else await sb.from("crm_deals").update({ pay_sign_status: "paid" }).eq("id", deal.id).neq("pay_sign_status", "paid_signed");
-    const paidClient = deal.provisioned_client_id || deal.client_id;
+    const paidClient = billClientId(deal);
     if (paidClient) await sb.from("clients").update({ payment_status: "paid" }).eq("id", paidClient);
   } catch (e) { console.error("[nlBilling firstPaymentFollowUps]", e); }
 }

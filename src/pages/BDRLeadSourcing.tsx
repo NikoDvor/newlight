@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { clientScope } from "@/lib/newlightInternal";
+import { clientScope, ownerClientId } from "@/lib/newlightInternal";
 import { useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Search, Download, CheckCircle2, ExternalLink, AlertTriangle, Loader2, Copy, ShieldCheck } from "lucide-react";
@@ -161,7 +161,7 @@ export default function BDRLeadSourcing() {
   async function persistSourced(rows: FirmResult[]) {
     if (!user?.id || !clientId || !rows.length) return;
     const payload = rows.map((r) => ({
-      client_id: clientId, user_id: user.id,
+      client_id: ownerClientId(clientId), user_id: user.id,
       business_name: r.firm_name || "(unnamed)",
       city: r.city, crd: sourcedKey(r) || null,
       source: SOURCE_LABEL[r.source], focus_label: r.focus ?? null, status: "sourced",
@@ -327,7 +327,7 @@ export default function BDRLeadSourcing() {
     const cleanList = listName.trim() || null;
     const inserts = rows.map((r) => ({
       user_id: user.id,
-      client_id: clientId,
+      client_id: ownerClientId(clientId),
       business_name: r.firm_name,
       city: [r.city, r.state].filter(Boolean).join(", ") || null,
       website: r.iapd_url || null,

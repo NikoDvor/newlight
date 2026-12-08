@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { clientScope } from "@/lib/newlightInternal";
+import { clientScope, ownerClientId } from "@/lib/newlightInternal";
 import { Plus, Upload, Search, Phone, ExternalLink, ChevronDown, ChevronUp, BookOpen, CheckCircle2, Trash2, HelpCircle, Calendar, CalendarCheck, Copy } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -579,13 +579,13 @@ export default function BDRMyLeads() {
   ): Promise<string | null> => {
     if (!user?.id || !clientId) return null;
     const { data: company, error: coErr } = await supabase.from("crm_companies").insert({
-      client_id: clientId, company_name: lead.business_name, industry: lead.niche || null,
+      client_id: ownerClientId(clientId), company_name: lead.business_name, industry: lead.niche || null,
       website: lead.website || null, city: lead.city || null, phone: lead.phone || null,
       assigned_salesman_user_id: user.id,
     } as any).select("id").single();
     if (coErr) console.warn("crm_companies insert failed:", coErr.message);
     const { data: contact, error: ctErr } = await supabase.from("crm_contacts").insert({
-      client_id: clientId, full_name: lead.owner_name || lead.business_name, phone: lead.phone || null,
+      client_id: ownerClientId(clientId), full_name: lead.owner_name || lead.business_name, phone: lead.phone || null,
       lead_source: "bdr_field", contact_status: "lead", contact_owner: user.id,
     } as any).select("id").single();
     if (ctErr) console.warn("crm_contacts insert failed:", ctErr.message);
@@ -638,7 +638,7 @@ export default function BDRMyLeads() {
       return;
     }
     const { data, error } = await (supabase as any).from("nl_bdr_leads").insert({
-      user_id: user.id, client_id: clientId, business_name: form.business_name, owner_name: form.owner_name || null,
+      user_id: user.id, client_id: ownerClientId(clientId), business_name: form.business_name, owner_name: form.owner_name || null,
       front_desk_phone: form.front_desk_phone || null,
       owner_direct_phone: form.owner_direct_phone || null,
       website: form.website || null, niche: form.niche || null,
@@ -688,7 +688,7 @@ export default function BDRMyLeads() {
       }
 
       const { data, error } = await (supabase as any).from("nl_bdr_leads").insert({
-        user_id: user.id, client_id: clientId,
+        user_id: user.id, client_id: ownerClientId(clientId),
         business_name: row.business_name,
         owner_name: row.owner_name || null,
         // New-format columns

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { clientScope } from "@/lib/newlightInternal";
+import { clientScope, ownerClientId } from "@/lib/newlightInternal";
 import { motion, AnimatePresence } from "framer-motion";
 import { Film, Mic, FileText, Upload, Search, X, ExternalLink, Loader2, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -218,14 +218,14 @@ function UploadSheet({ clientId, leadId, onClose, onDone }: { clientId: string; 
       const id = crypto.randomUUID();
       const isVideo = file.type.startsWith("video/");
       const ext = (file.name.split(".").pop() || (isVideo ? "mp4" : "m4a")).toLowerCase().replace(/[^a-z0-9]/g, "");
-      const path = `${clientId}/${user.id}/${id}/upload.${ext}`;
+      const path = `${ownerClientId(clientId) ?? "admin"}/${user.id}/${id}/upload.${ext}`; // NewLight's own files live under "admin"
       const timer = setInterval(() => setPct((p) => Math.min(90, p + 3)), 600);
       const { error: upErr } = await supabase.storage.from("meeting-recordings").upload(path, file, { contentType: file.type || undefined, upsert: false });
       clearInterval(timer);
       if (upErr) throw upErr;
       setPct(95);
       const { error } = await db.from("nl_meeting_recordings").insert({
-        id, client_id: clientId, owner_user_id: user.id, lead_id: leadId || lead?.id || null, source: "upload",
+        id, client_id: ownerClientId(clientId), owner_user_id: user.id, lead_id: leadId || lead?.id || null, source: "upload",
         title: title.trim() || lead?.business_name || file.name, started_at: new Date(date).toISOString(),
         video_path: isVideo ? path : null, audio_path: isVideo ? null : path, size_bytes: file.size, status: "ready",
       });
