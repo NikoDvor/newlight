@@ -182,7 +182,7 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
         (supabase as any).from("nl_bdr_leads").select("id, business_name, owner_name, callback_at, status, crm_deal_id, estimated_annual_value").eq("user_id", userId).or("callback_at.not.is.null,and(crm_deal_id.is.null,estimated_annual_value.not.is.null)"),
         (supabase as any).from("bdr_calendar_events").select("id, title, starts_at, stage, outcome, source, lead_id").eq("user_id", userId).gte("starts_at", eventsSince),
         (supabase as any).from("proposals").select("id, accepted_at, proposal_status, created_at").eq("assigned_salesman_user_id", userId).gte("created_at", monthStart),
-        (supabase as any).from("nl_bdr_objections").select("objection_category, triggered_at").eq("user_id", userId),
+        (supabase as any).from("nl_bdr_objections").select("objection_category, created_at").eq("user_id", userId),
         (supabase as any).from("bdr_call_outcomes").select("id, logged_at, outcome").eq("bdr_user_id", userId).gte("logged_at", outcomesSince),
         (supabase as any).from("nl_objection_unlocks").select("objection_category, foundation_unlocked, intermediate_unlocked, advanced_unlocked, foundation_passed, intermediate_passed, advanced_passed").eq("user_id", userId),
         (supabase as any).from("crm_deals").select("id, deal_value, pipeline_stage").eq("assigned_user", userId).or(NEWLIGHT_SCOPE_FILTER),
@@ -237,7 +237,7 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
 
       setMonthMeetings((monthEvents || []).length);
       setMonthProposals(proposals || []);
-      const monthObj = (objections || []).filter((o: any) => o.triggered_at && new Date(o.triggered_at) >= startOfMonth()).length;
+      const monthObj = (objections || []).filter((o: any) => o.created_at && new Date(o.created_at) >= startOfMonth()).length;
       setMonthObjections(monthObj);
       setMonthCalls((outcomes || []).length);
       const oc = new Map<string, number>();

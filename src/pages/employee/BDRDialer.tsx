@@ -253,10 +253,10 @@ export default function BDRDialer() {
           .eq("user_id", user.id)
           .order("created_at", { ascending: false }).order("id").range(from, to)),
         fetchAllRows((from, to) => db.from("bdr_call_outcomes")
-          .select("lead_id, outcome, objection_type, logged_at, created_at")
+          .select("id, lead_id, outcome, objection_type, logged_at")
           .eq("bdr_user_id", user.id)
           .order("logged_at", { ascending: false })
-          .order("created_at", { ascending: false }).range(from, to)),
+          .order("id").range(from, to)),
         fetchAllRows((from, to) => db.from("nl_bdr_dial_log")
           .select("dialed_at")
           .eq("bdr_user_id", user.id).order("dialed_at").range(from, to)),
@@ -269,7 +269,7 @@ export default function BDRDialer() {
       setLeads(leadRows || []);
       const all: OutcomeRow[] = (outcomeRows || []).map((r: any) => ({
         lead_id: r.lead_id, outcome: r.outcome, objection_type: r.objection_type,
-        logged_at: r.logged_at || r.created_at || null,
+        logged_at: r.logged_at || null,
       }));
       setOutcomes(all);
       setDialLog((dialRows || []).map((r: any) => ({ dialed_at: r.dialed_at })));
