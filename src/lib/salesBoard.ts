@@ -3,8 +3,8 @@ import { supabase } from "@/integrations/supabase/client";
 /**
  * Data for the admin Dashboard's Salesman tracking table and profile popup (Dec 8 2026).
  * Definitions:
- *  - Calls = dials in nl_bdr_dial_log. Pace goal = employee_profiles.daily_call_target (default 250).
- *  - "Not working" days (sales_rep_days_off) drop out of the call goal and per-day averages;
+ *  - Calls = dials in nl_bdr_dial_log. Daily call quota = employee_profiles.daily_call_target (default 250; Option C, Dec 8 2026).
+ *  - "Not working" days (sales_rep_days_off) drop out of the call quota and per-day averages;
  *    meetings booked that day still count.
  *  - Outcome overdue (Option B): a tracked meeting with no outcome 2 hours after it ended.
  *    (Moving it to Expired / No-Shows at the end of that day is a separate scheduled job.)

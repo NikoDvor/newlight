@@ -135,7 +135,8 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
   const [training, setTraining] = useState<TrainingStats | null>(null);
   const [dailyActivity, setDailyActivity] = useState<{ day: string; count: number }[]>([]);
   const [dialCounts, setDialCounts] = useState({ today: 0, week: 0, month: 0 });
-  // Per-salesman daily call pace (set by admin, default 250) and "not working today" (Dec 8 2026).
+  // Per-salesman daily call quota (set by admin, default 250) and "not working today" (Dec 8 2026, Option C:
+  // a real quota with attendance tracking).
   const [dialGoal, setDialGoal] = useState<number>(DAILY_DIAL_GOAL);
   const [offToday, setOffToday] = useState(false);
   useEffect(() => {
@@ -335,7 +336,7 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
       <Reveal><YourForms /></Reveal>
 
 
-      {/* 0.5 DIALS — the rep's own pace vs. what top reps do (not a requirement: reps are independent contractors) */}
+      {/* 0.5 DIALS — the rep's daily call quota (Option C, Dec 8 2026: a real quota with attendance tracking) */}
       <Reveal delay={0.05}>
       {(() => {
         const hit = dialCounts.today >= dialGoal;
@@ -366,14 +367,14 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
                     <span className={`text-2xl font-bold tabular-nums ${tone.text}`}>
                       <PulseNumber value={dialCounts.today} />
                     </span>
-                    <span className="text-xs text-muted-foreground">/ {dialGoal} daily pace</span>
+                    <span className="text-xs text-muted-foreground">/ {dialGoal} daily quota</span>
                   </div>
                 </div>
               </div>
               <div className={`text-sm font-semibold ${tone.text}`}>
-                {offToday ? "Not working today" : hit ? `✓ Pace reached — ${dialCounts.today - dialGoal} over` : `${remaining} to your daily pace`}
+                {offToday ? "Not working today" : hit ? `✓ Quota reached — ${dialCounts.today - dialGoal} over` : `${remaining} to your daily quota`}
               </div>
-              <label className="flex items-center gap-2 text-xs text-muted-foreground" title="Days off don't count toward your call pace or daily averages">
+              <label className="flex items-center gap-2 text-xs text-muted-foreground" title="Days off don't count toward your call quota or daily averages">
                 <Switch checked={offToday} onCheckedChange={toggleOffToday} /> Not working today
               </label>
               <div className="flex gap-4 text-xs">

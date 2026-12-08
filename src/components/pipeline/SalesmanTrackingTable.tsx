@@ -11,7 +11,7 @@ import { loadSalesmen, loadToday, loadProfile, setDayOff, type Salesman, type To
 
 /**
  * Admin Dashboard: Salesman tracking table (Dec 8 2026). One row per salesman: calls today against their
- * pace goal, meetings today, outcomes overdue (no outcome 2h after the meeting), today's follow-ups, and a
+ * daily call quota (Option C: a real quota with attendance tracking), meetings today, outcomes overdue (no outcome 2h after the meeting), today's follow-ups, and a
  * "Not working today" switch (salesmen can also log it themselves). Click a name for the profile popup.
  */
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -50,7 +50,7 @@ export default function SalesmanTrackingTable() {
           <thead>
             <tr className="text-left text-[10px] uppercase tracking-wider text-white/40">
               <th className="px-4 py-2 font-semibold">Salesman</th>
-              <th className="px-4 py-2 font-semibold min-w-[180px]">Calls today</th>
+              <th className="px-4 py-2 font-semibold min-w-[180px]">Calls today / quota</th>
               <th className="px-4 py-2 font-semibold text-right">Meetings today</th>
               <th className="px-4 py-2 font-semibold text-right">Outcomes overdue</th>
               <th className="px-4 py-2 font-semibold text-right">Follow-ups today</th>
@@ -124,7 +124,7 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesm
     if (!n || n < 1 || n > 2000) { toast({ title: "Enter a number from 1 to 2000" }); return; }
     const { error } = await (supabase as any).from("employee_profiles").update({ daily_call_target: n }).eq("user_id", man.user_id);
     if (error) { toast({ title: "Couldn't save", description: error.message, variant: "destructive" }); return; }
-    man.daily_call_target = n; toast({ title: "Daily call goal saved" }); onChanged();
+    man.daily_call_target = n; toast({ title: "Daily call quota saved" }); onChanged();
     loadProfile(man.user_id, n, span).then(setStats);
   };
   const hide = async () => {
@@ -184,12 +184,12 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesm
         {!stats ? <p className="text-sm text-white/40 py-6 text-center">Loading…</p> : (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {tile("Calls", stats.callGoal ? `${stats.calls} / ${stats.callGoal}` : `${stats.calls}`, stats.callGoal && stats.calls >= stats.callGoal ? "good" : undefined)}
+              {tile("Calls / quota", stats.callGoal ? `${stats.calls} / ${stats.callGoal}` : `${stats.calls}`, stats.callGoal && stats.calls >= stats.callGoal ? "good" : undefined)}
               {tile("Meetings booked", String(stats.meetingsBooked))}
               {tile("Objections logged", String(stats.objections))}
               {tile("Outcomes overdue", String(stats.overdue.length), stats.overdue.length ? "bad" : undefined)}
             </div>
-            {stats.daysOff > 0 && <p className="text-[11px] text-white/45">{stats.daysOff} day{stats.daysOff === 1 ? "" : "s"} off logged — not counted in the call goal.</p>}
+            {stats.daysOff > 0 && <p className="text-[11px] text-white/45">{stats.daysOff} day{stats.daysOff === 1 ? "" : "s"} off logged — not counted in the call quota.</p>}
 
             <section>
               <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Meetings {span === "today" ? "today" : "this week"}</p>
@@ -242,11 +242,11 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesm
 
         <div className="flex flex-wrap items-end gap-3 pt-3 border-t border-white/10">
           <label className="text-xs text-white/60">
-            Daily call goal
+            Daily call quota
             <input value={target} onChange={(e) => setTarget(e.target.value)} inputMode="numeric"
               className="block mt-1 w-24 bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-sm text-white tabular-nums" />
           </label>
-          <button type="button" onClick={saveTarget} className="text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15">Save goal</button>
+          <button type="button" onClick={saveTarget} className="text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15">Save quota</button>
           <button type="button" onClick={hide} className="ml-auto text-xs px-3 py-1.5 rounded-lg text-white/50 hover:text-white flex items-center gap-1"><EyeOff className="h-3.5 w-3.5" /> Hide from board</button>
         </div>
       </DialogContent>

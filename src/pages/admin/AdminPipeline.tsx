@@ -9,6 +9,7 @@ import StageWidgets from "@/components/pipeline/StageWidgets";
 import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
 import TaskBox from "@/components/pipeline/TaskBox";
 import SalesmanTrackingTable from "@/components/pipeline/SalesmanTrackingTable";
+import NoShowsFollowUpsWidget from "@/components/pipeline/NoShowsFollowUpsWidget";
 import AdminPipelineMeetings from "@/components/admin/AdminPipelineMeetings";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
 import { RANGE_OPTIONS, rangeStart, type RangeKey } from "@/components/insights/PipelineInsightsView";
@@ -108,6 +109,7 @@ export default function AdminPipeline() {
             <TaskBox repNames={staff} />
           </div>
           <StageWidgets repUserId={rep || undefined} repNames={repNames} />
+          <NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} />
           <SalesmanTrackingTable />
         </>
       )}
