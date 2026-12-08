@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isNewLightInternal } from "@/lib/newlightInternal";
 import { supabase } from "@/integrations/supabase/client";
 import {
   computeBdrPipelineRevenue,
@@ -66,11 +67,14 @@ export function useBdrPipelineRevenue(
           .from("bdr_calendar_events")
           .select("id,lead_id,user_id,source,attendance,starts_at,meeting_kind"),
         clientId
-          ? (supabase as any)
-              .from("clients")
-              .select("id,revenue_target")
-              .eq("id", clientId)
-              .maybeSingle()
+          ? isNewLightInternal(clientId)
+            // NewLight's own target lives in admin settings, not a sub-account (Dec 2026).
+            ? (supabase as any).from("agency_settings").select("revenue_target").limit(1).maybeSingle()
+            : (supabase as any)
+                .from("clients")
+                .select("id,revenue_target")
+                .eq("id", clientId)
+                .maybeSingle()
           : Promise.resolve({ data: null }),
         (supabase as any)
           .from("employee_profiles")

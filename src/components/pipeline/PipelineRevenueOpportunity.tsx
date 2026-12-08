@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { isNewLightInternal } from "@/lib/newlightInternal";
 import { motion, AnimatePresence, useReducedMotion, animate as fmAnimate } from "framer-motion";
 import {
   TrendingUp, TrendingDown, Minus, Gauge, AlertTriangle, UserRound,
@@ -346,8 +347,9 @@ export function PipelineRevenueOpportunity({
                       onClick={async () => {
                         const v = Number(targetDraft);
                         if (!(v > 0)) { setEditingTarget(false); return; }
-                        const { error } = await (supabase as any)
-                          .from("clients").update({ revenue_target: v }).eq("id", clientId);
+                        const { error } = isNewLightInternal(clientId)
+                          ? await (supabase as any).from("agency_settings").update({ revenue_target: v }).not("id", "is", null)
+                          : await (supabase as any).from("clients").update({ revenue_target: v }).eq("id", clientId);
                         if (error) toast.error(error.message);
                         else { toast.success("Revenue target set"); refresh(); }
                         setEditingTarget(false);
