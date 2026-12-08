@@ -8,6 +8,8 @@ import { supabase } from "@/integrations/supabase/client";
  * (scope="team", optional salesman) and the salesman's My Pipeline (scope="mine").
  *   Meetings today · Outcomes overdue · Form 1s this week · Form 2s this week ·
  *   Pay & Signs waiting · Won this month. Each tile links to where you act on it.
+ *   Admin Dashboard (scope "team", Dec 8 2026): "Outcomes overdue" moved into each salesman's profile,
+ *   replaced by "Form 3s this week" (Pay & Signs sent this week). The salesman portal keeps "Outcomes overdue".
  */
 const TRACKED = ["discovery", "closing", "onboarding", "check_in"];
 
@@ -53,13 +55,14 @@ export default function TodayStrip({ scope, repUserId }: { scope: "team" | "mine
       let wonClosingQ = db.from("bdr_meeting_outcomes").select("lead_id").eq("meeting_kind", "closing").eq("result", "won").limit(500);
       if (uid) wonClosingQ = wonClosingQ.eq("rep_user_id", uid);
 
-      const [today, form1, form2, won, past, wonClosing] = await Promise.all([
+      const [today, form1, form2, won, past, wonClosing, form3] = await Promise.all([
         ev().gte("starts_at", dayStart.toISOString()).lt("starts_at", dayEnd.toISOString()),
         ev().in("source", ["booking_form", "round_robin", "external_booking"]).eq("reschedule_count", 0).gte("created_at", weekStart.toISOString()),
         deals().gte("close_prep_completed_at", weekStart.toISOString()),
         deals().gte("paid_signed_at", monthStart.toISOString()),
         pastQ,
         wonClosingQ,
+        deals().gte("pay_sign_sent_at", weekStart.toISOString()),
       ]);
 
       let overdue = 0;
@@ -80,20 +83,22 @@ export default function TodayStrip({ scope, repUserId }: { scope: "team" | "mine
         }
       }
       if (cancelled) return;
-      setV({ today: today.count ?? 0, overdue, form1: form1.count ?? 0, form2: form2.count ?? 0, waiting, won: won.count ?? 0 });
+      setV({ today: today.count ?? 0, overdue, form1: form1.count ?? 0, form2: form2.count ?? 0, form3: form3.count ?? 0, waiting, won: won.count ?? 0 });
     })();
     return () => { cancelled = true; };
   }, [scope, repUserId]);
 
   const team = scope === "team";
-  const tiles = [
+  const allTiles = [
     { k: "today", label: "Meetings today", icon: CalendarClock, to: team ? "/admin/pipeline/meetings" : "/employee/calendar", color: "hsl(199,90%,62%)" },
-    { k: "overdue", label: "Outcomes overdue", icon: AlertTriangle, to: team ? "/admin/pipeline/meetings" : "/employee", color: "hsl(0,72%,64%)", alert: true },
+    ...(team ? [] : [{ k: "overdue", label: "Outcomes overdue", icon: AlertTriangle, to: "/employee", color: "hsl(0,72%,64%)", alert: true }]),
     { k: "form1", label: "Form 1s this week", icon: CalendarPlus, to: team ? "/admin/pipeline/board" : "/employee/leads", color: "hsl(38,92%,58%)" },
     { k: "form2", label: "Form 2s this week", icon: ClipboardCheck, to: team ? "/admin/pipeline/board" : "/employee/leads", color: "hsl(14,90%,62%)" },
+    ...(team ? [{ k: "form3", label: "Form 3s this week", icon: FileSignature, to: "/admin/pipeline/board", color: "hsl(290,70%,68%)" }] : []),
     { k: "waiting", label: "Pay & Signs waiting", icon: FileSignature, to: team ? "/admin/pipeline/board" : "/employee/leads", color: "hsl(268,82%,72%)", alert: true },
     { k: "won", label: "Won this month", icon: Trophy, to: team ? "/admin/pipeline/board" : "/employee/leads", color: "hsl(142,72%,50%)" },
   ];
+  const tiles: { k: string; label: string; icon: any; to: string; color: string; alert?: boolean }[] = allTiles;
 
   return (
     <div data-tour="today" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">

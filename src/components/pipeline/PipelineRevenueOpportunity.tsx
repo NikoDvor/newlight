@@ -27,6 +27,9 @@ import {
 export interface PipelineRevenueOpportunityProps {
   clientId: string | null | undefined;
   variant?: "admin" | "client";
+  /** Which parts to render. Omit for all (client pipeline). Admin Dashboard shows only the headline;
+   *  the Statistics page shows the rest; the NewLight AI Growth Advisor shows "lost". */
+  sections?: PanelSection[];
   /**
    * Where the pipeline comes from. "crm" = client-scoped crm_deals (every
    * sub-account). "bdr" = NewLight's own nl_bdr_leads pipeline (admin only).
@@ -131,12 +134,16 @@ function BdrStageRateCard({
   );
 }
 
+export type PanelSection = "headline" | "funnel" | "lost" | "model" | "stages" | "showup" | "leaderboard" | "benchmark" | "winback";
+
 export function PipelineRevenueOpportunity({
   clientId,
   variant = "client",
   source = "crm",
   className = "",
+  sections,
 }: PipelineRevenueOpportunityProps) {
+  const show = (k: PanelSection) => !sections || sections.includes(k);
   const { isAdmin } = useWorkspace();
   const reduced = useReducedMotion();
   const [targetDraft, setTargetDraft] = useState("");
@@ -228,6 +235,7 @@ export function PipelineRevenueOpportunity({
       style={PANEL}
     >
       {/* ── headline ── */}
+      {show("headline") && (<>
       <div className="p-5 sm:p-6 pb-4 relative">
         <div
           className="absolute inset-x-0 top-0 h-px"
@@ -399,8 +407,10 @@ export function PipelineRevenueOpportunity({
           </div>
         )}
       </div>
+      </>)}
 
       {/* ── funnel ── */}
+      {show("funnel") && (<>
       <div className="px-5 sm:px-6 pb-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {FUNNEL_STAGES.map((s, i) => {
           const b = bucket(s);
@@ -439,8 +449,10 @@ export function PipelineRevenueOpportunity({
           );
         })}
       </div>
+      </>)}
 
       {/* ── lost breakdown ── */}
+      {show("lost") && (<>
       <motion.div {...block(3, !!reduced)} className="px-5 sm:px-6 pb-5">
         <div className="rounded-xl p-3.5" style={SUBPANEL}>
           <div className="flex items-center justify-between mb-2.5">
@@ -493,8 +505,10 @@ export function PipelineRevenueOpportunity({
           )}
         </div>
       </motion.div>
+      </>)}
 
       {/* ── interactive close-rate model ── */}
+      {show("model") && (<>
       <motion.div {...block(4, !!reduced)} className="px-5 sm:px-6 pb-5">
         <div className="rounded-xl p-4" style={SUBPANEL}>
           <div className="flex items-center justify-between flex-wrap gap-2 mb-3">
@@ -662,8 +676,10 @@ export function PipelineRevenueOpportunity({
           </div>
         </div>
       </motion.div>
+      </>)}
 
       {/* ── BDR only: multi-stage, reschedule-stratified close rates ── */}
+      {show("stages") && (<>
       {source === "bdr" && bdrStageRates && (
         <motion.div {...block(5, !!reduced)} className="px-5 sm:px-6 pb-5 grid gap-2.5 lg:grid-cols-3">
           <BdrStageRateCard
@@ -699,8 +715,10 @@ export function PipelineRevenueOpportunity({
           </div>
         </motion.div>
       )}
+      </>)}
 
       {/* ── show-up rate ── */}
+      {show("showup") && (<>
       <motion.div {...block(5, !!reduced)} className="px-5 sm:px-6 pb-5 grid gap-2.5 sm:grid-cols-2">
         {model.showUp.map((s) => (
           <div key={s.label} className="rounded-xl p-3.5 flex items-center gap-3.5" style={SUBPANEL}>
@@ -726,8 +744,10 @@ export function PipelineRevenueOpportunity({
           </div>
         ))}
       </motion.div>
+      </>)}
 
       {/* ── admin: leaderboard + capacity ── */}
+      {show("leaderboard") && (<>
       {variant === "admin" && model.reps.length > 0 && (
         <div className="px-5 sm:px-6 pb-5">
           <div className="rounded-xl p-4" style={SUBPANEL}>
@@ -777,8 +797,10 @@ export function PipelineRevenueOpportunity({
           </div>
         </div>
       )}
+      </>)}
 
       {/* ── client: vertical benchmark (hidden unless the peer group is real) ── */}
+      {show("benchmark") && (<>
       {variant === "client" && model.benchmark && (
         <div className="px-5 sm:px-6 pb-5">
           <div className="rounded-xl p-4" style={SUBPANEL}>
@@ -820,8 +842,10 @@ export function PipelineRevenueOpportunity({
           </div>
         </div>
       )}
+      </>)}
 
       {/* ── win-back candidates ── */}
+      {show("winback") && (<>
       {model.winBacks.length > 0 && (
         <div className="px-5 sm:px-6 pb-5">
           <button
@@ -871,6 +895,7 @@ export function PipelineRevenueOpportunity({
           </AnimatePresence>
         </div>
       )}
+      </>)}
     </motion.section>
   );
 }

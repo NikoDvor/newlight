@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { supabase } from "@/integrations/supabase/client";
-import { RevenueByPeriod } from "@/components/pipeline/RevenueByPeriod";
 import { PipelineRevenueOpportunity } from "@/components/pipeline/PipelineRevenueOpportunity";
 import PipelineBoard from "@/components/pipeline/PipelineBoard";
 import TodayStrip from "@/components/pipeline/TodayStrip";
+import StageWidgets from "@/components/pipeline/StageWidgets";
+import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
 import AdminPipelineMeetings from "@/components/admin/AdminPipelineMeetings";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
 import { RANGE_OPTIONS, rangeStart, type RangeKey } from "@/components/insights/PipelineInsightsView";
@@ -20,15 +21,16 @@ function loadFilter(): { rep: string; range: RangeKey } {
 }
 
 /**
- * Admin home: NewLight's sales pipeline (every salesman's leads, meetings,
- * Forms 1–3 and outcomes), in four tabs:
- *   Overview — revenue opportunity panel + won revenue by period
+ * Admin home ("Dashboard" in the sidebar since Dec 8 2026): NewLight's sales pipeline (every salesman's
+ * leads, meetings, Forms 1–3 and outcomes), in three tabs:
+ *   Pipeline — revenue headline, Cold / Warm / Hot / Won widgets with one shared table, meetings
+ *              (the rest of the old Overview moved to /admin/statistics; "Lost" to the NewLight AI Growth Advisor)
  *   Board    — every lead by stage
  *   Meetings — meetings needing an outcome + upcoming
  *   (Results and the Rep Scorecard now live together in the Results module: /admin/results)
  */
 const TABS = [
-  { key: "overview", label: "Overview", to: "/admin" },
+  { key: "overview", label: "Pipeline", to: "/admin" },
   { key: "board", label: "Board", to: "/admin/pipeline/board" },
   { key: "meetings", label: "Meetings", to: "/admin/pipeline/meetings" },
 ] as const;
@@ -52,6 +54,7 @@ export default function AdminPipeline() {
     })();
   }, []);
 
+  const repNames = useMemo(() => Object.fromEntries(reps.map((r) => [r.user_id, r.full_name])), [reps]);
   const dateApplies = tab === "meetings";
   const since = useMemo(() => rangeStart(range), [range]);
 
@@ -59,7 +62,7 @@ export default function AdminPipeline() {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <NewLightHero title="Pipeline" subtitle="Every lead, meeting and form across your salesmen — Cold → Warm → Hot → Won" />
+      <NewLightHero title="Dashboard" subtitle="What needs doing today and this week — leads Cold → Warm → Hot → Won, meetings and salesmen" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">
@@ -88,9 +91,10 @@ export default function AdminPipeline() {
 
       {tab === "overview" && (
         <>
-          {rep && <p className="text-[11px] text-white/45 -mb-2">The revenue panel below always shows the whole team.</p>}
-          <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" />
-          <RevenueByPeriod clientId={NEWLIGHT_INTERNAL_CLIENT_ID} />
+          {rep && <p className="text-[11px] text-white/45 -mb-2">The revenue headline always shows the whole team; the widgets below follow the salesman filter.</p>}
+          <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" sections={["headline"]} />
+          <StageWidgets repUserId={rep || undefined} repNames={repNames} />
+          <MeetingsWidget repUserId={rep || undefined} repNames={repNames} />
         </>
       )}
       {tab === "board" && <PipelineBoard scope="team" repUserId={rep || undefined} />}

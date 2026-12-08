@@ -40,7 +40,8 @@ interface NavEntry {
 // Sourced from src/components/AdminSidebar.tsx (adminGroups).
 const ADMIN_NAV: NavEntry[] = [
   // Top
-  { title: "Pipeline", url: "/admin", icon: LayoutDashboard, groupLabel: "General" },
+  { title: "Dashboard", url: "/admin", icon: LayoutDashboard, groupLabel: "General" },
+  { title: "Statistics", url: "/admin/statistics", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Pipeline Board", url: "/admin/pipeline/board", icon: LayoutDashboard, groupLabel: "Pipeline" },
   { title: "Clients Overview", url: "/admin/clients-overview", icon: LayoutDashboard, groupLabel: "Clients" },
   { title: "Fix Now", url: "/admin/fix-now", icon: AlertTriangle, groupLabel: "General" },

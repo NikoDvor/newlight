@@ -19,6 +19,8 @@ import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { toCanonStage } from "@/lib/pipelineRevenue";
+import PipelineRevenueOpportunity from "@/components/pipeline/PipelineRevenueOpportunity";
+import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 import {
   detectLeakage,
   LEAKAGE_FIXES,
@@ -528,6 +530,11 @@ export default function GrowthAdvisor() {
           title="AI Growth Advisor"
           description="Executive-level strategic moves, sized in real dollars, grounded in your live data."
         />
+
+        {/* NewLight's own sales: why we're losing (moved here from the admin Dashboard, Dec 8 2026) */}
+        {isAdmin && activeClientId === NEWLIGHT_INTERNAL_CLIENT_ID && (
+          <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" sections={["lost"]} />
+        )}
 
         {/* Revenue Expansion link card */}
         <motion.div

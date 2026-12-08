@@ -32,10 +32,11 @@ interface NavGroup {
 
 const adminGroups: NavGroup[] = [
   {
-    label: "Pipeline",
+    label: "Dashboard",
     ungrouped: true,
     items: [
-      { title: "Pipeline", description: "Revenue opportunity, board, meetings and team results. Switch with the tabs at the top.", url: "/admin", icon: LayoutDashboard },
+      { title: "Dashboard", description: "What needs doing today and this week: leads by stage, meetings, salesmen and tasks. Pipeline, Board and Meetings tabs at the top.", url: "/admin", icon: LayoutDashboard },
+      { title: "Statistics", description: "Close-rate model, First / Second / Final close rates, show-up rate, salesman capacity, win-backs and revenue by period.", url: "/admin/statistics", icon: BarChart3 },
       { title: "Results", description: "Every sales number in pages: close rates, the calls-to-clients funnel, cold outreach outcomes, meetings, losses and the rep scorecard. Filter by salesman, date, stage and outcome.", url: "/admin/results", icon: BarChart3 },
       { title: "Revenue & Cash", description: "MRR, cash collected, overdue, open pipeline and rep payments.", url: "/admin/revenue-cash", icon: DollarSign },
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript.", url: "/admin/recordings", icon: Film },
@@ -100,7 +101,7 @@ const adminGroups: NavGroup[] = [
     label: "Newlight Workspace",
     workspace: true,
     items: [
-      { title: "Dashboard", description: "A clear view of your business today.", url: "/dashboard", icon: LayoutDashboard },
+      { title: "Workspace Dashboard", description: "A clear view of NewLight's own workspace today.", url: "/dashboard", icon: LayoutDashboard },
       { title: "AI Insights", description: "AI-surfaced opportunities and research about your business.", url: "/ai-insights", icon: Sparkles },
       { title: "AI Growth Advisor", description: "Your AI-generated growth strategy and roadmap.", url: "/growth-advisor", icon: Brain },
       { title: "Client Acquisition", description: "Finding and generating new leads.", url: "/bdr-lead-sourcing", icon: Target },
@@ -129,7 +130,7 @@ export function AdminSidebar() {
 
 
   const isActive = (path: string) => {
-    // The Pipeline page has its own tabs (Overview, Board, Meetings, Results), so all of them keep "Pipeline" lit.
+    // The Dashboard has its own tabs (Pipeline, Board, Meetings), so all of them keep "Dashboard" lit.
     if (path === "/admin") return location.pathname === "/admin" || location.pathname.startsWith("/admin/pipeline");
     return location.pathname.startsWith(path);
   };
