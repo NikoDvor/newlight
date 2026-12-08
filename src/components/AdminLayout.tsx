@@ -17,7 +17,7 @@ export function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { viewMode, user, isAdmin, isSessionLoading } = useWorkspace();
-  useClientManifest();
+  useClientManifest({ adminPortal: true });
 
   // Wait for session restoration to avoid a false redirect on refresh (sync-forced).
   if (isSessionLoading) return null;
@@ -82,7 +82,7 @@ export function AdminLayout() {
           </header>
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
-                <PWAInstallBanner />
+                <PWAInstallBanner appName="NewLight" />
                 <SectionTabs />
                 <Outlet />
               </div>

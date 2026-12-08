@@ -32,9 +32,12 @@ function withCacheBust(url: string, version: string | null | undefined): string 
  * - Logged in directly to a sub-account → that sub-account's name + logo
  * - Any signed-in user with no sub-account selected → NewLight Ops branding
  *   (from the NewLight Internal client_branding row)
+ * - Admin portal (adminPortal: true) → always NewLight Ops branding, even with a client selected
+ *   in Growth Systems (Dec 8 2026) — installing from the admin portal installs NewLight, not the client.
  */
-export function useClientManifest() {
-  const { activeClientId, branding } = useWorkspace();
+export function useClientManifest(opts: { adminPortal?: boolean } = {}) {
+  const { activeClientId: selectedClientId, branding } = useWorkspace();
+  const activeClientId = opts.adminPortal ? null : selectedClientId;
   const [adminBranding, setAdminBranding] = useState<AdminBranding | null>(null);
 
   // Load NewLight Ops branding whenever no client workspace is selected
