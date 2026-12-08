@@ -57,6 +57,13 @@
       "when": 1796504747688,
       "tag": "0007_growth_campaigns_and_lead_funnel",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796755951020,
+      "tag": "0008_sales_rep_targets_days_off_and_avatars",
+      "breakpoints": true
     }
   ]
 }

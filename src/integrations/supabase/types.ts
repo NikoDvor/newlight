@@ -6458,41 +6458,50 @@ export type Database = {
       }
       employee_profiles: {
         Row: {
+          avatar_url: string | null
           client_id: string
           created_at: string
+          daily_call_target: number
           department: string | null
           email: string
           employee_role: Database["public"]["Enums"]["app_role"]
           full_name: string
           id: string
           job_title: string | null
+          show_on_sales_board: boolean
           status: string
           updated_at: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
+          avatar_url?: string | null
           client_id: string
           created_at?: string
+          daily_call_target?: number
           department?: string | null
           email: string
           employee_role: Database["public"]["Enums"]["app_role"]
           full_name: string
           id?: string
           job_title?: string | null
+          show_on_sales_board?: boolean
           status?: string
           updated_at?: string
           user_id: string
         }
         Update: {
+          avatar_url?: string | null
           client_id?: string
           created_at?: string
+          daily_call_target?: number
           department?: string | null
           email?: string
           employee_role?: Database["public"]["Enums"]["app_role"]
           full_name?: string
           id?: string
           job_title?: string | null
+          show_on_sales_board?: boolean
           status?: string
           updated_at?: string
           user_id?: string
@@ -15239,6 +15248,34 @@ export type Database = {
           },
         ]
       }
+      sales_rep_days_off: {
+        Row: {
+          created_at: string
+          day: string
+          id: string
+          logged_by: string | null
+          reason: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day: string
+          id?: string
+          logged_by?: string | null
+          reason?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          id?: string
+          logged_by?: string | null
+          reason?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       sec_adv_services: {
         Row: {
           crd: string
@@ -19380,6 +19417,7 @@ export type Database = {
           opportunity_id: string
         }[]
       }
+      set_my_avatar: { Args: { _url: string }; Returns: undefined }
       user_can_access_client: {
         Args: { _client_id: string; _user_id: string }
         Returns: boolean
