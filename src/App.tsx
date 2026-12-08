@@ -100,6 +100,7 @@ const AdminTeam = lazyP(() => import("./pages/admin/AdminTeam"));
 const AdminReports = lazyP(() => import("./pages/admin/AdminReports"));
 const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
 const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
+const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"));
 const AdminPipelineInsights = lazyP(() => import("./pages/admin/AdminPipelineInsights"));
 const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
 const AdminClientSetup = lazyP(() => import("./pages/admin/AdminClientSetup"));
@@ -421,6 +422,7 @@ const App = () => {
                 <Route path="bdr-performance" element={<AdminBDRPerformance />} />
                 <Route path="outreach-stats" element={<AdminOutreachStats />} />
                 <Route path="statistics" element={<AdminStatistics />} />
+                <Route path="growth" element={<AdminGrowthSystems />} />
                 <Route path="results" element={<AdminResults />} />
                 <Route path="results/:tab" element={<AdminResults />} />
                 <Route path="rep-scorecard" element={<Navigate to="/admin/results/scorecard" replace />} />

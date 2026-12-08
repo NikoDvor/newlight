@@ -25,7 +25,7 @@ function countdown(iso: string | null, now: number) {
   return ms >= 0 ? { text: `in ${t}`, late: false } : { text: `${t} late`, late: true };
 }
 
-export default function TaskBox({ repNames }: { repNames: Record<string, string> }) {
+export default function TaskBox({ repNames, category = "dashboard", title: heading = "Today's tasks" }: { repNames: Record<string, string>; category?: string; title?: string }) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [title, setTitle] = useState("");
   const [time, setTime] = useState("");
@@ -40,21 +40,21 @@ export default function TaskBox({ repNames }: { repNames: Record<string, string>
     const e = new Date(s.getTime() + 86400_000);
     const [{ data: todays }, { data: carried }] = await Promise.all([
       db.from("crm_tasks").select("id, title, due_date, status, assigned_user").eq("client_id", NEWLIGHT_INTERNAL_CLIENT_ID)
-        .eq("task_category", "dashboard").gte("due_date", s.toISOString()).lt("due_date", e.toISOString()),
+        .eq("task_category", category).gte("due_date", s.toISOString()).lt("due_date", e.toISOString()),
       db.from("crm_tasks").select("id, title, due_date, status, assigned_user").eq("client_id", NEWLIGHT_INTERNAL_CLIENT_ID)
-        .eq("task_category", "dashboard").eq("status", "open").lt("due_date", s.toISOString()).limit(50),
+        .eq("task_category", category).eq("status", "open").lt("due_date", s.toISOString()).limit(50),
     ]);
     const all: Task[] = [...(carried || []), ...(todays || [])];
     all.sort((a, b) => (a.status === "completed" ? 1 : 0) - (b.status === "completed" ? 1 : 0) || (a.due_date || "").localeCompare(b.due_date || ""));
     setTasks(all);
-  }, []);
+  }, [category]);
   useEffect(() => { load(); }, [load]);
 
   const add = async () => {
     if (!title.trim()) return;
     const { data: { user } } = await supabase.auth.getUser();
     const { error } = await db.from("crm_tasks").insert({
-      client_id: NEWLIGHT_INTERNAL_CLIENT_ID, title: title.trim(), status: "open", priority: "medium", task_category: "dashboard",
+      client_id: NEWLIGHT_INTERNAL_CLIENT_ID, title: title.trim(), status: "open", priority: "medium", task_category: category,
       due_date: time ? atToday(time) : (() => { const d = new Date(); d.setHours(23, 59, 0, 0); return d.toISOString(); })(),
       assigned_user: assignee || null, created_by: user?.id ?? null,
     });
@@ -80,7 +80,7 @@ export default function TaskBox({ repNames }: { repNames: Record<string, string>
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] flex flex-col min-h-[320px]">
       <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
         <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(45,95%,60%)]">
-          <CheckSquare className="h-3.5 w-3.5" /> Today's tasks
+          <CheckSquare className="h-3.5 w-3.5" /> {heading}
         </span>
         <span className="text-[11px] text-white/40 ml-auto">{tasks ? `${open} open` : "…"}</span>
       </div>

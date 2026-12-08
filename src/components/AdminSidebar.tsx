@@ -36,6 +36,7 @@ const adminGroups: NavGroup[] = [
     ungrouped: true,
     items: [
       { title: "Dashboard", description: "What needs doing today and this week: leads by stage, meetings, salesmen and tasks. Pipeline, Board and Meetings tabs at the top.", url: "/admin", icon: LayoutDashboard },
+      { title: "Growth Systems", description: "Each client's Website, SEO / AI Visibility, Ads, LinkedIn and Results — pick a company, do the work.", url: "/admin/growth", icon: Rocket },
       { title: "Statistics", description: "Close-rate model, First / Second / Final close rates, show-up rate, salesman capacity, win-backs and revenue by period.", url: "/admin/statistics", icon: BarChart3 },
       { title: "Results", description: "Every sales number in pages: close rates, the calls-to-clients funnel, cold outreach outcomes, meetings, losses and the rep scorecard. Filter by salesman, date, stage and outcome.", url: "/admin/results", icon: BarChart3 },
       { title: "Revenue & Cash", description: "MRR, cash collected, overdue, open pipeline and rep payments.", url: "/admin/revenue-cash", icon: DollarSign },

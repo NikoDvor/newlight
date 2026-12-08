@@ -42,6 +42,8 @@ const ADMIN_NAV: NavEntry[] = [
   // Top
   { title: "Dashboard", url: "/admin", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Statistics", url: "/admin/statistics", icon: LayoutDashboard, groupLabel: "General" },
+  { title: "Growth Systems", url: "/admin/growth", icon: LayoutDashboard, groupLabel: "General" },
+  { title: "Service dashboard", url: "/admin/pipeline/service", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Pipeline Board", url: "/admin/pipeline/board", icon: LayoutDashboard, groupLabel: "Pipeline" },
   { title: "Clients Overview", url: "/admin/clients-overview", icon: LayoutDashboard, groupLabel: "Clients" },
   { title: "Fix Now", url: "/admin/fix-now", icon: AlertTriangle, groupLabel: "General" },

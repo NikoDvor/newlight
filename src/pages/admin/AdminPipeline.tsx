@@ -10,6 +10,7 @@ import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
 import TaskBox from "@/components/pipeline/TaskBox";
 import SalesmanTrackingTable from "@/components/pipeline/SalesmanTrackingTable";
 import NoShowsFollowUpsWidget from "@/components/pipeline/NoShowsFollowUpsWidget";
+import ServiceDashboard from "@/components/service/ServiceDashboard";
 import AdminPipelineMeetings from "@/components/admin/AdminPipelineMeetings";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
 import { RANGE_OPTIONS, rangeStart, type RangeKey } from "@/components/insights/PipelineInsightsView";
@@ -35,6 +36,7 @@ function loadFilter(): { rep: string; range: RangeKey } {
  */
 const TABS = [
   { key: "overview", label: "Pipeline", to: "/admin" },
+  { key: "service", label: "Service", to: "/admin/pipeline/service" },
   { key: "board", label: "Board", to: "/admin/pipeline/board" },
   { key: "meetings", label: "Meetings", to: "/admin/pipeline/meetings" },
 ] as const;
@@ -84,7 +86,7 @@ export default function AdminPipeline() {
             </NavLink>
           ))}
         </div>
-        <div className="flex items-center gap-2">
+        {tab !== "service" && <div className="flex items-center gap-2">
           <select value={rep} onChange={(e) => setRep(e.target.value)}
             className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white">
             <option value="" className="bg-[hsl(215,35%,12%)]">All salesmen</option>
@@ -95,10 +97,10 @@ export default function AdminPipeline() {
             className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white disabled:opacity-40">
             {RANGE_OPTIONS.map((o) => <option key={o.key} value={o.key} className="bg-[hsl(215,35%,12%)]">{o.label}</option>)}
           </select>
-        </div>
+        </div>}
       </div>
 
-      <TodayStrip scope="team" repUserId={rep || undefined} />
+      {tab !== "service" && <TodayStrip scope="team" repUserId={rep || undefined} />}
 
       {tab === "overview" && (
         <>
@@ -113,6 +115,7 @@ export default function AdminPipeline() {
           <SalesmanTrackingTable />
         </>
       )}
+      {tab === "service" && <ServiceDashboard />}
       {tab === "board" && <PipelineBoard scope="team" repUserId={rep || undefined} />}
       {tab === "meetings" && <AdminPipelineMeetings repUserId={rep || undefined} since={since} />}
     </div>
