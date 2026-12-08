@@ -1221,7 +1221,7 @@ export type Database = {
           attempt_number: number | null
           attendance: string
           calendar_id: string
-          client_id: string
+          client_id: string | null
           contact_id: string | null
           created_at: string
           description: string | null
@@ -1262,7 +1262,7 @@ export type Database = {
           attempt_number?: number | null
           attendance?: string
           calendar_id: string
-          client_id: string
+          client_id?: string | null
           contact_id?: string | null
           created_at?: string
           description?: string | null
@@ -1302,7 +1302,7 @@ export type Database = {
           attempt_number?: number | null
           attendance?: string
           calendar_id?: string
-          client_id?: string
+          client_id?: string | null
           contact_id?: string | null
           created_at?: string
           description?: string | null
@@ -1362,7 +1362,7 @@ export type Database = {
           booking_form_id: string | null
           booking_slug: string | null
           booking_title: string | null
-          client_id: string
+          client_id: string | null
           closing_booking_active: boolean
           closing_booking_description: string | null
           closing_booking_form_id: string | null
@@ -1393,7 +1393,7 @@ export type Database = {
           booking_form_id?: string | null
           booking_slug?: string | null
           booking_title?: string | null
-          client_id: string
+          client_id?: string | null
           closing_booking_active?: boolean
           closing_booking_description?: string | null
           closing_booking_form_id?: string | null
@@ -1423,7 +1423,7 @@ export type Database = {
           booking_form_id?: string | null
           booking_slug?: string | null
           booking_title?: string | null
-          client_id?: string
+          client_id?: string | null
           closing_booking_active?: boolean
           closing_booking_description?: string | null
           closing_booking_form_id?: string | null
@@ -1466,7 +1466,7 @@ export type Database = {
       bdr_call_outcomes: {
         Row: {
           bdr_user_id: string
-          client_id: string
+          client_id: string | null
           id: string
           lead_id: string | null
           logged_at: string
@@ -1476,7 +1476,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           bdr_user_id: string
-          client_id: string
+          client_id?: string | null
           id?: string
           lead_id?: string | null
           logged_at?: string
@@ -1485,7 +1485,7 @@ export type Database = {
         }
         Update: {
           bdr_user_id?: string
-          client_id?: string
+          client_id?: string | null
           id?: string
           lead_id?: string | null
           logged_at?: string
@@ -1959,7 +1959,7 @@ export type Database = {
           buffer_after: number
           buffer_before: number
           calendar_id: string
-          client_id: string
+          client_id: string | null
           confirmation_message: string | null
           created_at: string
           description: string | null
@@ -1977,7 +1977,7 @@ export type Database = {
           buffer_after?: number
           buffer_before?: number
           calendar_id: string
-          client_id: string
+          client_id?: string | null
           confirmation_message?: string | null
           created_at?: string
           description?: string | null
@@ -1994,7 +1994,7 @@ export type Database = {
           buffer_after?: number
           buffer_before?: number
           calendar_id?: string
-          client_id?: string
+          client_id?: string | null
           confirmation_message?: string | null
           created_at?: string
           description?: string | null
@@ -2027,7 +2027,7 @@ export type Database = {
       calendar_availability: {
         Row: {
           calendar_id: string
-          client_id: string
+          client_id: string | null
           created_at: string
           day_of_week: number
           end_time: string
@@ -2041,7 +2041,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           calendar_id: string
-          client_id: string
+          client_id?: string | null
           created_at?: string
           day_of_week: number
           end_time?: string
@@ -2054,7 +2054,7 @@ export type Database = {
         }
         Update: {
           calendar_id?: string
-          client_id?: string
+          client_id?: string | null
           created_at?: string
           day_of_week?: number
           end_time?: string
@@ -2188,7 +2188,7 @@ export type Database = {
           calendar_id: string | null
           calendar_status: string
           cancellation_reason: string | null
-          client_id: string
+          client_id: string | null
           company_id: string | null
           company_name: string | null
           contact_email: string | null
@@ -2222,7 +2222,7 @@ export type Database = {
           calendar_id?: string | null
           calendar_status?: string
           cancellation_reason?: string | null
-          client_id: string
+          client_id?: string | null
           company_id?: string | null
           company_name?: string | null
           contact_email?: string | null
@@ -2255,7 +2255,7 @@ export type Database = {
           calendar_id?: string | null
           calendar_status?: string
           cancellation_reason?: string | null
-          client_id?: string
+          client_id?: string | null
           company_id?: string | null
           company_name?: string | null
           contact_email?: string | null
@@ -2580,7 +2580,7 @@ export type Database = {
         Row: {
           calendar_name: string
           calendar_type: string
-          client_id: string
+          client_id: string | null
           color: string | null
           created_at: string
           default_location: string | null
@@ -2598,7 +2598,7 @@ export type Database = {
         Insert: {
           calendar_name: string
           calendar_type?: string
-          client_id: string
+          client_id?: string | null
           color?: string | null
           created_at?: string
           default_location?: string | null
@@ -2615,7 +2615,7 @@ export type Database = {
         Update: {
           calendar_name?: string
           calendar_type?: string
-          client_id?: string
+          client_id?: string | null
           color?: string | null
           created_at?: string
           default_location?: string | null
@@ -2961,7 +2961,7 @@ export type Database = {
           calendar_primary_color: string | null
           calendar_subtitle: string | null
           calendar_title: string | null
-          client_id: string
+          client_id: string | null
           company_name: string | null
           created_at: string
           dashboard_logo_url: string | null
@@ -3004,7 +3004,7 @@ export type Database = {
           calendar_primary_color?: string | null
           calendar_subtitle?: string | null
           calendar_title?: string | null
-          client_id: string
+          client_id?: string | null
           company_name?: string | null
           created_at?: string
           dashboard_logo_url?: string | null
@@ -3046,7 +3046,7 @@ export type Database = {
           calendar_primary_color?: string | null
           calendar_subtitle?: string | null
           calendar_title?: string | null
-          client_id?: string
+          client_id?: string | null
           company_name?: string | null
           created_at?: string
           dashboard_logo_url?: string | null
@@ -3142,7 +3142,7 @@ export type Database = {
       }
       client_forms: {
         Row: {
-          client_id: string
+          client_id: string | null
           confirmation_message: string | null
           created_at: string
           display_order: number
@@ -3159,7 +3159,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          client_id: string
+          client_id?: string | null
           confirmation_message?: string | null
           created_at?: string
           display_order?: number
@@ -3175,7 +3175,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          client_id?: string
+          client_id?: string | null
           confirmation_message?: string | null
           created_at?: string
           display_order?: number
@@ -4885,7 +4885,7 @@ export type Database = {
         Row: {
           activity_note: string | null
           activity_type: string
-          client_id: string
+          client_id: string | null
           company_id: string | null
           contact_id: string | null
           created_at: string
@@ -4898,7 +4898,7 @@ export type Database = {
         Insert: {
           activity_note?: string | null
           activity_type: string
-          client_id: string
+          client_id?: string | null
           company_id?: string | null
           contact_id?: string | null
           created_at?: string
@@ -4910,7 +4910,7 @@ export type Database = {
         Update: {
           activity_note?: string | null
           activity_type?: string
-          client_id?: string
+          client_id?: string | null
           company_id?: string | null
           contact_id?: string | null
           created_at?: string
@@ -4948,7 +4948,7 @@ export type Database = {
           address: string | null
           assigned_salesman_user_id: string | null
           city: string | null
-          client_id: string
+          client_id: string | null
           company_name: string
           created_at: string
           email: string | null
@@ -4969,7 +4969,7 @@ export type Database = {
           address?: string | null
           assigned_salesman_user_id?: string | null
           city?: string | null
-          client_id: string
+          client_id?: string | null
           company_name: string
           created_at?: string
           email?: string | null
@@ -4989,7 +4989,7 @@ export type Database = {
           address?: string | null
           assigned_salesman_user_id?: string | null
           city?: string | null
-          client_id?: string
+          client_id?: string | null
           company_name?: string
           created_at?: string
           email?: string | null
@@ -5077,7 +5077,7 @@ export type Database = {
         Row: {
           address: string | null
           city: string | null
-          client_id: string
+          client_id: string | null
           company_id: string | null
           contact_owner: string | null
           contact_status: string
@@ -5110,7 +5110,7 @@ export type Database = {
         Insert: {
           address?: string | null
           city?: string | null
-          client_id: string
+          client_id?: string | null
           company_id?: string | null
           contact_owner?: string | null
           contact_status?: string
@@ -5142,7 +5142,7 @@ export type Database = {
         Update: {
           address?: string | null
           city?: string | null
-          client_id?: string
+          client_id?: string | null
           company_id?: string | null
           contact_owner?: string | null
           contact_status?: string
@@ -5207,7 +5207,7 @@ export type Database = {
           avg_client_value: number | null
           billing_cadence: string
           billing_start_date: string | null
-          client_id: string
+          client_id: string | null
           client_is_finra_member: boolean
           close_date: string | null
           close_prep_completed_at: string | null
@@ -5288,7 +5288,7 @@ export type Database = {
           avg_client_value?: number | null
           billing_cadence?: string
           billing_start_date?: string | null
-          client_id: string
+          client_id?: string | null
           client_is_finra_member?: boolean
           close_date?: string | null
           close_prep_completed_at?: string | null
@@ -5368,7 +5368,7 @@ export type Database = {
           avg_client_value?: number | null
           billing_cadence?: string
           billing_start_date?: string | null
-          client_id?: string
+          client_id?: string | null
           client_is_finra_member?: boolean
           close_date?: string | null
           close_prep_completed_at?: string | null
@@ -5758,7 +5758,7 @@ export type Database = {
       crm_tasks: {
         Row: {
           assigned_user: string | null
-          client_id: string
+          client_id: string | null
           company_id: string | null
           contact_id: string | null
           created_at: string
@@ -5780,7 +5780,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           assigned_user?: string | null
-          client_id: string
+          client_id?: string | null
           company_id?: string | null
           contact_id?: string | null
           created_at?: string
@@ -5801,7 +5801,7 @@ export type Database = {
         }
         Update: {
           assigned_user?: string | null
-          client_id?: string
+          client_id?: string | null
           company_id?: string | null
           contact_id?: string | null
           created_at?: string
@@ -6465,7 +6465,7 @@ export type Database = {
       employee_profiles: {
         Row: {
           avatar_url: string | null
-          client_id: string
+          client_id: string | null
           created_at: string
           daily_call_target: number
           department: string | null
@@ -6482,7 +6482,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           avatar_url?: string | null
-          client_id: string
+          client_id?: string | null
           created_at?: string
           daily_call_target?: number
           department?: string | null
@@ -6498,7 +6498,7 @@ export type Database = {
         }
         Update: {
           avatar_url?: string | null
-          client_id?: string
+          client_id?: string | null
           created_at?: string
           daily_call_target?: number
           department?: string | null
@@ -6944,7 +6944,7 @@ export type Database = {
       form_submissions: {
         Row: {
           appointment_id: string | null
-          client_id: string
+          client_id: string | null
           company_id: string | null
           contact_id: string | null
           created_at: string
@@ -6957,7 +6957,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           appointment_id?: string | null
-          client_id: string
+          client_id?: string | null
           company_id?: string | null
           contact_id?: string | null
           created_at?: string
@@ -6969,7 +6969,7 @@ export type Database = {
         }
         Update: {
           appointment_id?: string | null
-          client_id?: string
+          client_id?: string | null
           company_id?: string | null
           contact_id?: string | null
           created_at?: string
@@ -9207,7 +9207,7 @@ export type Database = {
           called: boolean
           city: string | null
           city_normalized: string | null
-          client_id: string
+          client_id: string | null
           closed_out_at: string | null
           closed_out_reason: string | null
           crd: string | null
@@ -9279,7 +9279,7 @@ export type Database = {
           called?: boolean
           city?: string | null
           city_normalized?: never
-          client_id: string
+          client_id?: string | null
           closed_out_at?: string | null
           closed_out_reason?: string | null
           crd?: string | null
@@ -9350,7 +9350,7 @@ export type Database = {
           called?: boolean
           city?: string | null
           city_normalized?: never
-          client_id?: string
+          client_id?: string | null
           closed_out_at?: string | null
           closed_out_reason?: string | null
           crd?: string | null
@@ -11829,7 +11829,7 @@ export type Database = {
         Row: {
           business_name: string
           city: string | null
-          client_id: string
+          client_id: string | null
           crd: string | null
           created_at: string
           focus_label: string | null
@@ -11846,7 +11846,7 @@ export type Database = {
         Insert: {
           business_name: string
           city?: string | null
-          client_id: string
+          client_id?: string | null
           crd?: string | null
           created_at?: string
           focus_label?: string | null
@@ -11862,7 +11862,7 @@ export type Database = {
         Update: {
           business_name?: string
           city?: string | null
-          client_id?: string
+          client_id?: string | null
           crd?: string | null
           created_at?: string
           focus_label?: string | null
@@ -12830,7 +12830,7 @@ export type Database = {
       }
       notifications: {
         Row: {
-          client_id: string
+          client_id: string | null
           created_at: string
           id: string
           is_read: boolean
@@ -12843,7 +12843,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          client_id: string
+          client_id?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
@@ -12855,7 +12855,7 @@ export type Database = {
           type?: string
         }
         Update: {
-          client_id?: string
+          client_id?: string | null
           created_at?: string
           id?: string
           is_read?: boolean
