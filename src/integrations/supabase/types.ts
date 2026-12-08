@@ -349,33 +349,42 @@ export type Database = {
       }
       agency_settings: {
         Row: {
+          avg_deal_value: number | null
           entity_type: string
           governing_state: string
           id: string
           legal_entity_name: string
           notice_address: string
           notice_email: string
+          revenue_target: number | null
+          timezone: string | null
           updated_at: string
           venue_county: string
         }
         ComputedFields: never
         Insert: {
+          avg_deal_value?: number | null
           entity_type?: string
           governing_state?: string
           id?: string
           legal_entity_name?: string
           notice_address?: string
           notice_email?: string
+          revenue_target?: number | null
+          timezone?: string | null
           updated_at?: string
           venue_county?: string
         }
         Update: {
+          avg_deal_value?: number | null
           entity_type?: string
           governing_state?: string
           id?: string
           legal_entity_name?: string
           notice_address?: string
           notice_email?: string
+          revenue_target?: number | null
+          timezone?: string | null
           updated_at?: string
           venue_county?: string
         }
@@ -6876,7 +6885,7 @@ export type Database = {
       }
       form_fields: {
         Row: {
-          client_id: string
+          client_id: string | null
           conditional_logic_json: Json | null
           created_at: string
           field_key: string
@@ -6893,7 +6902,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          client_id: string
+          client_id?: string | null
           conditional_logic_json?: Json | null
           created_at?: string
           field_key: string
@@ -6909,7 +6918,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          client_id?: string
+          client_id?: string | null
           conditional_logic_json?: Json | null
           created_at?: string
           field_key?: string
@@ -11248,7 +11257,7 @@ export type Database = {
       nl_meeting_recordings: {
         Row: {
           audio_path: string | null
-          client_id: string
+          client_id: string | null
           created_at: string
           duration_minutes: number | null
           error: string | null
@@ -11274,7 +11283,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           audio_path?: string | null
-          client_id: string
+          client_id?: string | null
           created_at?: string
           duration_minutes?: number | null
           error?: string | null
@@ -11299,7 +11308,7 @@ export type Database = {
         }
         Update: {
           audio_path?: string | null
-          client_id?: string
+          client_id?: string | null
           created_at?: string
           duration_minutes?: number | null
           error?: string | null

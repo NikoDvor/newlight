@@ -71,6 +71,13 @@
       "when": 1796765161696,
       "tag": "0009_clients_active_steps_firm_type",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796769384394,
+      "tag": "0010_admin_owned_sales_system",
+      "breakpoints": true
     }
   ]
 }
