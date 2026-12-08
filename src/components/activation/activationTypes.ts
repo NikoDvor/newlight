@@ -113,6 +113,10 @@ export interface ActivationFormState {
   monthly_fee: string;
   contract_term: string;
   service_package: string;
+  /** Steps the client pays for (Form 4, Dec 8 2026): 1 Get Found, 2 Fill the Calendar, 3 Win the Client. */
+  active_steps: number[];
+  /** Niche: ria | hybrid | advisor | insurance. */
+  firm_type: string;
   kickoff_contact: string;
   kickoff_email: string;
   kickoff_phone: string;
@@ -439,7 +443,7 @@ export const defaultFormState = (): ActivationFormState => ({
   owner_name: "", owner_email: "", owner_phone: "",
   secondary_contact_name: "", secondary_contact_email: "", secondary_contact_phone: "",
   deal_status: "pending_payment", payment_confirmed: "pending", payment_method: "wire_transfer",
-  setup_fee: "", monthly_fee: "", contract_term: "", service_package: "enterprise",
+  setup_fee: "", monthly_fee: "", contract_term: "", service_package: "", active_steps: [], firm_type: "",
   kickoff_contact: "", kickoff_email: "", kickoff_phone: "",
   closing_notes: "", sales_notes: "",
   initial_fee: "", pricing_model: "retainer", recurring_fee: "", commission_rate: "",

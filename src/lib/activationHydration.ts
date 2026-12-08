@@ -35,6 +35,13 @@ export async function hydrateWorkspaceFromActivation(
     if (form.primary_location) clientUpdate.primary_location = form.primary_location;
     if (form.default_timezone) clientUpdate.timezone = form.default_timezone;
     if (form.service_package) clientUpdate.service_package = form.service_package;
+    // Steps + niche from Form 4 (Dec 8 2026). Niche also marks the firm as financial for the SEO plan generator.
+    if (Array.isArray(form.active_steps) && form.active_steps.length) clientUpdate.active_steps = form.active_steps;
+    if (form.firm_type) {
+      clientUpdate.firm_type = form.firm_type;
+      clientUpdate.business_type = "financial_firm";
+      if (!form.industry) clientUpdate.industry = ({ ria: "RIA", hybrid: "Hybrid RIA / broker-dealer", advisor: "Financial advisor", insurance: "Insurance (financial)" } as Record<string, string>)[form.firm_type] || null;
+    }
     if (form.crm_mode) clientUpdate.crm_mode = form.crm_mode === "external" ? "external" : "native";
     // Business operations flags — drive module visibility + admin filters.
     if (form.has_sales_team) clientUpdate.has_sales_team = form.has_sales_team === "yes";

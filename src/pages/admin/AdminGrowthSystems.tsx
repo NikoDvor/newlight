@@ -3,11 +3,12 @@ import { useSearchParams } from "react-router-dom";
 import { Building2 } from "lucide-react";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { SERVICES, loadServiceClients, type ServiceClient, type ServiceKey } from "@/lib/clientServices";
+import { SERVICES, STEP_LABEL, loadServiceClients, type ServiceClient, type ServiceKey } from "@/lib/clientServices";
 
 /**
  * Admin Growth Systems (Dec 8 2026): where the service work is done. Pick a company at the top, then
- * Website · SEO / AI Visibility · Ads · LinkedIn · Results. Only the services the client pays for show.
+ * Step 1 · Get Found (Website · SEO / AI Visibility · LinkedIn), Step 2 · Fill the Calendar (Ads & Funnels), Results.
+ * Only the steps the client pays for show (clients.active_steps, set on Form 4).
  * The tabs reuse the existing module pages; they read the active client, which the picker sets.
  * Deep links: /admin/growth?client=<id>&tab=website|seo_ai|ads|linkedin|results[&sub=seo|ai]
  */
@@ -29,9 +30,9 @@ export default function AdminGrowthSystems() {
 
   const clientId = params.get("client") || (clients?.some((c) => c.id === activeClientId) ? activeClientId : clients?.[0]?.id) || null;
   const client = clients?.find((c) => c.id === clientId) || null;
-  const tabs: { key: Tab; label: string }[] = useMemo(() => {
+  const tabs: { key: Tab; label: string; step?: number }[] = useMemo(() => {
     const own = client ? SERVICES.filter((s) => client.services.includes(s.key)) : [];
-    return [...own.map((s) => ({ key: s.key as Tab, label: s.label })), ...(own.length ? [{ key: "results" as Tab, label: "Results" }] : [])];
+    return [...own.map((s) => ({ key: s.key as Tab, label: s.label, step: s.step as number })), ...(own.length ? [{ key: "results" as Tab, label: "Results" }] : [])];
   }, [client]);
   const requested = params.get("tab") as Tab | null;
   const tab: Tab | null = tabs.find((t) => t.key === requested)?.key || tabs[0]?.key || null;
@@ -63,13 +64,26 @@ export default function AdminGrowthSystems() {
           </select>
         </label>
         {tabs.length > 0 && (
-          <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">
-            {tabs.map((t) => (
-              <button key={t.key} type="button" onClick={() => go({ tab: t.key })}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${tab === t.key ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>
-                {t.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-end gap-2">
+            {[1, 2, 0].map((step) => {
+              const group = tabs.filter((t) => (t.step ?? 0) === step);
+              if (!group.length) return null;
+              return (
+                <div key={step}>
+                  <div className="text-[9px] uppercase tracking-wider text-white/40 font-semibold mb-1 px-1">
+                    {step ? `Step ${step} · ${STEP_LABEL[step as 1 | 2]}` : "All steps"}
+                  </div>
+                  <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">
+                    {group.map((t) => (
+                      <button key={t.key} type="button" onClick={() => go({ tab: t.key })}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${tab === t.key ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
         {tab === "seo_ai" && (
@@ -85,7 +99,11 @@ export default function AdminGrowthSystems() {
       </div>
 
       {client && tabs.length === 0 && (
-        <p className="text-sm text-white/50">{client.business_name} doesn't pay for any Growth services (Command Center only).</p>
+        <p className="text-sm text-white/50">{client.business_name} is on Step 3 only (their Command Center app) — no Step 1 or Step 2 work.</p>
+      )}
+
+      {client && !client.stepsSaved && (
+        <p className="text-[11px] text-amber-300/80">Steps not set on Form 4 yet — showing {client.steps.map((n) => `Step ${n}`).join(" + ")} from the package. Set them in the client's activation (Form 4).</p>
       )}
 
       {/* key = client, so each page reloads cleanly when the company changes */}

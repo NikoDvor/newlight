@@ -151,7 +151,9 @@ export default function AdminMasterActivation() {
             industry: (client as any).industry || "",
             primary_location: (client as any).primary_location || "",
             default_timezone: (client as any).timezone || "America/Los_Angeles",
-            service_package: (client as any).service_package || "enterprise",
+            service_package: (client as any).service_package || "",
+            active_steps: (client as any).active_steps || [],
+            firm_type: (client as any).firm_type || "",
             company_name: client.business_name || "",
             ...(isProvisioned ? {
               close_outcome: "won",
@@ -771,6 +773,8 @@ export default function AdminMasterActivation() {
 
   const nextDisabled = () => {
     if (submitting) return true;
+    // Form 4: the client's steps and niche must be set before moving on (they decide what the account shows).
+    if (stage === 1 && (!(form.active_steps || []).length || !form.firm_type)) return true;
     if (stage === 3 && !form.close_outcome) return true;
     if (stage > 3 && !postCloseUnlocked) return true;
     return false;
