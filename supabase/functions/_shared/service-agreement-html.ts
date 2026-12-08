@@ -1,5 +1,5 @@
 // Shared service agreement HTML builder (moved verbatim from close-prep-submit).
-export const AGREEMENT_VERSION = "2026-11-14.1";
+export const AGREEMENT_VERSION = "2026-12-08.1";
 
 export function esc(s: string): string {
   return (s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
@@ -389,7 +389,7 @@ export function applyPlanTerms(html: string, p: AgreementPlan): string {
     `<strong>Package:</strong> ${esc(p.packageLabel)} (${esc(PKG_STEP_LABEL[p.packageKey])})`,
     `<strong>Services included:</strong> see Schedule A`,
     annual
-      ? `<strong>Annual Fee:</strong> ${m(p.annualFirst)} for the first year (includes the Setup Fee; the first three months of service are free)${p.paymentPlan ? `, paid in two payments of ${m(half)}, 30 days apart` : ""}, then ${m(p.annualRenewal)} per year, due by bank wire on the Effective Date and each anniversary`
+      ? `<strong>Annual Fee:</strong> ${m(p.annualFirst)} for the first year (includes the Setup Fee; ${growth ? "no fee is charged during the 90-day Guarantee Period or the three months after it" : "the first three months of service are free"})${p.paymentPlan ? `, paid in two payments of ${m(half)}, 30 days apart` : ""}, then ${m(p.annualRenewal)} per year, due by bank wire on the Effective Date and each anniversary`
       : `<strong>Setup Fee:</strong> ${m(p.setup)}, paid in full at signing`,
     !annual && p.ongoing === "retainer" ? `<strong>Monthly Fee:</strong> ${m(p.monthly)} per month, billed on the 1st` : "",
     !annual && p.ongoing === "commission" ? `<strong>Commission:</strong> ${p.commissionRate ?? 0}% of Attributable Revenue from each new client in that client's first 12 months, then ${p.commissionRateOngoing ?? 0}%` : "",

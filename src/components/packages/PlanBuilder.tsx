@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from "react";
-import { Pencil, RotateCcw, AlertTriangle } from "lucide-react";
+import { Pencil, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
-  PACKAGE_ORDER, avgWords, buildPlan, defaultPrices, money, needsApproval,
+  PACKAGE_ORDER, avgWords, buildPlan, defaultPrices, money,
   type Cadence, type Ongoing, type PackageDefaults, type PackageKey, type PlanResult,
 } from "@/lib/packages";
 import PlanPreview from "./PlanPreview";
@@ -94,7 +94,6 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
   }, [dflt.setup, dflt.monthly, value.editSetup, value.editMonthly]);
 
   const plan = useMemo(() => planFromState(defs, value), [defs, value]);
-  const approval = needsApproval(pkg, value.setup, value.pkg === "growth" && value.ongoing === "commission" ? dflt.monthly : value.monthly, dflt);
   const isGrowth = value.pkg === "growth";
 
 
@@ -166,12 +165,6 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
         </label>
       )}
 
-      {approval && (
-        <div className="flex items-start gap-2 rounded-lg border border-[hsla(42,100%,60%,.4)] bg-[hsla(42,100%,60%,.08)] px-3 py-2 text-[12px] text-white">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-[hsl(42,100%,62%)]" />
-          More than {pkg.discount_approval_pct}% under the default — an admin must approve before the Pay &amp; Sign link can be sent.
-        </div>
-      )}
 
       <PlanPreview plan={plan} />
     </div>

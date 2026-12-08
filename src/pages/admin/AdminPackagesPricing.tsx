@@ -75,7 +75,7 @@ function Approvals() {
     setBusy(null);
     const err = (error as any)?.message || (data as any)?.error;
     if (err) { toast({ title: "Couldn't update", description: err, variant: "destructive" }); return; }
-    toast({ title: approve ? "Approved — the salesman can send Pay & Sign" : "Rejected — the salesman was emailed" });
+    toast({ title: approve ? "Kept — no change for the salesman" : "Rejected — the salesman was emailed" });
     load();
   };
   if (!rows) return <Loader2 className="h-5 w-5 animate-spin text-white/40" />;

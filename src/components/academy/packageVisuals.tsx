@@ -74,7 +74,7 @@ const PKG_INFO: Record<PackageKey, { who: string; get: string[]; guarantee: stri
     who: "Firms that want the whole system and to own their market.",
     get: ["Steps 1 + 2 + 3 — Get Found, Fill the Calendar, Win the Client", "Exclusive metro market — we won't work with their competitors there", "A dedicated strategist"],
     guarantee: "No",
-    ongoing: "Monthly retainer: 2 average clients a month",
+    ongoing: `Monthly retainer: ${avgWords(DEFAULT_PACKAGES.enterprise.monthly_multiplier)} a month`,
   },
 };
 

@@ -236,7 +236,7 @@ function Stat({ icon: Icon, label, value, f, sub, color }: { icon: any; label: s
 function ValuePanel({ calc }: { calc: Calc }) {
   const { defs } = usePackageDefaults();
   const { result, proj } = calc;
-  const [pkg, setPkg] = useState<PackageKey>("command_center");
+  const [pkg, setPkg] = useState<PackageKey>("growth");
   const [cadence, setCadence] = useState<"monthly" | "annual">("monthly");
   const [ongoing, setOngoing] = useState<"retainer" | "commission">("retainer");
   const [life, setLife] = useState(false);
@@ -262,7 +262,7 @@ function ValuePanel({ calc }: { calc: Calc }) {
   const terms = isCommission
     ? `${money(setup)} setup · then a share of each new client we bring you`
     : cadence === "annual"
-      ? `${money(setup)} setup · ${money(monthly)}/mo · first 3 months free`
+      ? `${money(setup)} setup · ${money(monthly)}/mo · ${pkg === "growth" ? "nothing billed for 6 months (90-day guarantee, then 3 months free)" : "first 3 months free"}`
       : pkg === "growth" ? `${money(setup)} setup · ${money(monthly)}/mo, starting after your 90-day guarantee` : `${money(setup)} setup · ${money(monthly)}/mo`;
   const pill = (on: boolean) => `min-h-[34px] rounded-lg px-3 text-[12px] font-semibold transition ${on ? "bg-[hsla(197,100%,55%,.2)] text-white" : "text-white/45 hover:text-white"}`;
   return (
