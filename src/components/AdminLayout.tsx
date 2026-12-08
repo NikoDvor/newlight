@@ -1,5 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/AdminSidebar";
+import { SectionTabs } from "@/components/admin/SectionTabs";
 import { Outlet, useLocation, Navigate, useNavigate } from "react-router-dom";
 import { Bell, Zap } from "lucide-react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -82,7 +83,7 @@ export function AdminLayout() {
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
                 <PWAInstallBanner />
-
+                <SectionTabs />
                 <Outlet />
               </div>
           </main>
