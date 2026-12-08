@@ -64,6 +64,13 @@
       "when": 1796755951020,
       "tag": "0008_sales_rep_targets_days_off_and_avatars",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796765161696,
+      "tag": "0009_clients_active_steps_firm_type",
+      "breakpoints": true
     }
   ]
 }

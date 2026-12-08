@@ -4244,6 +4244,7 @@ export type Database = {
       }
       clients: {
         Row: {
+          active_steps: number[]
           agreement_status: string
           allow_sms: boolean
           avg_deal_value: number | null
@@ -4254,6 +4255,7 @@ export type Database = {
           created_at: string
           crm_mode: string
           email_delivery_status: string | null
+          firm_type: string | null
           former_client_at: string | null
           former_client_reason: string | null
           has_compliance_requirements: boolean
@@ -4303,6 +4305,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          active_steps?: number[]
           agreement_status?: string
           allow_sms?: boolean
           avg_deal_value?: number | null
@@ -4313,6 +4316,7 @@ export type Database = {
           created_at?: string
           crm_mode?: string
           email_delivery_status?: string | null
+          firm_type?: string | null
           former_client_at?: string | null
           former_client_reason?: string | null
           has_compliance_requirements?: boolean
@@ -4361,6 +4365,7 @@ export type Database = {
           zoom_enabled_default?: boolean | null
         }
         Update: {
+          active_steps?: number[]
           agreement_status?: string
           allow_sms?: boolean
           avg_deal_value?: number | null
@@ -4371,6 +4376,7 @@ export type Database = {
           created_at?: string
           crm_mode?: string
           email_delivery_status?: string | null
+          firm_type?: string | null
           former_client_at?: string | null
           former_client_reason?: string | null
           has_compliance_requirements?: boolean
