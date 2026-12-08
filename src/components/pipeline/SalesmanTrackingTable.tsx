@@ -1,0 +1,255 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { AlertTriangle, Camera, EyeOff, PhoneCall, Users } from "lucide-react";
+import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { useBdrPipelineRevenue } from "@/hooks/useBdrPipelineRevenue";
+import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
+import { Avatar, avatarUrls, uploadAvatar } from "@/lib/employeeAvatars";
+import { loadSalesmen, loadToday, loadProfile, setDayOff, type Salesman, type TodayRow, type ProfileStats } from "@/lib/salesBoard";
+
+/**
+ * Admin Dashboard: Salesman tracking table (Dec 8 2026). One row per salesman: calls today against their
+ * pace goal, meetings today, outcomes overdue (no outcome 2h after the meeting), today's follow-ups, and a
+ * "Not working today" switch (salesmen can also log it themselves). Click a name for the profile popup.
+ */
+const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "numeric", day: "numeric", year: "2-digit" });
+const KIND: Record<string, string> = { discovery: "Discovery", closing: "Closing", onboarding: "Onboarding", check_in: "Check-in" };
+
+export default function SalesmanTrackingTable() {
+  const [men, setMen] = useState<Salesman[]>([]);
+  const [today, setToday] = useState<Record<string, TodayRow>>({});
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<Salesman | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    const list = await loadSalesmen();
+    const [t, u] = await Promise.all([loadToday(list.map((m) => m.user_id)), avatarUrls(list.map((m) => m.avatar_url))]);
+    setMen(list); setToday(t); setUrls(u); setLoading(false);
+  }, []);
+  useEffect(() => { load(); const i = setInterval(load, 120_000); return () => clearInterval(i); }, [load]);
+
+  const toggleOff = async (m: Salesman, off: boolean) => {
+    try { await setDayOff(m.user_id, new Date(), off); load(); }
+    catch (e: any) { toast({ title: "Couldn't save", description: e.message, variant: "destructive" }); }
+  };
+
+  return (
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
+      <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
+        <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(268,82%,72%)]">
+          <Users className="h-3.5 w-3.5" /> Salesmen today
+        </span>
+        <span className="text-[11px] text-white/40 ml-auto">Click a name for their week</span>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-[10px] uppercase tracking-wider text-white/40">
+              <th className="px-4 py-2 font-semibold">Salesman</th>
+              <th className="px-4 py-2 font-semibold min-w-[180px]">Calls today</th>
+              <th className="px-4 py-2 font-semibold text-right">Meetings today</th>
+              <th className="px-4 py-2 font-semibold text-right">Outcomes overdue</th>
+              <th className="px-4 py-2 font-semibold text-right">Follow-ups today</th>
+              <th className="px-4 py-2 font-semibold text-right">Not working today</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading ? (
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-white/40">Loading…</td></tr>
+            ) : men.length === 0 ? (
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-white/40">No salesmen yet.</td></tr>
+            ) : men.map((m) => {
+              const t = today[m.user_id] || { calls: 0, off: false, meetingsToday: 0, overdue: 0, followUpsToday: 0 };
+              const pct = Math.min(100, Math.round((t.calls / (m.daily_call_target || 250)) * 100));
+              const hit = t.calls >= m.daily_call_target;
+              return (
+                <tr key={m.user_id} className={`border-t border-white/[0.06] ${t.off ? "opacity-55" : ""}`}>
+                  <td className="px-4 py-2.5">
+                    <button type="button" onClick={() => setOpen(m)} className="flex items-center gap-2.5 text-left group">
+                      <Avatar name={m.full_name} url={m.avatar_url ? urls[m.avatar_url] : null} size={30} />
+                      <span>
+                        <span className="block text-white font-medium group-hover:underline">{m.full_name}</span>
+                        {m.job_title && <span className="block text-[10px] text-white/40">{m.job_title}</span>}
+                      </span>
+                    </button>
+                  </td>
+                  <td className="px-4 py-2.5">
+                    {t.off ? <span className="text-white/45">Off today</span> : (
+                      <div>
+                        <div className="flex items-baseline gap-1 tabular-nums">
+                          <span className={`font-semibold ${hit ? "text-emerald-300" : "text-white"}`}>{t.calls}</span>
+                          <span className="text-white/40">/ {m.daily_call_target}</span>
+                        </div>
+                        <div className="mt-1 h-1 rounded-full bg-white/10 overflow-hidden">
+                          <div className="h-full rounded-full" style={{ width: `${pct}%`, background: hit ? "hsl(142,72%,45%)" : "hsl(45,95%,55%)" }} />
+                        </div>
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.meetingsToday}</td>
+                  <td className={`px-4 py-2.5 text-right tabular-nums font-semibold ${t.overdue ? "text-red-300" : "text-white/60"}`}>{t.overdue}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.followUpsToday}</td>
+                  <td className="px-4 py-2.5 text-right"><Switch checked={t.off} onCheckedChange={(v) => toggleOff(m, v)} aria-label={`${m.full_name} not working today`} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {open && (
+        <SalesmanProfileDialog man={open} photo={open.avatar_url ? urls[open.avatar_url] : null}
+          onClose={() => setOpen(null)} onChanged={load} />
+      )}
+    </div>
+  );
+}
+
+function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesman; photo: string | null; onClose: () => void; onChanged: () => void }) {
+  const [span, setSpan] = useState<"today" | "week">("week");
+  const [stats, setStats] = useState<ProfileStats | null>(null);
+  const [target, setTarget] = useState(String(man.daily_call_target));
+  const [img, setImg] = useState<string | null>(photo);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const { model, loading: modelLoading } = useBdrPipelineRevenue(NEWLIGHT_INTERNAL_CLIENT_ID);
+  const rep = model?.reps.find((r) => r.userId === man.user_id);
+
+  useEffect(() => { setStats(null); loadProfile(man.user_id, man.daily_call_target, span).then(setStats); }, [man, span]);
+
+  const saveTarget = async () => {
+    const n = Math.round(Number(target));
+    if (!n || n < 1 || n > 2000) { toast({ title: "Enter a number from 1 to 2000" }); return; }
+    const { error } = await (supabase as any).from("employee_profiles").update({ daily_call_target: n }).eq("user_id", man.user_id);
+    if (error) { toast({ title: "Couldn't save", description: error.message, variant: "destructive" }); return; }
+    man.daily_call_target = n; toast({ title: "Daily call goal saved" }); onChanged();
+    loadProfile(man.user_id, n, span).then(setStats);
+  };
+  const hide = async () => {
+    const { error } = await (supabase as any).from("employee_profiles").update({ show_on_sales_board: false }).eq("user_id", man.user_id);
+    if (error) { toast({ title: "Couldn't hide", description: error.message, variant: "destructive" }); return; }
+    toast({ title: `${man.full_name} hidden from the board` }); onChanged(); onClose();
+  };
+  const onFile = async (f?: File) => {
+    if (!f) return;
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      const path = await uploadAvatar(man.user_id, f, user?.id === man.user_id);
+      const u = await avatarUrls([path]); setImg(u[path] || null); onChanged();
+    } catch (e: any) { toast({ title: "Photo not saved", description: e.message, variant: "destructive" }); }
+  };
+
+  const tile = (label: string, value: string, tone?: "bad" | "good") => (
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+      <p className="text-[9px] uppercase tracking-wider text-white/40 font-semibold">{label}</p>
+      <p className={`text-lg font-bold tabular-nums ${tone === "bad" ? "text-red-300" : tone === "good" ? "text-emerald-300" : "text-white"}`}>{value}</p>
+    </div>
+  );
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-[hsl(215,35%,10%)] border-white/10 text-white">
+        <DialogHeader>
+          <div className="flex items-center gap-4">
+            <button type="button" onClick={() => fileRef.current?.click()} className="relative group shrink-0" title="Change photo">
+              <Avatar name={man.full_name} url={img} size={64} />
+              <span className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center"><Camera className="h-4 w-4" /></span>
+            </button>
+            <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+            <div className="min-w-0">
+              <DialogTitle className="text-xl">{man.full_name}</DialogTitle>
+              <DialogDescription className="text-white/50">{man.job_title || "Salesman"}</DialogDescription>
+              <div className="flex gap-2 mt-2">
+                <span className="text-[11px] px-2 py-0.5 rounded-full border border-white/15">Total wins <b className="tabular-nums">{modelLoading ? "…" : rep?.wonCount ?? 0}</b></span>
+                <span className="text-[11px] px-2 py-0.5 rounded-full border border-white/15" title="First booked meeting → won client, decided leads only">
+                  Close rate <b className="tabular-nums">{modelLoading ? "…" : rep && rep.closeSample ? `${Math.round(rep.closeRate * 100)}%` : "—"}</b>
+                  {rep?.lowConfidence && rep.closeSample > 0 && <span className="text-white/40"> (n={rep.closeSample})</span>}
+                </span>
+              </div>
+            </div>
+          </div>
+        </DialogHeader>
+
+        <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10 w-fit">
+          {(["today", "week"] as const).map((s) => (
+            <button key={s} type="button" onClick={() => setSpan(s)}
+              className={`px-3 py-1 rounded-md text-xs font-semibold ${span === s ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}>
+              {s === "today" ? "Today" : "This week"}
+            </button>
+          ))}
+        </div>
+
+        {!stats ? <p className="text-sm text-white/40 py-6 text-center">Loading…</p> : (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {tile("Calls", stats.callGoal ? `${stats.calls} / ${stats.callGoal}` : `${stats.calls}`, stats.callGoal && stats.calls >= stats.callGoal ? "good" : undefined)}
+              {tile("Meetings booked", String(stats.meetingsBooked))}
+              {tile("Objections logged", String(stats.objections))}
+              {tile("Outcomes overdue", String(stats.overdue.length), stats.overdue.length ? "bad" : undefined)}
+            </div>
+            {stats.daysOff > 0 && <p className="text-[11px] text-white/45">{stats.daysOff} day{stats.daysOff === 1 ? "" : "s"} off logged — not counted in the call goal.</p>}
+
+            <section>
+              <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Meetings {span === "today" ? "today" : "this week"}</p>
+              {stats.meetings.length === 0 ? <p className="text-xs text-white/40">None.</p> : (
+                <div className="divide-y divide-white/[0.06] rounded-xl border border-white/10">
+                  {stats.meetings.map((m) => (
+                    <div key={m.id} className="grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-2 text-xs">
+                      <span className="truncate">{m.company} <span className="text-white/40">· {KIND[m.kind] || m.kind}</span></span>
+                      <span className="text-white/60 tabular-nums">{fmtDay(m.starts_at)}</span>
+                      <span className="text-white/80 tabular-nums">{fmtTime(m.starts_at)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              <section>
+                <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Lost {span === "today" ? "today" : "this week"}, by form</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {tile("After Form 1", String(stats.lostByForm.form1))}
+                  {tile("After Form 2", String(stats.lostByForm.form2))}
+                  {tile("At Form 3", String(stats.lostByForm.form3))}
+                </div>
+              </section>
+              <section>
+                <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Follow-ups today</p>
+                {stats.followUps.length === 0 ? <p className="text-xs text-white/40">None.</p> : (
+                  <div className="space-y-1">
+                    {stats.followUps.map((f) => (
+                      <div key={f.id} className="flex items-center gap-2 text-xs"><PhoneCall className="h-3 w-3 text-white/40" /><span className="tabular-nums text-white/80 w-16">{fmtTime(f.at)}</span><span className="truncate">{f.company}</span></div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+
+            {stats.overdue.length > 0 && (
+              <section>
+                <p className="text-[10px] uppercase tracking-wider text-red-300 font-semibold mb-1.5 flex items-center gap-1"><AlertTriangle className="h-3 w-3" /> Outcomes overdue (no outcome 2h after the meeting)</p>
+                <div className="space-y-1">
+                  {stats.overdue.map((o) => (
+                    <div key={o.id} className="flex gap-3 text-xs"><span className="text-white/60 tabular-nums">{fmtDay(o.starts_at)} {fmtTime(o.starts_at)}</span><span className="truncate">{o.company}</span></div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-end gap-3 pt-3 border-t border-white/10">
+          <label className="text-xs text-white/60">
+            Daily call goal
+            <input value={target} onChange={(e) => setTarget(e.target.value)} inputMode="numeric"
+              className="block mt-1 w-24 bg-white/5 border border-white/10 rounded-lg px-2 py-1 text-sm text-white tabular-nums" />
+          </label>
+          <button type="button" onClick={saveTarget} className="text-xs px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15">Save goal</button>
+          <button type="button" onClick={hide} className="ml-auto text-xs px-3 py-1.5 rounded-lg text-white/50 hover:text-white flex items-center gap-1"><EyeOff className="h-3.5 w-3.5" /> Hide from board</button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

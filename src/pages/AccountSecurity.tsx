@@ -2,6 +2,7 @@ import { Link, Navigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { AccountPanel } from "@/components/auth/AccountPanel";
+import { MyPhotoCard } from "@/components/employee/MyPhotoCard";
 
 export default function AccountSecurity() {
   const { user, isSessionLoading } = useWorkspace();
@@ -22,6 +23,7 @@ export function MyProfilePage() {
   return (
     <div className="space-y-5 p-1">
       <h1 className="text-2xl font-bold text-foreground">My Profile</h1>
+      <MyPhotoCard />
       <AccountPanel />
     </div>
   );

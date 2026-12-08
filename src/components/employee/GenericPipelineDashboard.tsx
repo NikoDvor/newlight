@@ -18,6 +18,8 @@ import PipelineBoard from "@/components/pipeline/PipelineBoard";
 import TodayStrip from "@/components/pipeline/TodayStrip";
 import WhyStrip from "@/components/pipeline/WhyStrip";
 import { CallbacksSection } from "@/components/employee/CallbacksSection";
+import { Switch } from "@/components/ui/switch";
+import { setDayOff, isoDay } from "@/lib/salesBoard";
 import { RepScorecard } from "@/components/employee/RepScorecard";
 
 /* ── Glass panel class shared across cards ── */
@@ -133,6 +135,22 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
   const [training, setTraining] = useState<TrainingStats | null>(null);
   const [dailyActivity, setDailyActivity] = useState<{ day: string; count: number }[]>([]);
   const [dialCounts, setDialCounts] = useState({ today: 0, week: 0, month: 0 });
+  // Per-salesman daily call pace (set by admin, default 250) and "not working today" (Dec 8 2026).
+  const [dialGoal, setDialGoal] = useState<number>(DAILY_DIAL_GOAL);
+  const [offToday, setOffToday] = useState(false);
+  useEffect(() => {
+    if (!user?.id) return;
+    const db = supabase as any;
+    db.from("employee_profiles").select("daily_call_target").eq("user_id", user.id).maybeSingle()
+      .then(({ data }: any) => data?.daily_call_target && setDialGoal(data.daily_call_target));
+    db.from("sales_rep_days_off").select("id").eq("user_id", user.id).eq("day", isoDay(new Date())).maybeSingle()
+      .then(({ data }: any) => setOffToday(!!data));
+  }, [user?.id]);
+  const toggleOffToday = async (v: boolean) => {
+    if (!user?.id) return;
+    setOffToday(v);
+    try { await setDayOff(user.id, new Date(), v); } catch { setOffToday(!v); }
+  };
   const [pipelineValue, setPipelineValue] = useState(0);
 
 
@@ -320,9 +338,9 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
       {/* 0.5 DIALS — the rep's own pace vs. what top reps do (not a requirement: reps are independent contractors) */}
       <Reveal delay={0.05}>
       {(() => {
-        const hit = dialCounts.today >= DAILY_DIAL_GOAL;
-        const remaining = Math.max(0, DAILY_DIAL_GOAL - dialCounts.today);
-        const pct = Math.min(100, Math.round((dialCounts.today / DAILY_DIAL_GOAL) * 100));
+        const hit = dialCounts.today >= dialGoal;
+        const remaining = Math.max(0, dialGoal - dialCounts.today);
+        const pct = Math.min(100, Math.round((dialCounts.today / dialGoal) * 100));
         const tone = hit
           ? { border: "hsl(142,72%,42%)", bg: "hsla(142,72%,42%,.08)", text: "text-emerald-400", bar: "hsl(142,72%,42%)", glow: "0 0 0 1px hsla(142,72%,42%,0.25), 0 12px 40px -12px hsla(142,72%,42%,0.35)" }
           : { border: "hsl(45,95%,55%)", bg: "hsla(45,95%,55%,.08)", text: "text-[hsl(45,95%,60%)]", bar: "hsl(45,95%,55%)", glow: "0 0 0 1px hsla(45,95%,55%,0.28), 0 12px 40px -12px hsla(45,95%,55%,0.35)" };
@@ -348,13 +366,16 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
                     <span className={`text-2xl font-bold tabular-nums ${tone.text}`}>
                       <PulseNumber value={dialCounts.today} />
                     </span>
-                    <span className="text-xs text-muted-foreground">/ {DAILY_DIAL_GOAL} top-rep pace</span>
+                    <span className="text-xs text-muted-foreground">/ {dialGoal} daily pace</span>
                   </div>
                 </div>
               </div>
               <div className={`text-sm font-semibold ${tone.text}`}>
-                {hit ? `✓ Top-rep pace — ${dialCounts.today - DAILY_DIAL_GOAL} over` : `${remaining} to top-rep pace`}
+                {offToday ? "Not working today" : hit ? `✓ Pace reached — ${dialCounts.today - dialGoal} over` : `${remaining} to your daily pace`}
               </div>
+              <label className="flex items-center gap-2 text-xs text-muted-foreground" title="Days off don't count toward your call pace or daily averages">
+                <Switch checked={offToday} onCheckedChange={toggleOffToday} /> Not working today
+              </label>
               <div className="flex gap-4 text-xs">
                 <div><span className="text-muted-foreground">Week</span> <span className="text-foreground font-semibold ml-1 tabular-nums"><PulseNumber value={dialCounts.week} /></span></div>
                 <div><span className="text-muted-foreground">Month</span> <span className="text-foreground font-semibold ml-1 tabular-nums"><PulseNumber value={dialCounts.month} /></span></div>

@@ -7,6 +7,8 @@ import PipelineBoard from "@/components/pipeline/PipelineBoard";
 import TodayStrip from "@/components/pipeline/TodayStrip";
 import StageWidgets from "@/components/pipeline/StageWidgets";
 import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
+import TaskBox from "@/components/pipeline/TaskBox";
+import SalesmanTrackingTable from "@/components/pipeline/SalesmanTrackingTable";
 import AdminPipelineMeetings from "@/components/admin/AdminPipelineMeetings";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
 import { RANGE_OPTIONS, rangeStart, type RangeKey } from "@/components/insights/PipelineInsightsView";
@@ -23,7 +25,8 @@ function loadFilter(): { rep: string; range: RangeKey } {
 /**
  * Admin home ("Dashboard" in the sidebar since Dec 8 2026): NewLight's sales pipeline (every salesman's
  * leads, meetings, Forms 1–3 and outcomes), in three tabs:
- *   Pipeline — revenue headline, Cold / Warm / Hot / Won widgets with one shared table, meetings
+ *   Pipeline — revenue headline, meetings + today's tasks, Cold / Warm / Hot / Won widgets with one shared
+ *              table, Salesman tracking table (profile popup per salesman)
  *              (the rest of the old Overview moved to /admin/statistics; "Lost" to the NewLight AI Growth Advisor)
  *   Board    — every lead by stage
  *   Meetings — meetings needing an outcome + upcoming
@@ -54,7 +57,14 @@ export default function AdminPipeline() {
     })();
   }, []);
 
-  const repNames = useMemo(() => Object.fromEntries(reps.map((r) => [r.user_id, r.full_name])), [reps]);
+  // Names for everyone on staff (salesmen and admins) — task assignees and lead owners.
+  const [staff, setStaff] = useState<Record<string, string>>({});
+  useEffect(() => {
+    (supabase as any).from("employee_profiles").select("user_id, full_name").eq("status", "active").then(({ data }: any) => {
+      setStaff(Object.fromEntries((data || []).filter((e: any) => e.full_name).map((e: any) => [e.user_id, e.full_name])));
+    });
+  }, []);
+  const repNames = useMemo(() => ({ ...staff, ...Object.fromEntries(reps.map((r) => [r.user_id, r.full_name])) }), [reps, staff]);
   const dateApplies = tab === "meetings";
   const since = useMemo(() => rangeStart(range), [range]);
 
@@ -93,8 +103,12 @@ export default function AdminPipeline() {
         <>
           {rep && <p className="text-[11px] text-white/45 -mb-2">The revenue headline always shows the whole team; the widgets below follow the salesman filter.</p>}
           <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" sections={["headline"]} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <MeetingsWidget repUserId={rep || undefined} repNames={repNames} />
+            <TaskBox repNames={staff} />
+          </div>
           <StageWidgets repUserId={rep || undefined} repNames={repNames} />
-          <MeetingsWidget repUserId={rep || undefined} repNames={repNames} />
+          <SalesmanTrackingTable />
         </>
       )}
       {tab === "board" && <PipelineBoard scope="team" repUserId={rep || undefined} />}
