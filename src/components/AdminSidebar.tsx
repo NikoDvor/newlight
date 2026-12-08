@@ -122,7 +122,11 @@ export function AdminSidebar() {
 
       <SidebarFooter className="px-2 pb-3 relative z-10">
         <div className="border-t border-white/10 pt-2 mb-1">
-          <SidebarMenu>{renderSection(SETTINGS_SECTION)}</SidebarMenu>
+          {/* Settings: just the gear (no title or description) */}
+          <Link to={SETTINGS_SECTION.pages[0].url} title="Settings" aria-label="Settings"
+            className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${current === SETTINGS_SECTION ? "bg-[hsla(211,96%,60%,.18)] text-white shadow-[inset_0_0_0_1px_hsla(211,96%,60%,.25)]" : "text-white/60 hover:text-white hover:bg-white/[0.08]"} ${collapsed ? "mx-auto" : "ml-1"}`}>
+            <SETTINGS_SECTION.icon className="h-4 w-4" />
+          </Link>
         </div>
         <SidebarMenu>
           <SidebarMenuItem>
