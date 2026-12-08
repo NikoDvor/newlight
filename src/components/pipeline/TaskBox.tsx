@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckSquare, Plus, Square, Trash2, Timer, Pencil, Check, X } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
+import { NEWLIGHT_INTERNAL_CLIENT_ID, clientScope } from "@/lib/newlightInternal";
 
 /**
  * Admin Dashboard task box (Dec 8 2026): everyone's tasks for today in NewLight's own workspace
@@ -39,9 +39,9 @@ export default function TaskBox({ repNames, category = "dashboard", title: headi
     const s = new Date(); s.setHours(0, 0, 0, 0);
     const e = new Date(s.getTime() + 86400_000);
     const [{ data: todays }, { data: carried }] = await Promise.all([
-      db.from("crm_tasks").select("id, title, due_date, status, assigned_user").eq("client_id", NEWLIGHT_INTERNAL_CLIENT_ID)
+      db.from("crm_tasks").select("id, title, due_date, status, assigned_user").or(clientScope(NEWLIGHT_INTERNAL_CLIENT_ID))
         .eq("task_category", category).gte("due_date", s.toISOString()).lt("due_date", e.toISOString()),
-      db.from("crm_tasks").select("id, title, due_date, status, assigned_user").eq("client_id", NEWLIGHT_INTERNAL_CLIENT_ID)
+      db.from("crm_tasks").select("id, title, due_date, status, assigned_user").or(clientScope(NEWLIGHT_INTERNAL_CLIENT_ID))
         .eq("task_category", category).eq("status", "open").lt("due_date", s.toISOString()).limit(50),
     ]);
     const all: Task[] = [...(carried || []), ...(todays || [])];

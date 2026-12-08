@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useEmployeeClientId } from "@/hooks/useEmployeeClientId";
+import { isNewLightInternal } from "@/lib/newlightInternal";
 
 type ClientFlag = "has_sales_team" | "has_compliance_requirements";
 
@@ -53,6 +54,8 @@ export function ClientFlagGate({ flag, source = "workspace", redirectTo, childre
   const resolvedId = source === "employee" ? employeeClientId : activeClientId;
   const { value, loading } = useClientFlag(flag, resolvedId);
 
+  // NewLight's own salesmen: access comes from being NewLight staff (admin), not a sub-account setting.
+  if (source === "employee" && !empLoading && isNewLightInternal(employeeClientId)) return <>{children}</>;
   if (loading || (source === "employee" && empLoading)) return null;
   if (!value) {
     return <Navigate to={redirectTo ?? (source === "employee" ? "/employee/dashboard" : "/dashboard")} replace />;

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
+import { clientScope } from "@/lib/newlightInternal";
 import { Plus, Upload, Search, Phone, ExternalLink, ChevronDown, ChevronUp, BookOpen, CheckCircle2, Trash2, HelpCircle, Calendar, CalendarCheck, Copy } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -732,7 +733,7 @@ export default function BDRMyLeads() {
           try {
             await (supabase as any).from("nl_sourced_leads")
               .update({ status: "imported", imported_at: new Date().toISOString(), imported_lead_id: data.id })
-              .eq("client_id", clientId).eq("crd", String(row.crd));
+              .or(clientScope(clientId)).eq("crd", String(row.crd));
           } catch { /* never block import */ }
         }
       }

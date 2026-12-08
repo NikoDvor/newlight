@@ -1,4 +1,5 @@
 // Public booking endpoint for a BDR's personal calendar.
+import { clientScope } from "../_shared/newlight-scope.ts";
 // Supports round-robin pool: if the matched calendar is in the round-robin pool,
 // the booking is reassigned to the least-recently-assigned active pool member.
 // Creates a lead in nl_bdr_leads (stage = hot) and an event in bdr_calendar_events.
@@ -106,7 +107,7 @@ Deno.serve(async (req) => {
         .select("id, user_id, client_id, name, last_assigned_at")
         .eq("round_robin_pool", true)
         .eq("booking_active", true)
-        .eq("client_id", originCal.client_id)
+        .or(clientScope(originCal.client_id))
         .order("last_assigned_at", { ascending: true, nullsFirst: true })
         .limit(1);
       if (pool && pool.length) {

@@ -1,15 +1,5 @@
 import { useLocation, useNavigate, Link } from "react-router-dom";
-import {
-  Users, ListChecks, ChevronLeft, Zap, Activity, Shield, LogOut,
-  Calendar, FileText, ChevronDown, Rocket, Brain,
-  HeartPulse, TrendingUp, AlertTriangle, Sparkles,
-  LayoutDashboard, GitBranch, MessageSquare, Target,
-  ClipboardList, FileSignature, Star, Share2, Search, Megaphone, Globe,
-  LineChart, Briefcase, Wallet, Plug, Settings as SettingsIcon,
-  Mail, BookOpen, LifeBuoy, HelpCircle, GraduationCap,
-  CalendarCog, Bell, Image as ImageIcon, Package, ClipboardCheck, Home, ShieldCheck, Mic,
-  Eye, BarChart3, DollarSign, Upload,
-} from "lucide-react";
+import { Users, ListChecks, ChevronLeft, Zap, Activity, Shield, LogOut, Calendar, FileText, ChevronDown, Rocket, Brain, HeartPulse, TrendingUp, AlertTriangle, Sparkles, LayoutDashboard, GitBranch, MessageSquare, Target, ClipboardList, FileSignature, Star, Share2, Search, Megaphone, Globe, LineChart, Briefcase, Wallet, Plug, Settings as SettingsIcon, Mail, BookOpen, LifeBuoy, HelpCircle, GraduationCap, CalendarCog, Bell, Image as ImageIcon, Package, ClipboardCheck, Home, ShieldCheck, Mic, Eye, BarChart3, DollarSign, Upload, TrendingDown, Inbox, CalendarClock, Palette } from "lucide-react";
 
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -41,6 +31,8 @@ const adminGroups: NavGroup[] = [
       { title: "Results", description: "Every sales number in pages: close rates, the calls-to-clients funnel, cold outreach outcomes, meetings, losses and the rep scorecard. Filter by salesman, date, stage and outcome.", url: "/admin/results", icon: BarChart3 },
       { title: "Revenue & Cash", description: "MRR, cash collected, overdue, open pipeline and rep payments.", url: "/admin/revenue-cash", icon: DollarSign },
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript.", url: "/admin/recordings", icon: Film },
+      { title: "Agency View", description: "NewLight's business health, revenue opportunities, priority actions and live feed.", url: "/admin/agency-view", icon: Activity },
+      { title: "Lost Deals", description: "Why we're losing deals, by reason.", url: "/admin/lost-deals", icon: TrendingDown },
     ],
   },
   {
@@ -49,6 +41,7 @@ const adminGroups: NavGroup[] = [
       { title: "Lead Organization", description: "Every lead by rep and stage, move leads between reps, territories and imports.", url: "/admin/lead-organization", icon: Globe },
       { title: "Dialer Activity", description: "Dialer log: call volume and connects. For outcome percentages see Results, Cold Outreach.", url: "/admin/bdr-performance", icon: TrendingUp },
       { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
+      { title: "Contacts & Inbound", description: "NewLight's companies, contacts and website leads (read-only).", url: "/admin/inbound", icon: Inbox },
     ],
   },
   {
@@ -57,6 +50,7 @@ const adminGroups: NavGroup[] = [
       { title: "Calculator", description: "The discovery script and calculator — practice, or open any lead's numbers.", url: "/admin/calculator", icon: Calculator },
       { title: "Client Showcase", description: "Screen-share in meetings: the three steps, the client pipeline and the packages, by type of firm.", url: "/admin/showcase", icon: Presentation },
       { title: "Packages & Pricing", description: "Package prices, custom-price approvals, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
+      { title: "Sales Forms", description: "The questions on Form 1 (booking), Form 2 and Form 3.", url: "/admin/sales-forms", icon: ClipboardList },
       // Retired from the menu Nov 12, 2026: Sales Control Center and Proposal Templates used the old quote engine
       // and the old offer_packages. Their old URLs now redirect to Packages & Pricing (Dec 4, 2026).
     ],
@@ -79,6 +73,7 @@ const adminGroups: NavGroup[] = [
     items: [
       { title: "Company Calendar", description: "Every booked meeting across every client and your own team, in one view.", url: "/admin/company-calendar", icon: CalendarCog },
       { title: "Staff Calendars", description: "See every employee's individual calendar across every client.", url: "/admin/staff-calendars", icon: Calendar },
+      { title: "Onboarding Calendars", description: "Service check-in calendars used by Pay & Sign — set their hours.", url: "/admin/onboarding-calendars", icon: CalendarClock },
     ],
   },
   {
@@ -96,6 +91,8 @@ const adminGroups: NavGroup[] = [
       { title: "Billing", description: "Manage client accounts, invoices, subscriptions, and payments.", url: "/admin/billing", icon: Wallet },
       { title: "Client Revenue", description: "Trace attributed revenue across client accounts.", url: "/admin/client-revenue", icon: DollarSign },
       { title: "System Settings", description: "Configure platform-wide administrative settings.", url: "/admin/settings", icon: SettingsIcon },
+      { title: "Branding", description: "NewLight's logo, colors and app name.", url: "/admin/branding", icon: Palette },
+      { title: "Notifications", description: "NewLight's alerts.", url: "/admin/notifications", icon: Bell },
     ],
   },
   {

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { clientScope } from "@/lib/newlightInternal";
 import { motion, AnimatePresence } from "framer-motion";
 import { Film, Mic, FileText, Upload, Search, X, ExternalLink, Loader2, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,7 +40,7 @@ export default function RecordingsVault({ mode, clientId, title, leadId }: { mod
 
   const load = async () => {
     if (!user?.id) return;
-    let query = db.from("nl_meeting_recordings").select("*").eq("client_id", clientId).order("started_at", { ascending: false, nullsFirst: false }).limit(500);
+    let query = db.from("nl_meeting_recordings").select("*").or(clientScope(clientId)).order("started_at", { ascending: false, nullsFirst: false }).limit(500);
     if (mode === "mine") query = query.eq("owner_user_id", user.id);
     if (leadId) query = query.eq("lead_id", leadId);
     const { data } = await query;

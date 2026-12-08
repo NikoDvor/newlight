@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { supabase } from "@/integrations/supabase/client";
-import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
+import { NEWLIGHT_SCOPE_FILTER } from "@/lib/newlightInternal";
 
 type AdminBranding = {
   company_name: string | null;
@@ -47,7 +47,9 @@ export function useClientManifest(opts: { adminPortal?: boolean } = {}) {
     supabase
       .from("client_branding")
       .select("company_name, app_display_name, logo_url, app_icon_url, pwa_icon_url, primary_color, updated_at")
-      .eq("client_id", NEWLIGHT_INTERNAL_CLIENT_ID)
+      .or(NEWLIGHT_SCOPE_FILTER)
+      .order("client_id", { ascending: true, nullsFirst: true })
+      .limit(1)
       .maybeSingle()
       .then(({ data }) => {
         if (!cancelled) setAdminBranding((data as AdminBranding | null) ?? null);

@@ -101,6 +101,14 @@ const AdminReports = lazyP(() => import("./pages/admin/AdminReports"));
 const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
 const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
 const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"));
+// NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
+const AdminSalesForms = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminSalesForms })));
+const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
+const AdminOnboardingCalendars = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminOnboardingCalendars })));
+const AdminAgencyView = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminAgencyView })));
+const AdminLostDeals = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminLostDeals })));
+const AdminBranding = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminBranding })));
+const AdminNotifications = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminNotifications })));
 const AdminPipelineInsights = lazyP(() => import("./pages/admin/AdminPipelineInsights"));
 const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
 const AdminClientSetup = lazyP(() => import("./pages/admin/AdminClientSetup"));
@@ -423,6 +431,15 @@ const App = () => {
                 <Route path="outreach-stats" element={<AdminOutreachStats />} />
                 <Route path="statistics" element={<AdminStatistics />} />
                 <Route path="growth" element={<AdminGrowthSystems />} />
+                {/* NewLight's own system (admin) */}
+                <Route path="sales-forms" element={<AdminSalesForms />} />
+                <Route path="inbound" element={<AdminInbound />} />
+                <Route path="onboarding-calendars" element={<AdminOnboardingCalendars />} />
+                <Route path="onboarding-calendars/:calendarId" element={<AdminOnboardingCalendars />} />
+                <Route path="agency-view" element={<AdminAgencyView />} />
+                <Route path="lost-deals" element={<AdminLostDeals />} />
+                <Route path="branding" element={<AdminBranding />} />
+                <Route path="notifications" element={<AdminNotifications />} />
                 <Route path="results" element={<AdminResults />} />
                 <Route path="results/:tab" element={<AdminResults />} />
                 <Route path="rep-scorecard" element={<Navigate to="/admin/results/scorecard" replace />} />

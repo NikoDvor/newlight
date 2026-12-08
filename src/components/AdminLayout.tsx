@@ -1,7 +1,8 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { Outlet, useLocation, Navigate, useNavigate } from "react-router-dom";
-import { Bell, Zap } from "lucide-react";
+import { Zap } from "lucide-react";
+import { AdminBell } from "@/components/admin/AdminBell";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import NeuralBackground from "@/components/fx/NeuralBackground";
@@ -64,13 +65,7 @@ export function AdminLayout() {
                 <CheckForUpdatesButton />
               </div>
               <GlobalModuleSearch variant="admin" />
-              <button className="p-2 rounded-xl transition-all duration-200 hover:bg-white/10 relative group">
-                <Bell className="h-4 w-4 text-white/60 group-hover:text-white transition-colors" />
-                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full" style={{
-                  background: "linear-gradient(135deg, hsl(197 92% 68%), hsl(211 96% 56%))",
-                  boxShadow: "0 0 10px hsla(211,96%,60%,.6)"
-                }} />
-              </button>
+              <AdminBell />
               <button type="button" onClick={() => navigate("/account-security")} title="My account" aria-label="My account" className="h-8 w-8 rounded-full flex items-center justify-center transition-transform hover:scale-105" style={{
                 background: "linear-gradient(135deg, hsl(197 92% 68%), hsl(217 90% 58%))",
                 boxShadow: "0 2px 16px -3px hsla(211,96%,56%,.4)"

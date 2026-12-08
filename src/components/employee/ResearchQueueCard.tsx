@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { clientScope } from "@/lib/newlightInternal";
 import { Loader2, Copy, Trash2, X, AlertTriangle } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -77,9 +78,9 @@ export default function ResearchQueueCard() {
     if (!clientId) return;
     const [{ count: c }, { data }] = await Promise.all([
       (supabase as any).from("nl_sourced_leads").select("id", { count: "exact", head: true })
-        .eq("client_id", clientId).eq("status", "sourced"),
+        .or(clientScope(clientId)).eq("status", "sourced"),
       (supabase as any).from("nl_sourced_leads").select("id, business_name, city, crd, source, focus_label")
-        .eq("client_id", clientId).eq("status", "sourced").order("created_at", { ascending: true }).limit(batchSize),
+        .or(clientScope(clientId)).eq("status", "sourced").order("created_at", { ascending: true }).limit(batchSize),
     ]);
     setCount(c ?? 0);
     setPreview((data as SourcedRow[]) || []);
@@ -93,7 +94,7 @@ export default function ResearchQueueCard() {
     try {
       const n = Math.max(1, Math.min(500, Math.floor(batchSize) || 10));
       const { data, error } = await (supabase as any).from("nl_sourced_leads")
-        .select("id, business_name, city, crd, source").eq("client_id", clientId).eq("status", "sourced")
+        .select("id, business_name, city, crd, source").or(clientScope(clientId)).eq("status", "sourced")
         .order("created_at", { ascending: true }).limit(n);
       if (error) throw error;
       const rows = (data as SourcedRow[]) || [];
@@ -128,7 +129,7 @@ export default function ResearchQueueCard() {
   const deleteAllSourced = async () => {
     if (!clientId) return;
     const { error } = await (supabase as any).from("nl_sourced_leads")
-      .delete().eq("client_id", clientId).eq("status", "sourced");
+      .delete().or(clientScope(clientId)).eq("status", "sourced");
     if (error) toast({ title: "Delete failed", description: error.message, variant: "destructive" });
     else toast({ title: `Deleted ${count ?? "all"} leads`, description: "The research queue is now empty." });
     refresh();

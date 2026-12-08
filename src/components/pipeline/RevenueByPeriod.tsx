@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { clientScope } from "@/lib/newlightInternal";
 import { motion, useReducedMotion } from "framer-motion";
 import { TrendingUp, TrendingDown, Minus, CalendarRange } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,7 +88,7 @@ export function RevenueByPeriod({
           const { data } = await (supabase as any)
             .from("crm_deals")
             .select("id,deal_value,close_date,created_at,pipeline_stage")
-            .eq("client_id", clientId)
+            .or(clientScope(clientId))
             .in("pipeline_stage", ["closed_won", "won"])
             .or(`assigned_user.eq.${repUserId},assigned_operator_user_id.eq.${repUserId}`)
             .limit(5000);
@@ -102,7 +103,7 @@ export function RevenueByPeriod({
           const { data } = await (supabase as any)
             .from("financial_adjustments")
             .select("id,amount,created_at,type")
-            .eq("client_id", clientId)
+            .or(clientScope(clientId))
             .eq("type", "revenue")
             .limit(5000);
           if (!active) return;

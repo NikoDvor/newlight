@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
+import { NEWLIGHT_SCOPE_FILTER } from "../_shared/newlight-scope.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -95,7 +96,9 @@ Deno.serve(async (req) => {
   const { data: branding, error: brandingError } = await adminClient
     .from("client_branding")
     .select("company_name, app_display_name, logo_url, app_icon_url, pwa_icon_url, primary_color")
-    .eq("client_id", clientId)
+    .or(isAdminOps ? NEWLIGHT_SCOPE_FILTER : `client_id.eq.${clientId}`)
+    .order("client_id", { ascending: true, nullsFirst: true })
+    .limit(1)
     .maybeSingle();
 
   if (brandingError) {

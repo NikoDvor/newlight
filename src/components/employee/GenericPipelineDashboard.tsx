@@ -1,4 +1,5 @@
 import { memo, useEffect, useMemo, useState } from "react";
+import { NEWLIGHT_SCOPE_FILTER } from "@/lib/newlightInternal";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
@@ -184,7 +185,7 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
         (supabase as any).from("nl_bdr_objections").select("objection_category, triggered_at").eq("user_id", userId),
         (supabase as any).from("bdr_call_outcomes").select("id, logged_at, outcome").eq("bdr_user_id", userId).gte("logged_at", outcomesSince),
         (supabase as any).from("nl_objection_unlocks").select("objection_category, foundation_unlocked, intermediate_unlocked, advanced_unlocked, foundation_passed, intermediate_passed, advanced_passed").eq("user_id", userId),
-        (supabase as any).from("crm_deals").select("id, deal_value, pipeline_stage").eq("assigned_user", userId).eq("client_id", "00000000-0000-0000-0000-0000000000ff"),
+        (supabase as any).from("crm_deals").select("id, deal_value, pipeline_stage").eq("assigned_user", userId).or(NEWLIGHT_SCOPE_FILTER),
       ]);
       const ms = new Date(monthStart).getTime();
       const callbacks = (leadRows || []).filter((l: any) => l.callback_at);

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { clientScope } from "@/lib/newlightInternal";
 import { useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Search, Download, CheckCircle2, ExternalLink, AlertTriangle, Loader2, Copy, ShieldCheck } from "lucide-react";
@@ -121,7 +122,7 @@ export default function BDRLeadSourcing() {
     for (const table of ["nl_bdr_leads", "nl_sourced_leads"]) {
       for (let from = 0; ; from += 1000) {
         const { data, error } = await (supabase as any).from(table)
-          .select("crd").eq("client_id", clientId).not("crd", "is", null).range(from, from + 999);
+          .select("crd").or(clientScope(clientId)).not("crd", "is", null).range(from, from + 999);
         if (error) { console.warn(`${table} crd lookup failed:`, error.message); break; }
         (data || []).forEach((d: any) => { const c = String(d.crd || "").trim(); if (/^\d+$/.test(c)) all.add(c); });
         if (!data || data.length < 1000) break;
@@ -171,7 +172,7 @@ export default function BDRLeadSourcing() {
     const keys = payload.map((p) => p.crd).filter(Boolean) as string[];
     if (!keys.length) return;
     const { data } = await (supabase as any).from("nl_sourced_leads")
-      .select("crd, status").eq("client_id", clientId).in("crd", keys);
+      .select("crd, status").or(clientScope(clientId)).in("crd", keys);
     setSourcedStatus((prev) => {
       const next = { ...prev };
       (data || []).forEach((d: any) => { next[d.crd] = d.status; });
