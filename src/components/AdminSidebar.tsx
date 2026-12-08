@@ -27,7 +27,7 @@ export function AdminSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { state, toggleSidebar } = useSidebar();
-  const { setViewMode, setActiveClientId } = useWorkspace();
+  const { signOut, setViewMode, setActiveClientId } = useWorkspace();
   const collapsed = state === "collapsed";
 
   const goToNewLightWorkspace = () => {
@@ -48,11 +48,16 @@ export function AdminSidebar() {
           asChild
           isActive={active}
           tooltip={collapsed ? sec.title : undefined}
-          className={`h-10 px-3 rounded-xl text-[13px] font-semibold transition-all duration-200 ${active ? "bg-[hsla(211,96%,60%,.16)] text-white shadow-[inset_0_0_0_1px_hsla(211,96%,60%,.25)]" : "text-white/60 hover:text-white hover:bg-white/[0.06]"}`}
+          className={`h-auto min-h-12 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200 group ${active ? "bg-[hsla(211,96%,60%,.18)] text-white shadow-[inset_0_0_0_1px_hsla(211,96%,60%,.25)]" : "text-white/60 hover:text-white hover:bg-white/[0.08]"}`}
         >
-          <Link to={sec.pages[0].url} title={sec.description}>
-            <sec.icon className={`h-4 w-4 shrink-0 ${active ? "text-[hsl(var(--nl-neon))]" : ""}`} />
-            {!collapsed && <span>{sec.title}</span>}
+          <Link to={sec.pages[0].url}>
+            <sec.icon className={`mt-0.5 h-4 w-4 shrink-0 ${active ? "text-[hsl(var(--nl-neon))]" : ""}`} />
+            {!collapsed && (
+              <span className="min-w-0 text-left">
+                <span className="block text-[13px] font-semibold leading-4">{sec.title}</span>
+                <span className="mt-0.5 block whitespace-normal text-[10px] font-normal leading-4 text-white/40">{sec.description}</span>
+              </span>
+            )}
           </Link>
         </SidebarMenuButton>
       </SidebarMenuItem>
@@ -107,7 +112,7 @@ export function AdminSidebar() {
         </button>
       </SidebarHeader>
 
-      <SidebarContent className="px-2 relative z-10 overflow-y-auto overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <SidebarContent className="px-2 relative z-10 overflow-y-auto max-h-screen overscroll-contain">
         <SidebarGroup className="py-1">
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">{ADMIN_SECTIONS.map(renderSection)}</SidebarMenu>
@@ -115,18 +120,36 @@ export function AdminSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="px-3 pb-3 relative z-10">
-        {/* Bottom row: Settings gear (left) · collapse arrow (right) */}
-        <div className={`flex items-center border-t border-white/10 pt-2 ${collapsed ? "flex-col gap-1" : "justify-between"}`}>
+      <SidebarFooter className="px-2 pb-3 relative z-10">
+        <div className="border-t border-white/10 pt-2 mb-1">
+          {/* Settings: just the gear (no title or description) */}
           <Link to={SETTINGS_SECTION.pages[0].url} title="Settings" aria-label="Settings"
-            className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${current === SETTINGS_SECTION ? "bg-[hsla(211,96%,60%,.18)] text-white shadow-[inset_0_0_0_1px_hsla(211,96%,60%,.25)]" : "text-white/60 hover:text-white hover:bg-white/[0.08]"}`}>
+            className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${current === SETTINGS_SECTION ? "bg-[hsla(211,96%,60%,.18)] text-white shadow-[inset_0_0_0_1px_hsla(211,96%,60%,.25)]" : "text-white/60 hover:text-white hover:bg-white/[0.08]"} ${collapsed ? "mx-auto" : "ml-1"}`}>
             <SETTINGS_SECTION.icon className="h-4 w-4" />
           </Link>
-          <button type="button" onClick={toggleSidebar} title={collapsed ? "Expand" : "Collapse"} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            className="flex h-9 w-9 items-center justify-center rounded-xl text-white/60 hover:text-white hover:bg-white/[0.08] transition-all duration-200">
-            <ChevronLeft className={`h-4 w-4 transition-transform duration-300 ${collapsed ? "rotate-180" : ""}`} />
-          </button>
         </div>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={toggleSidebar}
+              tooltip={collapsed ? "Expand" : "Collapse"}
+              className="h-8 px-3 rounded-xl text-[12px] font-medium text-white/60 hover:text-white hover:bg-white/[0.08] transition-all duration-200 group"
+            >
+              <ChevronLeft className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:scale-110 ${collapsed ? "rotate-180" : ""}`} />
+              {!collapsed && <span>Collapse</span>}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              onClick={signOut}
+              tooltip={collapsed ? "Sign Out" : undefined}
+              className="h-8 px-3 rounded-xl text-[12px] font-medium text-red-400/70 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200 group"
+            >
+              <LogOut className="h-3.5 w-3.5 shrink-0" />
+              {!collapsed && <span>Sign Out</span>}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   );
