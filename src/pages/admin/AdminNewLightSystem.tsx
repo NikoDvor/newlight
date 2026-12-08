@@ -12,7 +12,6 @@ import { NEWLIGHT_INTERNAL_CLIENT_ID, NEWLIGHT_SCOPE_FILTER } from "@/lib/newlig
  * the "NewLight Internal" sub-account. Each is an admin page reading NewLight's rows (admin-owned +
  * legacy internal); the client-app pages and the sub-accounts are not changed.
  */
-const SalesFormsBuilder = lazy(() => import("./newlight/SalesFormsBuilder"));
 const OnboardingCalendarDetail = lazy(() => import("./newlight/OnboardingCalendarDetail"));
 const AgencyBusinessHealth = lazy(() => import("./newlight/AgencyBusinessHealth"));
 const AgencyRevenueOpportunities = lazy(() => import("./newlight/AgencyRevenueOpportunities"));
@@ -28,16 +27,6 @@ const spinner = <div className="py-10 text-center"><Loader2 className="mx-auto h
 
 function Wrapped({ children }: { children: React.ReactNode }) {
   return <InternalWorkspace><Suspense fallback={loading}>{children}</Suspense></InternalWorkspace>;
-}
-
-/** Sales Tools → Sales Forms: the questions on Form 1 (booking), Form 2 and Form 3. */
-export function AdminSalesForms() {
-  return (
-    <div className="space-y-4">
-      <NewLightHero title="Sales Forms" subtitle="The questions on Form 1 (booking), Form 2 and Form 3" />
-      <Wrapped><SalesFormsBuilder /></Wrapped>
-    </div>
-  );
 }
 
 /** Lead Supply → Contacts & Inbound: NewLight's companies, contacts and website leads (read-only). */

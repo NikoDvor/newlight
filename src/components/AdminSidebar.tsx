@@ -50,7 +50,6 @@ const adminGroups: NavGroup[] = [
       { title: "Calculator", description: "The discovery script and calculator — practice, or open any lead's numbers.", url: "/admin/calculator", icon: Calculator },
       { title: "Client Showcase", description: "Screen-share in meetings: the three steps, the client pipeline and the packages, by type of firm.", url: "/admin/showcase", icon: Presentation },
       { title: "Packages & Pricing", description: "Package prices, custom-price approvals, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
-      { title: "Sales Forms", description: "The questions on Form 1 (booking), Form 2 and Form 3.", url: "/admin/sales-forms", icon: ClipboardList },
       // Retired from the menu Nov 12, 2026: Sales Control Center and Proposal Templates used the old quote engine
       // and the old offer_packages. Their old URLs now redirect to Packages & Pricing (Dec 4, 2026).
     ],
