@@ -55,6 +55,7 @@ const adminGroups: NavGroup[] = [
   {
     label: "Team",
     items: [
+      { title: "Salesmen", description: "One file per salesman: pay owed, paperwork and W-9, recordings, numbers, training.", url: "/admin/salesmen", icon: Users },
       { title: "Team & Access", description: "Positions, roles and invites: Head of Operations, Salesmen, Admin.", url: "/admin/team", icon: Users },
       { title: "Training Center", description: "The Academy, team progress, glossary, vault and the Pipeline Guide.", url: "/admin/training-center", icon: GraduationCap },
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript. Coaching.", url: "/admin/recordings", icon: Film },

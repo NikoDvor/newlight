@@ -123,6 +123,7 @@ const AdminPackagesPricing = lazyP(() => import("./pages/admin/AdminPackagesPric
 const AdminClientRevenue = lazyP(() => import("./pages/admin/AdminClientRevenue"));
 const AdminClientHub = lazyP(() => import("./pages/admin/AdminClientHub"));
 const AdminDeals = lazyP(() => import("./pages/admin/AdminDeals"));
+const AdminSalesmen = lazyP(() => import("./pages/admin/AdminSalesmen"));
 const AdminAutomations = lazyP(() => import("./pages/admin/AdminAutomations"));
 const AdminLaunchChecklist = lazyP(() => import("./pages/admin/AdminLaunchChecklist"));
 const AdminArchitecture = lazyP(() => import("./pages/admin/AdminArchitecture"));
@@ -351,6 +352,8 @@ const App = () => {
 
                 <Route path="monitoring" element={<AdminMonitoring />} />
                 <Route path="team" element={<AdminTeam />} />
+                <Route path="salesmen" element={<AdminSalesmen />} />
+                <Route path="salesmen/:userId" element={<AdminSalesmen />} />
                 <Route path="training-center" element={<AcademyHub />} />
                 <Route path="training-center/team" element={<AdminTeamTraining />} />
                 <Route path="training-center/m/:n" element={<AcademyModule />} />
