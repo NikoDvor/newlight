@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { NavLink, Navigate, useParams } from "react-router-dom";
+import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import PipelineRevenueOpportunity from "@/components/pipeline/PipelineRevenueOpportunity";
-import { RevenueByPeriod } from "@/components/pipeline/RevenueByPeriod";
+import { StatisticsRevenue } from "@/components/insights/StatisticsRevenue";
 import AdminBdrMeetingAnalytics from "@/pages/admin/AdminBdrMeetingAnalytics";
 import AdminRepScorecard from "@/pages/admin/AdminRepScorecard";
 import { FunnelView } from "@/components/results/FunnelView";
@@ -17,7 +17,8 @@ import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 
 /**
  * Statistics (Dec 8 2026): Statistics + Results merged into one module, one period picker.
- *   Overview      — the period at a glance vs a comparison period, trend, objections, lost reasons, revenue by period
+ *   Overview      — the period at a glance vs a comparison period, trend, objections, lost reasons
+ *   Revenue       — MRR, cash this month, due / overdue, all-time collected, revenue by period (was Revenue & Cash)
  *   Close Rates   — close-rate model, First / Second / Final close rates, show-up, leaderboard, win-backs (all-time)
  *   Funnel        — dials → conversations → meetings → paid clients
  *   Cold Outreach — call outcomes, texts and LinkedIn
@@ -29,6 +30,7 @@ import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
  */
 export const STAT_TABS = [
   { key: "overview", label: "Overview" },
+  { key: "revenue", label: "Revenue" },
   { key: "close-rates", label: "Close Rates" },
   { key: "funnel", label: "Funnel" },
   { key: "cold", label: "Cold Outreach" },
@@ -40,10 +42,11 @@ export const STAT_TABS = [
 type TabKey = (typeof STAT_TABS)[number]["key"];
 
 /** Tabs that don't use the period picker (they show all-time numbers). */
-const ALL_TIME: TabKey[] = ["close-rates", "scorecard"];
+const ALL_TIME: TabKey[] = ["revenue", "close-rates", "scorecard"];
 
 const HOW: Partial<Record<TabKey, string[]>> = {
   overview: ["The chosen period at a glance, compared with the previous period or the same period last year.", "Use the arrows to step back through any past day, week, month, quarter or year. The trend chart shows whether it's improving."],
+  revenue: ["MRR, cash collected this month, what's due and what's overdue, plus revenue by period.", "Moved here from the old Revenue & Cash page."],
   "close-rates": ["The close-rate model: first, second and final meeting close rates, show-up, salesman capacity and win-backs.", "These are all-time numbers, so the period picker doesn't apply here."],
   meetings: ["How leads move through the meeting stages: show-up rates, reschedules, extra meetings and how many advance."],
   losses: ["Where leads are lost, on which meeting, and the reason the salesman recorded.", "Use it to find the objection costing you the most deals and coach against it."],
@@ -107,14 +110,17 @@ export default function AdminStatistics() {
           <SalesHistoryStats state={pick} onState={setPick} />
           <AdminBdrMeetingAnalytics key="summary" embedded section="summary" range="all" window={win} repUserId={rep}
             onRepChange={(id) => setPick({ ...pick, rep: id || "all" })} />
-          <RevenueByPeriod clientId={NEWLIGHT_INTERNAL_CLIENT_ID} />
         </>
       )}
+      {t === "revenue" && <StatisticsRevenue />}
       {t === "close-rates" && (
         <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr"
           sections={["model", "stages", "showup", "leaderboard", "winback"]} />
       )}
       {(t === "funnel" || t === "cold") && <Live key={`${t}-${win.since}-${rep}`} tab={t} win={win} rep={rep} />}
+      {t === "reps" && (
+        <p className="text-xs text-white/50">Want to hear the calls behind the numbers? <Link to="/admin/recordings" className="text-[hsl(var(--nl-sky))] hover:underline">Open meeting recordings →</Link></p>
+      )}
       {(t === "meetings" || t === "losses" || t === "reps") && (
         <AdminBdrMeetingAnalytics key={t} embedded section={t} range="all" window={win} repUserId={rep}
           onRepChange={(id) => setPick({ ...pick, rep: id || "all" })} />

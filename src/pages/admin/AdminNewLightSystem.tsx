@@ -13,9 +13,6 @@ import { NEWLIGHT_INTERNAL_CLIENT_ID, NEWLIGHT_SCOPE_FILTER } from "@/lib/newlig
  * legacy internal); the client-app pages and the sub-accounts are not changed.
  */
 const OnboardingCalendarDetail = lazy(() => import("./newlight/OnboardingCalendarDetail"));
-const AgencyBusinessHealth = lazy(() => import("./newlight/AgencyBusinessHealth"));
-const AgencyRevenueOpportunities = lazy(() => import("./newlight/AgencyRevenueOpportunities"));
-const AgencyPriorityActions = lazy(() => import("./newlight/AgencyPriorityActions"));
 const AgencyLiveActivity = lazy(() => import("./newlight/AgencyLiveActivity"));
 const NewLightNotifications = lazy(() => import("./newlight/NewLightNotifications"));
 const NewLightBranding = lazy(() => import("./newlight/NewLightBranding"));
@@ -138,44 +135,6 @@ export function AdminOnboardingCalendars() {
   );
 }
 
-/** Dashboard → Agency View: NewLight's business health, revenue opportunities, priority actions and live feed. */
-const AGENCY_VIEWS = [
-  { key: "health", label: "Business Health" },
-  { key: "revenue", label: "Revenue Opportunities" },
-  { key: "actions", label: "Priority Actions" },
-  { key: "activity", label: "Live Feed" },
-];
-export function AdminAgencyView() {
-  const [params, setParams] = useSearchParams();
-  const view = AGENCY_VIEWS.some((v) => v.key === params.get("view")) ? params.get("view")! : "health";
-  return (
-    <div className="space-y-4">
-      <NewLightHero title="Agency View" subtitle="NewLight's business health, revenue opportunities, priority actions and live feed" />
-      <div className="inline-flex flex-wrap rounded-xl p-1 bg-white/[0.04] border border-white/10">
-        {AGENCY_VIEWS.map((v) => (
-          <button key={v.key} type="button" className={pill(view === v.key)} onClick={() => setParams({ view: v.key })}>{v.label}</button>
-        ))}
-      </div>
-      <Wrapped>
-        {view === "health" && <AgencyBusinessHealth />}
-        {view === "revenue" && <AgencyRevenueOpportunities />}
-        {view === "actions" && <AgencyPriorityActions />}
-        {view === "activity" && <AgencyLiveActivity />}
-      </Wrapped>
-    </div>
-  );
-}
-
-/** Dashboard → Lost Deals: why deals are lost. */
-export function AdminLostDeals() {
-  return (
-    <div className="space-y-4">
-      <NewLightHero title="Lost Deals" subtitle="Why we're losing deals, by reason" />
-      <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" sections={["lost"]} />
-    </div>
-  );
-}
-
 /** System → Branding: NewLight's logo, colors and app name. */
 export function AdminBranding() {
   return (
@@ -190,8 +149,10 @@ export function AdminBranding() {
 export function AdminNotifications() {
   return (
     <div className="space-y-4">
-      <NewLightHero title="Notifications" subtitle="NewLight's alerts" />
+      <NewLightHero title="Notifications" subtitle="NewLight's alerts and the team's live lead activity" />
       <Wrapped><NewLightNotifications /></Wrapped>
+      <h2 className="text-sm font-semibold text-white pt-2">Live feed · what the team is doing on leads</h2>
+      <Wrapped><AgencyLiveActivity /></Wrapped>
     </div>
   );
 }

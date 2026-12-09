@@ -104,8 +104,6 @@ const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"
 // NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
 const AdminOnboardingCalendars = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminOnboardingCalendars })));
-const AdminAgencyView = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminAgencyView })));
-const AdminLostDeals = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminLostDeals })));
 const AdminBranding = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminBranding })));
 const AdminNotifications = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminNotifications })));
 const AdminPipelineInsights = lazyP(() => import("./pages/admin/AdminPipelineInsights"));
@@ -235,7 +233,6 @@ const SellGate = lazyP(() => import("./components/employee/SellGate"));
 const BDRBookingPublic = lazyP(() => import("./pages/BDRBookingPublic"));
 const AdminBDRPerformance = lazyP(() => import("./pages/admin/AdminBDRPerformance"));
 const AdminOutreachStats = lazyP(() => import("./pages/admin/AdminOutreachStats"));
-const AdminRevenueCash = lazyP(() => import("./pages/admin/AdminRevenueCash"));
 const AdminLeadOrganization = lazyP(() => import("./pages/admin/AdminLeadOrganization"));
 const AdminBDRCalendars = lazyP(() => import("./pages/admin/AdminBDRCalendars"));
 const AdminCompanyCalendar = lazyP(() => import("./pages/admin/AdminCompanyCalendar"));
@@ -276,7 +273,7 @@ function RoutePreloader() {
     const list: { preload: () => Promise<unknown> }[] = portal === "employee"
       ? [LeadOrganization, BDRMyLeads, BDRDialer, BDRCalendar, BDRMyStats, CalculatorPage, ClientShowcase, BDREmail, BDROutreach, BDRLeadSourcing,
          ClosePrep, EmployeePaySign, AcademyHub, AcademyModule, AcademyChapter, EmployeeRecordings, MyPaperwork, MyProfilePage, BDRDashboard]
-      : [AdminPipeline, AdminResults, AdminRevenueCash, AdminRecordings, AdminLeadOrganization, AdminBDRPerformance, AdminOutreachStats,
+      : [AdminPipeline, AdminResults, AdminRecordings, AdminLeadOrganization, AdminBDRPerformance, AdminOutreachStats,
          CalculatorPage, ClientShowcase, AdminPackagesPricing, AdminClientRecords, AdminCombinedDashboard, AdminClients, AdminCompanyCalendar,
          AdminStaffCalendars, AdminContractors, AdminCommissions, LegalVault, AdminReports, AdminBilling, AdminClientRevenue, AdminSettings];
     const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
@@ -435,14 +432,14 @@ const App = () => {
                 <Route path="inbound" element={<AdminInbound />} />
                 <Route path="onboarding-calendars" element={<AdminOnboardingCalendars />} />
                 <Route path="onboarding-calendars/:calendarId" element={<AdminOnboardingCalendars />} />
-                <Route path="agency-view" element={<AdminAgencyView />} />
-                <Route path="lost-deals" element={<AdminLostDeals />} />
+                <Route path="agency-view" element={<Navigate to="/admin" replace />} />
+                <Route path="lost-deals" element={<Navigate to="/admin/statistics/losses" replace />} />
                 <Route path="branding" element={<AdminBranding />} />
                 <Route path="notifications" element={<AdminNotifications />} />
                 <Route path="results" element={<AdminResults />} />
                 <Route path="results/:tab" element={<AdminResults />} />
                 <Route path="rep-scorecard" element={<Navigate to="/admin/statistics/scorecard" replace />} />
-                <Route path="revenue-cash" element={<AdminRevenueCash />} />
+                <Route path="revenue-cash" element={<Navigate to="/admin/statistics/revenue" replace />} />
                 <Route path="bdr-meeting-analytics" element={<Navigate to="/admin/statistics" replace />} />
                 <Route path="lead-organization" element={<AdminLeadOrganization />} />
                 <Route path="lead-organization/:tab" element={<AdminLeadOrganization />} />
