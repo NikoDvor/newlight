@@ -30,10 +30,12 @@ export default function AdminGrowthSystems() {
 
   const clientId = params.get("client") || (clients?.some((c) => c.id === activeClientId) ? activeClientId : clients?.[0]?.id) || null;
   const client = clients?.find((c) => c.id === clientId) || null;
-  const tabs: { key: Tab; label: string; step?: number }[] = useMemo(() => {
-    const own = client ? SERVICES.filter((s) => client.services.includes(s.key)) : [];
-    return [...own.map((s) => ({ key: s.key as Tab, label: s.label, step: s.step as number })), ...(own.length ? [{ key: "results" as Tab, label: "Results" }] : [])];
-  }, [client]);
+  // Dec 9 2026 (Niko): every module tab is always there, so admin can monitor any client and see the modules
+  // even with no client picked. Modules a client doesn't pay for are dimmed, not hidden.
+  const tabs: { key: Tab; label: string; step?: number; off?: boolean }[] = useMemo(() => [
+    ...SERVICES.map((s) => ({ key: s.key as Tab, label: s.label, step: s.step as number, off: !!client && !client.services.includes(s.key) })),
+    { key: "results" as Tab, label: "Results" },
+  ], [client]);
   const requested = params.get("tab") as Tab | null;
   const tab: Tab | null = tabs.find((t) => t.key === requested)?.key || tabs[0]?.key || null;
   const sub = params.get("sub") === "ai" ? "ai" : "seo";
@@ -77,7 +79,8 @@ export default function AdminGrowthSystems() {
                   <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">
                     {group.map((t) => (
                       <button key={t.key} type="button" onClick={() => go({ tab: t.key })}
-                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${tab === t.key ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>
+                        title={t.off ? `Not on ${client?.business_name}'s plan` : undefined}
+                        className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${tab === t.key ? "bg-[hsla(211,96%,60%,.2)] text-white" : t.off ? "text-white/30 hover:text-white/60" : "text-white/55 hover:text-white"}`}>
                         {t.label}
                       </button>
                     ))}
@@ -99,8 +102,14 @@ export default function AdminGrowthSystems() {
         )}
       </div>
 
-      {client && tabs.length === 0 && (
-        <p className="text-sm text-white/50">{client.business_name} is on Step 3 only (their Command Center app) — no Step 1 or Step 2 work.</p>
+      {!client && clients && (
+        <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/55">
+          {clients.length ? "Pick a client above to open this module for them." : "No active client workspaces yet. The modules open here as soon as a client is activated."}
+        </p>
+      )}
+
+      {client && tab && tab !== "results" && tabs.find((t) => t.key === tab)?.off && (
+        <p className="text-[11px] text-white/45">{client.business_name} doesn't pay for this module — shown for monitoring.</p>
       )}
 
       {client && !client.stepsSaved && (
