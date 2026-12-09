@@ -48,11 +48,11 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "Clients Overview", url: "/admin/clients-overview", icon: LayoutDashboard, groupLabel: "Clients" },
   { title: "Fix Now", url: "/admin/fix-now", icon: AlertTriangle, groupLabel: "General" },
   // Sales
-  { title: "Results — Summary", url: "/admin/results", icon: BarChart3, groupLabel: "Pipeline" },
-  { title: "Results — Meetings", url: "/admin/results/meetings", icon: BarChart3, groupLabel: "Pipeline" },
-  { title: "Results — Losses", url: "/admin/results/losses", icon: BarChart3, groupLabel: "Pipeline" },
-  { title: "Results — By Salesman", url: "/admin/results/reps", icon: BarChart3, groupLabel: "Pipeline" },
-  { title: "Results — Rep Scorecard", url: "/admin/results/scorecard", icon: BarChart3, groupLabel: "Pipeline" },
+  { title: "Statistics — Overview", url: "/admin/statistics", icon: BarChart3, groupLabel: "Pipeline" },
+  { title: "Statistics — Meetings", url: "/admin/statistics/meetings", icon: BarChart3, groupLabel: "Pipeline" },
+  { title: "Statistics — Losses", url: "/admin/statistics/losses", icon: BarChart3, groupLabel: "Pipeline" },
+  { title: "Statistics — By Salesman", url: "/admin/statistics/reps", icon: BarChart3, groupLabel: "Pipeline" },
+  { title: "Statistics — Rep Scorecard", url: "/admin/statistics/scorecard", icon: BarChart3, groupLabel: "Pipeline" },
   { title: "Dialer Activity", url: "/admin/bdr-performance", icon: TrendingUp, groupLabel: "Sales" },
   { title: "Proposal Templates", url: "/admin/proposal-templates", icon: FileSignature, groupLabel: "Sales" },
   // Clients & Success

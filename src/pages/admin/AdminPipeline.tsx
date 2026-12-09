@@ -71,7 +71,7 @@ export default function AdminPipeline() {
   const dateApplies = tab === "meetings";
   const since = useMemo(() => rangeStart(range), [range]);
 
-  if (tab === "results") return <Navigate to="/admin/results" replace />;
+  if (tab === "results") return <Navigate to="/admin/statistics" replace />;
 
   return (
     <div className="space-y-5 sm:space-y-6">

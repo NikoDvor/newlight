@@ -26,8 +26,7 @@ const adminGroups: NavGroup[] = [
     items: [
       { title: "Dashboard", description: "What needs doing today and this week: leads by stage, meetings, salesmen and tasks. Pipeline, Board and Meetings tabs at the top.", url: "/admin", icon: LayoutDashboard },
       { title: "Growth Systems", description: "Each client's Website, SEO / AI Visibility, Ads, LinkedIn and Results — pick a company, do the work.", url: "/admin/growth", icon: Rocket },
-      { title: "Statistics", description: "Close-rate model, First / Second / Final close rates, show-up rate, salesman capacity, win-backs and revenue by period.", url: "/admin/statistics", icon: BarChart3 },
-      { title: "Results", description: "Every sales number in pages: close rates, the calls-to-clients funnel, cold outreach outcomes, meetings, losses and the rep scorecard. Filter by salesman, date, stage and outcome.", url: "/admin/results", icon: BarChart3 },
+      { title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses, objections and salesmen.", url: "/admin/statistics", icon: BarChart3 },
       { title: "Revenue & Cash", description: "MRR, cash collected, overdue, open pipeline and rep payments.", url: "/admin/revenue-cash", icon: DollarSign },
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript.", url: "/admin/recordings", icon: Film },
       { title: "Agency View", description: "NewLight's business health, revenue opportunities, priority actions and live feed.", url: "/admin/agency-view", icon: Activity },
@@ -38,7 +37,7 @@ const adminGroups: NavGroup[] = [
     label: "Lead Supply",
     items: [
       { title: "Lead Organization", description: "Every lead by rep and stage, move leads between reps, territories and imports.", url: "/admin/lead-organization", icon: Globe },
-      { title: "Dialer Activity", description: "Dialer log: call volume and connects. For outcome percentages see Results, Cold Outreach.", url: "/admin/bdr-performance", icon: TrendingUp },
+      { title: "Dialer Activity", description: "Dialer log: call volume and connects. For outcome percentages see Statistics, Cold Outreach.", url: "/admin/bdr-performance", icon: TrendingUp },
       { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
       { title: "Contacts & Inbound", description: "NewLight's companies, contacts and website leads (read-only).", url: "/admin/inbound", icon: Inbox },
     ],

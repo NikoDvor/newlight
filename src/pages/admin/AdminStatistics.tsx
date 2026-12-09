@@ -1,25 +1,125 @@
+import { useEffect, useMemo, useState } from "react";
+import { NavLink, Navigate, useParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import PipelineRevenueOpportunity from "@/components/pipeline/PipelineRevenueOpportunity";
 import { RevenueByPeriod } from "@/components/pipeline/RevenueByPeriod";
+import AdminBdrMeetingAnalytics from "@/pages/admin/AdminBdrMeetingAnalytics";
+import AdminRepScorecard from "@/pages/admin/AdminRepScorecard";
+import { FunnelView } from "@/components/results/FunnelView";
+import { ColdOutreachView } from "@/components/results/ColdOutreachView";
+import { HowItWorks } from "@/components/results/ResultsParts";
+import { SalesHistoryStats } from "@/components/insights/SalesHistoryStats";
+import { PeriodPicker, initialPicker, type PickerState } from "@/components/insights/PeriodPicker";
+import { useResultsData, type DateWindow } from "@/lib/resultsData";
+import { loadSalesHistory } from "@/lib/salesHistory";
+import { periodAt } from "@/lib/periods";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 
 /**
- * Statistics (holding page, Dec 8 2026). The sections that left the Dashboard live here unchanged
- * until the Statistics page is designed: close-rate model, First / Second / Final close rates,
- * show-up rate, salesman leaderboard & capacity, win-back candidates, revenue by period.
- * "Lost · why we're losing" moved to the NewLight Workspace AI Growth Advisor instead.
+ * Statistics (Dec 8 2026): Statistics + Results merged into one module, one period picker.
+ *   Overview      — the period at a glance vs a comparison period, trend, objections, lost reasons, revenue by period
+ *   Close Rates   — close-rate model, First / Second / Final close rates, show-up, leaderboard, win-backs (all-time)
+ *   Funnel        — dials → conversations → meetings → paid clients
+ *   Cold Outreach — call outcomes, texts and LinkedIn
+ *   Meetings      — how leads move between Form 1, 2 and 3, extra meetings, show-up and reschedules
+ *   Losses        — where, on which meeting and why leads are lost; objections
+ *   By Salesman   — each salesman's meeting effort, discovery numbers and lead journeys
+ *   Scorecard     — every salesman side by side with coaching notes (all-time)
+ * Old /admin/results/* links redirect here.
  */
+export const STAT_TABS = [
+  { key: "overview", label: "Overview" },
+  { key: "close-rates", label: "Close Rates" },
+  { key: "funnel", label: "Funnel" },
+  { key: "cold", label: "Cold Outreach" },
+  { key: "meetings", label: "Meetings" },
+  { key: "losses", label: "Losses" },
+  { key: "reps", label: "By Salesman" },
+  { key: "scorecard", label: "Scorecard" },
+] as const;
+type TabKey = (typeof STAT_TABS)[number]["key"];
+
+/** Tabs that don't use the period picker (they show all-time numbers). */
+const ALL_TIME: TabKey[] = ["close-rates", "scorecard"];
+
+const HOW: Partial<Record<TabKey, string[]>> = {
+  overview: ["The chosen period at a glance, compared with the previous period or the same period last year.", "Use the arrows to step back through any past day, week, month, quarter or year. The trend chart shows whether it's improving."],
+  "close-rates": ["The close-rate model: first, second and final meeting close rates, show-up, salesman capacity and win-backs.", "These are all-time numbers, so the period picker doesn't apply here."],
+  meetings: ["How leads move through the meeting stages: show-up rates, reschedules, extra meetings and how many advance."],
+  losses: ["Where leads are lost, on which meeting, and the reason the salesman recorded.", "Use it to find the objection costing you the most deals and coach against it."],
+  reps: ["Each salesman's meeting effort, discovery numbers and lead journeys. Pick a salesman in the picker to see only theirs."],
+  scorecard: ["Every salesman side by side with coaching notes. Always the full picture, the period picker doesn't apply."],
+};
+
+const PICK_KEY = "nl_admin_statistics_period";
+function loadPicker(): PickerState {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(PICK_KEY) || "null");
+    if (v?.grain) return { period: periodAt(v.grain, new Date(v.at)), compare: v.compare || "previous", rep: v.rep || "all" };
+  } catch { /* ignore */ }
+  return initialPicker("month");
+}
+
+function Live({ tab, win, rep }: { tab: "funnel" | "cold"; win: DateWindow; rep: string }) {
+  const data = useResultsData("all", rep, win);
+  const [stage, setStage] = useState("");
+  const [result, setResult] = useState("");
+  const [outcome, setOutcome] = useState("");
+  return tab === "funnel"
+    ? <FunnelView data={data} stage={stage} setStage={setStage} result={result} setResult={setResult} byRep={!rep} />
+    : <ColdOutreachView data={data} outcome={outcome} setOutcome={setOutcome} byRep={!rep} adminLinks />;
+}
+
 export default function AdminStatistics() {
+  const { tab = "overview" } = useParams<{ tab?: string }>();
+  const [pick, setPick] = useState<PickerState>(loadPicker);
+  const [reps, setReps] = useState<{ id: string; name: string }[]>([]);
+  useEffect(() => { loadSalesHistory().then((d) => setReps(d.reps)); }, []);
+  useEffect(() => {
+    try { sessionStorage.setItem(PICK_KEY, JSON.stringify({ grain: pick.period.grain, at: pick.period.start.getTime() + 3600_000, compare: pick.compare, rep: pick.rep })); } catch { /* ignore */ }
+  }, [pick]);
+
+  const win: DateWindow = useMemo(() => (pick.period.grain === "all"
+    ? { since: null, until: null }
+    : { since: pick.period.start.toISOString(), until: pick.period.end.toISOString() }), [pick.period]);
+  const rep = pick.rep === "all" ? "" : pick.rep;
+
+  if (!STAT_TABS.some((t) => t.key === tab)) return <Navigate to="/admin/statistics" replace />;
+  const t = tab as TabKey;
+
   return (
     <div className="space-y-5 sm:space-y-6">
-      <NewLightHero title="Statistics" subtitle="Close rates, show-up, salesman capacity and revenue by period" />
-      <PipelineRevenueOpportunity
-        clientId={NEWLIGHT_INTERNAL_CLIENT_ID}
-        variant="admin"
-        source="bdr"
-        sections={["model", "stages", "showup", "leaderboard", "winback"]}
-      />
-      <RevenueByPeriod clientId={NEWLIGHT_INTERNAL_CLIENT_ID} />
+      <NewLightHero title="Statistics" subtitle="Every sales number: any period, compared, with trends, close rates, funnel, losses and salesmen" />
+      <div className="flex gap-1 overflow-x-auto -mx-1 px-1">
+        {STAT_TABS.map((x) => (
+          <NavLink key={x.key} to={x.key === "overview" ? "/admin/statistics" : `/admin/statistics/${x.key}`} end
+            className={() => `whitespace-nowrap px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${t === x.key ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>
+            {x.label}
+          </NavLink>
+        ))}
+      </div>
+
+      {!ALL_TIME.includes(t) && <PeriodPicker value={pick} onChange={setPick} reps={reps} />}
+      {HOW[t] && <HowItWorks id={`statistics-${t}`}>{HOW[t]!.map((s, i) => <p key={i}>{s}</p>)}</HowItWorks>}
+
+      {t === "overview" && (
+        <>
+          <SalesHistoryStats state={pick} onState={setPick} />
+          <AdminBdrMeetingAnalytics key="summary" embedded section="summary" range="all" window={win} repUserId={rep}
+            onRepChange={(id) => setPick({ ...pick, rep: id || "all" })} />
+          <RevenueByPeriod clientId={NEWLIGHT_INTERNAL_CLIENT_ID} />
+        </>
+      )}
+      {t === "close-rates" && (
+        <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr"
+          sections={["model", "stages", "showup", "leaderboard", "winback"]} />
+      )}
+      {(t === "funnel" || t === "cold") && <Live key={`${t}-${win.since}-${rep}`} tab={t} win={win} rep={rep} />}
+      {(t === "meetings" || t === "losses" || t === "reps") && (
+        <AdminBdrMeetingAnalytics key={t} embedded section={t} range="all" window={win} repUserId={rep}
+          onRepChange={(id) => setPick({ ...pick, rep: id || "all" })} />
+      )}
+      {t === "scorecard" && <AdminRepScorecard />}
     </div>
   );
 }

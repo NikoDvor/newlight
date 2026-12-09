@@ -429,6 +429,7 @@ const App = () => {
                 <Route path="bdr-performance" element={<AdminBDRPerformance />} />
                 <Route path="outreach-stats" element={<AdminOutreachStats />} />
                 <Route path="statistics" element={<AdminStatistics />} />
+                <Route path="statistics/:tab" element={<AdminStatistics />} />
                 <Route path="growth" element={<AdminGrowthSystems />} />
                 {/* NewLight's own system (admin) */}
                 <Route path="inbound" element={<AdminInbound />} />
@@ -440,9 +441,9 @@ const App = () => {
                 <Route path="notifications" element={<AdminNotifications />} />
                 <Route path="results" element={<AdminResults />} />
                 <Route path="results/:tab" element={<AdminResults />} />
-                <Route path="rep-scorecard" element={<Navigate to="/admin/results/scorecard" replace />} />
+                <Route path="rep-scorecard" element={<Navigate to="/admin/statistics/scorecard" replace />} />
                 <Route path="revenue-cash" element={<AdminRevenueCash />} />
-                <Route path="bdr-meeting-analytics" element={<Navigate to="/admin/results" replace />} />
+                <Route path="bdr-meeting-analytics" element={<Navigate to="/admin/statistics" replace />} />
                 <Route path="lead-organization" element={<AdminLeadOrganization />} />
                 <Route path="lead-organization/:tab" element={<AdminLeadOrganization />} />
                 <Route path="territories" element={<Navigate to="/admin/lead-organization/territories" replace />} />

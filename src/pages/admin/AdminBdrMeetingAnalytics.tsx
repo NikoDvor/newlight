@@ -78,8 +78,9 @@ function fmtPct(v: number | null) {
 }
 
 /* ─── data ─── */
-async function fetchData(range: RangeKey): Promise<Data> {
-  const since = rangeStart(range);
+async function fetchData(range: RangeKey, win?: { since: string | null; until: string | null }): Promise<Data> {
+  const since = win ? win.since : rangeStart(range);
+  const until = win?.until || null;
 
   let eq = supabase.from("bdr_calendar_events")
     .select("id, lead_id, user_id, starts_at, attendance, source, reschedule_count");
@@ -91,6 +92,11 @@ async function fetchData(range: RangeKey): Promise<Data> {
     eq = eq.gte("starts_at", since);
     lq = lq.gte("created_at", since);
     oq = oq.gte("created_at", since);
+  }
+  if (until) {
+    eq = eq.lt("starts_at", until);
+    lq = lq.lt("created_at", until);
+    oq = oq.lt("created_at", until);
   }
 
   const [eRes, lRes, oRes] = await Promise.all([eq.limit(5000), lq.limit(5000), oq.limit(5000)]);
@@ -303,6 +309,8 @@ function KindBlock({ title, stats, progressionLabel }: { title: string; stats: K
  */
 export default function AdminBdrMeetingAnalytics(props: {
   embedded?: boolean; range?: RangeKey; repUserId?: string; onRepChange?: (id: string) => void;
+  /** Calendar window from the Statistics period picker; overrides `range`. */
+  window?: { since: string | null; until: string | null };
   section?: "summary" | "meetings" | "losses" | "reps";
 } = {}) {
   const [rangeState, setRange] = useState<RangeKey>("90");
@@ -324,12 +332,12 @@ export default function AdminBdrMeetingAnalytics(props: {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    fetchData(range)
+    fetchData(range, props.window)
       .then(d => { if (!cancelled) setData(d); })
       .catch(() => { if (!cancelled) setData(EMPTY); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [range]);
+  }, [range, props.window?.since, props.window?.until]);
 
   const { events, leads, deals, objections, names } = data;
 

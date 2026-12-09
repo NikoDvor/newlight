@@ -29,18 +29,23 @@ async function all<T>(build: (from: number, to: number) => PromiseLike<{ data: T
   return out;
 }
 
+/** A calendar window [since, until) — overrides `range` when given (Statistics period picker). */
+export interface DateWindow { since: string | null; until: string | null }
+
 /** Loads cold outreach and meeting rows for one period. `rep` = "" means everyone. */
-export function useResultsData(range: RangeKey, rep: string): ResultsData {
+export function useResultsData(range: RangeKey, rep: string, win?: DateWindow): ResultsData {
   const [d, setD] = useState<ResultsData>(EMPTY);
   useEffect(() => {
     let alive = true;
     setD((p) => ({ ...p, loading: true }));
     (async () => {
-      const since = range === "all" ? null : new Date(Date.now() - Number(range) * 86400000).toISOString();
+      const since = win ? win.since : range === "all" ? null : new Date(Date.now() - Number(range) * 86400000).toISOString();
+      const until = win?.until || null;
       const sb = supabase as any;
       const q = (table: string, cols: string, tcol: string, rcol: string) => (from: number, to: number) => {
         let b = sb.from(table).select(cols).order(tcol, { ascending: false }).range(from, to);
         if (since) b = b.gte(tcol, since);
+        if (until) b = b.lt(tcol, until);
         if (rep) b = b.eq(rcol, rep);
         return b;
       };
@@ -52,6 +57,7 @@ export function useResultsData(range: RangeKey, rep: string): ResultsData {
         all<EventRow>((from, to) => {
           let b = sb.from("bdr_calendar_events").select("user_id, lead_id, meeting_kind, attendance, starts_at, is_extra").not("meeting_kind", "is", null).order("starts_at", { ascending: false }).range(from, to);
           if (since) b = b.gte("starts_at", since);
+          if (until) b = b.lt("starts_at", until);
           if (rep) b = b.eq("user_id", rep);
           return b;
         }),
@@ -70,7 +76,7 @@ export function useResultsData(range: RangeKey, rep: string): ResultsData {
       if (alive) setD({ loading: false, calls, dials, texts, meetings, events, paidLeadIds: paid, names });
     })();
     return () => { alive = false; };
-  }, [range, rep]);
+  }, [range, rep, win?.since, win?.until]);
   return d;
 }
 
