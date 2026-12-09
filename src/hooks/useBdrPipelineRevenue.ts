@@ -65,9 +65,22 @@ export function useBdrPipelineRevenue(
           }
           return { data: out };
         })(),
-        (supabase as any)
-          .from("bdr_calendar_events")
-          .select("id,lead_id,user_id,source,attendance,starts_at,meeting_kind"),
+        // Every meeting, in pages of 1,000 (one request returns at most 1,000 rows).
+        (async () => {
+          const out: any[] = [];
+          for (let from = 0; ; from += 1000) {
+            const { data, error } = await (supabase as any)
+              .from("bdr_calendar_events")
+              .select("id,lead_id,user_id,source,attendance,starts_at,meeting_kind")
+              .not("meeting_kind", "is", null)
+              .order("id")
+              .range(from, from + 999);
+            if (error || !data) break;
+            out.push(...data);
+            if (data.length < 1000) break;
+          }
+          return { data: out };
+        })(),
         clientId
           ? isNewLightInternal(clientId)
             // NewLight's own target lives in admin settings, not a sub-account (Dec 2026).
@@ -103,13 +116,16 @@ export function useBdrPipelineRevenue(
         new Set(leadRows.map((l) => l.crm_deal_id).filter(Boolean) as string[]),
       );
       if (dealIds.length) {
-        const { data: dealData } = await (supabase as any)
+        // Looked up 200 at a time: one request with hundreds of ids is too long and fails.
+        const chunks: string[][] = [];
+        for (let i = 0; i < dealIds.length; i += 200) chunks.push(dealIds.slice(i, i + 200));
+        const parts = await Promise.all(chunks.map((ids) => (supabase as any)
           .from("crm_deals")
           .select(
             "id,deal_value,initial_fee,recurring_fee,pricing_model,pay_sign_status,pipeline_stage,close_prep_completed_at,plan_preview,annual_amount_first",
           )
-          .in("id", dealIds);
-        if (active) setDeals((dealData ?? []) as BdrLinkedDealRow[]);
+          .in("id", ids)));
+        if (active) setDeals(parts.flatMap((r: any) => r.data ?? []) as BdrLinkedDealRow[]);
       } else if (active) {
         setDeals([]);
       }
