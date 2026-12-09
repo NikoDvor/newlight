@@ -9,6 +9,7 @@ import { FunnelView } from "@/components/results/FunnelView";
 import { ColdOutreachView } from "@/components/results/ColdOutreachView";
 import { HowItWorks } from "@/components/results/ResultsParts";
 import { SalesHistoryStats } from "@/components/insights/SalesHistoryStats";
+import { CloseRatesView } from "@/components/insights/CloseRatesView";
 import { PeriodPicker, initialPicker, type PickerState } from "@/components/insights/PeriodPicker";
 import { useResultsData, type DateWindow } from "@/lib/resultsData";
 import { loadSalesHistory } from "@/lib/salesHistory";
@@ -19,7 +20,7 @@ import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
  * Statistics (Dec 8 2026): Statistics + Results merged into one module, one period picker.
  *   Overview      — the period at a glance vs a comparison period, trend, objections, lost reasons
  *   Revenue       — MRR, cash this month, due / overdue, all-time collected, revenue by period (was Revenue & Cash)
- *   Close Rates   — close-rate model, First / Second / Final close rates, show-up, leaderboard, win-backs (all-time)
+ *   Close Rates   — real close rates for the picked period (booked → won, per meeting, show-up, stage to stage), trend, all-time, by salesman; planning model below
  *   Funnel        — dials → conversations → meetings → paid clients
  *   Cold Outreach — call outcomes, texts and LinkedIn
  *   Meetings      — how leads move between Form 1, 2 and 3, extra meetings, show-up and reschedules
@@ -42,12 +43,12 @@ export const STAT_TABS = [
 type TabKey = (typeof STAT_TABS)[number]["key"];
 
 /** Tabs that don't use the period picker (they show all-time numbers). */
-const ALL_TIME: TabKey[] = ["revenue", "close-rates", "scorecard"];
+const ALL_TIME: TabKey[] = ["revenue", "scorecard"];
 
 const HOW: Partial<Record<TabKey, string[]>> = {
   overview: ["The chosen period at a glance, compared with the previous period or the same period last year.", "Use the arrows to step back through any past day, week, month, quarter or year. The trend chart shows whether it's improving."],
   revenue: ["MRR, cash collected this month, what's due and what's overdue, plus revenue by period.", "Moved here from the old Revenue & Cash page."],
-  "close-rates": ["The close-rate model: first, second and final meeting close rates, show-up, salesman capacity and win-backs.", "These are all-time numbers, so the period picker doesn't apply here."],
+  "close-rates": ["Real close rates for the period you pick: of the leads whose first meeting was booked in that period, how many became paid + signed clients (whenever they closed). Also per meeting held, show-up, Discovery → Form 2 and Form 2 → paid & signed.", "The all-time line and a 12-period trend sit underneath. Nothing is estimated: a rate shows — until there's a real number. The planning model at the bottom is for what-if modelling only."],
   meetings: ["How leads move through the meeting stages: show-up rates, reschedules, extra meetings and how many advance."],
   losses: ["Where leads are lost, on which meeting, and the reason the salesman recorded.", "Use it to find the objection costing you the most deals and coach against it."],
   reps: ["Each salesman's meeting effort, discovery numbers and lead journeys. Pick a salesman in the picker to see only theirs."],
@@ -114,8 +115,12 @@ export default function AdminStatistics() {
       )}
       {t === "revenue" && <StatisticsRevenue />}
       {t === "close-rates" && (
-        <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr"
-          sections={["model", "stages", "showup", "leaderboard", "winback"]} />
+        <>
+          <CloseRatesView pick={pick} reps={reps} />
+          <p className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-white/45">Planning model · drag to model what-ifs</p>
+          <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr"
+            sections={["model", "stages", "showup", "leaderboard", "winback"]} />
+        </>
       )}
       {(t === "funnel" || t === "cold") && <Live key={`${t}-${win.since}-${rep}`} tab={t} win={win} rep={rep} />}
       {t === "reps" && (

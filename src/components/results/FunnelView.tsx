@@ -11,7 +11,8 @@ export function FunnelView({ data, stage, setStage, result, setResult, byRep }: 
     const held = (k: string) => data.meetings.filter((o) => o.meeting_kind === k && o.attendance === "attended");
     const conv = data.calls.filter((c) => !NO_CONTACT.includes(c.outcome));
     const steps = [
-      { label: "Dials", value: data.dials.length || data.calls.length, note: "calls made" },
+      // Every logged call outcome is a call too, so dials are never fewer than calls logged (was 183% conversations).
+      { label: "Dials", value: Math.max(data.dials.length, data.calls.length), note: "calls made" },
       { label: "Conversations", value: conv.length, note: "a real person" },
       { label: "Discovery held", value: uniq(held("discovery").map((o) => o.lead_id)), note: "leads" },
       { label: "Closing held", value: uniq(held("closing").map((o) => o.lead_id)), note: "leads" },
@@ -34,7 +35,7 @@ export function FunnelView({ data, stage, setStage, result, setResult, byRep }: 
     const repRows = Array.from(reps).map((id) => {
       const calls = data.calls.filter((c) => c.bdr_user_id === id);
       const talks = calls.filter((c) => !NO_CONTACT.includes(c.outcome)).length;
-      const dials = data.dials.filter((d) => d.bdr_user_id === id).length || calls.length;
+      const dials = Math.max(data.dials.filter((d) => d.bdr_user_id === id).length, calls.length);
       const outs = data.meetings.filter((o) => o.rep_user_id === id && (!stage || o.meeting_kind === stage));
       const heldN = outs.filter((o) => o.attendance === "attended").length;
       const wonN = outs.filter((o) => o.result === "won").length;
