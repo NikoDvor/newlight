@@ -1,0 +1,84 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Loader2 } from "lucide-react";
+import { GZONES, PIPELINE } from "@/lib/salesPipeline";
+import { loadBelt, type BeltData } from "@/lib/liveBelt";
+
+/**
+ * Admin Dashboard, top (Dec 9 2026): the Pipeline Guide's sideways belt, live for today.
+ * Same stops and Cold → Warm → Hot → Won colors as Training → Pipeline Guide (one source: salesPipeline.ts).
+ * Every stop shows today's number; a red count means something there is late. Tap a stop to jump to the
+ * widget below where it's handled. Refreshes every 2 minutes. Follows the Dashboard's salesman filter.
+ */
+const ZONE_COLOR: Record<string, string> = {
+  violet: "hsl(265,85%,76%)", cold: "hsl(214,85%,66%)", warm: "hsl(38,95%,58%)", hot: "hsl(12,92%,63%)", won: "hsl(152,62%,50%)",
+};
+const zc = (z: string) => ZONE_COLOR[GZONES[z]?.c] ?? "hsl(197,100%,62%)";
+const RED = "hsl(0,85%,66%)";
+
+/** Where each stop is handled on the Dashboard (ids set in AdminPipeline). */
+const TARGET: Record<string, string> = {
+  leads: "dash-salesmen", dial: "dash-salesmen", callback: "dash-noshows", missed: "dash-noshows",
+  form1: "dash-meetings", remind: "dash-meetings", disc: "dash-meetings", extra1: "dash-meetings", closing: "dash-meetings", extra2: "dash-meetings",
+  form2: "dash-stages", form3: "dash-stages", won: "dash-stages",
+};
+
+export default function LiveBelt({ repUserId }: { repUserId?: string }) {
+  const [data, setData] = useState<BeltData | null>(null);
+  const load = useCallback(() => { loadBelt(repUserId).then(setData).catch(() => setData({})); }, [repUserId]);
+  useEffect(() => { setData(null); load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
+
+  const stops = PIPELINE;
+  const grad = useMemo(() => {
+    let acc = 0;
+    const zones: { z: string; n: number }[] = [];
+    stops.forEach((s) => { const last = zones[zones.length - 1]; if (last && last.z === s.z) last.n++; else zones.push({ z: s.z, n: 1 }); });
+    return "linear-gradient(90deg," + zones.map((z) => { const a = (acc / stops.length) * 100; acc += z.n; return `${zc(z.z)} ${a}% ${(acc / stops.length) * 100}%`; }).join(",") + ")";
+  }, [stops]);
+  const lateTotal = data ? Object.values(data).reduce((t, c) => t + (c.late || 0), 0) : 0;
+  const go = (id: string) => { const el = TARGET[id] && document.getElementById(TARGET[id]); el?.scrollIntoView({ behavior: "smooth", block: "start" }); };
+
+  return (
+    <div className="rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.62)]">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3">
+        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">Today's pipeline · live</p>
+        <p className="text-[11px] text-white/50">
+          {!data ? "Loading…" : lateTotal ? <span style={{ color: RED }}>{lateTotal} late · tap a stop</span> : "Nothing late"}
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <div className="relative px-4 pb-4 pt-2" style={{ width: Math.max(stops.length * 124, 860) }}>
+          <div className="relative grid" style={{ gridTemplateColumns: `repeat(${stops.length}, 1fr)` }}>
+            <div className="absolute left-[3%] right-[3%] top-[54px] h-1 rounded" style={{ background: grad }} />
+            {stops.map((s, i) => {
+              const c = data?.[s.id];
+              const late = c?.late || 0;
+              return (
+                <button key={s.id} type="button" onClick={() => go(s.id)} disabled={!TARGET[s.id]}
+                  title={late ? (c?.lateText ?? `${late} ${c?.lateLabel}`) : s.t}
+                  className="group grid grid-rows-[42px_26px_auto] justify-items-center px-1 text-center disabled:cursor-default">
+                  <span className="self-end pb-1.5 text-[11.5px] font-semibold leading-tight text-white/90">
+                    <small className="block font-mono text-[10px] font-medium text-white/55">{s.small}</small>{s.t}
+                  </span>
+                  <span className="relative z-[1] grid h-[24px] w-[24px] place-items-center rounded-full border-[3px] bg-[hsl(222,45%,7%)] font-mono text-[10px] font-bold transition group-hover:bg-white group-hover:text-black"
+                    style={{ borderColor: zc(s.z) }}>{i + 1}</span>
+                  <span className="mt-2 grid w-full justify-items-center gap-0.5">
+                    {!data ? <Loader2 className="h-3.5 w-3.5 animate-spin text-white/30" /> : (
+                      <>
+                        <span className="text-[20px] font-bold tabular-nums leading-none text-white">{c?.n == null ? "—" : c.n.toLocaleString()}</span>
+                        <span className="text-[10.5px] leading-tight text-white/50">{c?.sub}</span>
+                        {late > 0 && (
+                          <span className="mt-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-tight"
+                            style={{ color: RED, background: "hsla(0,85%,60%,.14)" }}>{c?.lateText ?? `${late} ${c?.lateLabel}`}</span>
+                        )}
+                      </>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

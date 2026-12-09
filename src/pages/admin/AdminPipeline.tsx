@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PipelineRevenueOpportunity } from "@/components/pipeline/PipelineRevenueOpportunity";
 import PipelineBoard from "@/components/pipeline/PipelineBoard";
 import TodayStrip from "@/components/pipeline/TodayStrip";
+import LiveBelt from "@/components/pipeline/LiveBelt";
 import StageWidgets from "@/components/pipeline/StageWidgets";
 import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
 import TaskBox from "@/components/pipeline/TaskBox";
@@ -101,6 +102,8 @@ export default function AdminPipeline() {
         </div>}
       </div>
 
+      {tab === "overview" && <LiveBelt repUserId={rep || undefined} />}
+
       {tab !== "service" && <TodayStrip scope="team" repUserId={rep || undefined} />}
 
       {tab === "overview" && (
@@ -108,13 +111,13 @@ export default function AdminPipeline() {
           {rep && <p className="text-[11px] text-white/45 -mb-2">The revenue headline always shows the whole team; the widgets below follow the salesman filter.</p>}
           <OverdueAlert />
           <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" sections={["headline"]} />
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div id="dash-meetings" className="grid gap-4 lg:grid-cols-2 scroll-mt-4">
             <MeetingsWidget repUserId={rep || undefined} repNames={repNames} />
             <TaskBox repNames={staff} />
           </div>
-          <StageWidgets repUserId={rep || undefined} repNames={repNames} />
-          <NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} />
-          <SalesmanTrackingTable />
+          <div id="dash-stages" className="scroll-mt-4"><StageWidgets repUserId={rep || undefined} repNames={repNames} /></div>
+          <div id="dash-noshows" className="scroll-mt-4"><NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} /></div>
+          <div id="dash-salesmen" className="scroll-mt-4"><SalesmanTrackingTable /></div>
         </>
       )}
       {tab === "service" && <ServiceDashboard />}
