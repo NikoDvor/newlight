@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Plus, Users, Copy, Calendar, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
+import { NEWLIGHT_INTERNAL_CLIENT_ID, ownerClientId } from "@/lib/newlightInternal";
 
 type WebEvent = {
   id: string;
@@ -100,7 +100,7 @@ export default function AdminWebinars() {
       return;
     }
     const { error } = await supabase.from("webinar_events" as any).insert({
-      client_id: clientId,
+      client_id: ownerClientId(clientId), // NewLight's own webinars are admin-owned (null)
       title, topic: topic || null, host_name: host || null, description: description || null,
       scheduled_at: new Date(scheduledAt).toISOString(),
       duration_minutes: duration,

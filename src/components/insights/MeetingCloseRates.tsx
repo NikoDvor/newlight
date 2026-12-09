@@ -22,10 +22,10 @@ async function loadSalesmenPipeline(clientId: string) {
   const db = supabase as any;
   const events = await pageAll((f, t) => db.from("bdr_calendar_events")
     .select("id, lead_id, meeting_kind, attendance, starts_at")
-    .eq("client_id", clientId).in("meeting_kind", ["discovery", "closing", "onboarding"]).not("lead_id", "is", null).order("id").range(f, t));
+    .is("client_id", null).in("meeting_kind", ["discovery", "closing", "onboarding"]).not("lead_id", "is", null).order("id").range(f, t));
   const leadIds = Array.from(new Set(events.map((e) => e.lead_id)));
   const extra = await pageAll((f, t) => db.from("nl_bdr_leads").select("id, pipeline_stage, status, crm_deal_id")
-    .eq("client_id", clientId).in("pipeline_stage", ["warm", "hot", "won"]).order("id").range(f, t));
+    .is("client_id", null).in("pipeline_stage", ["warm", "hot", "won"]).order("id").range(f, t));
   const chunk = <T,>(ids: string[], fn: (c: string[]) => Promise<T[]>) =>
     Promise.all(Array.from({ length: Math.ceil(ids.length / 200) }, (_, i) => fn(ids.slice(i * 200, i * 200 + 200)))).then((r) => r.flat());
   const leads = await chunk(leadIds, async (c) => (await db.from("nl_bdr_leads").select("id, pipeline_stage, status, crm_deal_id").in("id", c)).data || []);

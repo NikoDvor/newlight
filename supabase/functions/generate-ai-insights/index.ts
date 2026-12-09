@@ -106,7 +106,7 @@ serve(async (req) => {
     let mcInput: { deals: any[]; meetings: any[] } = { deals: (yearDeals ?? []) as any, meetings: (yearMeetings ?? []) as any };
     if (client_id === NEWLIGHT_INTERNAL_CLIENT_ID) {
       const { data: bEvents } = await sb.from("bdr_calendar_events").select("id, lead_id, meeting_kind, attendance, starts_at")
-        .eq("client_id", client_id).in("meeting_kind", ["discovery", "closing", "onboarding"]).not("lead_id", "is", null)
+        .is("client_id", null).in("meeting_kind", ["discovery", "closing", "onboarding"]).not("lead_id", "is", null)
         .gte("starts_at", yearAgo).limit(20000);
       const ids = Array.from(new Set((bEvents ?? []).map((e: any) => e.lead_id)));
       const bLeads: any[] = [], bOuts: any[] = [];

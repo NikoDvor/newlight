@@ -9,7 +9,6 @@ import {
   SidebarHeader, SidebarFooter
 } from "@/components/ui/sidebar";
 import { useState } from "react";
-import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 import { Building2, Calculator, Film, Presentation } from "lucide-react";
 
 interface NavItem { title: string; description: string; url: string; icon: any }
@@ -94,36 +93,14 @@ const adminGroups: NavGroup[] = [
       { title: "Notifications", description: "NewLight's alerts.", url: "/admin/notifications", icon: Bell },
     ],
   },
-  {
-    label: "Newlight Workspace",
-    workspace: true,
-    items: [
-      { title: "Workspace Dashboard", description: "A clear view of NewLight's own workspace today.", url: "/dashboard", icon: LayoutDashboard },
-      { title: "AI Insights", description: "AI-surfaced opportunities and research about your business.", url: "/ai-insights", icon: Sparkles },
-      { title: "AI Growth Advisor", description: "Your AI-generated growth strategy and roadmap.", url: "/growth-advisor", icon: Brain },
-      { title: "Client Acquisition", description: "Finding and generating new leads.", url: "/bdr-lead-sourcing", icon: Target },
-      { title: "Pipeline", description: "Every deal, from first contact to close.", url: "/pipeline", icon: BarChart3 },
-      { title: "CRM", description: "Your system of record.", url: "/crm", icon: Building2 },
-      { title: "Growth Systems", description: "Your marketing channels in one place.", url: "/website", icon: TrendingUp },
-      { title: "Communications", description: "Templates, follow-ups, and forms.", url: "/conversations", icon: MessageSquare },
-      { title: "Client Overview", description: "Performance and monitoring across your client base.", url: "/client-overview", icon: ClipboardList },
-      { title: "Team & Training", description: "Everything about your team.", url: "/team", icon: Users },
-    ],
-  },
 ];
 
 export function AdminSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { state, toggleSidebar } = useSidebar();
-  const { signOut, setViewMode, setActiveClientId } = useWorkspace();
+  const { signOut } = useWorkspace();
   const collapsed = state === "collapsed";
-
-  const goToNewLightWorkspace = () => {
-    setViewMode("workspace");
-    setActiveClientId(NEWLIGHT_INTERNAL_CLIENT_ID);
-    navigate("/dashboard");
-  };
 
 
   const isActive = (path: string) => {
@@ -182,32 +159,6 @@ export function AdminSidebar() {
     );
   };
 
-  const goToWorkspacePage = (url: string) => {
-    setViewMode("workspace");
-    setActiveClientId(NEWLIGHT_INTERNAL_CLIENT_ID);
-    navigate(url);
-  };
-
-  const renderWorkspaceItem = (item: NavItem) => {
-    return (
-      <SidebarMenuItem key={item.title + item.url}>
-        <SidebarMenuButton
-          onClick={() => goToWorkspacePage(item.url)}
-          tooltip={collapsed ? item.title : undefined}
-          className="h-auto min-h-12 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200 group text-white/60 hover:text-white hover:bg-white/[0.08]"
-        >
-          <item.icon className="mt-0.5 h-3.5 w-3.5 shrink-0 transition-all duration-200 group-hover:drop-shadow-[0_0_5px_hsla(211,96%,60%,.4)] group-hover:scale-110" />
-          {!collapsed && (
-            <span className="min-w-0 text-left">
-              <span className="block text-[12px] font-semibold leading-4">{item.title}</span>
-              <span className="mt-0.5 block whitespace-normal text-[10px] font-normal leading-4 text-white/40">{item.description}</span>
-            </span>
-          )}
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    );
-  };
-
   const renderGroup = (group: NavGroup) => {
     if (group.ungrouped) {
       return (
@@ -232,7 +183,7 @@ export function AdminSidebar() {
         )}
         {(collapsed || isOpen) && (
           <SidebarGroupContent>
-            <SidebarMenu>{group.items.map(group.workspace ? renderWorkspaceItem : renderItem)}</SidebarMenu>
+            <SidebarMenu>{group.items.map(renderItem)}</SidebarMenu>
           </SidebarGroupContent>
         )}
       </SidebarGroup>
@@ -272,19 +223,6 @@ export function AdminSidebar() {
             </div>
           )}
         </div>
-        <button
-          onClick={goToNewLightWorkspace}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-[12px] font-semibold transition-all duration-200 hover:bg-white/10 min-h-[44px]"
-          style={{
-            background: "hsla(211,96%,60%,.12)",
-            border: "1px solid hsla(211,96%,60%,.18)",
-            color: "hsla(0,0%,100%,.85)"
-          }}
-          title="Go to NewLight Workspace"
-        >
-          <Building2 className="h-3.5 w-3.5 shrink-0 text-[hsl(var(--nl-sky))]" />
-          {!collapsed && <span className="truncate">Go to NewLight Workspace</span>}
-        </button>
       </SidebarHeader>
 
       <SidebarContent className="px-2 relative z-10 overflow-y-auto max-h-screen overscroll-contain">
