@@ -45,7 +45,8 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "Growth Systems", url: "/admin/growth", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Service dashboard", url: "/admin/pipeline/service", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Pipeline Board", url: "/admin/pipeline/board", icon: LayoutDashboard, groupLabel: "Pipeline" },
-  { title: "Clients Overview", url: "/admin/clients-overview", icon: LayoutDashboard, groupLabel: "Clients" },
+  { title: "Clients", url: "/admin/won-clients", icon: Users, groupLabel: "Won Clients" },
+  { title: "Clients — Health", url: "/admin/won-clients/health", icon: LayoutDashboard, groupLabel: "Won Clients" },
   { title: "Fix Now", url: "/admin/fix-now", icon: AlertTriangle, groupLabel: "General" },
   // Sales
   { title: "Statistics — Overview", url: "/admin/statistics", icon: BarChart3, groupLabel: "Pipeline" },
@@ -68,9 +69,8 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "Client Success", url: "/admin/client-success", icon: Shield, groupLabel: "Clients & Success" },
   { title: "Website Portfolio", url: "/admin/websites", icon: Globe, groupLabel: "Clients & Success" },
   // System
-  { title: "Reports", url: "/admin/reports", icon: LineChart, groupLabel: "System" },
-  { title: "Billing", url: "/admin/billing", icon: Wallet, groupLabel: "System" },
-  { title: "Client Revenue", url: "/admin/client-revenue", icon: DollarSign, groupLabel: "System" },
+  { title: "Billing", url: "/admin/billing", icon: Wallet, groupLabel: "Won Clients" },
+  { title: "Client Revenue", url: "/admin/client-revenue", icon: DollarSign, groupLabel: "Growth Systems" },
   { title: "System Settings", url: "/admin/settings", icon: SettingsIcon, groupLabel: "System" },
 ];
 

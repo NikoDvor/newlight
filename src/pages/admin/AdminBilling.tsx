@@ -95,23 +95,7 @@ export default function AdminBilling() {
         </div>
       </div>
 
-      {/* Metric cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        {stats.map((s, i) => (
-          <motion.div key={s.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }}>
-            <Card className="border-0 bg-white/[0.04] backdrop-blur-sm">
-              <CardContent className="p-4">
-                <div className="flex items-center gap-2 mb-2">
-                  <s.icon className="h-4 w-4" style={{ color: s.color }} />
-                  <span className="text-[10px] text-white/40 uppercase tracking-wider font-semibold">{s.label}</span>
-                </div>
-                <p className="text-2xl font-bold text-white">{s.value}</p>
-              </CardContent>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
-
+      {/* KPI tiles removed Dec 9 2026: the totals live in Statistics → Revenue. */}
       <Tabs defaultValue="accounts" className="space-y-4">
         <TabsList className="bg-white/[0.04] border border-white/[0.06]">
           <TabsTrigger value="accounts" className="text-white/60 data-[state=active]:text-white data-[state=active]:bg-white/10">Accounts</TabsTrigger>

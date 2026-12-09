@@ -83,9 +83,7 @@ const AccountSecurity = lazyP(() => import("./pages/AccountSecurity"));
 const MyProfilePage = lazyP(() => import("./pages/AccountSecurity").then(m => ({ default: m.MyProfilePage })));
 
 // Admin pages
-const AdminCombinedDashboard = lazyP(() => import("./pages/admin/AdminCombinedDashboard"));
 const AdminPipeline = lazyP(() => import("./pages/admin/AdminPipeline"));
-const AdminClientRecords = lazyP(() => import("./pages/admin/AdminClientRecords"));
 const AdminClients = lazyP(() => import("./pages/admin/AdminClients"));
 const AdminClientProfile = lazyP(() => import("./pages/admin/AdminClientProfile"));
 
@@ -97,13 +95,11 @@ const AdminTemplates = lazyP(() => import("./pages/admin/AdminTemplates"));
 const AdminSettings = lazyP(() => import("./pages/admin/AdminSettings"));
 const AdminMonitoring = lazyP(() => import("./pages/admin/AdminMonitoring"));
 const AdminTeam = lazyP(() => import("./pages/admin/AdminTeam"));
-const AdminReports = lazyP(() => import("./pages/admin/AdminReports"));
 const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
 const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
 const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"));
 // NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
-const AdminOnboardingCalendars = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminOnboardingCalendars })));
 const AdminBranding = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminBranding })));
 const AdminNotifications = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminNotifications })));
 const AdminPipelineInsights = lazyP(() => import("./pages/admin/AdminPipelineInsights"));
@@ -125,6 +121,7 @@ const CalculatorPage = lazyP(() => import("./pages/calculator/CalculatorPage"));
 const ClientShowcase = lazyP(() => import("./pages/sales/ClientShowcase"));
 const AdminPackagesPricing = lazyP(() => import("./pages/admin/AdminPackagesPricing"));
 const AdminClientRevenue = lazyP(() => import("./pages/admin/AdminClientRevenue"));
+const AdminClientHub = lazyP(() => import("./pages/admin/AdminClientHub"));
 const AdminAutomations = lazyP(() => import("./pages/admin/AdminAutomations"));
 const AdminLaunchChecklist = lazyP(() => import("./pages/admin/AdminLaunchChecklist"));
 const AdminArchitecture = lazyP(() => import("./pages/admin/AdminArchitecture"));
@@ -274,8 +271,8 @@ function RoutePreloader() {
       ? [LeadOrganization, BDRMyLeads, BDRDialer, BDRCalendar, BDRMyStats, CalculatorPage, ClientShowcase, BDREmail, BDROutreach, BDRLeadSourcing,
          ClosePrep, EmployeePaySign, AcademyHub, AcademyModule, AcademyChapter, EmployeeRecordings, MyPaperwork, MyProfilePage, BDRDashboard]
       : [AdminPipeline, AdminResults, AdminRecordings, AdminLeadOrganization, AdminBDRPerformance, AdminOutreachStats,
-         CalculatorPage, ClientShowcase, AdminPackagesPricing, AdminClientRecords, AdminCombinedDashboard, AdminClients, AdminCompanyCalendar,
-         AdminStaffCalendars, AdminContractors, AdminCommissions, LegalVault, AdminReports, AdminBilling, AdminClientRevenue, AdminSettings];
+         CalculatorPage, ClientShowcase, AdminPackagesPricing, AdminClientHub, AdminClients, AdminCompanyCalendar,
+         AdminStaffCalendars, AdminContractors, AdminCommissions, LegalVault, AdminBilling, AdminClientRevenue, AdminSettings];
     const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
     const nextIdle = () => new Promise<void>((r) => (ric ? ric(() => r(), { timeout: 2000 }) : window.setTimeout(r, 200)));
     let stop = false;
@@ -340,8 +337,10 @@ const App = () => {
                 <Route index element={<AdminPipeline />} />
                 <Route path="pipeline/:tab" element={<AdminPipeline />} />
                 <Route path="dashboard" element={<Navigate to="/admin" replace />} />
-                <Route path="clients-overview" element={<AdminCombinedDashboard />} />
-                <Route path="client-records" element={<AdminClientRecords />} />
+                <Route path="clients-overview" element={<Navigate to="/admin/won-clients/health" replace />} />
+                <Route path="won-clients" element={<AdminClientHub />} />
+                <Route path="won-clients/:clientId" element={<AdminClientHub />} />
+                <Route path="client-records" element={<Navigate to="/admin/won-clients" replace />} />
                 <Route path="clients" element={<AdminClients />} />
                 <Route path="clients/acquisition-analytics" element={<AdminClientAcquisitionAnalytics />} />
                 <Route path="clients/:clientId" element={<AdminClientProfile />} />
@@ -372,7 +371,7 @@ const App = () => {
                 <Route path="packages" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="packages/:id" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="settings" element={<AdminSettings />} />
-                <Route path="reports" element={<AdminReports />} />
+                <Route path="reports" element={<Navigate to="/admin/statistics" replace />} />
                 <Route path="pipeline-insights" element={<AdminPipelineInsights />} />
                 <Route path="growth-advisor" element={<AdminGrowthAdvisor />} />
                 <Route path="master-activation" element={<AdminMasterActivation />} />
@@ -406,7 +405,7 @@ const App = () => {
                 <Route path="showcase" element={<ClientShowcase />} />
                 <Route path="client-revenue" element={<AdminClientRevenue />} />
                 <Route path="automations" element={<AdminAutomations />} />
-                <Route path="executive" element={<Navigate to="/admin/clients-overview" replace />} />
+                <Route path="executive" element={<Navigate to="/admin/won-clients/health" replace />} />
                 <Route path="launch-checklist" element={<AdminLaunchChecklist />} />
                 <Route path="client-success" element={<AdminClientSuccess />} />
                 <Route path="conversations" element={<ConversationsPage scopeType="admin_global" title="Admin Conversations" />} />
@@ -430,8 +429,8 @@ const App = () => {
                 <Route path="growth" element={<AdminGrowthSystems />} />
                 {/* NewLight's own system (admin) */}
                 <Route path="inbound" element={<AdminInbound />} />
-                <Route path="onboarding-calendars" element={<AdminOnboardingCalendars />} />
-                <Route path="onboarding-calendars/:calendarId" element={<AdminOnboardingCalendars />} />
+                <Route path="onboarding-calendars" element={<Navigate to="/admin/staff-calendars" replace />} />
+                <Route path="onboarding-calendars/:calendarId" element={<Navigate to="/admin/staff-calendars" replace />} />
                 <Route path="agency-view" element={<Navigate to="/admin" replace />} />
                 <Route path="lost-deals" element={<Navigate to="/admin/statistics/losses" replace />} />
                 <Route path="branding" element={<AdminBranding />} />

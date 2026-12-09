@@ -52,9 +52,9 @@ const adminGroups: NavGroup[] = [
   {
     label: "Won Clients",
     items: [
-      { title: "Client Records", description: "Current and former clients — agreement, terms, everything paid, lifetime value.", url: "/admin/client-records", icon: FileText },
-      { title: "Clients Overview", description: "Client workspaces, sub-accounts, client revenue and system health.", url: "/admin/clients-overview", icon: Building2 },
-      { title: "Client Accounts", description: "Manage every client workspace and account status.", url: "/admin/clients", icon: Users },
+      { title: "Clients", description: "Every client's file: business, people, deal, payments with due-date timers, signed documents, meetings, contact history, app access.", url: "/admin/won-clients", icon: FileText },
+      { title: "Billing", description: "Invoices, charges, subscriptions and contracts.", url: "/admin/billing", icon: Wallet },
+      { title: "Client Accounts", description: "Sub-accounts, the Prospects vault and the Archive.", url: "/admin/clients", icon: Users },
       // Hidden until there are paying clients (pages still work by URL, all empty Oct 28, 2026):
       // Fix Now /admin/fix-now · Acquisition Analytics /admin/clients/acquisition-analytics ·
       // Onboarding Ops /admin/onboarding-command-center · Provision Queue /admin/provision ·
@@ -67,7 +67,6 @@ const adminGroups: NavGroup[] = [
     items: [
       { title: "Company Calendar", description: "Every booked meeting across every client and your own team, in one view.", url: "/admin/company-calendar", icon: CalendarCog },
       { title: "Staff Calendars", description: "See every employee's individual calendar across every client.", url: "/admin/staff-calendars", icon: Calendar },
-      { title: "Onboarding Calendars", description: "Service check-in calendars used by Pay & Sign — set their hours.", url: "/admin/onboarding-calendars", icon: CalendarClock },
     ],
   },
   {
@@ -82,9 +81,6 @@ const adminGroups: NavGroup[] = [
   {
     label: "System",
     items: [
-      { title: "Reports", description: "Review sales, billing, bookings, and reviews agency-wide.", url: "/admin/reports", icon: LineChart },
-      { title: "Billing", description: "Manage client accounts, invoices, subscriptions, and payments.", url: "/admin/billing", icon: Wallet },
-      { title: "Client Revenue", description: "Trace attributed revenue across client accounts.", url: "/admin/client-revenue", icon: DollarSign },
       { title: "System Settings", description: "Configure platform-wide administrative settings.", url: "/admin/settings", icon: SettingsIcon },
       { title: "Branding", description: "NewLight's logo, colors and app name.", url: "/admin/branding", icon: Palette },
       { title: "Notifications", description: "NewLight's alerts.", url: "/admin/notifications", icon: Bell },

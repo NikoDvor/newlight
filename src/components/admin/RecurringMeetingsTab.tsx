@@ -6,10 +6,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { toast } from "@/hooks/use-toast";
-import { ensureServicePocCalendar, listServicePocs, type ServicePocPerson } from "@/lib/servicePocCalendar";
+
+/** Hosts = people with an assigned (non-template) Service calendar in Admin → Calendars (e.g. Jordan). */
+type ServicePocPerson = { user_id: string; full_name: string; calendar_id: string; timezone: string | null };
+async function listServicePocs(): Promise<ServicePocPerson[]> {
+  const { data: cals } = await (supabase as any).from("bdr_calendars").select("id, user_id, timezone")
+    .eq("calendar_type", "service").eq("is_template", false).not("user_id", "is", null);
+  const list = (cals || []) as any[];
+  if (!list.length) return [];
+  const { data: profs } = await supabase.from("employee_profiles").select("user_id, full_name").in("user_id", list.map((c) => c.user_id));
+  const nm = new Map(((profs || []) as any[]).map((p) => [p.user_id, p.full_name]));
+  return list.map((c) => ({ user_id: c.user_id, full_name: nm.get(c.user_id) || "Service host", calendar_id: c.id, timezone: c.timezone }));
+}
 import { CalendarClock, Loader2, RefreshCw, Repeat, XCircle } from "lucide-react";
 
 export const ADMIN_WEEKLY_SOURCE = "admin_weekly_recurring";
+// Series booked on Pay & Sign (source service_meeting) and from here both live on the host's Service calendar.
+const SERIES_SOURCES = ["service_meeting", ADMIN_WEEKLY_SOURCE];
 
 const cardStyle = { background: "hsla(215,35%,10%,.8)", border: "1px solid hsla(211,96%,60%,.12)" };
 
@@ -18,11 +31,10 @@ const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", 
 type EventRow = {
   id: string;
   title: string | null;
-  start_time: string;
-  end_time: string | null;
+  starts_at: string;
+  ends_at: string | null;
   notes: string | null;
-  assigned_user: string | null;
-  timezone: string | null;
+  user_id: string | null;
   recurrence_series_id: string | null;
   recurrence_end_date: string | null;
   calendar_id: string | null;
@@ -80,11 +92,11 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
   const load = useCallback(async () => {
     setLoading(true);
     const { data } = await supabase
-      .from("calendar_events")
-      .select("id,title,start_time,end_time,notes,assigned_user,timezone,recurrence_series_id,recurrence_end_date,calendar_id")
+      .from("bdr_calendar_events")
+      .select("id,title,starts_at,ends_at,notes,user_id,recurrence_series_id,recurrence_end_date,calendar_id")
       .eq("client_id", clientId)
-      .eq("booking_source", ADMIN_WEEKLY_SOURCE)
-      .order("start_time", { ascending: true });
+      .in("source", SERIES_SOURCES)
+      .order("starts_at", { ascending: true });
     setEvents((data as EventRow[]) || []);
     setLoading(false);
   }, [clientId]);
@@ -95,7 +107,7 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
   }, [load]);
 
   const pocName = (id: string | null) =>
-    pocs.find((p) => p.user_id === id)?.full_name || "Service POC";
+    pocs.find((p) => p.user_id === id)?.full_name || "Service host";
 
   // Active series = the series with the most future occurrences.
   const series = useMemo(() => {
@@ -109,7 +121,7 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
     }
     let best: { id: string; all: EventRow[]; upcoming: EventRow[] } | null = null;
     for (const [id, all] of groups) {
-      const upcoming = all.filter((e) => new Date(e.start_time).getTime() > now);
+      const upcoming = all.filter((e) => new Date(e.starts_at).getTime() > now);
       if (upcoming.length === 0) continue;
       if (!best || upcoming.length > best.upcoming.length) best = { id, all, upcoming };
     }
@@ -130,12 +142,14 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
 
   /* ---------- Create series ---------- */
   const createSeries = async () => {
-    if (!pocId) { toast({ title: "Pick a Service POC", variant: "destructive" }); return; }
+    if (!pocId) { toast({ title: "Pick a host", variant: "destructive" }); return; }
     if (!/^\d{1,2}:\d{2}$/.test(time)) { toast({ title: "Enter a valid time", variant: "destructive" }); return; }
     setBusy(true);
     try {
-      const cal: any = await ensureServicePocCalendar(pocId);
-      const tz = cal.timezone || "America/Los_Angeles";
+      const host = pocs.find((p) => p.user_id === pocId);
+      if (!host) throw new Error("That host has no Service calendar");
+      const cal = { id: host.calendar_id };
+      const tz = host.timezone || "America/Los_Angeles";
       const localToUtc = makeLocalToUtc(tz);
       const [hh, mm] = time.split(":").map(Number);
       const dow = Number(dayOfWeek);
@@ -164,21 +178,21 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
       const rows = occurrences.map((start) => ({
         calendar_id: cal.id,
         client_id: clientId,
-        assigned_user: pocId,
-        title: `Weekly Check-in: ${client?.business_name || "Client"}`,
-        contact_name: client?.owner_name || null,
-        company_name: client?.business_name || null,
+        user_id: pocId,
+        title: `Service Check-in: ${client?.business_name || "Client"}`,
         notes: notes.trim() || null,
-        timezone: tz,
-        start_time: start.toISOString(),
-        end_time: new Date(start.getTime() + 30 * 60 * 1000).toISOString(),
+        starts_at: start.toISOString(),
+        ends_at: new Date(start.getTime() + 30 * 60 * 1000).toISOString(),
+        meeting_kind: "service",
+        attendance: "pending",
         recurrence_frequency: "weekly",
         recurrence_series_id: seriesId,
         recurrence_end_date: last.toISOString(),
-        booking_source: ADMIN_WEEKLY_SOURCE,
+        source: ADMIN_WEEKLY_SOURCE,
+        metadata: { booked_via: "admin_recurring", company_name: client?.business_name || null, customer_name: client?.owner_name || null, email: client?.owner_email || null },
       }));
 
-      const { error } = await supabase.from("calendar_events").insert(rows as any);
+      const { error } = await supabase.from("bdr_calendar_events").insert(rows as any);
       if (error) throw new Error(error.message);
       await logAudit("series_created", { series_id: seriesId, poc_user_id: pocId, day_of_week: dow, time, count: 12 });
       toast({ title: "Weekly meetings scheduled", description: "12 occurrences created." });
@@ -197,36 +211,38 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
     if (!series) return;
     setBusy(true);
     try {
-      const sorted = [...series.all].sort((a, b) => +new Date(a.start_time) - +new Date(b.start_time));
+      const sorted = [...series.all].sort((a, b) => +new Date(a.starts_at) - +new Date(b.starts_at));
       const lastRow = sorted[sorted.length - 1];
-      const lastStart = new Date(lastRow.start_time);
-      const durationMs = lastRow.end_time
-        ? new Date(lastRow.end_time).getTime() - lastStart.getTime()
+      const lastStart = new Date(lastRow.starts_at);
+      const durationMs = lastRow.ends_at
+        ? new Date(lastRow.ends_at).getTime() - lastStart.getTime()
         : 30 * 60 * 1000;
 
+      const prev = sorted[sorted.length - 2];
+      const stepMs = prev && new Date(lastRow.starts_at).getTime() - new Date(prev.starts_at).getTime() > 10 * 86_400_000 ? 14 * 86_400_000 : 7 * 86_400_000;
       const rows = Array.from({ length: 12 }, (_, i) => {
-        const start = new Date(lastStart.getTime() + (i + 1) * 7 * 24 * 60 * 60 * 1000);
+        const start = new Date(lastStart.getTime() + (i + 1) * stepMs);
         return {
           calendar_id: lastRow.calendar_id,
           client_id: clientId,
-          assigned_user: lastRow.assigned_user,
+          user_id: lastRow.user_id,
           title: lastRow.title,
-          contact_name: client?.owner_name || null,
-          company_name: client?.business_name || null,
           notes: lastRow.notes,
-          timezone: lastRow.timezone,
-          start_time: start.toISOString(),
-          end_time: new Date(start.getTime() + durationMs).toISOString(),
-          recurrence_frequency: "weekly",
+          starts_at: start.toISOString(),
+          ends_at: new Date(start.getTime() + durationMs).toISOString(),
+          meeting_kind: "service",
+          attendance: "pending",
+          recurrence_frequency: stepMs > 7 * 86_400_000 ? "biweekly" : "weekly",
           recurrence_series_id: series.id,
-          recurrence_end_date: new Date(lastStart.getTime() + 12 * 7 * 24 * 60 * 60 * 1000).toISOString(),
-          booking_source: ADMIN_WEEKLY_SOURCE,
+          recurrence_end_date: new Date(lastStart.getTime() + 12 * stepMs).toISOString(),
+          source: ADMIN_WEEKLY_SOURCE,
+          metadata: { booked_via: "admin_recurring", company_name: client?.business_name || null },
         };
       });
-      const { error } = await supabase.from("calendar_events").insert(rows as any);
+      const { error } = await supabase.from("bdr_calendar_events").insert(rows as any);
       if (error) throw new Error(error.message);
       await logAudit("series_renewed", { series_id: series.id, count: 12 });
-      toast({ title: "Renewed for 12 more weeks" });
+      toast({ title: "Renewed for 12 more meetings" });
       load();
     } catch (e: any) {
       toast({ title: "Could not renew", description: e?.message, variant: "destructive" });
@@ -237,7 +253,7 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
 
   /* ---------- Single occurrence actions ---------- */
   const openReschedule = (evt: EventRow) => {
-    const s = new Date(evt.start_time);
+    const s = new Date(evt.starts_at);
     const pad = (n: number) => String(n).padStart(2, "0");
     setReDate(`${s.getFullYear()}-${pad(s.getMonth() + 1)}-${pad(s.getDate())}`);
     setReTime(`${pad(s.getHours())}:${pad(s.getMinutes())}`);
@@ -248,18 +264,18 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
     if (!rescheduleFor || !reDate || !reTime) return;
     setBusy(true);
     try {
-      const prevStart = rescheduleFor.start_time;
-      const durationMs = rescheduleFor.end_time
-        ? new Date(rescheduleFor.end_time).getTime() - new Date(prevStart).getTime()
+      const prevStart = rescheduleFor.starts_at;
+      const durationMs = rescheduleFor.ends_at
+        ? new Date(rescheduleFor.ends_at).getTime() - new Date(prevStart).getTime()
         : 30 * 60 * 1000;
       const [y, m, dd] = reDate.split("-").map(Number);
       const [hh, mi] = reTime.split(":").map(Number);
       const start = new Date(y, m - 1, dd, hh, mi, 0);
       const { error } = await supabase
-        .from("calendar_events")
+        .from("bdr_calendar_events")
         .update({
-          start_time: start.toISOString(),
-          end_time: new Date(start.getTime() + durationMs).toISOString(),
+          starts_at: start.toISOString(),
+          ends_at: new Date(start.getTime() + durationMs).toISOString(),
         })
         .eq("id", rescheduleFor.id);
       if (error) throw new Error(error.message);
@@ -282,10 +298,10 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
   const cancelOne = async (evt: EventRow) => {
     if (!confirm("Cancel just this occurrence? The rest of the series stays in place.")) return;
     setBusy(true);
-    const { error } = await supabase.from("calendar_events").delete().eq("id", evt.id);
+    const { error } = await supabase.from("bdr_calendar_events").delete().eq("id", evt.id);
     setBusy(false);
     if (error) { toast({ title: "Could not cancel", description: error.message, variant: "destructive" }); return; }
-    await logAudit("occurrence_cancelled", { event_id: evt.id, series_id: evt.recurrence_series_id, start_time: evt.start_time });
+    await logAudit("occurrence_cancelled", { event_id: evt.id, series_id: evt.recurrence_series_id, starts_at: evt.starts_at });
     toast({ title: "Occurrence cancelled" });
     load();
   };
@@ -295,11 +311,11 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
     if (!confirm("End this series? All future occurrences will be removed. Past meetings stay as history.")) return;
     setBusy(true);
     const { error } = await supabase
-      .from("calendar_events")
+      .from("bdr_calendar_events")
       .delete()
       .eq("recurrence_series_id", series.id)
-      .eq("booking_source", ADMIN_WEEKLY_SOURCE)
-      .gt("start_time", new Date().toISOString());
+      .in("source", SERIES_SOURCES)
+      .gt("starts_at", new Date().toISOString());
     setBusy(false);
     if (error) { toast({ title: "Could not end series", description: error.message, variant: "destructive" }); return; }
     await logAudit("series_ended", { series_id: series.id });
@@ -323,9 +339,9 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
       {!series ? (
         <div className="rounded-2xl p-10 text-center" style={cardStyle}>
           <Repeat className="h-6 w-6 mx-auto text-white/30" />
-          <p className="text-sm text-white/70 mt-3">No weekly recurring meeting set up for this client.</p>
+          <p className="text-sm text-white/70 mt-3">No recurring service meeting for this client.</p>
           <p className="text-xs text-white/40 mt-1">
-            For post-Won, fully onboarded clients. Creates 12 weekly check-ins on a Service POC calendar.
+            For post-Won, fully onboarded clients. Creates 12 weekly check-ins on the host's Service calendar (Admin → Calendars).
           </p>
           <Button className="mt-4" onClick={() => setSetupOpen(true)}>
             <CalendarClock className="h-4 w-4 mr-2" /> Set Up Weekly Meeting
@@ -338,16 +354,16 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
               <div className="min-w-0">
                 <p className="text-[10px] uppercase tracking-wider text-white/35 font-semibold">Active Series</p>
                 <p className="text-sm text-white/85 mt-1">
-                  {pocName(next5[0]?.assigned_user ?? null)} ·{" "}
-                  {DAYS[new Date(upcoming[0].start_time).getDay()]}s at{" "}
-                  {new Date(upcoming[0].start_time).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                  {pocName(next5[0]?.user_id ?? null)} ·{" "}
+                  {DAYS[new Date(upcoming[0].starts_at).getDay()]}s at{" "}
+                  {new Date(upcoming[0].starts_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
                 </p>
                 <p className="text-xs text-white/45 mt-0.5">{upcoming.length} upcoming occurrence{upcoming.length === 1 ? "" : "s"} remaining</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {upcoming.length < 4 && (
                   <Button size="sm" variant="outline" disabled={busy} onClick={renew}>
-                    <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Renew for 12 more weeks
+                    <RefreshCw className="h-3.5 w-3.5 mr-1.5" /> Renew for 12 more
                   </Button>
                 )}
                 <Button size="sm" variant="ghost" disabled={busy} onClick={endSeries} className="text-[hsl(0,70%,68%)] hover:text-[hsl(0,70%,72%)]">
@@ -363,7 +379,7 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
               {next5.map((evt) => (
                 <div key={evt.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm text-white/80">{fmt(evt.start_time, evt.timezone)}</p>
+                    <p className="text-sm text-white/80">{fmt(evt.starts_at, null)}</p>
                     <p className="text-xs text-white/40 truncate">{evt.title || "Weekly Check-in"}</p>
                   </div>
                   <div className="flex gap-2">
@@ -383,19 +399,19 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
           <DialogHeader>
             <DialogTitle className="text-base">Set Up Weekly Meeting</DialogTitle>
             <DialogDescription className="text-xs">
-              Creates 12 weekly occurrences on the selected Service POC's calendar.
+              Creates 12 weekly check-ins on the host's Service calendar.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div>
-              <label className="text-xs text-muted-foreground mb-1 block">Service POC</label>
+              <label className="text-xs text-muted-foreground mb-1 block">Host</label>
               <Select value={pocId} onValueChange={setPocId}>
-                <SelectTrigger><SelectValue placeholder="Select POC" /></SelectTrigger>
+                <SelectTrigger><SelectValue placeholder="Select host" /></SelectTrigger>
                 <SelectContent>
                   {pocs.map((p) => <SelectItem key={p.user_id} value={p.user_id}>{p.full_name}</SelectItem>)}
                 </SelectContent>
               </Select>
-              {pocs.length === 0 && <p className="text-[11px] text-white/40 mt-1">No Service POC users found.</p>}
+              {pocs.length === 0 && <p className="text-[11px] text-white/40 mt-1">No one has a Service calendar yet. Assign the Service template in Admin → Calendars.</p>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Building2 } from "lucide-react";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -63,6 +63,7 @@ export default function AdminGrowthSystems() {
             {clients?.map((c) => <option key={c.id} value={c.id} className="bg-[hsl(215,35%,12%)]">{c.business_name}</option>)}
           </select>
         </label>
+        <Link to="/admin/client-revenue" className="text-xs text-white/55 hover:text-white underline-offset-2 hover:underline">Client Revenue →</Link>
         {tabs.length > 0 && (
           <div className="flex flex-wrap items-end gap-2">
             {[1, 2, 0].map((step) => {
