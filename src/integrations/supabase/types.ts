@@ -1371,6 +1371,7 @@ export type Database = {
           booking_form_id: string | null
           booking_slug: string | null
           booking_title: string | null
+          calendar_type: string
           client_id: string | null
           closing_booking_active: boolean
           closing_booking_description: string | null
@@ -1380,6 +1381,7 @@ export type Database = {
           created_at: string
           google_sync_enabled: boolean
           id: string
+          is_template: boolean
           last_assigned_at: string | null
           min_notice_minutes: number
           name: string
@@ -1392,7 +1394,7 @@ export type Database = {
           round_robin_pool: boolean
           timezone: string
           updated_at: string
-          user_id: string
+          user_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -1402,6 +1404,7 @@ export type Database = {
           booking_form_id?: string | null
           booking_slug?: string | null
           booking_title?: string | null
+          calendar_type?: string
           client_id?: string | null
           closing_booking_active?: boolean
           closing_booking_description?: string | null
@@ -1411,6 +1414,7 @@ export type Database = {
           created_at?: string
           google_sync_enabled?: boolean
           id?: string
+          is_template?: boolean
           last_assigned_at?: string | null
           min_notice_minutes?: number
           name: string
@@ -1423,7 +1427,7 @@ export type Database = {
           round_robin_pool?: boolean
           timezone?: string
           updated_at?: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           availability?: NonNullable<Json>
@@ -1432,6 +1436,7 @@ export type Database = {
           booking_form_id?: string | null
           booking_slug?: string | null
           booking_title?: string | null
+          calendar_type?: string
           client_id?: string | null
           closing_booking_active?: boolean
           closing_booking_description?: string | null
@@ -1441,6 +1446,7 @@ export type Database = {
           created_at?: string
           google_sync_enabled?: boolean
           id?: string
+          is_template?: boolean
           last_assigned_at?: string | null
           min_notice_minutes?: number
           name?: string
@@ -1453,7 +1459,7 @@ export type Database = {
           round_robin_pool?: boolean
           timezone?: string
           updated_at?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -18848,6 +18854,10 @@ export type Database = {
       }
       nl_add_business_days: {
         Args: { p_from: string; p_n: number }
+        Returns: string
+      }
+      nl_assign_calendar_template: {
+        Args: { _template_id: string; _user_id: string }
         Returns: string
       }
       nl_attendee_optin_info: { Args: { _token: string }; Returns: Json }

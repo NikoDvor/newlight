@@ -85,6 +85,13 @@
       "when": 1796773213406,
       "tag": "0011_contractor_alerts_admin_owned",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796777238611,
+      "tag": "0012_calendar_types_templates_assign",
+      "breakpoints": true
     }
   ]
 }
