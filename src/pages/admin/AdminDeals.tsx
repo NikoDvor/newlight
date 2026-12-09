@@ -22,6 +22,7 @@ export default function AdminDeals() {
           {reps.map((r) => <option key={r.user_id} value={r.user_id} className="bg-[hsl(215,35%,12%)]">{r.full_name}</option>)}
         </select>
         <Link to="/admin" className="text-xs text-white/50 hover:text-white">Today's view is on the Dashboard →</Link>
+        <Link to="/admin/deals-legacy" className="text-xs text-white/50 hover:text-white">Every deal, incl. ones with no lead (proposals, agreements) →</Link>
       </div>
       <PipelineBoard scope="team" repUserId={rep || undefined} />
     </div>

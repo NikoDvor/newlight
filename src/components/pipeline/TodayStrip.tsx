@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { CalendarClock, AlertTriangle, CalendarPlus, ClipboardCheck, FileSignature, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
+import { pt, ptMidnight } from "@/lib/pacific";
+import { weekStart as pWeekStart } from "@/lib/salesBoard";
 /**
  * "Today" strip — the first thing to read each morning, on admin Pipeline
  * (scope="team", optional salesman) and the salesman's My Pipeline (scope="mine").
@@ -12,11 +14,6 @@ import { supabase } from "@/integrations/supabase/client";
  *   replaced by "Form 3s this week" (Pay & Signs sent this week). The salesman portal keeps "Outcomes overdue".
  */
 const TRACKED = ["discovery", "closing", "onboarding", "check_in"];
-
-function startOfWeek(d = new Date()) {
-  const x = new Date(d); const day = (x.getDay() + 6) % 7; // Monday
-  x.setDate(x.getDate() - day); x.setHours(0, 0, 0, 0); return x;
-}
 
 export default function TodayStrip({ scope, repUserId }: { scope: "team" | "mine"; repUserId?: string }) {
   const [v, setV] = useState<Record<string, number | null>>({});
@@ -32,10 +29,11 @@ export default function TodayStrip({ scope, repUserId }: { scope: "team" | "mine
         if (!uid) return;
       }
       const now = new Date();
-      const dayStart = new Date(now); dayStart.setHours(0, 0, 0, 0);
-      const dayEnd = new Date(dayStart.getTime() + 86400_000);
-      const weekStart = startOfWeek(now);
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      // The team's day, week and month are Pacific (same as the live belt), whatever the viewer's clock says.
+      const dayStart = ptMidnight(now);
+      const dayEnd = ptMidnight(now, 1);
+      const weekStart = pWeekStart(now);
+      const monthStart = ptMidnight(now, -(pt(now).d - 1));
       const ev = () => {
         let q = db.from("bdr_calendar_events").select("id", { count: "exact", head: true })
           .in("meeting_kind", TRACKED).not("lead_id", "is", null)

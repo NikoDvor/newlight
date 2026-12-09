@@ -13,6 +13,7 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export const TRACKED = ["discovery", "closing", "onboarding", "check_in"];
 export const OVERDUE_AFTER_MS = 2 * 3600_000;
+import { pt, ptMidnight, ymd } from "@/lib/pacific";
 const db = supabase as any;
 
 export interface Salesman {
@@ -20,9 +21,12 @@ export interface Salesman {
   daily_call_target: number; avatar_url: string | null; show_on_sales_board: boolean;
 }
 
-export function dayStart(d = new Date()) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
-export function weekStart(d = new Date()) { const x = dayStart(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
-export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+/** Start of the Pacific day (the team's day, whatever the viewer's clock says). */
+export function dayStart(d = new Date()) { return ptMidnight(d); }
+/** Monday of the Pacific week. */
+export function weekStart(d = new Date()) { return ptMidnight(d, -((pt(d).dow + 6) % 7)); }
+/** The Pacific calendar date (YYYY-MM-DD) of an instant. */
+export const isoDay = (d: Date) => ymd(d);
 
 /** Reads past the API's 1,000-row cap, 1,000 at a time (the query must be ordered). Throws on error. */
 export async function fetchRows(make: () => any, max = 5000): Promise<any[]> {
@@ -64,7 +68,7 @@ export async function loadToday(userIds: string[]): Promise<Record<string, Today
   const out: Record<string, TodayRow> = {};
   userIds.forEach((u) => (out[u] = { calls: 0, off: false, meetingsToday: 0, overdue: 0, followUpsToday: 0 }));
   if (!userIds.length) return out;
-  const s = dayStart(), e = new Date(s.getTime() + 86400_000);
+  const s = dayStart(), e = ptMidnight(new Date(), 1);
   // Counts per salesman (head requests: the API returns at most 1000 rows per request).
   const dialCounts = await Promise.all(userIds.map((u) =>
     db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).eq("bdr_user_id", u)
@@ -115,9 +119,9 @@ export interface ProfileStats {
 /** Profile popup numbers for one salesman, for today or this week. */
 export async function loadProfile(userId: string, target: number, span: "today" | "week"): Promise<ProfileStats> {
   const s = span === "today" ? dayStart() : weekStart();
-  const e = span === "today" ? new Date(s.getTime() + 86400_000) : new Date(s.getTime() + 7 * 86400_000);
+  const e = span === "today" ? ptMidnight(new Date(), 1) : ptMidnight(s, 7);
   const S = s.toISOString(), E = e.toISOString();
-  const todayS = dayStart(), todayE = new Date(todayS.getTime() + 86400_000);
+  const todayS = dayStart(), todayE = ptMidnight(new Date(), 1);
   const [booked, { data: inSpan }, { data: lost }, objs, { data: recent }, { data: cbs }, dials, { data: offs }] = await Promise.all([
     db.from("bdr_calendar_events").select("id", { count: "exact", head: true }).eq("user_id", userId).in("meeting_kind", TRACKED)
       .eq("reschedule_count", 0).gte("created_at", S).lt("created_at", E),
@@ -148,8 +152,8 @@ export async function loadProfile(userId: string, target: number, span: "today" 
   // Working days in the span so far (Mon–Fri up to today), minus logged days off.
   const offSet = new Set((offs || []).map((o: any) => o.day));
   let workDays = 0;
-  for (let d = new Date(s); d < e && d <= new Date(); d.setDate(d.getDate() + 1)) {
-    const wd = d.getDay();
+  for (let i = 0, d = s; d < e && d <= new Date(); i++, d = ptMidnight(s, i)) {
+    const wd = pt(d).dow;
     if ((span === "today" || (wd >= 1 && wd <= 5)) && !offSet.has(isoDay(d))) workDays++;
   }
   return {
