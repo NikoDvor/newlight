@@ -14,6 +14,16 @@ export interface ClientListRow {
   lifetime: number;
 }
 
+/** Date-only columns (due_date, annual_anchor_date) are calendar days: read them in local time, not UTC. */
+export function localDay(s: string | null | undefined): Date | null {
+  if (!s) return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : new Date(s);
+}
+/** A payment is late once its due day is over (end of that day, local time). */
+export function dueAt(s: string): Date { const d = localDay(s)!; d.setHours(23, 59, 59, 999); return d; }
+export const OPEN_EXCLUDE = ["paid", "cancelled", "waived"];
+
 const DEMO_OR_INTERNAL = ["6e1a0c00-0000-4000-8000-00000000a001", "00000000-0000-0000-0000-0000000000ff"];
 
 async function names(ids: string[]): Promise<Map<string, string>> {
@@ -30,7 +40,8 @@ export async function loadClientList(): Promise<ClientListRow[]> {
     .not("provisioned_client_id", "is", null)
     .or("paid_signed_at.not.is.null,pay_sign_status.eq.paid_signed")
     .order("paid_signed_at", { ascending: false });
-  const list = ((deals || []) as any[]).filter((d) => !DEMO_OR_INTERNAL.includes(d.provisioned_client_id));
+  const list = ((deals || []) as any[]).filter((d, i, a) => !DEMO_OR_INTERNAL.includes(d.provisioned_client_id)
+    && a.findIndex((x) => x.provisioned_client_id === d.provisioned_client_id) === i);
   if (!list.length) return [];
   const clientIds = list.map((d) => d.provisioned_client_id);
   const dealIds = list.map((d) => d.id);
@@ -44,14 +55,14 @@ export async function loadClientList(): Promise<ClientListRow[]> {
   return list.map((d) => {
     const c = cMap.get(d.provisioned_client_id) || {};
     const rows = ((sched || []) as any[]).filter((s) => s.deal_id === d.id);
-    const open = rows.filter((s) => !s.paid_at && s.status !== "paid" && s.status !== "cancelled" && s.status !== "void")
+    const open = rows.filter((s) => !s.paid_at && !OPEN_EXCLUDE.includes(s.status))
       .sort((a, b) => a.due_date.localeCompare(b.due_date))[0];
     return {
       id: d.provisioned_client_id, business: c.business_name || "Client", owner: c.owner_name || null,
       pkg: d.package || null, cadence: d.billing_cadence || null, salesman: nm.get(d.assigned_user) || null,
       status: c.former_client_at ? "former" : (c.billing_paused_at || d.work_paused_at) ? "paused" : "current",
       startedAt: d.paid_signed_at || null,
-      nextDue: open ? { date: open.due_date, amount: Number(open.amount || 0), label: open.label, overdue: Date.parse(open.due_date) < now } : null,
+      nextDue: open ? { date: open.due_date, amount: Number(open.amount || 0), label: open.label, overdue: dueAt(open.due_date).getTime() < now } : null,
       lifetime: rows.filter((s) => s.paid_at || s.status === "paid").reduce((t, s) => t + Number(s.amount || 0), 0),
     } as ClientListRow;
   });
@@ -63,7 +74,7 @@ export interface ClientFile {
   documents: { env: any; signatures: any[] }[];
   people: { name: string; role: string; email: string | null; phone: string | null }[];
   contacted: { at: string; kind: string; to: string | null; what: string }[];
-  meetings: any[]; commission: { owed: number; paid: number; rate: number | null };
+  meetings: any[]; commission: { owed: number; paid: number; rate: number | null } | null;
   crm: { provider: string | null; status: string | null; mode: string | null };
   login: { email: string | null; status: string | null; lastLogin: string | null };
 }
@@ -138,7 +149,7 @@ export async function loadClientFile(clientId: string): Promise<ClientFile> {
   // Meetings: the lead's meetings (discovery → closing → onboarding) + service check-ins booked on Pay & Sign.
   const [{ data: leadMeetings }, { data: svcMeetings }] = await Promise.all([
     lead ? db.from("bdr_calendar_events").select("id, title, starts_at, meeting_kind, attendance, user_id, notes").eq("lead_id", lead.id).order("starts_at", { ascending: false }) : Promise.resolve({ data: [] }),
-    deal ? db.from("bdr_calendar_events").select("id, title, starts_at, meeting_kind, attendance, user_id, notes").eq("source", "service_meeting").contains("metadata", { deal_id: deal.id }).order("starts_at") : Promise.resolve({ data: [] }),
+    db.from("bdr_calendar_events").select("id, title, starts_at, meeting_kind, attendance, user_id, notes").eq("client_id", clientId).in("source", ["service_meeting", "admin_weekly_recurring"]).order("starts_at"),
   ]);
 
   const ents = (entries || []) as any[];
@@ -151,7 +162,7 @@ export async function loadClientFile(clientId: string): Promise<ClientFile> {
     meetings: [...((leadMeetings || []) as any[]), ...((svcMeetings || []) as any[])]
       .filter((m, i, a) => a.findIndex((x) => x.id === m.id) === i)
       .sort((a, b) => String(b.starts_at).localeCompare(String(a.starts_at))),
-    commission: {
+    commission: !ents.length ? null : {
       owed: ents.filter((e) => !e.payout_id && e.status !== "reversed").reduce((t, e) => t + Number(e.amount || 0), 0),
       paid: ents.filter((e) => e.payout_id).reduce((t, e) => t + Number(e.amount || 0), 0),
       rate: ents[0]?.rate ?? null,

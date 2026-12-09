@@ -9,6 +9,11 @@ import { toast } from "@/hooks/use-toast";
 
 /** Hosts = people with an assigned (non-template) Service calendar in Admin → Calendars (e.g. Jordan). */
 type ServicePocPerson = { user_id: string; full_name: string; calendar_id: string; timezone: string | null };
+async function dealIdFor(clientId: string): Promise<string | null> {
+  const { data } = await (supabase as any).from("crm_deals").select("id").eq("provisioned_client_id", clientId)
+    .order("paid_signed_at", { ascending: false, nullsFirst: false }).limit(1);
+  return data?.[0]?.id ?? null;
+}
 async function listServicePocs(): Promise<ServicePocPerson[]> {
   const { data: cals } = await (supabase as any).from("bdr_calendars").select("id, user_id, timezone")
     .eq("calendar_type", "service").eq("is_template", false).not("user_id", "is", null);
@@ -175,6 +180,7 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
       }
       const last = occurrences[occurrences.length - 1];
 
+      const dealId = await dealIdFor(clientId);
       const rows = occurrences.map((start) => ({
         calendar_id: cal.id,
         client_id: clientId,
@@ -189,7 +195,7 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
         recurrence_series_id: seriesId,
         recurrence_end_date: last.toISOString(),
         source: ADMIN_WEEKLY_SOURCE,
-        metadata: { booked_via: "admin_recurring", company_name: client?.business_name || null, customer_name: client?.owner_name || null, email: client?.owner_email || null },
+        metadata: { booked_via: "admin_recurring", deal_id: dealId, company_name: client?.business_name || null, customer_name: client?.owner_name || null, email: client?.owner_email || null },
       }));
 
       const { error } = await supabase.from("bdr_calendar_events").insert(rows as any);
@@ -220,6 +226,7 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
 
       const prev = sorted[sorted.length - 2];
       const stepMs = prev && new Date(lastRow.starts_at).getTime() - new Date(prev.starts_at).getTime() > 10 * 86_400_000 ? 14 * 86_400_000 : 7 * 86_400_000;
+      const dealId = await dealIdFor(clientId);
       const rows = Array.from({ length: 12 }, (_, i) => {
         const start = new Date(lastStart.getTime() + (i + 1) * stepMs);
         return {
@@ -236,7 +243,7 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
           recurrence_series_id: series.id,
           recurrence_end_date: new Date(lastStart.getTime() + 12 * stepMs).toISOString(),
           source: ADMIN_WEEKLY_SOURCE,
-          metadata: { booked_via: "admin_recurring", company_name: client?.business_name || null },
+          metadata: { booked_via: "admin_recurring", deal_id: dealId, company_name: client?.business_name || null },
         };
       });
       const { error } = await supabase.from("bdr_calendar_events").insert(rows as any);

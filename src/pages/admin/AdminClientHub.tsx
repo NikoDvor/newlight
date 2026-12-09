@@ -7,12 +7,18 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { Button } from "@/components/ui/button";
 import { Countdown } from "@/components/clients/Countdown";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { loadClientFile, loadClientList, type ClientFile, type ClientListRow } from "@/lib/clientFile";
+import { OPEN_EXCLUDE, dueAt, loadClientFile, loadClientList, localDay, type ClientFile, type ClientListRow } from "@/lib/clientFile";
 
 const AdminCombinedDashboard = lazy(() => import("@/pages/admin/AdminCombinedDashboard"));
 
 const usd = (n: number | null | undefined) => `$${Math.round(Number(n || 0)).toLocaleString()}`;
-const day = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString() : "—");
+const day = (s: string | null | undefined) => (s ? localDay(s)!.toLocaleDateString() : "—");
+/** Supabase hides an edge function's error body behind "non-2xx": read it. */
+async function fnError(error: any, data: any): Promise<string | null> {
+  if (!error) return data?.error || null;
+  try { const b = await error.context?.json?.(); if (b?.error) return b.error; } catch { /* not JSON */ }
+  return error.message || "Something went wrong";
+}
 const when = (s: string | null | undefined) => (s ? new Date(s).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—");
 const PKG: Record<string, string> = { growth: "Growth", command_center: "Command Center", enterprise: "Enterprise" };
 const card = "rounded-2xl border border-white/10 bg-white/[0.03] p-4";
@@ -87,7 +93,7 @@ function ClientList() {
                     <p className="text-xs text-white/40">{r.owner || ""}{r.status !== "current" ? ` · ${r.status}` : ""}</p></td>
                   <td className="text-white/70">{PKG[r.pkg || ""] || r.pkg || "—"}<span className="text-white/35"> · {r.cadence || "monthly"}</span></td>
                   <td className="text-white/70">{r.salesman || "—"}</td>
-                  <td>{r.nextDue ? <><Countdown to={r.nextDue.date} /><p className="text-xs text-white/40">{usd(r.nextDue.amount)} · {day(r.nextDue.date)}</p></> : <span className="text-white/35">—</span>}</td>
+                  <td>{r.nextDue ? <><Countdown to={dueAt(r.nextDue.date)} /><p className="text-xs text-white/40">{usd(r.nextDue.amount)} · {day(r.nextDue.date)}</p></> : <span className="text-white/35">—</span>}</td>
                   <td className="p-3 text-right text-white">{usd(r.lifetime)}</td>
                 </tr>
               ))}
@@ -116,14 +122,14 @@ function ClientFileView({ clientId }: { clientId: string }) {
   if (!f.client) return <p className="text-sm text-white/50 p-6">Client not found.</p>;
   const { client: c, deal: d, lead, firm } = f;
   const now = Date.now();
-  const open = f.schedule.filter((s) => !s.paid_at && !["paid", "cancelled", "void"].includes(s.status));
+  const open = f.schedule.filter((s) => !s.paid_at && !OPEN_EXCLUDE.includes(s.status));
   const next = open[0];
   const paid = f.schedule.filter((s) => s.paid_at || s.status === "paid");
   const lifetime = paid.reduce((t, s) => t + Number(s.amount || 0), 0);
   const method = f.billing?.payment_method || (f.schedule.some((s) => s.method === "wire") ? "wire" : f.schedule.length ? "card / ACH (Stripe)" : null);
   const savedMethod = f.billing?.card_brand ? `${f.billing.card_brand}${f.billing.card_saved_at ? ` · saved ${day(f.billing.card_saved_at)}` : ""}` : c.stripe_payment_method_id ? "Saved in Stripe" : "None saved";
   const renewal = d?.billing_cadence === "annual" && d?.annual_anchor_date
-    ? (() => { const a = new Date(d.annual_anchor_date); while (a.getTime() < now) a.setFullYear(a.getFullYear() + 1); return a; })() : null;
+    ? (() => { const a = localDay(d.annual_anchor_date)!; while (a.getTime() < now) a.setFullYear(a.getFullYear() + 1); return a; })() : null;
   const gStart = d?.guarantee_started_at ? Date.parse(d.guarantee_started_at) : null;
   const gDay = gStart ? Math.min(90, Math.max(0, Math.floor((now - gStart) / 86_400_000))) : null;
   const status = c.former_client_at ? "Former" : c.billing_paused_at || d?.work_paused_at ? "Paused" : "Current";
@@ -131,26 +137,33 @@ function ClientFileView({ clientId }: { clientId: string }) {
   const viewDoc = async () => {
     if (!d?.id) return;
     setBusy("doc");
+    const tab = window.open("about:blank", "_blank");
     const { data, error } = await supabase.functions.invoke("get-signed-agreement", { body: { deal_id: d.id } });
     setBusy(null);
     const url = (data as any)?.url;
-    if (error || !url) return toast.error("No signed agreement on file yet");
-    window.open(url, "_blank", "noopener,noreferrer");
+    if (error || !url) { tab?.close(); return toast.error((await fnError(error, data)) || "No signed agreement on file yet"); }
+    if (tab) { tab.opener = null; tab.location.href = url; } else window.location.href = url;
   };
   const loginLink = async (action: "email" | "link") => {
     setBusy(action);
     const { data, error } = await supabase.functions.invoke("prospect-login", { body: { client_id: clientId, action } });
     setBusy(null);
-    const err = error?.message || (data as any)?.error;
+    const err = await fnError(error, data);
     if (err) return toast.error(err);
-    if (action === "link" && (data as any)?.link) { await navigator.clipboard.writeText((data as any).link); toast.success("Set-password link copied"); }
-    else toast.success(`Setup email sent to ${(data as any)?.email}`);
+    if (action === "link") {
+      const link = (data as any)?.link;
+      if (!link) return toast.error("Couldn't create a link. Try again.");
+      try { await navigator.clipboard.writeText(link); toast.success("Set-password link copied"); }
+      catch { window.prompt("Copy this set-password link:", link); }
+    } else toast.success(`Setup email sent to ${(data as any)?.email}`);
     reload();
   };
   const setFormer = async (toFormer: boolean) => {
     const reason = toFormer ? window.prompt(`Why is ${c.business_name} a former client? (optional)`) : null;
     if (toFormer && reason === null) return;
-    await (supabase as any).from("clients").update({ former_client_at: toFormer ? new Date().toISOString() : null, former_client_reason: toFormer ? reason || null : null }).eq("id", clientId);
+    const { error } = await (supabase as any).from("clients").update({ former_client_at: toFormer ? new Date().toISOString() : null, former_client_reason: toFormer ? reason || null : null }).eq("id", clientId);
+    if (error) return toast.error(error.message);
+    toast.success(toFormer ? "Marked former" : "Marked current");
     reload();
   };
   const saveNotes = async () => {
@@ -183,7 +196,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
       <div className="grid sm:grid-cols-3 gap-3">
         <div className={card}>
           <p className={h2}>Next payment</p>
-          {next ? <><Countdown to={next.due_date} className="text-lg" /><p className="text-sm text-white/80 mt-1">{usd(next.amount)} · {next.label || next.kind} · {day(next.due_date)}</p>
+          {next ? <><Countdown to={dueAt(next.due_date)} className="text-lg" /><p className="text-sm text-white/80 mt-1">{usd(next.amount)} · {next.label || next.kind} · {day(next.due_date)}</p>
             <p className="text-xs text-white/40">{next.method === "wire" ? "By wire" : "Automatic charge"}{next.status === "failed" ? ` · last attempt failed${next.failure_reason ? `: ${next.failure_reason}` : ""}` : ""}</p></>
             : <p className="text-sm text-white/45">Nothing due.</p>}
         </div>
@@ -227,7 +240,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
             <Field k="Signed & paid" v={day(d?.paid_signed_at)} />
             <Field k="Live (Form 4)" v={day(d?.fully_activated_at)} />
             <Field k="Salesman" v={f.salesman} />
-            <Field k="Commission" v={`${usd(f.commission.owed)} owed · ${usd(f.commission.paid)} paid`} />
+            <Field k="Commission" v={f.commission ? `${usd(f.commission.owed)} owed · ${usd(f.commission.paid)} paid` : null} />
             <Field k="Payment type" v={method} />
             <Field k="Saved method" v={savedMethod} />
           </div>
@@ -247,8 +260,8 @@ function ClientFileView({ clientId }: { clientId: string }) {
                   <td className="text-white/55">{s.method === "wire" ? "Wire" : "Card / ACH"}</td>
                   <td className="text-right text-white">{usd(s.amount)}</td>
                   <td className="text-right pl-3 w-40">{isPaid ? <span className="text-emerald-300 text-xs">Paid {day(s.paid_at)}</span>
-                    : ["cancelled", "void"].includes(s.status) ? <span className="text-white/35 text-xs">{s.status}</span>
-                    : <Countdown to={s.due_date} className="text-xs" />}</td>
+                    : ["cancelled", "waived"].includes(s.status) ? <span className="text-white/35 text-xs">{s.status}</span>
+                    : <Countdown to={dueAt(s.due_date)} className="text-xs" />}</td>
                 </tr>
               );
             })}
