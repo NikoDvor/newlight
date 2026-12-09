@@ -24,12 +24,24 @@ export function dayStart(d = new Date()) { const x = new Date(d); x.setHours(0, 
 export function weekStart(d = new Date()) { const x = dayStart(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; }
 export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
+/** Reads past the API's 1,000-row cap, 1,000 at a time (the query must be ordered). Throws on error. */
+export async function fetchRows(make: () => any, max = 5000): Promise<any[]> {
+  const out: any[] = [];
+  for (let from = 0; from < max; from += 1000) {
+    const { data, error } = await make().range(from, Math.min(from + 999, max - 1));
+    if (error) throw error;
+    out.push(...(data || []));
+    if (!data || data.length < 1000) break;
+  }
+  return out;
+}
+
 /** Salesmen = people with a sales calendar, leads or dials, who haven't been hidden from the board. */
 export async function loadSalesmen(includeHidden = false): Promise<Salesman[]> {
-  const [{ data: cals }, { data: leadOwners }, { data: dialers }] = await Promise.all([
+  const [{ data: cals }, leadOwners, dialers] = await Promise.all([
     db.from("bdr_calendars").select("user_id").eq("calendar_type", "sales").eq("is_template", false),
-    db.from("nl_bdr_leads").select("user_id").not("user_id", "is", null).limit(5000),
-    db.from("nl_bdr_dial_log").select("bdr_user_id").gte("dialed_at", new Date(Date.now() - 90 * 86400_000).toISOString()).limit(5000),
+    fetchRows(() => db.from("nl_bdr_leads").select("user_id").not("user_id", "is", null).order("updated_at", { ascending: false }), 5000),
+    fetchRows(() => db.from("nl_bdr_dial_log").select("bdr_user_id").gte("dialed_at", new Date(Date.now() - 90 * 86400_000).toISOString()).order("dialed_at", { ascending: false }), 5000),
   ]);
   const ids = Array.from(new Set([
     ...(cals || []).map((r: any) => r.user_id),

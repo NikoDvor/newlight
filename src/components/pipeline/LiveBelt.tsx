@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronRight, Loader2 } from "lucide-react";
 import { GZONES, PIPELINE } from "@/lib/salesPipeline";
 import { loadBelt, type BeltData } from "@/lib/liveBelt";
 
@@ -24,8 +24,17 @@ const TARGET: Record<string, string> = {
 
 export default function LiveBelt({ repUserId }: { repUserId?: string }) {
   const [data, setData] = useState<BeltData | null>(null);
-  const load = useCallback(() => { loadBelt(repUserId).then(setData).catch(() => setData({})); }, [repUserId]);
-  useEffect(() => { setData(null); load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
+  const [failed, setFailed] = useState(false);
+  const [more, setMore] = useState(true);
+  // Only the latest request for the current salesman filter may update the belt.
+  const seq = useRef(0);
+  const load = useCallback(() => {
+    const n = ++seq.current;
+    loadBelt(repUserId)
+      .then((d) => { if (n === seq.current) { setData(d); setFailed(false); } })
+      .catch(() => { if (n === seq.current) setFailed(true); });
+  }, [repUserId]);
+  useEffect(() => { setData(null); setFailed(false); load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
 
   const stops = PIPELINE;
   const grad = useMemo(() => {
@@ -42,10 +51,11 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3">
         <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">Today's pipeline · live</p>
         <p className="text-[11px] text-white/50">
-          {!data ? "Loading…" : lateTotal ? <span style={{ color: RED }}>{lateTotal} late · tap a stop</span> : "Nothing late"}
+          {failed ? <span style={{ color: RED }}>Couldn't load — retrying every 2 min</span> : !data ? "Loading…" : lateTotal ? <span style={{ color: RED }}>{lateTotal} late · tap a stop</span> : "Nothing late"}
         </p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative">
+      <div className="overflow-x-auto" onScroll={(ev) => { const t = ev.currentTarget; setMore(t.scrollLeft + t.clientWidth < t.scrollWidth - 8); }}>
         <div className="relative px-4 pb-4 pt-2" style={{ width: Math.max(stops.length * 124, 860) }}>
           <div className="relative grid" style={{ gridTemplateColumns: `repeat(${stops.length}, 1fr)` }}>
             <div className="absolute left-[3%] right-[3%] top-[54px] h-1 rounded" style={{ background: grad }} />
@@ -62,7 +72,7 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
                   <span className="relative z-[1] grid h-[24px] w-[24px] place-items-center rounded-full border-[3px] bg-[hsl(222,45%,7%)] font-mono text-[10px] font-bold transition group-hover:bg-white group-hover:text-black"
                     style={{ borderColor: zc(s.z) }}>{i + 1}</span>
                   <span className="mt-2 grid w-full justify-items-center gap-0.5">
-                    {!data ? <Loader2 className="h-3.5 w-3.5 animate-spin text-white/30" /> : (
+                    {!data ? (failed ? <span className="text-white/35">—</span> : <Loader2 className="h-3.5 w-3.5 animate-spin text-white/30" />) : (
                       <>
                         <span className="text-[20px] font-bold tabular-nums leading-none text-white">{c?.n == null ? "—" : c.n.toLocaleString()}</span>
                         <span className="text-[10.5px] leading-tight text-white/50">{c?.sub}</span>
@@ -78,6 +88,13 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
             })}
           </div>
         </div>
+      </div>
+      {more && (
+        <div className="pointer-events-none absolute inset-y-0 right-0 flex w-14 items-center justify-end rounded-r-2xl pr-1"
+          style={{ background: "linear-gradient(90deg, transparent, hsla(222,44%,6%,.95))" }}>
+          <ChevronRight className="h-5 w-5 text-white/60" />
+        </div>
+      )}
       </div>
     </div>
   );
