@@ -24,57 +24,43 @@ const adminGroups: NavGroup[] = [
     label: "Dashboard",
     ungrouped: true,
     items: [
-      { title: "Dashboard", description: "What needs doing today and this week: leads by stage, meetings, salesmen and tasks. Pipeline, Board and Meetings tabs at the top.", url: "/admin", icon: LayoutDashboard },
+      { title: "Dashboard", description: "Your day: the live pipeline belt, what's late and who's on it. Pipeline, Service and Calendar tabs.", url: "/admin", icon: LayoutDashboard },
       { title: "Growth Systems", description: "Each client's Website, SEO / AI Visibility, Ads, LinkedIn and Results — pick a company, do the work.", url: "/admin/growth", icon: Rocket },
       { title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses, objections and salesmen.", url: "/admin/statistics", icon: BarChart3 },
     ],
   },
+  // Dec 9 2026: the dropdowns are broader — Lead Supply + Sales Tools → Sales; Won Clients → Clients;
+  // Calendars + Sales Team → Team (Company Calendar is the Dashboard's Calendar tab); System stays.
   {
-    label: "Lead Supply",
+    label: "Sales",
     items: [
       { title: "Lead Organization", description: "Every lead by rep and stage, move leads between reps, territories and imports.", url: "/admin/lead-organization", icon: Globe },
       { title: "Dialer Activity", description: "Dialer log: call volume and connects. For outcome percentages see Statistics, Cold Outreach.", url: "/admin/bdr-performance", icon: TrendingUp },
       { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
       { title: "Contacts & Inbound", description: "NewLight's companies, contacts and website leads (read-only).", url: "/admin/inbound", icon: Inbox },
-    ],
-  },
-  {
-    label: "Sales Tools",
-    items: [
       { title: "Deals", description: "Every lead from Warm to Won, by salesman — flagged deals first.", url: "/admin/sales-pipeline", icon: Briefcase },
       { title: "Calculator", description: "The discovery script and calculator — practice, or open any lead's numbers.", url: "/admin/calculator", icon: Calculator },
       { title: "Client Showcase", description: "Screen-share in meetings: the three steps, the client pipeline and the packages, by type of firm.", url: "/admin/showcase", icon: Presentation },
       { title: "Packages & Pricing", description: "Package prices, custom-price approvals, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
-      // Retired from the menu Nov 12, 2026: Sales Control Center and Proposal Templates used the old quote engine
-      // and the old offer_packages. Their old URLs now redirect to Packages & Pricing (Dec 4, 2026).
     ],
   },
   {
-    label: "Won Clients",
+    label: "Clients",
     items: [
       { title: "Clients", description: "Every client's file: business, people, deal, payments with due-date timers, signed documents, meetings, contact history, app access.", url: "/admin/won-clients", icon: FileText },
       { title: "Billing", description: "Invoices, charges, subscriptions and contracts.", url: "/admin/billing", icon: Wallet },
       { title: "Client Accounts", description: "Sub-accounts, the Prospects vault and the Archive.", url: "/admin/clients", icon: Users },
-      // Hidden until there are paying clients (pages still work by URL, all empty Oct 28, 2026):
-      // Fix Now /admin/fix-now · Acquisition Analytics /admin/clients/acquisition-analytics ·
-      // Onboarding Ops /admin/onboarding-command-center · Provision Queue /admin/provision ·
-      // Client Monitoring /admin/monitoring · Client Success /admin/client-success · Website Portfolio /admin/websites
-
     ],
   },
   {
-    label: "Calendars",
+    label: "Team",
     items: [
-      { title: "Company Calendar", description: "Every booked meeting across every client and your own team, in one view.", url: "/admin/company-calendar", icon: CalendarCog },
-      { title: "Staff Calendars", description: "See every employee's individual calendar across every client.", url: "/admin/staff-calendars", icon: Calendar },
-    ],
-  },
-  {
-    label: "Sales Team",
-    items: [
+      { title: "Team & Access", description: "Positions, roles and invites: Head of Operations, Salesmen, Admin.", url: "/admin/team", icon: Users },
+      { title: "Training Center", description: "The Academy, team progress, glossary, vault and the Pipeline Guide.", url: "/admin/training-center", icon: GraduationCap },
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript. Coaching.", url: "/admin/recordings", icon: Film },
       { title: "Contractor Paperwork", description: "Add a commission-only rep, see who has signed their agreement and sent their W-9.", url: "/admin/contractors", icon: FileSignature },
       { title: "Commissions & Payouts", description: "Who is owed what and by when, record the wires you send, match your bank statement, year-end 1099 totals.", url: "/admin/commissions", icon: Wallet },
+      { title: "Staff Calendars", description: "See every employee's individual calendar across every client.", url: "/admin/staff-calendars", icon: Calendar },
       { title: "Legal Vault", description: "Every signed agreement, payout, state filing and company document in one place, with legal hold and a change log.", url: "/admin/legal-vault", icon: ShieldCheck },
     ],
   },
@@ -97,8 +83,8 @@ export function AdminSidebar() {
 
 
   const isActive = (path: string) => {
-    // The Dashboard has its own tabs (Pipeline, Board, Meetings), so all of them keep "Dashboard" lit.
-    if (path === "/admin") return location.pathname === "/admin" || location.pathname.startsWith("/admin/pipeline");
+    // The Dashboard has its own tabs (Pipeline, Service, Calendar), so all of them keep "Dashboard" lit.
+    if (path === "/admin") return location.pathname === "/admin" || location.pathname.startsWith("/admin/pipeline") || location.pathname.startsWith("/admin/company-calendar");
     return location.pathname.startsWith(path);
   };
 
