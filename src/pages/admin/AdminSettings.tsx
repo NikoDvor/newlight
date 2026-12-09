@@ -1,15 +1,15 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { UserCog, Settings, Shield, Database, Globe, Play, Sparkles, CheckCircle2 } from "lucide-react";
+import { UserCog, Shield, Play, Sparkles, CheckCircle2, Palette, Bell } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 
+// Dec 9 2026: only settings that open something. General / Security / Database / Domains were cards that went nowhere.
 const settingSections = [
   { title: "My Account", icon: UserCog, desc: "Email, password and recovery methods", to: "/account-security" },
-  { title: "General", icon: Settings, desc: "Platform name, timezone, default settings" },
-  { title: "Security", icon: Shield, desc: "Authentication, session policies, API keys" },
-  { title: "Database", icon: Database, desc: "Backup schedules, data retention policies" },
-  { title: "Domains", icon: Globe, desc: "Custom domains, SSL certificates, DNS" },
+  { title: "Branding", icon: Palette, desc: "NewLight's logo, colors and app name", to: "/admin/branding" },
+  { title: "Notifications", icon: Bell, desc: "NewLight's alerts", to: "/admin/notifications" },
+  { title: "Team & Access", icon: Shield, desc: "Positions, roles and invites", to: "/admin/team" },
 ];
 
 export default function AdminSettings() {

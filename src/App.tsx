@@ -102,7 +102,6 @@ const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
 const AdminBranding = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminBranding })));
 const AdminNotifications = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminNotifications })));
-const AdminPipelineInsights = lazyP(() => import("./pages/admin/AdminPipelineInsights"));
 const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
 const AdminClientSetup = lazyP(() => import("./pages/admin/AdminClientSetup"));
 const AdminChannelTracking = lazyP(() => import("./pages/admin/AdminChannelTracking"));
@@ -114,7 +113,6 @@ const AdminSalesPipeline = lazyP(() => import("./pages/admin/AdminSalesPipeline"
 const AdminDealDetail = lazyP(() => import("./pages/admin/AdminDealDetail"));
 const AdminMeetingDetail = lazyP(() => import("./pages/admin/AdminMeetingDetail"));
 const AdminProposalDetail = lazyP(() => import("./pages/admin/AdminProposalDetail"));
-const AdminProposalTemplates = lazyP(() => import("./pages/admin/AdminProposalTemplates"));
 const AdminSalesDemoCreator = lazyP(() => import("./pages/admin/AdminSalesDemoCreator"));
 const AdminBilling = lazyP(() => import("./pages/admin/AdminBilling"));
 const CalculatorPage = lazyP(() => import("./pages/calculator/CalculatorPage"));
@@ -233,11 +231,9 @@ const BDRBookingPublic = lazyP(() => import("./pages/BDRBookingPublic"));
 const AdminBDRPerformance = lazyP(() => import("./pages/admin/AdminBDRPerformance"));
 const AdminOutreachStats = lazyP(() => import("./pages/admin/AdminOutreachStats"));
 const AdminLeadOrganization = lazyP(() => import("./pages/admin/AdminLeadOrganization"));
-const AdminBDRCalendars = lazyP(() => import("./pages/admin/AdminBDRCalendars"));
 const AdminCompanyCalendar = lazyP(() => import("./pages/admin/AdminCompanyCalendar"));
 const AdminStaffCalendars = lazyP(() => import("./pages/admin/AdminStaffCalendars"));
 const AdminStaffCalendarView = lazyP(() => import("./pages/admin/AdminStaffCalendarView"));
-const AdminMeetingIntelligence = lazyP(() => import("./pages/admin/AdminMeetingIntelligence"));
 const AdminEmployeePerformance = lazyP(() => import("./pages/admin/AdminEmployeePerformance"));
 const AdminWebsites = lazyP(() => import("./pages/admin/AdminWebsites"));
 const AdminClientHealth = lazyP(() => import("./pages/admin/AdminClientHealth"));
@@ -361,7 +357,7 @@ const App = () => {
                 <Route path="training-center/vault" element={<AcademyVault />} />
                 <Route path="training-center/glossary" element={<AcademyGlossary />} />
                 <Route path="training-center/pipeline-guide" element={<PipelineGuide />} />
-                <Route path="sops" element={<PlaceholderPage title="Standard Operating Procedures" description="Standard operating procedures for your team." />} />
+                <Route path="sops" element={<Navigate to="/admin/training-center" replace />} />
                 
                 {/* old training screens retired Oct 29, 2026 */}
                 <Route path="training-health" element={<Navigate to="/admin/training-center/team" replace />} />
@@ -376,7 +372,7 @@ const App = () => {
                 <Route path="packages/:id" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="settings" element={<AdminSettings />} />
                 <Route path="reports" element={<Navigate to="/admin/statistics" replace />} />
-                <Route path="pipeline-insights" element={<AdminPipelineInsights />} />
+                <Route path="pipeline-insights" element={<Navigate to="/admin/statistics" replace />} />
                 <Route path="growth-advisor" element={<AdminGrowthAdvisor />} />
                 <Route path="master-activation" element={<AdminMasterActivation />} />
                 <Route path="clients/:clientId/activate" element={<AdminMasterActivation />} />
@@ -395,9 +391,9 @@ const App = () => {
                 <Route path="deals/:dealId" element={<AdminDealDetail />} />
                 <Route path="meetings/:meetingId" element={<AdminMeetingDetail />} />
                 <Route path="proposals/:proposalId" element={<AdminProposalDetail />} />
-                <Route path="proposal-templates" element={<AdminProposalTemplates />} />
+                <Route path="proposal-templates" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="sales-demo-creator" element={<AdminSalesDemoCreator />} />
-                <Route path="meeting-intelligence" element={<AdminMeetingIntelligence />} />
+                <Route path="meeting-intelligence" element={<Navigate to="/admin/recordings" replace />} />
                 <Route path="employee-performance" element={<AdminEmployeePerformance />} />
                 <Route path="contractors" element={<AdminContractors />} />
                 <Route path="commissions" element={<AdminCommissions />} />
@@ -449,7 +445,7 @@ const App = () => {
                 <Route path="lead-organization/:tab" element={<AdminLeadOrganization />} />
                 <Route path="territories" element={<Navigate to="/admin/lead-organization/territories" replace />} />
                 <Route path="lead-import" element={<Navigate to="/admin/lead-organization/import" replace />} />
-                <Route path="bdr-calendars" element={<AdminBDRCalendars />} />
+                <Route path="bdr-calendars" element={<Navigate to="/admin/staff-calendars" replace />} />
                 <Route path="calendars" element={<Navigate to="/admin/staff-calendars" replace />} />
                 <Route path="websites" element={<AdminWebsites />} />
                 <Route path="staff-calendars" element={<AdminStaffCalendars />} />
