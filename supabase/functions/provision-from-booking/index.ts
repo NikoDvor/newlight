@@ -823,7 +823,7 @@ Deno.serve(async (req) => {
         }
         if (linkedUserId) {
           const { data: existingRole } = await adminClient.from("user_roles").select("id")
-            .eq("user_id", linkedUserId).eq("client_id", client.id).maybeSingle();
+            .eq("user_id", linkedUserId).eq("client_id", client.id).eq("role", "client_owner").maybeSingle();
           if (!existingRole) {
             await adminClient.from("user_roles").insert({ user_id: linkedUserId, role: "client_owner", client_id: client.id });
           }
