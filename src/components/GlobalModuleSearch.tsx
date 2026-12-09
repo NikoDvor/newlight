@@ -49,6 +49,10 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "Fix Now", url: "/admin/fix-now", icon: AlertTriangle, groupLabel: "General" },
   // Sales
   { title: "Statistics — Overview", url: "/admin/statistics", icon: BarChart3, groupLabel: "Pipeline" },
+  { title: "Statistics — Close Rates", url: "/admin/statistics/close-rates", icon: BarChart3, groupLabel: "Pipeline" },
+  { title: "Statistics — Funnel", url: "/admin/statistics/funnel", icon: BarChart3, groupLabel: "Pipeline" },
+  { title: "Statistics — Cold Outreach", url: "/admin/statistics/cold", icon: BarChart3, groupLabel: "Pipeline" },
+  { title: "Lead Organization — History", url: "/admin/lead-organization/history", icon: BarChart3, groupLabel: "Pipeline" },
   { title: "Statistics — Meetings", url: "/admin/statistics/meetings", icon: BarChart3, groupLabel: "Pipeline" },
   { title: "Statistics — Losses", url: "/admin/statistics/losses", icon: BarChart3, groupLabel: "Pipeline" },
   { title: "Statistics — By Salesman", url: "/admin/statistics/reps", icon: BarChart3, groupLabel: "Pipeline" },

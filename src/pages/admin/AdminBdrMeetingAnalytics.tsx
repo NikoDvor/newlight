@@ -99,11 +99,32 @@ async function fetchData(range: RangeKey, win?: { since: string | null; until: s
     oq = oq.lt("created_at", until);
   }
 
-  const [eRes, lRes, oRes] = await Promise.all([eq.limit(5000), lq.limit(5000), oq.limit(5000)]);
+  // Page past the 1,000-row read cap.
+  const pageAll = async (q: any): Promise<any[]> => {
+    const out: any[] = [];
+    for (let from = 0; from < 20000; from += 1000) {
+      const { data, error } = await q.order("id").range(from, from + 999);
+      if (error || !data?.length) break;
+      out.push(...data);
+      if (data.length < 1000) break;
+    }
+    return out;
+  };
+  const [eRows, lRows, oRows] = await Promise.all([pageAll(eq), pageAll(lq), pageAll(oq)]);
 
-  const events = ((eRes.data as any[]) || []) as Evt[];
-  const leads = ((lRes.data as any[]) || []) as Lead[];
-  const objections = ((oRes.data as any[]) || []) as Objection[];
+  const events = eRows as Evt[];
+  const leads = lRows as Lead[];
+  // Meetings in the window whose lead was created earlier: load those leads too, so every meeting
+  // keeps its lead and deal (matters most for day / week periods).
+  const have = new Set(leads.map((l) => l.id));
+  const missing = Array.from(new Set(events.map((e) => e.lead_id).filter((id): id is string => !!id && !have.has(id))));
+  for (let i = 0; i < missing.length; i += 200) {
+    const { data } = await supabase.from("nl_bdr_leads")
+      .select("id, user_id, crm_deal_id, business_name, pipeline_stage, outcome_history, created_at")
+      .in("id", missing.slice(i, i + 200));
+    leads.push(...(((data as any[]) || []) as Lead[]));
+  }
+  const objections = oRows as Objection[];
 
   const dealIds = Array.from(new Set(leads.map(l => l.crm_deal_id).filter(Boolean))) as string[];
   let deals: Deal[] = [];

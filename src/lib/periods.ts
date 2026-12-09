@@ -67,7 +67,9 @@ export function sameLastYear(p: Period): Period {
   if (p.grain === "all") return p;
   const mid = new Date((p.start.getTime() + p.end.getTime()) / 2);
   const { y, m, d } = parts(mid);
-  return periodAt(p.grain, new Date(Date.UTC(y - 1, m, Math.min(d, 28), 20)));
+  // Feb 29 → Feb 28 last year; every other day maps to the same date.
+  const day = m === 1 && d === 29 ? 28 : d;
+  return periodAt(p.grain, new Date(Date.UTC(y - 1, m, day, 20)));
 }
 
 export function comparePeriod(p: Period, mode: CompareMode): Period | null {
