@@ -16,6 +16,7 @@ import { DAILY_DIAL_GOAL, startOfCurrentMonth, startOfCurrentWeek, startOfToday 
 import { Link } from "react-router-dom";
 import { MeetingsNeedingOutcomeCard } from "@/components/employee/MeetingOutcomeSheet";
 import PipelineBoard from "@/components/pipeline/PipelineBoard";
+import LiveBelt from "@/components/pipeline/LiveBelt";
 import TodayStrip from "@/components/pipeline/TodayStrip";
 import WhyStrip from "@/components/pipeline/WhyStrip";
 import { CallbacksSection } from "@/components/employee/CallbacksSection";
@@ -313,6 +314,9 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
       {section === "home" && <>
       {/* Goal countdown + daily quote (Training Module 9) */}
       <WhyStrip />
+
+      {/* The salesman's own live belt: every stop with today's number, late in red; tap a stop for the list (Dec 9 2026). */}
+      {user?.id && <LiveBelt repUserId={user.id} mine />}
 
       {/* TODAY — the numbers to act on first */}
       <TodayStrip scope="mine" />

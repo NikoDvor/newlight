@@ -24,7 +24,8 @@ export const TARGET: Record<string, string> = {
   form2: "dash-stages", form3: "dash-stages", won: "dash-stages",
 };
 
-export default function LiveBelt({ repUserId }: { repUserId?: string }) {
+/** `mine`: the salesman's own belt on My Pipeline (no jump links — those widgets are admin-only). */
+export default function LiveBelt({ repUserId, mine = false }: { repUserId?: string; mine?: boolean }) {
   const [data, setData] = useState<BeltData | null>(null);
   const [failed, setFailed] = useState(false);
   const [more, setMore] = useState(true);
@@ -51,7 +52,7 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
   return (
     <div className="rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.62)]">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3">
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">Today's pipeline · live</p>
+        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">{mine ? "My pipeline today · live" : "Today's pipeline · live"}</p>
         <p className="text-[11px] text-white/50">
           {failed ? <span style={{ color: RED }}>Couldn't load — retrying every 2 min</span> : !data ? "Loading…" : lateTotal ? <span style={{ color: RED }}>{lateTotal} late · tap a stop to see who</span> : "Tap a stop to see who"}
         </p>
@@ -100,7 +101,7 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
       </div>
       {open && (
         <BeltStopList stop={open} title={stops.find((x) => x.id === open)?.t || ""} color={zc(stops.find((x) => x.id === open)?.z || "")}
-          repUserId={repUserId} jumpTo={TARGET[open]} onClose={() => setOpen(null)} onChanged={load} />
+          repUserId={repUserId} jumpTo={mine ? undefined : TARGET[open]} onClose={() => setOpen(null)} onChanged={load} />
       )}
     </div>
   );
