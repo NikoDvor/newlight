@@ -9,6 +9,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import SystemHealthPanel from "@/components/training/SystemHealthPanel";
 import { useCallQuotas } from "@/hooks/useCallQuotas";
+import { fetchRows } from "@/lib/salesBoard";
 import { ymd as pacificDay } from "@/lib/pacific";
 import { bookingSystemState, bookingSystemPlatform } from "@/lib/bookingSystem";
 
@@ -155,13 +156,16 @@ export default function AdminBDRPerformance() {
 
   useEffect(() => {
     (async () => {
+      // Every row, 1,000 at a time (one request returns at most 1,000 — the page showed "1000 leads" for 1,059).
+      const db = supabase as any;
+      const all = (make: () => any) => fetchRows(make, 500000).then((data) => ({ data })).catch(() => ({ data: [] as any[] }));
       const [{ data: l }, { data: o }, { data: c }, { data: dEvts }, { data: dLog }, { data: fm }] = await Promise.all([
-        (supabase as any).from("nl_bdr_leads").select("*").order("created_at", { ascending: false }),
-        (supabase as any).from("nl_bdr_objections").select("*").order("created_at", { ascending: false }),
-        (supabase as any).from("bdr_call_outcomes").select("*").order("logged_at", { ascending: false }),
-        (supabase as any).from("bdr_calendar_events").select("user_id, starts_at").eq("source", "dialer"),
-        (supabase as any).from("nl_bdr_dial_log").select("bdr_user_id, dialed_at"),
-        (supabase as any).from("bdr_calendar_events").select("user_id, reschedule_count").eq("meeting_kind", "discovery").eq("is_extra", false),
+        all(() => db.from("nl_bdr_leads").select("*").order("created_at", { ascending: false }).order("id")),
+        all(() => db.from("nl_bdr_objections").select("*").order("created_at", { ascending: false }).order("id")),
+        all(() => db.from("bdr_call_outcomes").select("*").order("logged_at", { ascending: false }).order("id")),
+        all(() => db.from("bdr_calendar_events").select("user_id, starts_at").eq("source", "dialer").order("id")),
+        all(() => db.from("nl_bdr_dial_log").select("bdr_user_id, dialed_at").order("id")),
+        all(() => db.from("bdr_calendar_events").select("user_id, reschedule_count").eq("meeting_kind", "discovery").eq("is_extra", false).order("id")),
       ]);
       setFirstMeetings((fm || []).filter((m: any) => !m.reschedule_count));
       setLeads(l || []);

@@ -134,7 +134,9 @@ function useOrgData(admin = false) {
       pageLeads(),
       all((f) => mine(db.from("bdr_calendar_events").select("id,user_id,lead_id,title,starts_at,ends_at,meeting_kind,attendance,source,zoom_join_url,zoom_start_url,is_external"), "user_id")
         .or("source.is.null,source.neq.dialer").gte("starts_at", since).order("starts_at", { ascending: true }).range(f, f + 999)),
-      mine(db.from("crm_tasks").select("id,title,due_date,related_id,priority,assigned_user"), "assigned_user").eq("status", "open").order("due_date", { ascending: true }).limit(2000),
+      // Sales tasks only: on a lead, or NewLight's own (no client workspace) — never the training demo's or a client's tasks.
+      mine(db.from("crm_tasks").select("id,title,due_date,related_id,priority,assigned_user"), "assigned_user").eq("status", "open")
+        .or("related_type.eq.bdr_lead,client_id.is.null").order("due_date", { ascending: true }).limit(2000),
       all((f) => mine(db.from("bdr_call_outcomes").select("lead_id,outcome,logged_at"), "bdr_user_id").order("logged_at").range(f, f + 999)),
       all((f) => mine(db.from("nl_bdr_dial_log").select("lead_id,dialed_at"), "bdr_user_id").order("dialed_at").range(f, f + 999)),
       all((f) => mine(db.from("nl_lead_texts").select("lead_id,created_at"), "rep_user_id").order("created_at").range(f, f + 999)),

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Check, ChevronsUpDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { NEWLIGHT_DEMO_CLIENT_IDS } from "@/lib/newlightInternal";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -103,13 +104,16 @@ export default function AdminCompanyCalendar() {
       const to = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
       to.setDate(to.getDate() + 7);
       const f = from.toISOString(), t = to.toISOString();
-      const [b, c, a] = await Promise.all([
+      const [b, c, a, arch] = await Promise.all([
         supabase.from("bdr_calendar_events").select("id,title,description,starts_at,ends_at,user_id,client_id,stage,outcome,source").or("source.is.null,source.neq.dialer").gte("starts_at", f).lt("starts_at", t).limit(5000),
         supabase.from("calendar_events").select("id,title,description,start_time,end_time,assigned_user,client_id,calendar_status,booking_source").gte("start_time", f).lt("start_time", t).limit(5000),
         supabase.from("appointments").select("id,title,description,start_time,end_time,assigned_user_id,client_id,status,booking_source").gte("start_time", f).lt("start_time", t).limit(5000),
+        (supabase as any).from("clients").select("id").eq("status", "archived"),
       ]);
       if (cancelled) return;
-      const merged: Merged[] = [
+      // Real meetings only: never the NewLight Account training demo's sample meetings or archived test workspaces.
+      const hidden = new Set<string>([...NEWLIGHT_DEMO_CLIENT_IDS, ...((arch as any).data || []).map((r: any) => r.id)]);
+      const merged0: Merged[] = [
         ...(b.data || []).map((r: any) => ({
           id: `bdr-${r.id}`, startsAt: r.starts_at, endsAt: r.ends_at, title: r.title || "Meeting",
           description: [r.stage, r.outcome].filter(Boolean).join(" · ") || r.description,
@@ -126,6 +130,7 @@ export default function AdminCompanyCalendar() {
           clientId: r.client_id, userId: r.assigned_user_id, raw: r,
         })),
       ];
+      const merged = merged0.filter((e) => !e.clientId || !hidden.has(e.clientId));
       setEvents(merged);
       setLoading(false);
     })();

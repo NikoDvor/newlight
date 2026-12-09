@@ -43,10 +43,12 @@ function ClientStaffCalendars() {
           .order("created_at", { ascending: false }),
         supabase
           .from("clients")
-          .select("id, business_name")
+          .select("id, business_name, status")
           .order("business_name"),
       ]);
-      const cals = calRes.data || [];
+      // Archived workspaces (old test accounts) don't show their calendars here.
+      const archived = new Set(((clientRes as any).data || []).filter((c: any) => c.status === "archived").map((c: any) => c.id));
+      const cals = (calRes.data || []).filter((c: any) => !c.client_id || !archived.has(c.client_id));
 
       // For calendars without a worker_id, resolve display info via calendar_user_access -> workspace_users
       const unlinkedIds = cals.filter((c: any) => !c.worker_id).map((c: any) => c.id);
@@ -64,7 +66,7 @@ function ClientStaffCalendars() {
       }
 
       setStaffCalendars(cals.map((c: any) => ({ ...c, _wsUser: wsUserByCalendar[c.id] || null })));
-      setClients(clientRes.data || []);
+      setClients(((clientRes.data || []) as any[]).filter((c: any) => c.status !== "archived"));
       setLoading(false);
     };
     fetchData();

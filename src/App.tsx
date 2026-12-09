@@ -87,7 +87,6 @@ const AdminPipeline = lazyP(() => import("./pages/admin/AdminPipeline"));
 const AdminClients = lazyP(() => import("./pages/admin/AdminClients"));
 const AdminClientProfile = lazyP(() => import("./pages/admin/AdminClientProfile"));
 
-const AdminClientAcquisitionAnalytics = lazyP(() => import("./pages/admin/AdminClientAcquisitionAnalytics"));
 const AdminProvision = lazyP(() => import("./pages/admin/AdminProvision"));
 const AdminFixNow = lazyP(() => import("./pages/admin/AdminFixNow"));
 const AdminAuditLogs = lazyP(() => import("./pages/admin/AdminAuditLogs"));
@@ -133,7 +132,6 @@ const AdminCloseCenter = lazyP(() => import("./pages/admin/AdminCloseCenter"));
 const AdminImplementationQueue = lazyP(() => import("./pages/admin/AdminImplementationQueue"));
 const AdminImplementationDetail = lazyP(() => import("./pages/admin/AdminImplementationDetail"));
 const AdminOnboardingCommandCenter = lazyP(() => import("./pages/admin/AdminOnboardingCommandCenter"));
-const AdminRetention = lazyP(() => import("./pages/admin/AdminRetention"));
 const AdminMarketingReview = lazyP(() => import("./pages/admin/AdminMarketingReview"));
 const AdminMarketingTemplates = lazyP(() => import("./pages/admin/AdminMarketingTemplates"));
 const AdminRiskProfiles = lazyP(() => import("./pages/admin/AdminRiskProfiles"));
@@ -236,12 +234,6 @@ const AdminStaffCalendars = lazyP(() => import("./pages/admin/AdminStaffCalendar
 const AdminStaffCalendarView = lazyP(() => import("./pages/admin/AdminStaffCalendarView"));
 const AdminEmployeePerformance = lazyP(() => import("./pages/admin/AdminEmployeePerformance"));
 const AdminWebsites = lazyP(() => import("./pages/admin/AdminWebsites"));
-const AdminClientHealth = lazyP(() => import("./pages/admin/AdminClientHealth"));
-const AdminRevenueGrowth = lazyP(() => import("./pages/admin/AdminRevenueGrowth"));
-const AdminPriorityAlerts = lazyP(() => import("./pages/admin/AdminPriorityAlerts"));
-const AdminBrokenSetupFlags = lazyP(() => import("./pages/admin/AdminBrokenSetupFlags"));
-const AdminWinTracking = lazyP(() => import("./pages/admin/AdminWinTracking"));
-const AdminOptimizationFlags = lazyP(() => import("./pages/admin/AdminOptimizationFlags"));
 const Approvals = lazyP(() => import("./pages/Approvals"));
 const CallTracking = lazyP(() => import("./pages/CallTracking"));
 const ClientOverview = lazyP(() => import("./pages/ClientOverview"));
@@ -340,7 +332,7 @@ const App = () => {
                 <Route path="won-clients/:clientId" element={<AdminClientHub />} />
                 <Route path="client-records" element={<Navigate to="/admin/won-clients" replace />} />
                 <Route path="clients" element={<AdminClients />} />
-                <Route path="clients/acquisition-analytics" element={<AdminClientAcquisitionAnalytics />} />
+                <Route path="clients/acquisition-analytics" element={<Navigate to="/admin/statistics" replace />} />
                 <Route path="clients/:clientId" element={<AdminClientProfile />} />
                 <Route path="clients/:clientId/recordings" element={<AdminClientRecordings />} />
                 <Route path="recordings" element={<AdminRecordings />} />
@@ -451,13 +443,13 @@ const App = () => {
                 <Route path="staff-calendars" element={<AdminStaffCalendars />} />
                 <Route path="staff-calendars/:calendarId" element={<AdminStaffCalendarView />} />
                 <Route path="company-calendar" element={<AdminCompanyCalendar />} />
-                <Route path="client-intelligence/health" element={<AdminClientHealth />} />
-                <Route path="client-intelligence/revenue" element={<AdminRevenueGrowth />} />
-                <Route path="client-intelligence/alerts" element={<AdminPriorityAlerts />} />
-                <Route path="client-intelligence/setup-flags" element={<AdminBrokenSetupFlags />} />
-                <Route path="client-intelligence/wins" element={<AdminWinTracking />} />
-                <Route path="client-intelligence/optimization" element={<AdminOptimizationFlags />} />
-                <Route path="client-intelligence/retention" element={<AdminRetention />} />
+                <Route path="client-intelligence/health" element={<Navigate to="/admin/won-clients/health" replace />} />
+                <Route path="client-intelligence/revenue" element={<Navigate to="/admin/statistics/revenue" replace />} />
+                <Route path="client-intelligence/alerts" element={<Navigate to="/admin/won-clients/health" replace />} />
+                <Route path="client-intelligence/setup-flags" element={<Navigate to="/admin/won-clients/health" replace />} />
+                <Route path="client-intelligence/wins" element={<Navigate to="/admin/statistics" replace />} />
+                <Route path="client-intelligence/optimization" element={<Navigate to="/admin/won-clients/health" replace />} />
+                <Route path="client-intelligence/retention" element={<Navigate to="/admin/won-clients" replace />} />
                 <Route path="client-intelligence/signed-documents" element={<LegalVault />} />
                 <Route path="marketing-review" element={<AdminMarketingReview />} />
                 <Route path="marketing-templates" element={<AdminMarketingTemplates />} />
