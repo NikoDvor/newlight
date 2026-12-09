@@ -14,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { DeleteClientDialog } from "@/components/DeleteClientDialog";
 import { ArchiveVault } from "@/components/admin/ArchiveVault";
+import { ProspectVault } from "@/components/admin/ProspectVault";
 import { LogoUploader } from "@/components/LogoUploader";
 import { SendAppLinkDialog } from "@/components/admin/SendAppLinkDialog";
 import { RevenueWebhookDialog } from "@/components/admin/RevenueWebhookDialog";
@@ -486,6 +487,7 @@ export default function AdminClients() {
           <h1 className="text-2xl font-bold text-white">Clients</h1>
           <div className="flex items-center gap-2 mt-1">
             <p className="text-sm text-white/50">{clients.length} client workspaces</p>
+            <ProspectVault />
             <ArchiveVault onRestored={fetchClients} />
           </div>
         </div>

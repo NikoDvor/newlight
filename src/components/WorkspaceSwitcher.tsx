@@ -4,9 +4,8 @@ import { Shield, Building2, ChevronDown, Search } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel
 } from "@/components/ui/dropdown-menu";
-import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useMemo, useState } from "react";
-import { NEWLIGHT_DEMO_CLIENT_IDS } from "@/lib/newlightInternal";
+import { loadClientTiers } from "@/lib/clientTiers";
 
 interface ClientItem {
   id: string;
@@ -23,12 +22,9 @@ export function WorkspaceSwitcher() {
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    supabase.from("clients").select("id, business_name, workspace_slug, status")
-      .neq("status", "archived")
-      .or(`payment_status.eq.paid,id.in.(${NEWLIGHT_DEMO_CLIENT_IDS.join(",")})`)
-      .order("business_name").then(({ data }) => {
-        setClients(data ?? []);
-      });
+    // Only live clients (paid + signed on Pay & Sign, activated on Form 4) and the demo account.
+    // Prospects created at the Form 1 booking live in Admin → Clients → Prospects.
+    loadClientTiers().then(({ live }) => setClients(live));
   }, []);
 
   const filteredClients = useMemo(() => {
