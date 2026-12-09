@@ -46,6 +46,7 @@ const adminGroups: NavGroup[] = [
   {
     label: "Sales Tools",
     items: [
+      { title: "Deals", description: "Every NewLight deal — open a deal for its proposal, agreement and Pay & Sign status.", url: "/admin/sales-pipeline", icon: Briefcase },
       { title: "Calculator", description: "The discovery script and calculator — practice, or open any lead's numbers.", url: "/admin/calculator", icon: Calculator },
       { title: "Client Showcase", description: "Screen-share in meetings: the three steps, the client pipeline and the packages, by type of firm.", url: "/admin/showcase", icon: Presentation },
       { title: "Packages & Pricing", description: "Package prices, custom-price approvals, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
