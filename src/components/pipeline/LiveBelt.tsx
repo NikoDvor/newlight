@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
+import BeltStopList from "@/components/pipeline/BeltStopList";
 import { GZONES, PIPELINE } from "@/lib/salesPipeline";
 import { loadBelt, type BeltData } from "@/lib/liveBelt";
 
 /**
  * Admin Dashboard, top (Dec 9 2026): the Pipeline Guide's sideways belt, live for today.
  * Same stops and Cold → Warm → Hot → Won colors as Training → Pipeline Guide (one source: salesPipeline.ts).
- * Every stop shows today's number; a red count means something there is late. Tap a stop to jump to the
- * widget below where it's handled. Refreshes every 2 minutes. Follows the Dashboard's salesman filter.
+ * Every stop shows today's number; a red count means something there is late. Tap a stop to open today's
+ * list for it under the belt (who, salesman, when, state, Open / Call). Refreshes every 2 minutes.
+ * Follows the Dashboard's salesman filter.
  */
 const ZONE_COLOR: Record<string, string> = {
   violet: "hsl(265,85%,76%)", cold: "hsl(214,85%,66%)", warm: "hsl(38,95%,58%)", hot: "hsl(12,92%,63%)", won: "hsl(152,62%,50%)",
@@ -15,8 +17,8 @@ const ZONE_COLOR: Record<string, string> = {
 const zc = (z: string) => ZONE_COLOR[GZONES[z]?.c] ?? "hsl(197,100%,62%)";
 const RED = "hsl(0,85%,66%)";
 
-/** Where each stop is handled on the Dashboard (ids set in AdminPipeline). */
-const TARGET: Record<string, string> = {
+/** The Dashboard widget that covers each stop in more depth (ids set in AdminPipeline). */
+export const TARGET: Record<string, string> = {
   leads: "dash-salesmen", dial: "dash-salesmen", callback: "dash-noshows", missed: "dash-noshows",
   form1: "dash-meetings", remind: "dash-meetings", disc: "dash-meetings", extra1: "dash-meetings", closing: "dash-meetings", extra2: "dash-meetings",
   form2: "dash-stages", form3: "dash-stages", won: "dash-stages",
@@ -26,6 +28,7 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
   const [data, setData] = useState<BeltData | null>(null);
   const [failed, setFailed] = useState(false);
   const [more, setMore] = useState(true);
+  const [open, setOpen] = useState<string | null>(null);
   // Only the latest request for the current salesman filter may update the belt.
   const seq = useRef(0);
   const load = useCallback(() => {
@@ -44,14 +47,13 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
     return "linear-gradient(90deg," + zones.map((z) => { const a = (acc / stops.length) * 100; acc += z.n; return `${zc(z.z)} ${a}% ${(acc / stops.length) * 100}%`; }).join(",") + ")";
   }, [stops]);
   const lateTotal = data ? Object.values(data).reduce((t, c) => t + (c.late || 0), 0) : 0;
-  const go = (id: string) => { const el = TARGET[id] && document.getElementById(TARGET[id]); el?.scrollIntoView({ behavior: "smooth", block: "start" }); };
 
   return (
     <div className="rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.62)]">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3">
         <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">Today's pipeline · live</p>
         <p className="text-[11px] text-white/50">
-          {failed ? <span style={{ color: RED }}>Couldn't load — retrying every 2 min</span> : !data ? "Loading…" : lateTotal ? <span style={{ color: RED }}>{lateTotal} late · tap a stop</span> : "Nothing late"}
+          {failed ? <span style={{ color: RED }}>Couldn't load — retrying every 2 min</span> : !data ? "Loading…" : lateTotal ? <span style={{ color: RED }}>{lateTotal} late · tap a stop to see who</span> : "Tap a stop to see who"}
         </p>
       </div>
       <div className="relative">
@@ -63,9 +65,9 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
               const c = data?.[s.id];
               const late = c?.late || 0;
               return (
-                <button key={s.id} type="button" onClick={() => go(s.id)} disabled={!TARGET[s.id]}
+                <button key={s.id} type="button" onClick={() => setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
                   title={late ? (c?.lateText ?? `${late} ${c?.lateLabel}`) : s.t}
-                  className="group grid grid-rows-[42px_26px_auto] justify-items-center px-1 text-center disabled:cursor-default">
+                  className={`group grid grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
                   <span className="self-end pb-1.5 text-[11.5px] font-semibold leading-tight text-white/90">
                     <small className="block font-mono text-[10px] font-medium text-white/55">{s.small}</small>{s.t}
                   </span>
@@ -89,13 +91,17 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
           </div>
         </div>
       </div>
-      {more && (
+      {more && !open && (
         <div className="pointer-events-none absolute inset-y-0 right-0 flex w-14 items-center justify-end rounded-r-2xl pr-1"
           style={{ background: "linear-gradient(90deg, transparent, hsla(222,44%,6%,.95))" }}>
           <ChevronRight className="h-5 w-5 text-white/60" />
         </div>
       )}
       </div>
+      {open && (
+        <BeltStopList stop={open} title={stops.find((x) => x.id === open)?.t || ""} color={zc(stops.find((x) => x.id === open)?.z || "")}
+          repUserId={repUserId} jumpTo={TARGET[open]} onClose={() => setOpen(null)} onChanged={load} />
+      )}
     </div>
   );
 }

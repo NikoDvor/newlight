@@ -122,6 +122,7 @@ const ClientShowcase = lazyP(() => import("./pages/sales/ClientShowcase"));
 const AdminPackagesPricing = lazyP(() => import("./pages/admin/AdminPackagesPricing"));
 const AdminClientRevenue = lazyP(() => import("./pages/admin/AdminClientRevenue"));
 const AdminClientHub = lazyP(() => import("./pages/admin/AdminClientHub"));
+const AdminDeals = lazyP(() => import("./pages/admin/AdminDeals"));
 const AdminAutomations = lazyP(() => import("./pages/admin/AdminAutomations"));
 const AdminLaunchChecklist = lazyP(() => import("./pages/admin/AdminLaunchChecklist"));
 const AdminArchitecture = lazyP(() => import("./pages/admin/AdminArchitecture"));
@@ -386,7 +387,8 @@ const App = () => {
                 <Route path="prospects/:prospectId" element={<Navigate to="/admin" replace />} />
                 <Route path="welcome" element={<AdminWelcome />} />
                 <Route path="app-settings" element={<AdminAppSettings />} />
-                <Route path="sales-pipeline" element={<AdminSalesPipeline />} />
+                <Route path="sales-pipeline" element={<AdminDeals />} />
+                <Route path="deals-legacy" element={<AdminSalesPipeline />} />
                 <Route path="deals/:dealId" element={<AdminDealDetail />} />
                 <Route path="meetings/:meetingId" element={<AdminMeetingDetail />} />
                 <Route path="proposals/:proposalId" element={<AdminProposalDetail />} />

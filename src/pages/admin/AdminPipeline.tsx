@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { OverdueAlert } from "@/components/insights/StatisticsRevenue";
 import { supabase } from "@/integrations/supabase/client";
 import { PipelineRevenueOpportunity } from "@/components/pipeline/PipelineRevenueOpportunity";
-import PipelineBoard from "@/components/pipeline/PipelineBoard";
 import TodayStrip from "@/components/pipeline/TodayStrip";
 import LiveBelt from "@/components/pipeline/LiveBelt";
 import StageWidgets from "@/components/pipeline/StageWidgets";
@@ -13,9 +12,9 @@ import TaskBox from "@/components/pipeline/TaskBox";
 import SalesmanTrackingTable from "@/components/pipeline/SalesmanTrackingTable";
 import NoShowsFollowUpsWidget from "@/components/pipeline/NoShowsFollowUpsWidget";
 import ServiceDashboard from "@/components/service/ServiceDashboard";
-import AdminPipelineMeetings from "@/components/admin/AdminPipelineMeetings";
+const AdminCompanyCalendar = lazy(() => import("@/pages/admin/AdminCompanyCalendar"));
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
-import { RANGE_OPTIONS, rangeStart, type RangeKey } from "@/components/insights/PipelineInsightsView";
+import { type RangeKey } from "@/components/insights/PipelineInsightsView";
 
 // One filter bar for every tab; remembered while you switch tabs.
 const FILTER_KEY = "nl_admin_pipeline_filter";
@@ -27,8 +26,12 @@ function loadFilter(): { rep: string; range: RangeKey } {
 }
 
 /**
- * Admin home ("Dashboard" in the sidebar since Dec 8 2026): NewLight's sales pipeline (every salesman's
- * leads, meetings, Forms 1–3 and outcomes), in three tabs:
+ * Admin home ("Dashboard" in the sidebar since Dec 8 2026) — the daily hub (Dec 9 2026).
+ *   Pipeline — the live belt on top (today per stop; tap a stop for its list), then the widgets below.
+ *   Service  — the service side's day (unchanged).
+ *   Calendar — every meeting across the company (Company Calendar).
+ *   Board and Meetings tabs removed Dec 9 2026: the board is Sales Tools → Deals; meetings needing an outcome
+ *   are on the belt (Discovery / Closing stops) and the Calendar tab. Old history of this header:
  *   Pipeline — revenue headline, meetings + today's tasks, Cold / Warm / Hot / Won widgets with one shared
  *              table, Salesman tracking table (profile popup per salesman)
  *              (the rest of the old Overview moved to /admin/statistics; "Lost" to the NewLight AI Growth Advisor)
@@ -39,15 +42,14 @@ function loadFilter(): { rep: string; range: RangeKey } {
 const TABS = [
   { key: "overview", label: "Pipeline", to: "/admin" },
   { key: "service", label: "Service", to: "/admin/pipeline/service" },
-  { key: "board", label: "Board", to: "/admin/pipeline/board" },
-  { key: "meetings", label: "Meetings", to: "/admin/pipeline/meetings" },
+  { key: "calendar", label: "Calendar", to: "/admin/pipeline/calendar" },
 ] as const;
 
 export default function AdminPipeline() {
   const { tab = "overview" } = useParams<{ tab?: string }>();
   const [reps, setReps] = useState<{ user_id: string; full_name: string }[]>([]);
   const [rep, setRep] = useState<string>(() => loadFilter().rep);
-  const [range, setRange] = useState<RangeKey>(() => loadFilter().range);
+  const [range] = useState<RangeKey>(() => loadFilter().range);
   useEffect(() => {
     try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ rep, range })); } catch { /* per-viewer convenience only */ }
   }, [rep, range]);
@@ -70,14 +72,14 @@ export default function AdminPipeline() {
     });
   }, []);
   const repNames = useMemo(() => ({ ...staff, ...Object.fromEntries(reps.map((r) => [r.user_id, r.full_name])) }), [reps, staff]);
-  const dateApplies = tab === "meetings";
-  const since = useMemo(() => rangeStart(range), [range]);
-
   if (tab === "results") return <Navigate to="/admin/statistics" replace />;
+  if (tab === "board") return <Navigate to="/admin/sales-pipeline" replace />;
+  if (tab === "meetings") return <Navigate to="/admin/pipeline/calendar" replace />;
+  if (!TABS.some((t) => t.key === tab)) return <Navigate to="/admin" replace />;
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <NewLightHero title="Dashboard" subtitle="What needs doing today and this week — leads Cold → Warm → Hot → Won, meetings and salesmen" />
+      <NewLightHero title="Dashboard" subtitle="Your day: what's moving through the pipeline today, what's late and who's on it" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">
@@ -88,23 +90,18 @@ export default function AdminPipeline() {
             </NavLink>
           ))}
         </div>
-        {tab !== "service" && <div className="flex items-center gap-2">
+        {tab === "overview" && <div className="flex items-center gap-2">
           <select value={rep} onChange={(e) => setRep(e.target.value)}
             className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white">
             <option value="" className="bg-[hsl(215,35%,12%)]">All salesmen</option>
             {reps.map((r) => <option key={r.user_id} value={r.user_id} className="bg-[hsl(215,35%,12%)]">{r.full_name}</option>)}
-          </select>
-          <select value={range} onChange={(e) => setRange(e.target.value as RangeKey)} disabled={!dateApplies}
-            title={dateApplies ? undefined : "Dates don't apply here — this tab shows where things stand right now"}
-            className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white disabled:opacity-40">
-            {RANGE_OPTIONS.map((o) => <option key={o.key} value={o.key} className="bg-[hsl(215,35%,12%)]">{o.label}</option>)}
           </select>
         </div>}
       </div>
 
       {tab === "overview" && <LiveBelt repUserId={rep || undefined} />}
 
-      {tab !== "service" && <TodayStrip scope="team" repUserId={rep || undefined} />}
+      {tab === "overview" && <TodayStrip scope="team" repUserId={rep || undefined} />}
 
       {tab === "overview" && (
         <>
@@ -121,8 +118,7 @@ export default function AdminPipeline() {
         </>
       )}
       {tab === "service" && <ServiceDashboard />}
-      {tab === "board" && <PipelineBoard scope="team" repUserId={rep || undefined} />}
-      {tab === "meetings" && <AdminPipelineMeetings repUserId={rep || undefined} since={since} />}
+      {tab === "calendar" && <Suspense fallback={null}><AdminCompanyCalendar /></Suspense>}
     </div>
   );
 }

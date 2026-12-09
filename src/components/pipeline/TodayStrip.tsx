@@ -90,13 +90,13 @@ export default function TodayStrip({ scope, repUserId }: { scope: "team" | "mine
 
   const team = scope === "team";
   const allTiles = [
-    { k: "today", label: "Meetings today", icon: CalendarClock, to: team ? "/admin/pipeline/meetings" : "/employee/calendar", color: "hsl(199,90%,62%)" },
+    { k: "today", label: "Meetings today", icon: CalendarClock, to: team ? "/admin/pipeline/calendar" : "/employee/calendar", color: "hsl(199,90%,62%)" },
     ...(team ? [] : [{ k: "overdue", label: "Outcomes overdue", icon: AlertTriangle, to: "/employee", color: "hsl(0,72%,64%)", alert: true }]),
-    { k: "form1", label: "Form 1s this week", icon: CalendarPlus, to: team ? "/admin/pipeline/board" : "/employee/leads", color: "hsl(38,92%,58%)" },
-    { k: "form2", label: "Form 2s this week", icon: ClipboardCheck, to: team ? "/admin/pipeline/board" : "/employee/leads", color: "hsl(14,90%,62%)" },
-    ...(team ? [{ k: "form3", label: "Form 3s this week", icon: FileSignature, to: "/admin/pipeline/board", color: "hsl(290,70%,68%)" }] : []),
-    { k: "waiting", label: "Pay & Signs waiting", icon: FileSignature, to: team ? "/admin/pipeline/board" : "/employee/leads", color: "hsl(268,82%,72%)", alert: true },
-    { k: "won", label: "Won this month", icon: Trophy, to: team ? "/admin/pipeline/board" : "/employee/leads", color: "hsl(142,72%,50%)" },
+    { k: "form1", label: "Form 1s this week", icon: CalendarPlus, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(38,92%,58%)" },
+    { k: "form2", label: "Form 2s this week", icon: ClipboardCheck, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(14,90%,62%)" },
+    ...(team ? [{ k: "form3", label: "Form 3s this week", icon: FileSignature, to: "/admin/sales-pipeline", color: "hsl(290,70%,68%)" }] : []),
+    { k: "waiting", label: "Pay & Signs waiting", icon: FileSignature, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(268,82%,72%)", alert: true },
+    { k: "won", label: "Won this month", icon: Trophy, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(142,72%,50%)" },
   ];
   const tiles: { k: string; label: string; icon: any; to: string; color: string; alert?: boolean }[] = allTiles;
 

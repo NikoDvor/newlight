@@ -21,13 +21,13 @@ const WORK_START_H = 8, WORK_END_H = 17;
 const H = 3600_000;
 
 /** Pacific wall-clock parts for an instant. */
-function pt(d: Date) {
+export function pt(d: Date) {
   const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" })
     .formatToParts(d).reduce((a: any, x) => { a[x.type] = x.value; return a; }, {});
   return { y: +p.year, m: +p.month, d: +p.day, hh: +p.hour % 24, mm: +p.minute, dow: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
 }
 /** The instant of Pacific midnight starting today's Pacific day (+offsetDays). */
-function ptMidnight(now: Date, offsetDays = 0): Date {
+export function ptMidnight(now: Date, offsetDays = 0): Date {
   const { y, m, d } = pt(now);
   const naive = Date.UTC(y, m - 1, d + offsetDays);
   const off = (x: Date) => { const q = pt(x); return Date.UTC(q.y, q.m - 1, q.d, q.hh, q.mm) - Math.floor(x.getTime() / 60_000) * 60_000; };
@@ -35,10 +35,10 @@ function ptMidnight(now: Date, offsetDays = 0): Date {
   g = new Date(naive - off(g));
   return g;
 }
-const iso = (d: Date) => d.toISOString();
-const ymd = (now: Date) => { const { y, m, d } = pt(now); return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; };
+export const iso = (d: Date) => d.toISOString();
+export const ymd = (now: Date) => { const { y, m, d } = pt(now); return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`; };
 /** Supabase returns errors instead of throwing; make them throw. */
-function ok<T>(r: T): T { if ((r as any)?.error) throw (r as any).error; return r; }
+export function ok<T>(r: T): T { if ((r as any)?.error) throw (r as any).error; return r; }
 
 export async function loadBelt(repUserId?: string): Promise<BeltData> {
   const uid = repUserId || null;
@@ -67,7 +67,7 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
       .or("attendance.is.null,attendance.not.in.(rescheduled,cancelled)"), "user_id").order("starts_at", { ascending: false })),
     // Form 1s booked today, whenever the meeting is.
     by(db.from("bdr_calendar_events").select("id", { count: "exact", head: true }).eq("meeting_kind", "discovery").not("lead_id", "is", null)
-      .eq("reschedule_count", 0).or("is_extra.is.null,is_extra.eq.false").in("source", BOOKED_SOURCES).gte("created_at", S).lt("created_at", E), "user_id").then(ok),
+      .eq("reschedule_count", 0).not("is_extra", "is", true).in("source", BOOKED_SOURCES).gte("created_at", S).lt("created_at", E), "user_id").then(ok),
     by(db.from("bdr_meeting_outcomes").select("lead_id, logged_at").eq("attendance", "no_show").in("meeting_kind", SALES_KINDS)
       .gte("logged_at", iso(new Date(now.getTime() - 72 * H))).limit(1000), "rep_user_id").then(ok),
     by(db.from("crm_deals").select("id", { count: "exact", head: true }).gte("close_prep_completed_at", S).lt("close_prep_completed_at", E), "assigned_user").then(ok),
