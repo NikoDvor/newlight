@@ -13,6 +13,7 @@ import TaskBox from "@/components/pipeline/TaskBox";
 import SalesmanTrackingTable from "@/components/pipeline/SalesmanTrackingTable";
 import NoShowsFollowUpsWidget from "@/components/pipeline/NoShowsFollowUpsWidget";
 import ServiceDashboard from "@/components/service/ServiceDashboard";
+import { loadSalesmen } from "@/lib/salesBoard";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
 
 const AdminCompanyCalendar = lazy(() => import("@/pages/admin/AdminCompanyCalendar"));
@@ -47,11 +48,9 @@ export default function AdminPipeline() {
 
   useEffect(() => {
     (async () => {
-      const { data: leadsReps } = await (supabase as any).from("bdr_calendars").select("user_id").eq("calendar_type", "sales").eq("is_template", false);
-      const ids = Array.from(new Set((leadsReps || []).map((r: any) => r.user_id)));
-      if (!ids.length) return;
-      const { data: emps } = await (supabase as any).from("employee_profiles").select("user_id, full_name").in("user_id", ids);
-      setReps((emps || []).filter((e: any) => e.full_name).sort((a: any, b: any) => a.full_name.localeCompare(b.full_name)));
+      // Same list as the belt and the salesman table: people on the sales board (Team → Salesmen).
+      const men = await loadSalesmen().catch(() => []);
+      setReps(men.map((m) => ({ user_id: m.user_id, full_name: m.full_name })));
     })();
   }, []);
 

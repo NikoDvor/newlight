@@ -30,11 +30,20 @@ function Spin() { return <div className="grid place-items-center py-10"><Loader2
 function ListView() {
   const [rows, setRows] = useState<SalesmanRow[] | null>(null);
   const [failed, setFailed] = useState(false);
+  const [showHidden, setShowHidden] = useState(false);
   useEffect(() => { loadSalesmanList().then(setRows).catch(() => { setFailed(true); setRows([]); }); }, []);
+  // Only people on the sales board are salesmen; everyone else (owner, service staff, past reps) is one click away.
+  const hiddenN = (rows || []).filter((r) => r.show_on_sales_board === false).length;
+  const shown = (rows || []).filter((r) => showHidden || r.show_on_sales_board !== false);
   return (
     <div className="space-y-5">
       <NewLightHero title="Salesmen" subtitle="One file per salesman: pay, paperwork, recordings, numbers and training" />
-      {!rows ? <Spin /> : failed ? <p className={`${card} text-center text-sm text-red-300`}>Couldn't load the salesmen. Try again in a moment.</p> : rows.length === 0 ? <p className={`${card} text-center text-sm text-white/45`}>No salesmen yet.</p> : (
+      {rows && !failed && hiddenN > 0 && (
+        <button onClick={() => setShowHidden((v) => !v)} className="text-xs text-sky-300 hover:underline">
+          {showHidden ? "Hide people not on the sales team" : `Show ${hiddenN} not on the sales team`}
+        </button>
+      )}
+      {!rows ? <Spin /> : failed ? <p className={`${card} text-center text-sm text-red-300`}>Couldn't load the salesmen. Try again in a moment.</p> : shown.length === 0 ? <p className={`${card} text-center text-sm text-white/45`}>No salesmen yet.</p> : (
         <div className={`${card} overflow-x-auto p-0`}>
           <table className="w-full text-sm">
             <thead className="text-xs text-white/40"><tr>
@@ -42,10 +51,10 @@ function ListView() {
               <th className="px-3 text-left font-medium">Paperwork</th><th className="px-3 text-right font-medium">Won</th>
               <th className="p-3 text-right font-medium">Commission owed</th></tr></thead>
             <tbody>
-              {rows.map((r) => (
+              {shown.map((r) => (
                 <tr key={r.user_id} className="border-t border-white/5 hover:bg-white/[0.03]">
                   <td className="p-3"><Link to={`/admin/salesmen/${r.user_id}`} className="font-medium text-white hover:underline">{r.full_name}</Link>
-                    <p className="text-xs text-white/40">{r.email || ""}{r.show_on_sales_board === false ? " · hidden from the board" : ""}</p></td>
+                    <p className="text-xs text-white/40">{r.email || ""}{r.show_on_sales_board === false ? " · not on the sales team" : ""}</p></td>
                   <td className="px-3 text-white/70">{r.roles.join(", ") || r.job_title || "—"}</td>
                   <td className="px-3 text-white/70">{PAPERWORK_LABEL[r.paperwork] || r.paperwork}{["invited", "active"].includes(r.paperwork) && !r.w9 ? <span className="text-amber-300"> · no W-9</span> : null}</td>
                   <td className="px-3 text-right text-white">{r.wins}</td>
@@ -88,6 +97,14 @@ function FileView({ userId }: { userId: string }) {
     if (error) return toast.error(error.message);
     toast.success("Daily call quota saved"); reload();
   };
+  const onBoard = p.show_on_sales_board !== false;
+  const toggleBoard = async () => {
+    setBusy(true);
+    const { error } = await (supabase as any).from("employee_profiles").update({ show_on_sales_board: !onBoard }).eq("user_id", userId);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(onBoard ? "Taken off the sales team" : "Back on the sales team"); reload();
+  };
   const t = f.today, w = f.week;
   const hire = f.hire;
 
@@ -111,6 +128,10 @@ function FileView({ userId }: { userId: string }) {
           </label>
           <Button size="sm" className="h-8" disabled={busy} onClick={saveQuota}>Save</Button>
         </div>
+        <label className="flex w-full items-center gap-2 text-xs text-white/60 sm:w-auto">
+          <input type="checkbox" checked={onBoard} disabled={busy} onChange={toggleBoard} />
+          On the sales team (belt, quota, salesman filters)
+        </label>
       </div>
 
       <div className={card}>
