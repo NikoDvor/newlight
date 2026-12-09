@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { PipelineRevenueOpportunity } from "@/components/pipeline/PipelineRevenueOpportunity";
 import TodayStrip from "@/components/pipeline/TodayStrip";
 import LiveBelt from "@/components/pipeline/LiveBelt";
+import SetupNeeded from "@/components/admin/SetupNeeded";
 import StageWidgets from "@/components/pipeline/StageWidgets";
 import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
 import TaskBox from "@/components/pipeline/TaskBox";
@@ -90,6 +91,7 @@ export default function AdminPipeline() {
       </div>
 
       {tab === "overview" && <LiveBelt repUserId={rep || undefined} />}
+      {tab === "overview" && <SetupNeeded />}
 
       {tab === "overview" && <TodayStrip scope="team" repUserId={rep || undefined} />}
 
