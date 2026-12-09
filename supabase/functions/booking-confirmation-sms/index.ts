@@ -506,6 +506,8 @@ async function runNotifications(
             preferred_contact_method: clientPhone && !clientSmsBlocked ? "sms" : "email",
             sms_consent: Boolean(clientPhone) && !clientSmsBlocked,
             booking_source: "bdr_booking",
+            // Dec 2026: the login is created but NOT sent to the prospect; the admin gets it instead.
+            hold_login: true,
           }),
         });
         const provResp = await provisionResp.json().catch(() => ({}));
@@ -518,7 +520,25 @@ async function runNotifications(
         isNewUser = provResp?.is_new_user === true && provResp?.existing_user !== true;
         console.log(`[provision-from-booking] success=${provisionOk} user_id=${linkedUserId} workspace=${workspaceUrl} is_new_user=${isNewUser}`);
 
-        if (linkedUserId && isNewUser) {
+        // Login is held (no temp password, no sign-in link to the prospect). Tell the admin instead;
+        // they send a set-your-own-password link from Admin → Clients → Prospects.
+        if (provisionOk && provResp?.client_id) {
+          const appUrl = workspaceUrl ? `https://newlight-app.com${workspaceUrl}` : "https://newlight-app.com";
+          const title = `New prospect app: ${businessName}`;
+          const message = `Login email: ${clientEmail} · App: ${appUrl}. Login not sent yet — send their password setup from Admin → Clients → Prospects.`;
+          await supabase.from("notifications").insert({
+            client_id: null, recipient_user_id: null, type: "info", title, message,
+            linked_type: "client", linked_id: provResp.client_id, is_read: false,
+          });
+          const adminEmail = Deno.env.get("ADMIN_NOTIFY_EMAIL") || "team@newlightgen.com";
+          await sendEmail(adminEmail, title,
+            `<p><strong>${esc(businessName)}</strong> booked Form 1, so their app (sub-account) was created.</p>
+             <p><strong>Login email:</strong> ${esc(clientEmail)}<br/><strong>App:</strong> ${esc(appUrl)}</p>
+             <p>Their login has <strong>not</strong> been sent. When you're ready, open Admin → Clients → Prospects and send them the link to set their own password.</p>`,
+            `${businessName} booked Form 1, so their app was created.\nLogin email: ${clientEmail}\nApp: ${appUrl}\nTheir login has NOT been sent. Send their password setup from Admin → Clients → Prospects.`);
+        }
+        const LOGIN_HELD = true;
+        if (!LOGIN_HELD && linkedUserId && isNewUser) {
           const rand = crypto.getRandomValues(new Uint8Array(9));
           const candidate = "NL-" + btoa(String.fromCharCode(...rand)).replace(/[^A-Za-z0-9]/g, "").slice(0, 9);
           const { error: updErr } = await supabase.auth.admin.updateUserById(linkedUserId, {
@@ -531,7 +551,7 @@ async function runNotifications(
           } else {
             tempPassword = candidate;
           }
-        } else if (linkedUserId) {
+        } else if (!LOGIN_HELD && linkedUserId) {
           // Pre-existing account: issue a magic-link sign-in to the account's own
           // email only. No password change, no SMS, no fallback on failure.
           try {

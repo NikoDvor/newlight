@@ -606,6 +606,7 @@ Deno.serve(async (req) => {
             preferred_contact_method: "email",
             sms_consent: false,
             booking_source: "close_prep_skip",
+            hold_login: true, // Dec 2026: login created but not sent to the client; admin sends it from Prospects
           }),
         });
         const prov = await provResp.json().catch(() => ({}));
@@ -617,7 +618,16 @@ Deno.serve(async (req) => {
           }
           const linkedUserId: string | null = prov.linked_user_id || null;
           const isNewUser = prov.is_new_user === true && prov.existing_user !== true;
-          if (linkedUserId && isNewUser) {
+          if (prov.client_id) {
+            await supabase.from("notifications").insert({
+              client_id: null, recipient_user_id: null, type: "info",
+              title: `New prospect app: ${lead.business_name || lead.email}`,
+              message: `Login email: ${lead.email}. Login not sent yet — send their password setup from Admin → Clients → Prospects.`,
+              linked_type: "client", linked_id: prov.client_id, is_read: false,
+            });
+          }
+          const LOGIN_HELD = true;
+          if (!LOGIN_HELD && linkedUserId && isNewUser) {
             const rand = crypto.getRandomValues(new Uint8Array(9));
             const candidate = "NL-" + btoa(String.fromCharCode(...rand)).replace(/[^A-Za-z0-9]/g, "").slice(0, 9);
             const { error: updErr } = await supabase.auth.admin.updateUserById(linkedUserId, {
@@ -625,7 +635,7 @@ Deno.serve(async (req) => {
             });
             if (!updErr) credentials = { tempPassword: candidate };
             else console.error("[close-prep-submit] temp password failed:", updErr.message);
-          } else if (linkedUserId) {
+          } else if (!LOGIN_HELD && linkedUserId) {
             const { data: linkData } = await supabase.auth.admin.generateLink({
               type: "magiclink", email: lead.email, options: { redirectTo: "https://newlight-app.com/auth" },
             });

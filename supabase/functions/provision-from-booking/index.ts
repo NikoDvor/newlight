@@ -410,6 +410,7 @@ Deno.serve(async (req) => {
       appointment_end,
       appointment_title,
       appointment_description,
+      hold_login,
       appointment_timezone,
       booking_source,
       customer_notes,
@@ -796,7 +797,41 @@ Deno.serve(async (req) => {
     // must never issue/reset a password for a pre-existing account.
     let isNewUser = false;
 
-    try {
+    // hold_login (Form 1 booking / Form 2 skip, Dec 2026): create the login silently — no invite email, no
+    // handoff message. The admin gets the login details and sends the client a set-your-own-password link
+    // from Admin → Clients → Prospects when ready.
+    if (hold_login === true) {
+      try {
+        const { data: created, error: createErr } = await adminClient.auth.admin.createUser({
+          email: contact_email,
+          email_confirm: true,
+          user_metadata: { full_name: contact_name || contact_email.split("@")[0], must_set_password: true },
+        });
+        if (created?.user?.id) {
+          linkedUserId = created.user.id;
+          isNewUser = true;
+        } else {
+          const msg = (createErr?.message || "").toLowerCase();
+          if (msg.includes("already") || msg.includes("registered") || msg.includes("exists")) {
+            // Existing account: look it up without sending anything (generateLink sends no email).
+            const { data: linkData } = await adminClient.auth.admin.generateLink({ type: "magiclink", email: contact_email });
+            if (linkData?.user?.id) { linkedUserId = linkData.user.id; existingUser = true; }
+            else inviteError = "Could not link existing user account";
+          } else {
+            inviteError = createErr?.message || "Could not create login";
+          }
+        }
+        if (linkedUserId) {
+          const { data: existingRole } = await adminClient.from("user_roles").select("id")
+            .eq("user_id", linkedUserId).eq("client_id", client.id).maybeSingle();
+          if (!existingRole) {
+            await adminClient.from("user_roles").insert({ user_id: linkedUserId, role: "client_owner", client_id: client.id });
+          }
+        }
+      } catch (e) {
+        inviteError = (e as Error).message || "Could not create login";
+      }
+    } else try {
       const { data: inviteData, error: invErr } = await adminClient.auth.admin.inviteUserByEmail(contact_email, {
         data: { full_name: contact_name || contact_email.split("@")[0] },
       });
@@ -881,7 +916,9 @@ Deno.serve(async (req) => {
       inviteError = (e as Error).message || "Invite failed unexpectedly";
     }
 
-    const finalInviteStatus = inviteSent
+    const finalInviteStatus = hold_login === true && linkedUserId
+      ? "login_held"
+      : inviteSent
       ? "invite_sent"
       : existingUser
       ? "access_link_generated"
@@ -966,7 +1003,7 @@ Deno.serve(async (req) => {
     const workspaceUrl = `/w/${slug}`;
 
     let handoffResult: Record<string, unknown> = {};
-    try {
+    if (hold_login !== true) try {
       const origin = req.headers.get("origin") || req.headers.get("referer")?.replace(/\/[^/]*$/, "") || "";
       const baseUrl = origin || "https://newlightgen.com";
 
