@@ -4,7 +4,7 @@
 // lead_source "Website · <channel>" so Tracking & Attribution can follow web leads to booked and won.
 // No auth by design (it is called from client websites); input is validated and size-limited,
 // and only clients that have a client_websites row are accepted.
-import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
 
 /** Lead form → CRM contact (deduped by email, then phone), note with the message, activity log. */
 async function saveLead(
-  sb: SupabaseClient<any>,
+  sb: ReturnType<typeof createClient>,
   clientId: string,
   b: Record<string, unknown>,
   ctx: { channel: string; path: string; visitorId: string | null; form: string | null },
@@ -169,7 +169,7 @@ async function saveLead(
     }).select("id").single();
     if (error || !data) return;
     contactId = data.id;
-  } else if (contactId) {
+  } else {
     await sb.from("crm_contacts").update({ last_interaction_date: new Date().toISOString() }).eq("id", contactId);
   }
 
