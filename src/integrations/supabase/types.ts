@@ -927,7 +927,7 @@ export type Database = {
       }
       automation_events: {
         Row: {
-          client_id: string
+          client_id: string | null
           created_at: string
           event_data: Json | null
           event_key: string | null
@@ -939,7 +939,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          client_id: string
+          client_id?: string | null
           created_at?: string
           event_data?: Json | null
           event_key?: string | null
@@ -950,7 +950,7 @@ export type Database = {
           related_type?: string | null
         }
         Update: {
-          client_id?: string
+          client_id?: string | null
           created_at?: string
           event_data?: Json | null
           event_key?: string | null
@@ -12788,7 +12788,7 @@ export type Database = {
           action_type: string
           body_preview: string | null
           channel: string
-          client_id: string
+          client_id: string | null
           created_at: string
           id: string
           metadata: Json | null
@@ -12805,7 +12805,7 @@ export type Database = {
           action_type?: string
           body_preview?: string | null
           channel?: string
-          client_id: string
+          client_id?: string | null
           created_at?: string
           id?: string
           metadata?: Json | null
@@ -12821,7 +12821,7 @@ export type Database = {
           action_type?: string
           body_preview?: string | null
           channel?: string
-          client_id?: string
+          client_id?: string | null
           created_at?: string
           id?: string
           metadata?: Json | null
@@ -17526,7 +17526,7 @@ export type Database = {
       }
       webinar_events: {
         Row: {
-          client_id: string
+          client_id: string | null
           created_at: string
           description: string | null
           duration_minutes: number
@@ -17543,7 +17543,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          client_id: string
+          client_id?: string | null
           created_at?: string
           description?: string | null
           duration_minutes?: number
@@ -17559,7 +17559,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          client_id?: string
+          client_id?: string | null
           created_at?: string
           description?: string | null
           duration_minutes?: number
