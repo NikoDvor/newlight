@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { DAILY_DIAL_GOAL } from "@/lib/bdrCalendar";
+import { useCallQuotas } from "@/hooks/useCallQuotas";
 
 const db = supabase as any;
 type Card = { dials: number; booked: number; held: number; no_shows: number; closed: number };
@@ -15,6 +15,7 @@ const card = { background: "hsla(215,35%,10%,.8)", border: "1px solid hsla(211,9
 export function RepScorecard() {
   const { user } = useWorkspace();
   const [days, setDays] = useState(1);
+  const { quotaOf } = useCallQuotas();
   const [c, setC] = useState<Card | null>(null);
   const [ns, setNs] = useState<NoShow[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
@@ -36,7 +37,7 @@ export function RepScorecard() {
   if (!user?.id) return null;
   const showRate = c && c.held + c.no_shows > 0 ? Math.round((c.held / (c.held + c.no_shows)) * 100) : null;
   const tiles = c ? [
-    { k: "Dials", v: days === 1 ? `${c.dials} / ${DAILY_DIAL_GOAL}` : String(c.dials) },
+    { k: "Dials", v: days === 1 ? `${c.dials} / ${quotaOf(user?.id)}` : String(c.dials) },
     { k: "Meetings booked", v: String(c.booked) },
     { k: "Held", v: String(c.held) },
     { k: "Show rate", v: showRate === null ? "—" : `${showRate}%` },

@@ -8,23 +8,23 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { useNavigate, Link } from "react-router-dom";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import SystemHealthPanel from "@/components/training/SystemHealthPanel";
-import { DAILY_DIAL_GOAL } from "@/lib/bdrCalendar";
+import { useCallQuotas } from "@/hooks/useCallQuotas";
+import { ymd as pacificDay } from "@/lib/pacific";
 import { bookingSystemState, bookingSystemPlatform } from "@/lib/bookingSystem";
 
 
-/** Group dial-event timestamps by local YYYY-MM-DD and split hit vs missed against DAILY_DIAL_GOAL. */
-function computeDaysHitMissed(timestamps: string[]) {
+/** Group dial timestamps by Pacific day and split hit vs missed against that salesman's daily quota. */
+function computeDaysHitMissed(timestamps: string[], goal: number) {
   const byDay = new Map<string, number>();
   for (const ts of timestamps) {
     if (!ts) continue;
-    const d = new Date(ts);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const key = pacificDay(new Date(ts));
     byDay.set(key, (byDay.get(key) ?? 0) + 1);
   }
   let hit = 0, missed = 0;
   byDay.forEach((count) => {
     if (count <= 0) return;
-    if (count >= DAILY_DIAL_GOAL) hit++;
+    if (count >= goal) hit++;
     else missed++;
   });
   return { hit, missed, activeDays: hit + missed };
@@ -223,6 +223,7 @@ export default function AdminBDRPerformance() {
     return { uid, name: profiles[uid] || uid.slice(0, 8), total: bl.length, contacted, booked, won, lost, rate: bl.length ? Math.round((booked / bl.length) * 100) : 0, topObj, lastActive };
   }).sort((a, b) => b.total - a.total), [bdrIds, filteredLeads, filteredObjections, profiles]);
 
+  const { quotas, quotaOf } = useCallQuotas();
   // Team-wide call metrics (independent of date filter — buckets are today/week/month/all)
   const teamCallMetrics = useMemo(() => computeCallMetrics(calls), [calls]);
   // Raw dial counts come from nl_bdr_dial_log (canonical dial source of truth)
@@ -240,7 +241,8 @@ export default function AdminBDRPerformance() {
       name: profiles[uid] || uid.slice(0, 8),
       metrics: computeCallMetrics(calls.filter((c: any) => c.bdr_user_id === uid)),
       dialCounts: computeDialCounts(dialLog.filter(d => d.bdr_user_id === uid)),
-      dialDays: computeDaysHitMissed(dialEvents.filter((e) => e.user_id === uid).map((e) => e.starts_at)),
+      dialDays: computeDaysHitMissed(dialEvents.filter((e) => e.user_id === uid).map((e) => e.starts_at), quotaOf(uid)),
+      quota: quotaOf(uid),
       // Connect rate = calls where they reached someone (not no answer / gatekeeper) ÷ dials; dials per first meeting booked.
       connect: (() => {
         const dials = dialLog.filter(d => d.bdr_user_id === uid).length;
@@ -252,7 +254,7 @@ export default function AdminBDRPerformance() {
         };
       })(),
     })).sort((a, b) => b.dialCounts.all - a.dialCounts.all);
-  }, [calls, dialEvents, dialLog, profiles, firstMeetings]);
+  }, [calls, dialEvents, dialLog, profiles, firstMeetings, quotas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Objection leaderboard
   const objLeaderboard = useMemo(() => {
@@ -430,7 +432,7 @@ export default function AdminBDRPerformance() {
               <span className="col-span-2">BDR</span>
               <span>Today</span><span>Week</span><span>Month</span><span>Total</span>
               <span>Connect %</span><span>Dials / mtg</span>
-              <span>Sched % (Total)</span><span>250+ days / other</span><span>Top Outcome</span>
+              <span>Sched % (Total)</span><span>Days at quota / other</span><span>Top Outcome</span>
             </div>
             {bdrCallRows.map(row => {
               const top = row.metrics.all.breakdown[0];
@@ -446,9 +448,9 @@ export default function AdminBDRPerformance() {
                     <span className="text-sm text-foreground"><MobileLabel>Connect %</MobileLabel>{row.connect.rate == null ? "—" : `${row.connect.rate}%`}</span>
                     <span className="text-sm text-foreground"><MobileLabel>Dials / mtg</MobileLabel>{row.connect.perMeeting ?? "—"}</span>
                     <span className="text-sm text-foreground"><MobileLabel>Sched %</MobileLabel>{row.metrics.all.schedPct}%</span>
-                    <span className="text-xs whitespace-nowrap" title={`${DAILY_DIAL_GOAL}+ dials = hit; 1–${DAILY_DIAL_GOAL - 1} = missed; 0 = not counted`}>
+                    <span className="text-xs whitespace-nowrap" title={`${row.quota}+ dials (their daily quota) = hit; 1–${row.quota - 1} = missed; 0 = not counted`}>
                       <span className="text-emerald-400 font-semibold tabular-nums">{dd.hit}</span>
-                      <span className="text-muted-foreground"> at 250+ / </span>
+                      <span className="text-muted-foreground"> at quota / </span>
                       <span className="text-[hsl(0,72%,65%)] font-semibold tabular-nums">{dd.missed}</span>
                       <span className="text-muted-foreground"> other</span>
                     </span>

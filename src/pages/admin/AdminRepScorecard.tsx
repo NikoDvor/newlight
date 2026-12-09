@@ -6,7 +6,7 @@ import { fetchRepNames } from "@/lib/repNames";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DAILY_DIAL_GOAL } from "@/lib/bdrCalendar";
+import { useCallQuotas } from "@/hooks/useCallQuotas";
 
 const db = supabase as any;
 type Row = { user_id: string; dials: number; booked: number; held: number; no_shows: number; closed: number; last_note: string | null };
@@ -49,7 +49,7 @@ export default function AdminRepScorecard() {
     toast.success("Note saved. They'll see it on their dashboard.");
   };
 
-  const goal = days === 1 ? DAILY_DIAL_GOAL : null;
+  const { quotaOf } = useCallQuotas();
   return (
     <div className="mx-auto max-w-6xl space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -78,7 +78,7 @@ export default function AdminRepScorecard() {
                 return (
                   <tr key={r.user_id} className="border-t border-white/5">
                     <td className="px-3 py-2.5 font-medium">{names[r.user_id] || "Unnamed rep"}</td>
-                    <td className={cell}>{r.dials}{goal ? <span className="text-white/40"> / {goal}</span> : null}</td>
+                    <td className={cell}>{r.dials}{days === 1 ? <span className="text-white/40"> / {quotaOf(r.user_id)}</span> : null}</td>
                     <td className={cell}>{r.booked}</td>
                     <td className={cell}>{r.held}</td>
                     <td className={`${cell} ${r.no_shows ? "text-amber-300" : ""}`}>{r.no_shows}</td>

@@ -16,7 +16,7 @@ import { AdminDealPlan } from "@/components/packages/PlanAccount";
  */
 type Tab = "approvals" | "billing" | "defaults" | "simulator" | "wire" | "rules";
 const TABS: { k: Tab; label: string; icon: any }[] = [
-  { k: "approvals", label: "Approvals", icon: ShieldCheck },
+  { k: "approvals", label: "Custom prices", icon: ShieldCheck },
   { k: "billing", label: "Charges", icon: Receipt },
   { k: "simulator", label: "Simulator", icon: Calculator },
   { k: "defaults", label: "Defaults", icon: Settings2 },
@@ -26,11 +26,15 @@ const TABS: { k: Tab; label: string; icon: any }[] = [
 const PK: Record<string, string> = { growth: "Growth", command_center: "Command Center", enterprise: "Enterprise" };
 
 export default function AdminPackagesPricing() {
-  const [tab, setTab] = useState<Tab>("approvals");
+  // ?tab=wire etc. opens that tab (the Dashboard's "Setup needed" card links straight to Wire details).
+  const [tab, setTab] = useState<Tab>(() => {
+    const t = new URLSearchParams(window.location.search).get("tab");
+    return TABS.some((x) => x.k === t) ? (t as Tab) : "approvals";
+  });
   const { defs, loaded, reload } = usePackageDefaults();
   return (
     <div className="space-y-5">
-      <NewLightHero title="Packages & Pricing" subtitle="Growth · Command Center · Enterprise — prices, approvals, charges and wires" />
+      <NewLightHero title="Packages & Pricing" subtitle="Growth · Command Center · Enterprise — prices, custom-priced deals, charges and wires" />
       <div className="flex flex-wrap gap-1.5">
         {TABS.map((t) => (
           <button key={t.k} onClick={() => setTab(t.k)}

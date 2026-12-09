@@ -34,14 +34,14 @@ const adminGroups: NavGroup[] = [
   {
     label: "Sales",
     items: [
-      { title: "Lead Organization", description: "Every lead by rep and stage, move leads between reps, territories and imports.", url: "/admin/lead-organization", icon: Globe },
+      { title: "Deals", description: "Every lead from Warm to Won, by salesman — flagged deals first.", url: "/admin/sales-pipeline", icon: Briefcase },
+      { title: "Lead Organization", description: "Every lead, meeting and follow-up by salesman, plus reassigning, territories and imports.", url: "/admin/lead-organization", icon: Globe },
       { title: "Dialer Activity", description: "Dialer log: call volume and connects. For outcome percentages see Statistics, Cold Outreach.", url: "/admin/bdr-performance", icon: TrendingUp },
       { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
       { title: "Contacts & Inbound", description: "NewLight's companies, contacts and website leads (read-only).", url: "/admin/inbound", icon: Inbox },
-      { title: "Deals", description: "Every lead from Warm to Won, by salesman — flagged deals first.", url: "/admin/sales-pipeline", icon: Briefcase },
       { title: "Calculator", description: "The discovery script and calculator — practice, or open any lead's numbers.", url: "/admin/calculator", icon: Calculator },
       { title: "Client Showcase", description: "Screen-share in meetings: the three steps, the client pipeline and the packages, by type of firm.", url: "/admin/showcase", icon: Presentation },
-      { title: "Packages & Pricing", description: "Package prices, custom-price approvals, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
+      { title: "Packages & Pricing", description: "Package prices, deals priced off the defaults, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
     ],
   },
   {

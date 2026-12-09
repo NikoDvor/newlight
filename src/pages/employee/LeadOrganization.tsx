@@ -139,7 +139,9 @@ function useOrgData(admin = false) {
       all((f) => mine(db.from("nl_bdr_dial_log").select("lead_id,dialed_at"), "bdr_user_id").order("dialed_at").range(f, f + 999)),
       all((f) => mine(db.from("nl_lead_texts").select("lead_id,created_at"), "rep_user_id").order("created_at").range(f, f + 999)),
       all((f) => mine(db.from("nl_text_leads").select("lead_id,linkedin_url,text_sent_at,li_sent_at,li_accepted_at,outcome,outcome_at,outcome_channel"), "rep_user_id").not("lead_id", "is", null).range(f, f + 999)),
-      all((f) => mine(db.from("crm_activities").select("related_id,activity_type,activity_note,created_at"), "created_by").eq("related_type", "bdr_lead").order("created_at").range(f, f + 999)),
+      // Touches on a lead count whoever logged them (an admin's note shows in the salesman's view too);
+      // rows for other salesmen's leads are simply never matched to one of this salesman's leads.
+      all((f) => db.from("crm_activities").select("related_id,activity_type,activity_note,created_at").eq("related_type", "bdr_lead").order("created_at").range(f, f + 999)),
     ]);
     const group = (rows: any[]) => { const m: Record<string, any[]> = {}; rows.forEach((r) => { const k = r.lead_id || r.related_id; if (k) (m[k] ||= []).push(r); }); return m; };
     const gCalls = group(callOuts), gDials = group(dials), gTexts = group(dialerTexts), gOut = group(outreach), gMan = group(manual), gEv = group(events.filter((e: Ev) => isMeeting(e)));

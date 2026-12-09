@@ -14,6 +14,15 @@ import { pt, ptMidnight, iso, ymd } from "@/lib/pacific";
 export interface BeltCell { n: number | null; sub?: string; late?: number; lateLabel?: string; lateText?: string }
 export type BeltData = Record<string, BeltCell>;
 
+/** "handed out at 6pm" for tonight's run; otherwise which day the last run was ("handed out Tue 6pm"). */
+function lastRunLabel(runs: { run_at: string }[], now: Date) {
+  if (!runs.length) return "handed out at 6pm";
+  const latest = runs.reduce((a, r) => (r.run_at > a ? r.run_at : a), runs[0].run_at);
+  const at = new Date(latest);
+  if (ymd(at) === ymd(now)) return "handed out at 6pm";
+  return `handed out ${at.toLocaleDateString("en-US", { weekday: "short", timeZone: "America/Los_Angeles" })} 6pm`;
+}
+
 const db = supabase as any;
 const TZ = "America/Los_Angeles";
 const SALES_KINDS = ["discovery", "closing"];
@@ -120,7 +129,7 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
   });
 
   return {
-    leads: { n: pulled, sub: !runs.length && (weekend || dow === 5) ? "no delivery tonight" : "handed out at 6pm", late: emptyPulls, lateLabel: emptyPulls === 1 ? "salesman got none" : "salesmen got none" },
+    leads: { n: pulled, sub: !runs.length && (weekend || dow === 5) ? "no delivery tonight" : lastRunLabel(runs, now), late: emptyPulls, lateLabel: emptyPulls === 1 ? "salesman got none" : "salesmen got none" },
     dial: { n: calls, sub: quota ? `of ${quota.toLocaleString()} quota` : weekend ? "weekend" : "dials today", late: behind ? 1 : 0, lateText: "behind pace" },
     callback: { n: (cbsToday as any).count ?? 0, sub: "still due today", late: (cbsLate as any).count ?? 0, lateLabel: "time passed" },
     form1: { n: (booked as any).count ?? 0, sub: "booked today" },

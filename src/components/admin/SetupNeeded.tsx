@@ -20,17 +20,17 @@ async function findGaps(): Promise<Gap[]> {
   const gaps: Gap[] = [];
   // A check that fails to load is shown as "couldn't check", never silently hidden.
   const unsure = (key: string, title: string, to: string) => gaps.push({ key, title, to, unsure: true, why: "Couldn't check this right now. Open it to make sure it's set." });
-  if (wire.error) unsure("wire", "Wire instructions", "/admin/packages-pricing");
+  if (wire.error) unsure("wire", "Wire instructions", "/admin/packages-pricing?tab=wire");
   else if (!(wire.data?.account_number && wire.data?.routing_number))
-    gaps.push({ key: "wire", title: "Wire instructions", to: "/admin/packages-pricing",
+    gaps.push({ key: "wire", title: "Wire instructions", to: "/admin/packages-pricing?tab=wire",
       why: "A client who pays by wire at Pay & Sign is told \"your rep will send the instructions\" instead of seeing them (Packages & Pricing → Wire tab)." });
   if (w9.error) unsure("w9", "Secure link for payout bank details", "/admin/contractors");
   else if (!w9.data?.value)
     gaps.push({ key: "w9", title: "Secure link for payout bank details", to: "/admin/contractors",
       why: "Salesmen have nowhere to send the bank details their commissions are paid to (W-9s go through TaxBandits)." });
-  if (agency.error) unsure("target", "Revenue target", "/admin");
+  if (agency.error) unsure("target", "Revenue target", "/admin#revenue-target");
   else if (agency.data?.revenue_target == null)
-    gaps.push({ key: "target", title: "Revenue target", to: "/admin",
+    gaps.push({ key: "target", title: "Revenue target", to: "/admin#revenue-target",
       why: "The pipeline headline can't show how close the pipeline is to your goal. Set it on the Pipeline Revenue card below." });
   if (legal.error) unsure("legal", "Company documents", "/admin/legal-vault");
   else if ((legal.count ?? 0) === 0)
@@ -60,7 +60,8 @@ export default function SetupNeeded() {
       <ul className="divide-y divide-white/5">
         {gaps.map((g) => (
           <li key={g.key}>
-            <Link to={g.to} className="flex items-center gap-3 py-2 hover:opacity-90">
+            <Link to={g.to} className="flex items-center gap-3 py-2 hover:opacity-90"
+              onClick={(e) => { const h = g.to.split("#")[1]; const el = h && document.getElementById(h); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: "smooth", block: "center" }); } }}>
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-white">{g.title}{g.unsure && <span className="text-amber-300"> · couldn't check</span>}</p>
                 <p className="text-xs text-white/55">{g.why}</p>

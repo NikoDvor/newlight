@@ -35,6 +35,9 @@ function SBadge({ status }: { status: string }) {
   return <Badge variant="outline" className={`border-0 text-[10px] font-semibold ${statusColor[status] || "bg-white/10 text-white/50"}`}>{status}</Badge>;
 }
 
+/** Rows whose client workspace still exists and isn't archived (test workspaces and the old NewLight Internal are archived). */
+const liveRows = (rows: any[] | null | undefined) => (rows ?? []).filter((x: any) => x.clients && x.clients.status !== "archived");
+
 export default function AdminBilling() {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [subs, setSubs] = useState<any[]>([]);
@@ -46,8 +49,8 @@ export default function AdminBilling() {
   const [metrics, setMetrics] = useState({ mrr: 0, setupCollected: 0, activeSubs: 0, pastDue: 0, totalInvoiced: 0, totalPaid: 0 });
 
   const loadInvoices = useCallback(async () => {
-    const r = await supabase.from("invoices").select("*, clients(business_name)").not("client_id", "in", DEMO_CLIENTS_FILTER).order("created_at", { ascending: false });
-    const data = r.data ?? [];
+    const r0 = await supabase.from("invoices").select("*, clients(business_name, status)").not("client_id", "in", DEMO_CLIENTS_FILTER).order("created_at", { ascending: false });
+    const data = liveRows(r0.data);
     setInvoices(data);
     const totalInvoiced = data.reduce((s: number, i: any) => s + Number(i.total_amount || 0), 0);
     const totalPaid = data.filter((i: any) => i.invoice_status === "Paid").reduce((s: number, i: any) => s + Number(i.total_amount || 0), 0);
@@ -58,9 +61,9 @@ export default function AdminBilling() {
   useEffect(() => {
 
     Promise.all([
-      supabase.from("billing_accounts").select("*, clients(business_name)").not("client_id", "in", DEMO_CLIENTS_FILTER).order("created_at", { ascending: false }).then(r => setAccounts(r.data ?? [])),
-      supabase.from("subscriptions").select("*, clients(business_name)").not("client_id", "in", DEMO_CLIENTS_FILTER).order("created_at", { ascending: false }).then(r => {
-        const data = r.data ?? [];
+      supabase.from("billing_accounts").select("*, clients(business_name, status)").not("client_id", "in", DEMO_CLIENTS_FILTER).order("created_at", { ascending: false }).then(r => setAccounts(liveRows(r.data))),
+      supabase.from("subscriptions").select("*, clients(business_name, status)").not("client_id", "in", DEMO_CLIENTS_FILTER).order("created_at", { ascending: false }).then(r => {
+        const data = liveRows(r.data);
         setSubs(data);
         const active = data.filter((s: any) => s.subscription_status === "Active");
         const pastDue = data.filter((s: any) => s.subscription_status === "Past Due");
@@ -68,8 +71,8 @@ export default function AdminBilling() {
         setMetrics(prev => ({ ...prev, mrr, activeSubs: active.length, pastDue: pastDue.length }));
       }),
       loadInvoices(),
-      supabase.from("payment_records").select("*, clients(business_name)").order("created_at", { ascending: false }).then(r => setPayments(r.data ?? [])),
-      supabase.from("contract_records").select("*, clients(business_name)").order("created_at", { ascending: false }).then(r => setContracts(r.data ?? [])),
+      supabase.from("payment_records").select("*, clients(business_name, status)").order("created_at", { ascending: false }).then(r => setPayments(liveRows(r.data))),
+      supabase.from("contract_records").select("*, clients(business_name, status)").order("created_at", { ascending: false }).then(r => setContracts(liveRows(r.data))),
     ]);
   }, []);
 

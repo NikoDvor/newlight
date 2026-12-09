@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { NEWLIGHT_SCOPE_FILTER } from "@/lib/newlightInternal";
+import { NEWLIGHT_SCOPE_FILTER, DEMO_CLIENTS_FILTER, NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -336,7 +336,7 @@ export default function AdminSalesPipeline() {
     const [dealsRes, clientsRes, estLeadsRes] = await Promise.all([
       // Scope strictly to the NewLight ops workspace — never mix client sub-accounts' CRM deals into this view.
       supabase.from("crm_deals").select("*, crm_contacts(full_name, email), crm_companies(company_name))").or(NEWLIGHT_SCOPE_FILTER).order("created_at", { ascending: false }).limit(500),
-      supabase.from("clients").select("id, business_name, business_type, proposal_status, payment_status, implementation_status, agreement_status, portal_access_enabled, created_at").order("created_at", { ascending: false }).limit(200),
+      supabase.from("clients").select("id, business_name, business_type, proposal_status, payment_status, implementation_status, agreement_status, portal_access_enabled, created_at").not("id", "in", DEMO_CLIENTS_FILTER).neq("id", NEWLIGHT_INTERNAL_CLIENT_ID).or("status.is.null,status.neq.archived").order("created_at", { ascending: false }).limit(200),
       // Pre-Close-Prep leads carry only an estimated value until a deal exists.
       supabase.from("nl_bdr_leads").select("id, estimated_annual_value").is("crm_deal_id", null).not("estimated_annual_value", "is", null).limit(1000),
     ]);

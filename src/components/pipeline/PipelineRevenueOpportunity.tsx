@@ -330,7 +330,7 @@ export function PipelineRevenueOpportunity({
               <StatTile icon={Gauge} label="Revenue target" value="Reached" sub={`${fmtMoney(revenueTarget)} this year`} tone="good" />
             )}
             {revenueTarget == null && isAdmin && (
-              <div className="rounded-xl px-3.5 py-2.5 min-w-[150px]" style={SUBPANEL}>
+              <div id="revenue-target" className="rounded-xl px-3.5 py-2.5 min-w-[150px] scroll-mt-24" style={SUBPANEL}>
                 <p className="text-[9px] uppercase tracking-wider text-white/35 font-semibold flex items-center gap-1">
                   <Gauge className="h-3 w-3" /> Revenue target
                 </p>
