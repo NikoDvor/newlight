@@ -68,7 +68,22 @@ export interface BdrEventRow {
 }
 
 /** Every Warm or Hot lead counts as this much pipeline, flat. Cold counts as $0. */
-export const PIPELINE_LEAD_VALUE = 50000;
+/**
+ * Pipeline ticket (Dec 9 2026, Niko): every warm or hot lead is worth NewLight's AVERAGE year-one ticket.
+ * It starts at $51,500 (blended across Growth / Command Center / Enterprise) and moves toward the real
+ * average as deals close: the starting value counts as PIPELINE_SEED_WEIGHT deals, so after 5 wins it's
+ * half real, after 20 mostly real. A won deal's ticket = what its plan bills in year one (bdrDealValue).
+ */
+export const PIPELINE_SEED_TICKET = 51500;
+export const PIPELINE_SEED_WEIGHT = 5;
+/** @deprecated use averageTicket(); kept for anything still importing the starting value. */
+export const PIPELINE_LEAD_VALUE = PIPELINE_SEED_TICKET;
+
+export function averageTicket(wonTickets: number[]): number {
+  const real = wonTickets.filter((v) => v > 0);
+  const sum = real.reduce((s, v) => s + v, 0);
+  return Math.round((PIPELINE_SEED_TICKET * PIPELINE_SEED_WEIGHT + sum) / (PIPELINE_SEED_WEIGHT + real.length));
+}
 
 /**
  * A real, live meeting: a calendar event with a meeting_kind that isn't cancelled or rescheduled.
@@ -153,6 +168,8 @@ export interface BdrPipelineResult {
   model: PipelineRevenueModel;
   /** Synthetic deal rows, exposed so the widget can drive the slider. */
   rows: DealRow[];
+  /** Value of each warm / hot lead right now, and how many real wins shaped it. */
+  ticket: { value: number; wins: number };
 }
 
 /**
@@ -160,7 +177,7 @@ export interface BdrPipelineResult {
  * sub-account dashboards. Valuation rules:
  *  - cold leads contribute $0 — no meeting booked means no pipeline value;
  *  - won leads use the real linked deal (initial fee + 12× recurring);
- *  - every warm or hot lead is a flat $50,000 (PIPELINE_LEAD_VALUE).
+ *  - every warm or hot lead = the average ticket (starts $51,500, adjusts as deals close — averageTicket()).
  */
 export function computeBdrPipelineRevenue(input: BdrComputeInput): BdrPipelineResult {
   const dealById = new Map(input.deals.map((d) => [d.id, d]));
@@ -178,6 +195,9 @@ export function computeBdrPipelineRevenue(input: BdrComputeInput): BdrPipelineRe
     return { lead, deal, stage: bdrLeadStage(lead, deal, events) };
   });
 
+  const wonTickets = staged.filter((s) => s.stage === "won").map((s) => bdrDealValue(s.deal));
+  const ticketValue = averageTicket(wonTickets);
+
   const rows: DealRow[] = staged.map(({ lead, deal, stage }) => {
     const known = bdrDealValue(deal);
     const value =
@@ -185,8 +205,8 @@ export function computeBdrPipelineRevenue(input: BdrComputeInput): BdrPipelineRe
         ? 0
         : stage === "won"
           ? known
-          : // Warm and Hot: every lead is a flat $50,000 of pipeline.
-            PIPELINE_LEAD_VALUE;
+          : // Warm and Hot: every lead is worth the current average ticket.
+            ticketValue;
     return {
       id: lead.id,
       client_id: null,
@@ -230,7 +250,7 @@ export function computeBdrPipelineRevenue(input: BdrComputeInput): BdrPipelineRe
     now: input.now,
   });
 
-  return { model, rows };
+  return { model, rows, ticket: { value: ticketValue, wins: wonTickets.filter((v) => v > 0).length } };
 }
 
 /* ────────────────────────────────────────────────────────────────────────────

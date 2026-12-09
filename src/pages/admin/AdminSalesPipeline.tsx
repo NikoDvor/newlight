@@ -18,7 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import { executeSalesIntake } from "@/lib/salesAutomation";
-import { WORKFLOW_STEPS, PROPOSAL_STATUSES, type WorkflowStepKey, type ProposalStatusKey } from "@/contexts/ActiveSalesContext";
+import { WORKFLOW_STEPS, PROPOSAL_STATUSES, type WorkflowStepKey, type ProposalStatusKey } from "@/lib/salesWorkflow";
 import { MarkLostDialog } from "@/components/pipeline/MarkLostDialog";
 import { resolveOperationType } from "@/lib/businessOperationTypes";
 import { DEFAULT_WORKSPACE_PROFILE } from "@/lib/workspaceProfileTypes";

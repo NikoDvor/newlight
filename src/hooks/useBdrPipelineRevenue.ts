@@ -16,6 +16,8 @@ import type { UsePipelineRevenueResult } from "@/hooks/usePipelineRevenue";
 export interface UseBdrPipelineRevenueResult extends UsePipelineRevenueResult {
   /** BDR-only: multi-stage, reschedule-stratified close rates. */
   stageCloseRates: BdrStageCloseRates;
+  /** Average year-one ticket each warm / hot lead is worth (starts $51,500, adjusts as deals close). */
+  ticket: { value: number; wins: number };
 }
 
 /**
@@ -140,5 +142,5 @@ export function useBdrPipelineRevenue(
     [computed.rows],
   );
 
-  return { loading, model, openDeals, repNames, vertical: null, refresh, stageCloseRates };
+  return { loading, model, openDeals, repNames, vertical: null, refresh, stageCloseRates, ticket: computed.ticket };
 }

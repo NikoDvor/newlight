@@ -9,7 +9,7 @@ import { ResponsiveContainer, AreaChart, Area, Tooltip as RTooltip } from "recha
 import { Slider } from "@/components/ui/slider";
 import { usePipelineRevenue } from "@/hooks/usePipelineRevenue";
 import { useBdrPipelineRevenue } from "@/hooks/useBdrPipelineRevenue";
-import { PIPELINE_LEAD_VALUE, type StageCloseRate } from "@/lib/bdrPipelineRevenue";
+import { PIPELINE_SEED_TICKET, type StageCloseRate } from "@/lib/bdrPipelineRevenue";
 
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -304,7 +304,8 @@ export function PipelineRevenueOpportunity({
             </div>
             {source === "bdr" ? (
               <p className="text-[11px] text-white/45 mt-1.5">
-                {(bucket("warm").count + bucket("hot").count)} leads in Warm + Hot × {fmtMoney(PIPELINE_LEAD_VALUE)} each
+                {(bucket("warm").count + bucket("hot").count)} leads in Warm + Hot × {fmtMoney(bdrData.ticket?.value ?? PIPELINE_SEED_TICKET)} average ticket
+                {" "}· {bdrData.ticket?.wins ? `adjusted by ${bdrData.ticket.wins} closed deal${bdrData.ticket.wins === 1 ? "" : "s"}` : "starting average — adjusts as deals close"}
               </p>
             ) : (
             <p className="text-[11px] text-white/45 mt-1.5">
