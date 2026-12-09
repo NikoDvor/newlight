@@ -1,6 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
-import { TRACKED, fetchRows, loadSalesmen, loadToday, overdueEvents } from "@/lib/salesBoard";
-import { iso, ok, pt, ptMidnight, ymd } from "@/lib/liveBelt";
+import { TRACKED, fetchRows, loadSalesmen, overdueEvents } from "@/lib/salesBoard";
+import { behindPace, iso, ok, pt, ptMidnight, ymd } from "@/lib/liveBelt";
 
 /**
  * Admin Dashboard live belt → tap a stop → today's list for that stop (Dec 9 2026).
@@ -17,6 +17,7 @@ const db = supabase as any;
 const H = 3600_000;
 const BOOKED_SOURCES = ["booking_form", "round_robin", "external_booking"];
 const time = (s: string) => new Date(s).toLocaleString([], { timeZone: "America/Los_Angeles", weekday: "short", hour: "numeric", minute: "2-digit" });
+const dateTime = (s: string) => new Date(s).toLocaleString([], { timeZone: "America/Los_Angeles", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const hoursAgo = (s: string) => { const h = Math.floor((Date.now() - Date.parse(s)) / H); return h < 1 ? "under 1h" : h < 48 ? `${h}h` : `${Math.floor(h / 24)}d`; };
 
 async function names(ids: (string | null | undefined)[]) {
@@ -28,7 +29,11 @@ async function names(ids: (string | null | undefined)[]) {
 async function leads(ids: (string | null | undefined)[]) {
   const u = Array.from(new Set(ids.filter(Boolean))) as string[];
   if (!u.length) return new Map<string, any>();
-  const rows = await fetchRows(() => db.from("nl_bdr_leads").select("id, business_name, owner_name, phone, owner_direct_phone, user_id, crm_deal_id, provisioned_client_id").in("id", u.slice(0, 900)).order("id"));
+  const rows: any[] = [];
+  for (let i = 0; i < u.length; i += 200) {
+    const { data } = ok(await db.from("nl_bdr_leads").select("id, business_name, owner_name, phone, owner_direct_phone, user_id, crm_deal_id, provisioned_client_id").in("id", u.slice(i, i + 200)));
+    rows.push(...(data || []));
+  }
   return new Map<string, any>(rows.map((l) => [l.id, l]));
 }
 const phoneOf = (l: any) => l?.owner_direct_phone || l?.phone || null;
@@ -54,17 +59,25 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
     }));
   }
   if (stop === "dial") {
+    // Same day (Pacific) and pace rule as the belt.
     const { dow } = pt(now);
     const men = (await loadSalesmen()).filter((m) => !uid || m.user_id === uid);
-    const t = await loadToday(men.map((m) => m.user_id));
-    return men.map((m) => {
-      const r = t[m.user_id];
-      const goal = dow === 0 || dow === 6 || r?.off ? 0 : m.daily_call_target;
+    const [counts, offs] = await Promise.all([
+      Promise.all(men.map((m) => db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).eq("bdr_user_id", m.user_id).gte("dialed_at", S).lt("dialed_at", E).then(ok))),
+      db.from("sales_rep_days_off").select("user_id").eq("day", ymd(now)).then(ok),
+    ]);
+    const off = new Set((((offs as any).data || []) as any[]).map((o) => o.user_id));
+    return men.map((m, i) => {
+      const calls = (counts[i] as any).count ?? 0;
+      const isOff = off.has(m.user_id);
+      const goal = dow === 0 || dow === 6 || isOff ? 0 : m.daily_call_target;
+      const behind = behindPace(calls, goal, now);
       return {
-        key: m.user_id, title: m.full_name, state: r?.off ? "Not working today" : goal ? `${r?.calls ?? 0} / ${goal} calls` : `${r?.calls ?? 0} calls`,
-        tone: r?.off ? "info" : goal && (r?.calls ?? 0) >= goal ? "ok" : "info",
+        key: m.user_id, title: m.full_name,
+        state: isOff ? "Not working today" : goal ? `${calls} / ${goal} calls${behind ? " · behind pace" : ""}` : `${calls} calls`,
+        tone: isOff ? "info" : behind ? "late" : goal && calls >= goal ? "ok" : "info",
       } as StopRow;
-    });
+    }).sort((a, b) => (a.tone === "late" ? 0 : 1) - (b.tone === "late" ? 0 : 1));
   }
   if (stop === "handoff") return [];
 
@@ -72,9 +85,9 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
   if (stop === "callback") {
     const rows = ok(await by(db.from("nl_bdr_leads").select("id, business_name, owner_name, phone, owner_direct_phone, user_id, callback_at")
       .gte("callback_at", iso(new Date(now.getTime() - 7 * 86400_000))).lt("callback_at", E)
-      .or("pipeline_stage.is.null,pipeline_stage.not.in.(won,closed_won)").order("callback_at").limit(200), "user_id")).data as any[];
+      .or("pipeline_stage.is.null,pipeline_stage.not.in.(won,closed_won)").order("callback_at", { ascending: false }).limit(300), "user_id")).data as any[];
     const nm = await names(rows.map((r) => r.user_id));
-    return rows.map((l) => {
+    return rows.sort((a, b) => (a.callback_at < NOW ? 1 : 0) - (b.callback_at < NOW ? 1 : 0) || a.callback_at.localeCompare(b.callback_at)).map((l) => {
       const passed = l.callback_at < NOW;
       return { key: l.id, title: nameOf(l), detail: l.owner_name || undefined, when: time(l.callback_at), who: nm.get(l.user_id),
         state: passed ? `Passed ${hoursAgo(l.callback_at)} ago` : "Due", tone: passed ? "late" : "info", leadId: l.id, phone: phoneOf(l) };
@@ -114,7 +127,7 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
     const rows = evs.map((x) => {
       const l = lm.get(x.lead_id);
       let state = "Upcoming", tone: StopRow["tone"] = "info";
-      if (stop === "form1") { state = `Meeting ${time(x.starts_at)}`; tone = "ok"; }
+      if (stop === "form1") { state = `Meeting ${dateTime(x.starts_at)}`; tone = "ok"; }
       else if (stop === "remind") {
         const sent = [x.reminder_24h_sent_at && "24h", x.reminder_3h_sent_at && "3h"].filter(Boolean).join(" + ");
         const due3 = Date.parse(x.starts_at) - now.getTime() < 3 * H - 10 * 60_000 && Date.parse(x.created_at) < Date.parse(x.starts_at) - 3 * H - 15 * 60_000;
@@ -140,7 +153,7 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
     const open = Array.from(latest.values()).filter((o) => !((later || []) as any[]).some((x) => x.lead_id === o.lead_id && x.created_at > o.logged_at));
     const [lm, nm] = await Promise.all([leads(open.map((o) => o.lead_id)), names(open.map((o) => o.rep_user_id))]);
     return open.map((o) => {
-      const left = Math.max(0, Math.round((Date.parse(o.logged_at) + 72 * H - now.getTime()) / H));
+      const left = Math.max(0, Math.floor((Date.parse(o.logged_at) + 72 * H - now.getTime()) / H));
       const l = lm.get(o.lead_id);
       return { key: o.lead_id, title: nameOf(l), detail: o.meeting_kind === "closing" ? "Missed closing" : "Missed discovery",
         when: time(o.logged_at), who: nm.get(o.rep_user_id), state: `${left}h left to rebook`, tone: left < 24 ? "late" : "info", leadId: o.lead_id, phone: phoneOf(l) } as StopRow;

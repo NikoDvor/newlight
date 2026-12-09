@@ -12,17 +12,14 @@ import TaskBox from "@/components/pipeline/TaskBox";
 import SalesmanTrackingTable from "@/components/pipeline/SalesmanTrackingTable";
 import NoShowsFollowUpsWidget from "@/components/pipeline/NoShowsFollowUpsWidget";
 import ServiceDashboard from "@/components/service/ServiceDashboard";
-const AdminCompanyCalendar = lazy(() => import("@/pages/admin/AdminCompanyCalendar"));
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
-import { type RangeKey } from "@/components/insights/PipelineInsightsView";
 
-// One filter bar for every tab; remembered while you switch tabs.
+const AdminCompanyCalendar = lazy(() => import("@/pages/admin/AdminCompanyCalendar"));
+// The salesman filter, remembered while you switch tabs.
 const FILTER_KEY = "nl_admin_pipeline_filter";
-function loadFilter(): { rep: string; range: RangeKey } {
-  try {
-    const v = JSON.parse(sessionStorage.getItem(FILTER_KEY) || "{}");
-    return { rep: typeof v.rep === "string" ? v.rep : "", range: ["30", "90", "365", "all"].includes(v.range) ? v.range : "90" };
-  } catch { return { rep: "", range: "90" }; }
+function loadFilter(): { rep: string } {
+  try { const v = JSON.parse(sessionStorage.getItem(FILTER_KEY) || "{}"); return { rep: typeof v.rep === "string" ? v.rep : "" }; }
+  catch { return { rep: "" }; }
 }
 
 /**
@@ -31,13 +28,7 @@ function loadFilter(): { rep: string; range: RangeKey } {
  *   Service  — the service side's day (unchanged).
  *   Calendar — every meeting across the company (Company Calendar).
  *   Board and Meetings tabs removed Dec 9 2026: the board is Sales Tools → Deals; meetings needing an outcome
- *   are on the belt (Discovery / Closing stops) and the Calendar tab. Old history of this header:
- *   Pipeline — revenue headline, meetings + today's tasks, Cold / Warm / Hot / Won widgets with one shared
- *              table, Salesman tracking table (profile popup per salesman)
- *              (the rest of the old Overview moved to /admin/statistics; "Lost" to the NewLight AI Growth Advisor)
- *   Board    — every lead by stage
- *   Meetings — meetings needing an outcome + upcoming
- *   (Results and the Rep Scorecard now live together in the Results module: /admin/results)
+ *   are on the belt (Discovery / Closing stops) and the Calendar tab.
  */
 const TABS = [
   { key: "overview", label: "Pipeline", to: "/admin" },
@@ -49,10 +40,9 @@ export default function AdminPipeline() {
   const { tab = "overview" } = useParams<{ tab?: string }>();
   const [reps, setReps] = useState<{ user_id: string; full_name: string }[]>([]);
   const [rep, setRep] = useState<string>(() => loadFilter().rep);
-  const [range] = useState<RangeKey>(() => loadFilter().range);
   useEffect(() => {
-    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ rep, range })); } catch { /* per-viewer convenience only */ }
-  }, [rep, range]);
+    try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ rep })); } catch { /* per-viewer convenience only */ }
+  }, [rep]);
 
   useEffect(() => {
     (async () => {

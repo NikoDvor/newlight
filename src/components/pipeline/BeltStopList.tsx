@@ -27,7 +27,7 @@ export default function BeltStopList({ stop, title, color, repUserId, jumpTo, on
       .then((r) => { if (n === seq.current) setRows(r); })
       .catch(() => { if (n === seq.current) { setRows([]); setFailed(true); } });
   }, [stop, repUserId]);
-  useEffect(() => { setRows(null); load(); }, [load]);
+  useEffect(() => { setRows(null); load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
 
   const late = rows?.filter((r) => r.tone === "late").length || 0;
   const empty = stop === "handoff"
@@ -59,7 +59,7 @@ export default function BeltStopList({ stop, title, color, repUserId, jumpTo, on
             {rows.map((r) => (
               <li key={r.key} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-white">{r.title}{r.detail && <span className="text-white/45"> · {r.detail}</span>}</p>
+                  <p className="line-clamp-2 text-sm text-white">{r.title}{r.detail && <span className="text-white/45"> · {r.detail}</span>}</p>
                   <p className="text-[11px] text-white/45">{[r.when, r.who].filter(Boolean).join(" · ")}</p>
                 </div>
                 {r.state && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${TONE[r.tone || "info"]}`}>{r.state}</span>}

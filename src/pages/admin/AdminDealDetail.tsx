@@ -174,8 +174,8 @@ export default function AdminDealDetail() {
 
   return (
     <div className="space-y-6">
-      <button onClick={() => navigate("/admin/sales-pipeline")} className="flex items-center gap-1.5 text-white/50 hover:text-white text-sm transition-colors">
-        <ArrowLeft className="h-4 w-4" /> Back to Pipeline
+      <button onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/admin/sales-pipeline"))} className="flex items-center gap-1.5 text-white/50 hover:text-white text-sm transition-colors">
+        <ArrowLeft className="h-4 w-4" /> Back
       </button>
 
       <div className="flex items-start justify-between flex-wrap gap-4">

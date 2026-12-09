@@ -40,13 +40,19 @@ export const ymd = (now: Date) => { const { y, m, d } = pt(now); return `${y}-${
 /** Supabase returns errors instead of throwing; make them throw. */
 export function ok<T>(r: T): T { if ((r as any)?.error) throw (r as any).error; return r; }
 
+/** Behind = under 70% of where the day's quota should be by now (8am–5pm Pacific), once 15% of the day is gone. */
+export function behindPace(calls: number, goal: number, now = new Date()): boolean {
+  const { hh, mm } = pt(now);
+  const done = Math.min(1, Math.max(0, (hh + mm / 60 - WORK_START_H) / (WORK_END_H - WORK_START_H)));
+  return goal > 0 && done > 0.15 && calls < goal * done * 0.7;
+}
+
 export async function loadBelt(repUserId?: string): Promise<BeltData> {
   const uid = repUserId || null;
   const now = new Date();
   const s = ptMidnight(now), e = ptMidnight(now, 1), e2 = ptMidnight(now, 2);
   const S = iso(s), E = iso(e), NOW = iso(now);
-  const { hh, mm, dow } = pt(now);
-  const hour = hh + mm / 60;
+  const { dow } = pt(now);
   const weekend = dow === 0 || dow === 6;
   const by = (q: any, col: string) => (uid ? q.eq(col, uid) : q);
 
@@ -56,7 +62,8 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
     by(db.from("nl_lead_auto_pull_log").select("rep_user_id, pulled, run_at").gte("run_at", iso(new Date(now.getTime() - 30 * H))), "rep_user_id").then(ok),
     by(db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).gte("dialed_at", S).lt("dialed_at", E), "bdr_user_id").then(ok),
     db.from("sales_rep_days_off").select("user_id").eq("day", ymd(now)).then(ok),
-    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", NOW).lt("callback_at", E), "user_id").then(ok),
+    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", NOW).lt("callback_at", E)
+      .or("pipeline_stage.is.null,pipeline_stage.not.in.(won,closed_won)"), "user_id").then(ok),
     by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", iso(new Date(now.getTime() - 7 * 86400_000))).lt("callback_at", NOW)
       .or("pipeline_stage.is.null,pipeline_stage.not.in.(won,closed_won)"), "user_id").then(ok),
     // Tracked meetings: 60 days back (outcomes overdue) to the end of tomorrow; read past the 1,000-row cap.
@@ -96,17 +103,24 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
   const working = weekend ? [] : salesmen.filter((m) => !off.has(m.user_id) && (!uid || m.user_id === uid));
   const quota = working.reduce((t, m) => t + Number(m.daily_call_target || 0), 0);
   const calls = (dials as any).count ?? 0;
-  const done = Math.min(1, Math.max(0, (hour - WORK_START_H) / (WORK_END_H - WORK_START_H)));
-  const behind = quota > 0 && done > 0.15 && calls < quota * done * 0.7;
+  const behind = behindPace(calls, quota, now);
 
   // No-shows to rebook: one per lead, logged in the last 72h, no meeting booked since. Late = under 24h left.
   const nsLast = new Map<string, string>();
   (((noShowOuts as any).data || []) as any[]).forEach((o) => { if (o.lead_id && (!nsLast.get(o.lead_id) || o.logged_at > nsLast.get(o.lead_id)!)) nsLast.set(o.lead_id, o.logged_at); });
-  const rebook = Array.from(nsLast.entries()).filter(([lead, at]) => !live.some((x) => x.lead_id === lead && x.created_at > at));
+  // Any meeting booked after the no-show counts as rebooked, whenever it is (not just today/tomorrow).
+  const nsIds = Array.from(nsLast.keys());
+  const later: any[] = [];
+  for (let i = 0; i < nsIds.length; i += 200) {
+    const { data } = ok(await db.from("bdr_calendar_events").select("lead_id, created_at").in("lead_id", nsIds.slice(i, i + 200)).in("meeting_kind", TRACKED)
+      .or("attendance.is.null,attendance.not.in.(rescheduled,cancelled,no_show)").limit(1000));
+    later.push(...(data || []));
+  }
+  const rebook = Array.from(nsLast.entries()).filter(([lead, at]) => !later.some((x) => x.lead_id === lead && x.created_at > at));
   const rebookLate = rebook.filter(([, at]) => Date.parse(at) < now.getTime() - 48 * H).length;
 
-  // Reminders: meetings in the next 3h that should have had their 3h reminder (10-minute grace for the 5-minute job).
-  const soon = live.filter((x) => Date.parse(x.starts_at) > now.getTime() + 10 * 60_000 && Date.parse(x.starts_at) < now.getTime() + 3 * H);
+  // Reminders: meetings starting within 3h (less a 10-minute grace for the 5-minute job) still without their 3h reminder.
+  const soon = live.filter((x) => Date.parse(x.starts_at) > now.getTime() && Date.parse(x.starts_at) < now.getTime() + 3 * H - 10 * 60_000);
   const missedReminder = soon.filter((x) => !x.reminder_3h_sent_at && Date.parse(x.created_at) < Date.parse(x.starts_at) - 3 * H - 15 * 60_000).length;
   const todayAndTomorrow = live.filter((x) => x.starts_at >= S && x.starts_at < iso(e2)).length;
 

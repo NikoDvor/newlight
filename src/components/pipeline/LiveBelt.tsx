@@ -91,7 +91,7 @@ export default function LiveBelt({ repUserId }: { repUserId?: string }) {
           </div>
         </div>
       </div>
-      {more && !open && (
+      {more && (
         <div className="pointer-events-none absolute inset-y-0 right-0 flex w-14 items-center justify-end rounded-r-2xl pr-1"
           style={{ background: "linear-gradient(90deg, transparent, hsla(222,44%,6%,.95))" }}>
           <ChevronRight className="h-5 w-5 text-white/60" />
