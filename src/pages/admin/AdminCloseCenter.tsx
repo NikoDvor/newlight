@@ -207,7 +207,7 @@ export default function AdminCloseCenter() {
         }
         if (leadRow?.user_id) {
           const { data: cal } = await supabase.from("bdr_calendars")
-            .select("booking_slug").eq("user_id", leadRow.user_id).maybeSingle();
+            .select("booking_slug").eq("user_id", leadRow.user_id).eq("calendar_type", "sales").eq("is_template", false).order("created_at").limit(1).maybeSingle();
           if (cal?.booking_slug) meeting1 = cal.booking_slug;
         }
       } catch { /* silent */ }

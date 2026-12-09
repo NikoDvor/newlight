@@ -66,7 +66,7 @@ export default function AdminResults() {
   }, [rep, range]);
   useEffect(() => {
     (async () => {
-      const { data: leadsReps } = await (supabase as any).from("bdr_calendars").select("user_id");
+      const { data: leadsReps } = await (supabase as any).from("bdr_calendars").select("user_id").eq("calendar_type", "sales").eq("is_template", false);
       const ids = Array.from(new Set((leadsReps || []).map((r: any) => r.user_id)));
       if (!ids.length) return;
       const { data: emps } = await (supabase as any).from("employee_profiles").select("user_id, full_name").in("user_id", ids);

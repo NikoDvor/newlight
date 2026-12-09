@@ -28,6 +28,7 @@ export default function AdminBDRCalendars() {
     const { data: calRows } = await (supabase as any)
       .from("bdr_calendars")
       .select("id, user_id, name, booking_slug, booking_active, round_robin_pool, last_assigned_at, google_sync_enabled, outlook_sync_enabled")
+      .eq("calendar_type", "sales").eq("is_template", false)
       .order("name");
     const list = (calRows || []) as BdrCal[];
     setCals(list);

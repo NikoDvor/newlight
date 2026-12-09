@@ -6,7 +6,6 @@ import { notifyPaidSignedIfTransition } from "../_shared/paid-signed-notify.ts";
 import { createZoomMeeting } from "../_shared/zoom.ts";
 import { sendPaymentConfirmation, sendWelcomeDocument, sendOnboardingRescheduleNotice } from "../_shared/pay-sign-notify.ts";
 import { getStripe, ensureStripeCustomer } from "../_shared/stripe-billing.ts";
-import { ensureServicePocCalendar, listServicePocs, listOnboardingPocs } from "../_shared/service-poc-calendar.ts";
 import { markRowPaid, materializeSigning, planForDeal, wireInstructions } from "../_shared/nlBilling.ts";
 import { pacificDate } from "../_shared/packages.ts";
 
@@ -101,6 +100,8 @@ Deno.serve(async (req) => {
       .from("bdr_calendars")
       .select("id, user_id, availability, timezone")
       .eq("user_id", uid)
+      .eq("calendar_type", "sales")
+      .eq("is_template", false)
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
@@ -206,47 +207,56 @@ Deno.serve(async (req) => {
     });
   }
 
+  // Staff with an assigned Service calendar (Admin → Staff Calendars → templates) host onboarding
+  // and ongoing service meetings.
+  async function listServiceCalendarHosts() {
+      const { data: cals, error } = await supabase
+        .from("bdr_calendars").select("user_id")
+        .eq("calendar_type", "service").eq("is_template", false).not("user_id", "is", null);
+      if (error) throw new Error(error.message);
+      const ids = Array.from(new Set((cals || []).map((c: any) => c.user_id)));
+      if (!ids.length) return [];
+      const { data: profiles } = await supabase
+        .from("employee_profiles").select("user_id, full_name, email").in("user_id", ids).order("full_name");
+      return (profiles || []).map((p: any) => ({ user_id: p.user_id, full_name: p.full_name || "NewLight team", email: p.email || null }));
+  }
+
   if (action === "list_onboarding_pocs") {
     try {
-      const pocs = await listOnboardingPocs(supabase);
-      return json({ pocs });
+      return json({ pocs: await listServiceCalendarHosts() });
     } catch (e: any) {
       return json({ error: e?.message || "Failed to list onboarding POCs" }, 500);
     }
   }
 
-  // Onboarding meetings live in bdr_calendar_events, whose calendar_id FK points at
-  // bdr_calendars — so a POC's onboarding calendar must be their bdr_calendars row.
+  // Onboarding meetings live in bdr_calendar_events (calendar_id FK → bdr_calendars). The host's
+  // onboarding calendar is the Service calendar assigned to them. Never auto-created, so only
+  // assigned Service-calendar staff can host.
   async function ensureOnboardingCalendar(userId: string) {
-    const { data: existing } = await supabase
+    const { data: existing, error } = await supabase
       .from("bdr_calendars")
-      .select("id, user_id, availability, timezone")
+      .select("id, user_id, availability, timezone, min_notice_minutes")
       .eq("user_id", userId)
+      .eq("calendar_type", "service")
+      .eq("is_template", false)
+      .order("created_at", { ascending: true })
+      .limit(1)
       .maybeSingle();
-    if (existing) return existing;
-
-    const { data: ep } = await supabase
-      .from("employee_profiles").select("full_name").eq("user_id", userId).maybeSingle();
-    const { data: created, error } = await supabase
-      .from("bdr_calendars")
-      .insert({ user_id: userId, name: `${ep?.full_name || "Employee"}'s Calendar` })
-      .select("id, user_id, availability, timezone")
-      .single();
     if (error) throw new Error(error.message);
-    return created;
+    if (!existing) throw new Error("This person has no Service calendar assigned.");
+    return existing;
   }
 
   if (action === "onboarding_poc_availability") {
     const pocId = body.poc_user_id;
     if (!pocId || typeof pocId !== "string") return json({ error: "poc_user_id is required" }, 400);
     try {
-      // Keep the Service POC calendar in sync (used by the recurring-service flow).
-      await ensureServicePocCalendar(supabase, pocId);
       const cal = await ensureOnboardingCalendar(pocId);
       return json({
         calendar_id: cal.id,
         timezone: cal.timezone || "America/Los_Angeles",
         availability: cal.availability || null,
+        min_notice_minutes: cal.min_notice_minutes ?? 0,
         default_duration_minutes: 60,
       });
     } catch (e: any) {
@@ -261,7 +271,6 @@ Deno.serve(async (req) => {
     let targetCalendarId: string | null = calendar?.id || null;
     let targetUserId: string | null = rep?.id || calendar?.user_id || null;
     if (pocUserId) {
-      await ensureServicePocCalendar(supabase, pocUserId);
       const pocCal = await ensureOnboardingCalendar(pocUserId);
       targetCalendarId = pocCal.id;
       targetUserId = pocUserId;
@@ -463,8 +472,7 @@ Deno.serve(async (req) => {
   // ---------------------------------------------------------------------------
   if (action === "list_service_pocs") {
     try {
-      const pocs = await listServicePocs(supabase);
-      return json({ pocs });
+      return json({ pocs: await listServiceCalendarHosts() });
     } catch (e: any) {
       return json({ error: e?.message || "Failed to list Service POCs" }, 500);
     }
@@ -474,25 +482,14 @@ Deno.serve(async (req) => {
     const pocId = body.service_poc_user_id;
     if (!pocId || typeof pocId !== "string") return json({ error: "service_poc_user_id is required" }, 400);
     try {
-      const cal = await ensureServicePocCalendar(supabase, pocId);
-      const { data: availability } = await supabase
-        .from("calendar_availability")
-        .select("day_of_week, start_time, end_time, slot_interval_minutes, is_active, timezone")
-        .eq("calendar_id", cal.id)
-        .eq("is_active", true)
-        .order("day_of_week");
-      const { data: apptTypes } = await supabase
-        .from("calendar_appointment_types")
-        .select("duration_minutes")
-        .eq("calendar_id", cal.id)
-        .eq("is_active", true)
-        .limit(1);
-      return json({
-        calendar_id: cal.id,
-        timezone: cal.timezone || "America/Los_Angeles",
-        availability: availability || [],
-        default_duration_minutes: apptTypes?.[0]?.duration_minutes ?? 30,
-      });
+      // Same Service calendar as onboarding; weekly hours converted to the day rows this page expects.
+      const cal: any = await ensureOnboardingCalendar(pocId);
+      const DAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+      const tz = cal.timezone || "America/Los_Angeles";
+      const availability = DAY_KEYS.map((k, i) => ({ k, i, d: (cal.availability || {})[k] }))
+        .filter(({ d }) => d?.enabled && d.start && d.end)
+        .map(({ i, d }) => ({ day_of_week: i, start_time: `${d.start}:00`, end_time: `${d.end}:00`, slot_interval_minutes: 30, is_active: true, timezone: tz }));
+      return json({ calendar_id: cal.id, timezone: tz, availability, default_duration_minutes: 30 });
     } catch (e: any) {
       return json({ error: e?.message || "Failed to load availability" }, 500);
     }
@@ -512,16 +509,9 @@ Deno.serve(async (req) => {
     if (!/^\d{1,2}:\d{2}$/.test(time)) return json({ error: "time must be HH:MM" }, 400);
 
     try {
-      const cal = await ensureServicePocCalendar(supabase, pocId);
+      const cal: any = await ensureOnboardingCalendar(pocId);
       const tz = cal.timezone || "America/Los_Angeles";
-
-      const { data: apptTypes } = await supabase
-        .from("calendar_appointment_types")
-        .select("duration_minutes")
-        .eq("calendar_id", cal.id)
-        .eq("is_active", true)
-        .limit(1);
-      const durationMinutes = Number(apptTypes?.[0]?.duration_minutes ?? 30) || 30;
+      const durationMinutes = 30;
 
       // Contact details already captured earlier in the Pay & Sign flow
       let contactPhone: string | null = null;
@@ -578,27 +568,33 @@ Deno.serve(async (req) => {
       }
       const lastOccurrence = occurrences[occurrences.length - 1];
 
+      // Lands on the host's Service calendar (bdr_calendar_events), so it shows in their calendar —
+      // employee view and Admin → Staff Calendars.
+      const ownerClient = deal.provisioned_client_id || (deal.client_id && deal.client_id !== "00000000-0000-0000-0000-0000000000ff" ? deal.client_id : null);
+      const company = client?.name || deal.deal_name || "Client";
       const rows = occurrences.map((start) => ({
         calendar_id: cal.id,
-        client_id: deal.client_id,
-        assigned_user: pocId,
-        title: `Service Check-in: ${client?.name || deal.deal_name || "Client"}`,
+        user_id: pocId,
+        client_id: ownerClient,
         contact_id: deal.contact_id || null,
-        contact_name: envelope.recipient_name || null,
-        contact_email: envelope.recipient_email || null,
-        contact_phone: contactPhone,
-        company_name: client?.name || deal.deal_name || null,
+        title: `Service Check-in: ${company}`,
+        description: notes,
         notes,
-        timezone: tz,
-        start_time: start.toISOString(),
-        end_time: new Date(start.getTime() + durationMinutes * 60 * 1000).toISOString(),
+        starts_at: start.toISOString(),
+        ends_at: new Date(start.getTime() + durationMinutes * 60 * 1000).toISOString(),
+        source: "service_meeting",
+        meeting_kind: "service",
+        attendance: "pending",
         recurrence_frequency: frequency,
         recurrence_series_id: seriesId,
         recurrence_end_date: lastOccurrence.toISOString(),
-        booking_source: "pay_sign_recurring",
+        metadata: {
+          booked_via: "pay_sign_recurring", deal_id: deal.id, company_name: company,
+          customer_name: envelope.recipient_name || null, email: envelope.recipient_email || null, phone: contactPhone,
+        },
       }));
 
-      const { error: insErr } = await supabase.from("calendar_events").insert(rows as any);
+      const { error: insErr } = await supabase.from("bdr_calendar_events").insert(rows as any);
       if (insErr) return json({ error: insErr.message }, 500);
 
       return json({

@@ -75,6 +75,7 @@ Deno.serve(async (req) => {
       .from("bdr_calendars")
       .select(`id, user_id, client_id, name, booking_active, round_robin_pool, min_notice_minutes`)
       .eq("booking_slug", lookupValue)
+      .eq("is_template", false)
       .maybeSingle();
     let originCal = slugCal;
     let calErr = slugErr;
@@ -83,6 +84,7 @@ Deno.serve(async (req) => {
         .from("bdr_calendars")
         .select("id, user_id, client_id, name, booking_active, round_robin_pool, min_notice_minutes")
         .eq("id", lookupValue)
+        .eq("is_template", false)
         .maybeSingle();
       originCal = idCal;
       calErr = idErr || calErr;
@@ -107,6 +109,8 @@ Deno.serve(async (req) => {
         .select("id, user_id, client_id, name, last_assigned_at")
         .eq("round_robin_pool", true)
         .eq("booking_active", true)
+        .eq("calendar_type", "sales")
+        .eq("is_template", false)
         .or(clientScope(originCal.client_id))
         .order("last_assigned_at", { ascending: true, nullsFirst: true })
         .limit(1);

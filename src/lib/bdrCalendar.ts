@@ -63,6 +63,8 @@ export async function ensureBdrCalendar(opts?: { firstName?: string | null; full
     .from("bdr_calendars")
     .select("*")
     .eq("user_id", user.id)
+    .eq("calendar_type", "sales")
+    .eq("is_template", false)
     .order("created_at", { ascending: true })
     .limit(1)
     .maybeSingle();
@@ -89,7 +91,7 @@ export async function ensureBdrCalendar(opts?: { firstName?: string | null; full
     .single();
   if (error) {
     const { data: again } = await (supabase as any)
-      .from("bdr_calendars").select("*").eq("user_id", user.id)
+      .from("bdr_calendars").select("*").eq("user_id", user.id).eq("calendar_type", "sales").eq("is_template", false)
       .order("created_at", { ascending: true }).limit(1).maybeSingle();
     return (again as BdrCalendar) || null;
   }

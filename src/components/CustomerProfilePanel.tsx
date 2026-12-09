@@ -419,7 +419,7 @@ function ScheduleFollowUp({ lead, onCreated, onCancel }: { lead: LeadLite; onCre
     setSaving(true);
     const start = new Date(`${date}T${time}`);
     const end = new Date(start.getTime() + duration*60_000);
-    const { data: cal } = await (supabase as any).from("bdr_calendars").select("id, client_id").eq("user_id", lead.user_id).maybeSingle();
+    const { data: cal } = await (supabase as any).from("bdr_calendars").select("id, client_id").eq("user_id", lead.user_id).eq("calendar_type", "sales").eq("is_template", false).order("created_at").limit(1).maybeSingle();
     if (!cal) {
       setSaving(false);
       toast({ title: "No calendar found", variant: "destructive" });

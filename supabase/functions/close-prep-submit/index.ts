@@ -261,6 +261,8 @@ Deno.serve(async (req) => {
       .from("bdr_calendars")
       .select("id, user_id, client_id")
       .eq("user_id", userId)
+      .eq("calendar_type", "sales")
+      .eq("is_template", false)
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();

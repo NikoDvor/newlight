@@ -27,7 +27,7 @@ export const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1
 /** Salesmen = people with a sales calendar, leads or dials, who haven't been hidden from the board. */
 export async function loadSalesmen(includeHidden = false): Promise<Salesman[]> {
   const [{ data: cals }, { data: leadOwners }, { data: dialers }] = await Promise.all([
-    db.from("bdr_calendars").select("user_id"),
+    db.from("bdr_calendars").select("user_id").eq("calendar_type", "sales").eq("is_template", false),
     db.from("nl_bdr_leads").select("user_id").not("user_id", "is", null).limit(5000),
     db.from("nl_bdr_dial_log").select("bdr_user_id").gte("dialed_at", new Date(Date.now() - 90 * 86400_000).toISOString()).limit(5000),
   ]);

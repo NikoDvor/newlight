@@ -17,7 +17,7 @@ export default function AdminTeamTraining() {
   useEffect(() => {
     (async () => {
       const db = supabase as any;
-      const { data: cals } = await db.from("bdr_calendars").select("user_id");
+      const { data: cals } = await db.from("bdr_calendars").select("user_id").eq("calendar_type", "sales").eq("is_template", false);
       const ids: string[] = Array.from(new Set((cals || []).map((c: any) => c.user_id)));
       const { data: emps } = ids.length ? await db.from("employee_profiles").select("user_id, full_name").in("user_id", ids) : { data: [] };
       const out: Row[] = [];

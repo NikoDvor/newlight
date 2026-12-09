@@ -120,6 +120,7 @@ export default function PaySign() {
   const [onbPocId, setOnbPocId] = useState("");
   const [onbPocOpen, setOnbPocOpen] = useState(false);
   const [onbAvailability, setOnbAvailability] = useState<any>(null);
+  const [onbMinNotice, setOnbMinNotice] = useState(0);
   const [onbTimezone, setOnbTimezone] = useState<string | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
   const [smsBusy, setSmsBusy] = useState(false);
@@ -171,15 +172,14 @@ export default function PaySign() {
       .then(({ data }) => { if (data?.pocs) setOnbPocs(data.pocs); });
   }, [token]);
 
-  // Default the onboarding POC to the deal's assigned rep.
+  // Onboarding is hosted by staff with an assigned Service calendar (not the sales rep). Default to the first one.
   useEffect(() => {
-    if (ctx?.rep?.id && !onbPocId) setOnbPocId(ctx.rep.id);
-  }, [ctx?.rep?.id]); // eslint-disable-line
+    if (!onbPocId && onbPocs.length > 0) setOnbPocId(onbPocs[0].user_id);
+  }, [onbPocs]); // eslint-disable-line
 
   // Load the selected POC's own availability.
   useEffect(() => {
     if (!token || !onbPocId) { setOnbAvailability(null); return; }
-    if (ctx?.rep?.id && onbPocId === ctx.rep.id) { setOnbAvailability(null); return; }
     setSelectedSlot("");
     supabase.functions
       .invoke("pay-sign-context", {
@@ -188,8 +188,9 @@ export default function PaySign() {
       .then(({ data }) => {
         setOnbAvailability(data?.availability || null);
         setOnbTimezone(data?.timezone || null);
+        setOnbMinNotice(typeof data?.min_notice_minutes === "number" ? data.min_notice_minutes : 0);
       });
-  }, [token, onbPocId, ctx?.rep?.id]);
+  }, [token, onbPocId]);
 
   useEffect(() => {
     if (!token || !pocId) { setPocAvailability([]); return; }
@@ -254,21 +255,21 @@ export default function PaySign() {
   const allDone = bothDone && scheduled;
 
   const slots = useMemo(() => {
-    // Use the explicitly selected POC's availability when it differs from the rep's.
-    const availability = onbAvailability || ctx?.rep_availability;
-    const tz = (onbAvailability ? onbTimezone : ctx?.rep_timezone) || "America/Los_Angeles";
+    // Onboarding times come only from the selected host's Service calendar.
+    const availability = onbPocId ? onbAvailability : null;
+    const tz = onbTimezone || "America/Los_Angeles";
     if (!availability) return [];
     return computeAvailableSlots(weeklyMapToRows(availability), {
       durationMinutes: 60,
       slotIntervalMinutes: 30,
-      minNoticeMinutes: 0,
+      minNoticeMinutes: onbMinNotice,
       daysAhead: 14,
       timeZone: tz,
     }).map((d) => ({
       date: d,
       label: d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
     }));
-  }, [ctx?.rep_availability, ctx?.rep_timezone, onbAvailability, onbTimezone]);
+  }, [onbPocId, onbAvailability, onbTimezone, onbMinNotice]);
 
   const currentStep: StepKey = allDone
     ? "done"
@@ -646,7 +647,7 @@ export default function PaySign() {
                       : scheduled
                       ? "Your onboarding meeting is booked."
                       : bothDone
-                      ? `1 hour with ${ctx.rep?.name || "your NewLight rep"}.`
+                      ? `1 hour with ${onbPocs.find((p) => p.user_id === onbPocId)?.full_name || "your NewLight onboarding team"}.`
                       : "Unlocks once payment and signature are complete."}
                   </p>
                 </div>

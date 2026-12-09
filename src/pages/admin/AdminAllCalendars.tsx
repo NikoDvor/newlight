@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { CalendarTemplates } from "@/components/admin/CalendarTemplates";
 import {
   Loader2, Link2, Copy, Check, Search,
   Calendar as CalendarIcon, ChevronDown,
@@ -92,6 +93,7 @@ export default function AdminAllCalendars({
   const calBase = location.pathname.startsWith("/admin") ? "/admin/staff-calendars" : "/staff-calendars";
   const [items, setItems] = useState<UnifiedCalendar[]>([]);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -157,7 +159,8 @@ export default function AdminAllCalendars({
       const [bdrRes, genRes, bdrEvtRes, evtRes, linkRes] = await Promise.all([
         (supabase as any)
           .from("bdr_calendars")
-          .select("id, user_id, name, booking_slug, booking_active")
+          .select("id, user_id, name, booking_slug, booking_active, calendar_type, is_template")
+          .eq("is_template", false)
           .order("name"),
         (supabase as any)
           .from("calendars")
@@ -237,10 +240,10 @@ export default function AdminAllCalendars({
             ownerName: deleted ? "No account" : nameMap[c.user_id] || "Unassigned",
             ownerEmail: emailMap[c.user_id],
             ownerDeleted: deleted,
-            category: "salesmen",
+            category: (c.calendar_type || "sales") === "sales" ? "salesmen" : "other",
             searchSlugs: c.booking_slug ? `${c.booking_slug} /bdr/book/${c.booking_slug} /bdr/meet/${c.booking_slug}` : "",
             calendarName: c.name,
-            typeLabel: "Salesmen Pipeline",
+            typeLabel: c.calendar_type === "service" ? "Service Calendar" : c.calendar_type && c.calendar_type !== "sales" ? `${c.calendar_type[0].toUpperCase()}${c.calendar_type.slice(1)} Calendar` : "Sales Calendar",
 
             typeClass: TYPE_STYLES.bdr,
             total: ct.total,
@@ -252,7 +255,7 @@ export default function AdminAllCalendars({
                   { label: "Meeting Link (no form)", path: `/bdr/meet/${c.booking_slug}` },
                 ]
               : [],
-            note: "Also receives: Close Prep closing meetings, Pay & Sign onboarding meetings",
+            note: c.calendar_type === "service" ? "Hosts Pay & Sign onboarding meetings" : "Also receives: Close Prep closing meetings",
           } as UnifiedCalendar;
         }),
         ...genCals.map((c) => {
@@ -290,7 +293,7 @@ export default function AdminAllCalendars({
       setLoading(false);
     };
     load();
-  }, []);
+  }, [reloadKey]);
 
   const copyLink = (path: string) => {
     navigator.clipboard.writeText(`${window.location.origin}${path}`);
@@ -335,6 +338,8 @@ export default function AdminAllCalendars({
         <h1 className="text-2xl font-semibold">{title}</h1>
         <p className="text-sm text-white/60">{subtitle}</p>
       </header>
+
+      <CalendarTemplates onAssigned={() => setReloadKey((k) => k + 1)} />
 
       <div className="relative w-full sm:max-w-md">
         <Search className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-white/40" />

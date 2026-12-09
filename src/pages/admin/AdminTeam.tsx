@@ -88,7 +88,6 @@ export default function AdminTeam() {
 
   const manualRoleOptions = [
     { value: "admin", label: "Admin" },
-    { value: "service_poc", label: "Service POC" },
     { value: "marketing_staff", label: "Salesmen" },
   ];
 
@@ -527,7 +526,6 @@ export default function AdminTeam() {
                   <select value={inviteRole} onChange={e => setInviteRole(e.target.value)}
                     className="w-full h-10 rounded-md bg-white/[0.06] border border-white/10 text-white text-sm px-3">
                     <option value="admin">Admin</option>
-                    <option value="service_poc">Service POC</option>
                     <option value="marketing_staff">Salesmen</option>
                     <option value="client_owner">Client Owner</option>
                   </select>

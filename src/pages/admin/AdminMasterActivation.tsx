@@ -233,6 +233,8 @@ export default function AdminMasterActivation() {
               .from("bdr_calendars")
               .select("booking_slug, name, user_id")
               .eq("user_id", leadRow.user_id)
+              .eq("calendar_type", "sales").eq("is_template", false)
+              .order("created_at").limit(1)
               .maybeSingle();
             if (cal?.booking_slug) {
               let ownerName = cal.name || "Sales Rep";

@@ -128,7 +128,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
           setCalendar(cal);
           const [{ data: eventRows }, { data: allCals }] = await Promise.all([
             evP,
-            (supabase as any).from("bdr_calendars").select("*").eq("user_id", cal.user_id).order("created_at", { ascending: true }),
+            (supabase as any).from("bdr_calendars").select("*").eq("user_id", cal.user_id).eq("calendar_type", (cal as any).calendar_type || "sales").order("created_at", { ascending: true }),
           ]);
           setEvents(dropMovedEvents(eventRows));
           setExtraCalendars(((allCals || []) as BdrCalendar[]).filter((c) => c.id !== cal!.id));
@@ -152,6 +152,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
           .from("bdr_calendars")
           .select("*")
           .eq("user_id", cal.user_id)
+          .eq("calendar_type", (cal as any).calendar_type || "sales")
           .order("created_at", { ascending: true }),
       ]);
       setEvents(dropMovedEvents(eventRows));
@@ -166,6 +167,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
       .from("bdr_calendars")
       .select("*")
       .eq("user_id", calendar.user_id)
+      .eq("calendar_type", (calendar as any).calendar_type || "sales")
       .order("created_at", { ascending: true });
     setExtraCalendars(((allCals || []) as BdrCalendar[]).filter((c) => c.id !== calendar.id));
   }, [calendar]);
@@ -233,6 +235,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
         .insert({
           user_id: calendar.user_id,
           client_id: (calendar as any).client_id,
+          calendar_type: (calendar as any).calendar_type || "sales",
           name: `Extra Booking Link (${extraCalendars.length + 2})`,
           booking_slug: slug,
         })
