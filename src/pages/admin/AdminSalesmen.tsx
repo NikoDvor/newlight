@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { Button } from "@/components/ui/button";
-import { loadSalesmanFile, loadSalesmanList, type SalesmanFile, type SalesmanRow } from "@/lib/salesmanFile";
+import { PAPERWORK_LABEL, loadSalesmanFile, loadSalesmanList, type SalesmanFile, type SalesmanRow } from "@/lib/salesmanFile";
 
 /**
  * Team → Salesmen (Dec 9 2026): every salesman and one file each — role, contact, quota, today and this week,
@@ -29,25 +29,26 @@ function Spin() { return <div className="grid place-items-center py-10"><Loader2
 
 function ListView() {
   const [rows, setRows] = useState<SalesmanRow[] | null>(null);
-  useEffect(() => { loadSalesmanList().then(setRows).catch(() => setRows([])); }, []);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { loadSalesmanList().then(setRows).catch(() => { setFailed(true); setRows([]); }); }, []);
   return (
     <div className="space-y-5">
       <NewLightHero title="Salesmen" subtitle="One file per salesman: pay, paperwork, recordings, numbers and training" />
-      {!rows ? <Spin /> : rows.length === 0 ? <p className={`${card} text-center text-sm text-white/45`}>No salesmen yet.</p> : (
+      {!rows ? <Spin /> : failed ? <p className={`${card} text-center text-sm text-red-300`}>Couldn't load the salesmen. Try again in a moment.</p> : rows.length === 0 ? <p className={`${card} text-center text-sm text-white/45`}>No salesmen yet.</p> : (
         <div className={`${card} overflow-x-auto p-0`}>
           <table className="w-full text-sm">
             <thead className="text-xs text-white/40"><tr>
-              <th className="p-3 text-left font-medium">Salesman</th><th className="text-left font-medium">Role</th>
-              <th className="text-left font-medium">Paperwork</th><th className="text-right font-medium">Won</th>
+              <th className="p-3 text-left font-medium">Salesman</th><th className="px-3 text-left font-medium">Role</th>
+              <th className="px-3 text-left font-medium">Paperwork</th><th className="px-3 text-right font-medium">Won</th>
               <th className="p-3 text-right font-medium">Commission owed</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.user_id} className="border-t border-white/5 hover:bg-white/[0.03]">
                   <td className="p-3"><Link to={`/admin/salesmen/${r.user_id}`} className="font-medium text-white hover:underline">{r.full_name}</Link>
                     <p className="text-xs text-white/40">{r.email || ""}{r.show_on_sales_board === false ? " · hidden from the board" : ""}</p></td>
-                  <td className="text-white/70">{r.roles.join(", ") || r.job_title || "—"}</td>
-                  <td className="text-white/70">{r.paperwork === "signed" ? "Signed" : r.paperwork === "invited" ? "Invited, not signed" : "None"}{r.paperwork !== "none" && !r.w9 ? <span className="text-amber-300"> · no W-9</span> : null}</td>
-                  <td className="text-right text-white">{r.wins}</td>
+                  <td className="px-3 text-white/70">{r.roles.join(", ") || r.job_title || "—"}</td>
+                  <td className="px-3 text-white/70">{PAPERWORK_LABEL[r.paperwork] || r.paperwork}{["invited", "active"].includes(r.paperwork) && !r.w9 ? <span className="text-amber-300"> · no W-9</span> : null}</td>
+                  <td className="px-3 text-right text-white">{r.wins}</td>
                   <td className="p-3 text-right text-white">{usd(r.owed)}</td>
                 </tr>
               ))}
@@ -79,8 +80,8 @@ function FileView({ userId }: { userId: string }) {
   if (!f.profile) return <p className="p-6 text-sm text-white/50">Salesman not found.</p>;
   const p = f.profile;
   const saveQuota = async () => {
-    const n = Number(quota);
-    if (!Number.isFinite(n) || n < 0) return toast.error("Enter a number");
+    const n = Math.round(Number(quota));
+    if (!quota.trim() || !Number.isFinite(n) || n < 1 || n > 2000) return toast.error("Enter a daily call quota from 1 to 2,000");
     setBusy(true);
     const { error } = await (supabase as any).from("employee_profiles").update({ daily_call_target: Math.round(n) }).eq("user_id", userId);
     setBusy(false);
@@ -118,7 +119,7 @@ function FileView({ userId }: { userId: string }) {
           <Stat k="Calls today" v={t.callGoal ? `${t.calls} / ${t.callGoal}` : t.calls} tone={t.callGoal && t.calls >= t.callGoal ? "good" : undefined} />
           <Stat k="Meetings this week" v={w.meetings.length} />
           <Stat k="Outcomes overdue" v={w.overdue.length} tone={w.overdue.length ? "bad" : undefined} />
-          <Stat k="Callbacks this week" v={w.followUps.length} />
+          <Stat k="Callbacks today" v={t.followUps.length} />
         </div>
         <p className="mt-2 text-xs text-white/45">Lost this week: {w.lostByForm.form1} after Form 1 · {w.lostByForm.form2} after Form 2 · {w.lostByForm.form3} at Pay & Sign · {w.objections} objections logged</p>
       </div>
@@ -132,15 +133,19 @@ function FileView({ userId }: { userId: string }) {
             <Stat k="Leads owned" v={f.career.leads.toLocaleString()} />
           </div>
           {f.territories.length > 0 && (
-            <p className="mt-2 text-xs text-white/55">Cities: {f.territories.filter((x) => x.active).map((x) => [x.city, x.state].filter(Boolean).join(", ")).join(" · ") || "none active"}</p>
+            <p className="mt-2 text-xs text-white/55">
+              Calling now: {f.territories.filter((x) => x.status === "current").map((x) => [x.city, x.state].filter(Boolean).join(", ")).join(" · ") || "no current city"}
+              <span className="text-white/40"> · {f.territories.filter((x) => x.status === "queued").length} queued · {f.territories.filter((x) => x.status === "done").length} done</span>
+            </p>
           )}
         </div>
         <div className={card}>
           <div className="flex items-baseline justify-between"><p className={h2}>Pay</p><Link to="/admin/commissions" className={linkCls}>Commissions & Payouts →</Link></div>
           <div className="grid grid-cols-2 gap-2">
-            <Stat k="Commission owed" v={usd(f.commission.owed)} tone={f.commission.owed ? "bad" : undefined} />
+            <Stat k="Commission owed now" v={usd(f.commission.owed)} tone={f.commission.owed ? "bad" : undefined} />
             <Stat k="Paid out to date" v={usd(f.commission.paid)} />
           </div>
+          {f.commission.pending > 0 && <p className="mt-2 text-xs text-white/55">{usd(f.commission.pending)} more clears soon (ACH, 3 business days)</p>}
           {f.commission.payouts.length > 0 && (
             <ul className="mt-2 space-y-1 text-xs text-white/60">
               {f.commission.payouts.slice(0, 4).map((x) => <li key={x.id}>{day(x.sent_on)} · {usd(x.total)} · {x.method || "wire"}{x.bank_reference ? ` · ${x.bank_reference}` : ""}</li>)}
@@ -154,7 +159,10 @@ function FileView({ userId }: { userId: string }) {
           <div className="flex items-baseline justify-between"><p className={h2}>Paperwork</p><Link to="/admin/contractors" className={linkCls}>Contractor Paperwork →</Link></div>
           {!hire ? <p className="text-sm text-white/45">No contractor paperwork on file.</p> : (
             <>
-              <p className="text-sm text-white/85">{hire.countersigned_at ? `Countersigned ${day(hire.countersigned_at)}` : `Status: ${hire.status}`}{hire.work_city ? ` · works from ${hire.work_city}` : ""}</p>
+              <p className={`text-sm ${hire.status === "ended" ? "text-red-300" : "text-white/85"}`}>
+                {PAPERWORK_LABEL[hire.status] || hire.status}{hire.status === "ended" && hire.ended_at ? ` ${day(hire.ended_at)}` : ""}
+                {hire.countersigned_at ? ` · countersigned ${day(hire.countersigned_at)}` : ""}{hire.work_city ? ` · works from ${hire.work_city}` : ""}
+              </p>
               <p className={`text-xs ${hire.w9_received_at ? "text-emerald-300" : "text-amber-300"}`}>{hire.w9_received_at ? `W-9 received ${day(hire.w9_received_at)}` : hire.w9_requested_at ? `W-9 requested ${day(hire.w9_requested_at)}, not received` : "No W-9 yet"}</p>
               <ul className="mt-2 space-y-1 text-xs text-white/60">
                 {f.signatures.map((s, i) => <li key={i}>{s.doc_title} v{s.doc_version} · signed {when(s.signed_at)}{s.ip ? ` · IP ${s.ip}` : ""}</li>)}
