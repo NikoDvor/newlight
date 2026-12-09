@@ -51,11 +51,13 @@ interface GateProps {
 export function ClientFlagGate({ flag, source = "workspace", redirectTo, children }: GateProps) {
   const { activeClientId } = useWorkspace();
   const { clientId: employeeClientId, loading: empLoading } = useEmployeeClientId();
+  const newlightRep = source === "employee" && isNewLightInternal(employeeClientId);
   const resolvedId = source === "employee" ? employeeClientId : activeClientId;
-  const { value, loading } = useClientFlag(flag, resolvedId);
+  // NewLight's own reps never read the archived sub-account's flags.
+  const { value, loading } = useClientFlag(flag, newlightRep ? null : resolvedId);
 
   // NewLight's own salesmen: access comes from being NewLight staff (admin), not a sub-account setting.
-  if (source === "employee" && !empLoading && isNewLightInternal(employeeClientId)) return <>{children}</>;
+  if (!empLoading && newlightRep) return <>{children}</>;
   if (loading || (source === "employee" && empLoading)) return null;
   if (!value) {
     return <Navigate to={redirectTo ?? (source === "employee" ? "/employee/dashboard" : "/dashboard")} replace />;
