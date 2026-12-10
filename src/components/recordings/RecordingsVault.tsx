@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { clientScope, ownerClientId } from "@/lib/newlightInternal";
 import { motion, AnimatePresence } from "framer-motion";
@@ -92,7 +93,7 @@ export default function RecordingsVault({ mode, clientId, title, leadId }: { mod
       {!rows ? <p className="py-10 text-center text-sm text-white/40">Loading…</p> : filtered.length === 0 ? (
         <div className="rounded-2xl border border-white/[0.08] bg-white/[0.02] py-12 text-center">
           <Film className="mx-auto h-8 w-8 text-white/20" />
-          <p className="mt-2 text-sm text-white/50">{rows.length ? "Nothing matches." : "No recordings yet."}</p>
+          {rows.length ? <p className="mt-2 text-sm text-white/50">Nothing matches.</p> : <div className="mt-2 text-left"><ExampleRows note="No recordings yet. Zoom meetings save here automatically, like this:" rows={[{ primary: "Summit Wealth Partners", secondary: "Discovery · 42 min · Niko Dvortcsak", meta: "Dec 3 · video + transcript" }]} /></div>}
         </div>
       ) : (
         <div className="space-y-2">

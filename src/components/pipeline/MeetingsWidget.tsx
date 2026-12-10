@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Users } from "lucide-react";
@@ -136,7 +137,10 @@ export default function MeetingsWidget({ repUserId, repNames, range, control, ti
         {rows === null ? (
           <p className="text-center text-xs text-white/40 py-8">Loading…</p>
         ) : shown.length === 0 ? (
-          <p className="text-center text-xs text-white/40 py-3">{needle ? "No meetings match." : "No meetings."}</p>
+          needle ? <p className="text-center text-xs text-white/40 py-3">No meetings match.</p> : <div className="px-2 py-2"><ExampleRows note="No meetings in this period. They show like this:" rows={[
+            { primary: "Discovery (Form 1) · Summit Wealth Partners", secondary: "With Dana Lee, Owner · Niko Dvortcsak", meta: "10:00 AM · in 2h" },
+            { primary: "Closing (Form 2) · Harbor Financial", secondary: "With Sam Ortiz · Niko Dvortcsak", meta: "2:30 PM · Attended" },
+          ]} /></div>
         ) : slice.map((r) => (
           <div key={r.id} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-white/[0.04]">
             <div className="w-16 shrink-0 text-right">

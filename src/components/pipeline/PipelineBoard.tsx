@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Search, CalendarClock, Loader2, AlertTriangle, Phone } from "lucide-react";
@@ -259,7 +260,7 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
           return (
             <div className="rounded-xl border bg-white/[0.02] p-2 space-y-1.5" style={{ borderColor: c.color }}>
               <div className="px-1 pb-1 text-xs font-semibold" style={{ color: c.color }}>{c.label} · {col.count}</div>
-              {col.rows.length === 0 && !loading && <p className="text-[11px] text-muted-foreground text-center py-6">No leads</p>}
+              {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? "$10,000 + $5,000/mo" : c.hint }]} /></div>}
               {col.rows.map(renderCard)}
               {col.count > col.rows.length && (
                 <p className="text-[10px] text-muted-foreground text-center py-1">+{col.count - col.rows.length} more — search to find them</p>
@@ -282,7 +283,7 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
                 <span className="text-sm font-bold tabular-nums">{col.count}</span>
               </div>
               <div className="p-2 space-y-1.5 overflow-y-auto" style={{ maxHeight: "62vh" }}>
-                {col.rows.length === 0 && !loading && <p className="text-[11px] text-muted-foreground text-center py-6">No leads</p>}
+                {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? "$10,000 + $5,000/mo" : c.hint }]} /></div>}
                 {col.rows.map(renderCard)}
                 {col.count > col.rows.length && (
                   <p className="text-[10px] text-muted-foreground text-center py-1">+{col.count - col.rows.length} more — search to find them</p>

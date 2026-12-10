@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { Suspense, lazy, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, FileText, KeyRound, Loader2, Mail, Phone, Search } from "lucide-react";
@@ -83,7 +84,7 @@ function ClientList() {
         ))}
       </div>
       {shown.length === 0 ? (
-        <p className={`${card} text-sm text-white/45 text-center`}>{rows.length ? "No clients match." : "No paid + signed clients yet. They appear here once they finish Pay & Sign (Form 3)."}</p>
+        <p className={`${card} text-sm text-white/45 text-center`}>{rows.length ? "No clients match." : <ExampleRows note="No paid + signed clients yet. They appear here once they finish Pay & Sign (Form 3), like this:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Growth · monthly · Niko Dvortcsak", meta: "Next payment in 12d · $15,000 paid" }, { primary: "Harbor Financial", secondary: "Sam Ortiz · Command Center · annual", meta: "Renews Mar 3" }]} />}</p>
       ) : (
         <div className={`${card} p-0 overflow-x-auto`}>
           <table className="w-full text-sm">
@@ -262,7 +263,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
 
       <div className={card}>
         <p className={h2}>Payments</p>
-        {f.schedule.length === 0 ? <p className="text-sm text-white/45">No payment schedule.</p> : (
+        {f.schedule.length === 0 ? <ExampleRows note="No payment schedule yet. Payments show like this:" rows={[{ primary: "Setup fee", secondary: "Card / ACH", meta: "$10,000 · Paid Dec 5" }, { primary: "Monthly retainer", secondary: "Card / ACH", meta: "$5,000 · in 25d" }]} /> : (
           <table className="w-full text-sm"><tbody>
             {f.schedule.map((s) => {
               const isPaid = s.paid_at || s.status === "paid";
@@ -285,7 +286,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
       <div className="grid lg:grid-cols-2 gap-3">
         <div className={card}>
           <p className={h2}>People</p>
-          {f.people.length === 0 ? <p className="text-sm text-white/45">No contacts on file.</p> : (
+          {f.people.length === 0 ? <ExampleRows note="No contacts on file yet:" rows={[{ primary: "Dana Lee · Owner", secondary: "dana@summitwealth.com · (714) 555-0142" }]} /> : (
             <ul className="space-y-2">
               {f.people.map((p, i) => (
                 <li key={i} className="text-sm">
@@ -301,7 +302,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
         </div>
         <div className={card}>
           <p className={h2}>Signed documents</p>
-          {f.documents.length === 0 ? <p className="text-sm text-white/45">None yet.</p> : (
+          {f.documents.length === 0 ? <ExampleRows note="Nothing signed yet. Signed documents show like this:" rows={[{ primary: "Service Agreement — Growth", secondary: "Signed by Dana Lee · Dec 5, 10:31 AM · IP 72.14.x.x", meta: "completed" }]} /> : (
             <ul className="space-y-2">
               {f.documents.map(({ env, signatures }) => (
                 <li key={env.id} className="text-sm">

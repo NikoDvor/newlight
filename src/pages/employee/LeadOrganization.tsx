@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ptMidnight } from "@/lib/pacific";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -464,7 +465,7 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
             <h2 className="text-sm font-bold text-white">Up next · {upcoming.length}</h2>
             <button onClick={() => go("meetings")} className="inline-flex items-center gap-1 text-[12px] text-[hsl(197,100%,68%)] hover:underline">Meetings page <ChevronRight className="h-3.5 w-3.5" /></button>
           </div>
-          {upcoming.length === 0 ? <p className="py-8 text-center text-sm text-white/45">No meetings booked. Every booking shows here in order with a countdown.</p> : (
+          {upcoming.length === 0 ? <ExampleRows className="py-2" note="No meetings booked. Every booking shows here in order with a countdown:" rows={[{ primary: "Discovery · Summit Wealth Partners", secondary: "Dana Lee · confirm text sent", meta: "Tomorrow 10:00 AM · in 21h" }]} /> : (
             <>
               <ul className="divide-y divide-white/[0.07]">
                 {shownUp.map((e) => {
@@ -859,7 +860,7 @@ function Meetings({ data, now, openLead, leadById }: { data: Data; now: number; 
       <div className="flex flex-wrap gap-2">
         {[["all", "All"], ["discovery", "Discovery"], ["closing", "Closing"], ["onboarding", "Onboarding"], ["check_in", "Check-in"]].map(([v, l]) => <button key={v} className={chip(kind === v)} onClick={() => setKind(v)}>{l}</button>)}
       </div>
-      {up.length === 0 && <p className={`${box} py-10 text-center text-sm text-white/45`}>No upcoming meetings.</p>}
+      {up.length === 0 && <div className={box}><ExampleRows note="No upcoming meetings. They list like this:" rows={[{ primary: "Discovery · Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: "Thu 10:00 AM" }, { primary: "Closing · Harbor Financial", secondary: "Sam Ortiz · Niko Dvortcsak", meta: "Fri 2:30 PM" }]} /></div>}
       {groups.filter(([, l]) => l.length).map(([label, list]) => (
         <section key={label}>
           <h2 className="mb-2 text-[12px] font-bold uppercase tracking-[0.14em] text-white/55">{label} · {list.length}</h2>
@@ -947,7 +948,7 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
               <span className={`rounded-full px-2 text-[11px] font-bold tabular-nums ${lane.items.length ? "bg-[hsla(0,85%,60%,.18)] text-[hsl(0,85%,75%)]" : "bg-white/[0.06] text-white/45"}`}>{lane.items.length}</span>
             </header>
             <div className="flex-1 space-y-1.5 overflow-y-auto p-2">
-              {lane.items.length === 0 && <p className="py-4 text-center text-[12px] text-white/35">Nothing here</p>}
+              {lane.items.length === 0 && <ExampleRows className="py-1" note="Nothing here. Example:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee", meta: "due today" }]} />}
               {lane.items.slice(0, compact ? 4 : 200).map((it) => {
                 const lead = it.leadId ? leadById[it.leadId] : undefined;
                 return (
@@ -1050,7 +1051,7 @@ function DeadLeads({ data, now, openLead }: { data: Data; now: number; openLead:
                 </tr>
               );
             })}
-            {shown.length === 0 && <tr><td colSpan={7} className="py-10 text-center text-white/40">No dead leads here.</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={7} className="py-4"><ExampleRows note="No dead leads here. A dead lead shows like this:" rows={[{ primary: "Coastline Advisors · Not interested", secondary: "Reached · 6 calls · 3 texts", meta: "Revive in 180 days" }]} /></td></tr>}
           </tbody>
         </table>
       </div>

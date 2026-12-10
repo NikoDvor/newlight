@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { DollarSign, CreditCard, Receipt, FileText, ShieldCheck, TrendingUp, Plus, Copy, Check, Loader2 } from "lucide-react";
@@ -114,7 +115,7 @@ export default function AdminBilling() {
             <CardHeader className="pb-2"><CardTitle className="text-sm text-white/80">Billing Accounts</CardTitle></CardHeader>
             <CardContent className="overflow-auto">
               {accounts.length === 0 ? (
-                <p className="text-xs text-white/30 text-center py-8">No billing accounts yet. They are created automatically when proposals are accepted.</p>
+                <ExampleRows className="py-3" note="No billing accounts yet. One is created automatically for each paying client:" rows={[{ primary: "Summit Wealth Partners", secondary: "billing@summitwealth.com · Card on file", meta: "Active" }]} />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
@@ -144,7 +145,7 @@ export default function AdminBilling() {
             <CardHeader className="pb-2"><CardTitle className="text-sm text-white/80">Subscriptions</CardTitle></CardHeader>
             <CardContent className="overflow-auto">
               {subs.length === 0 ? (
-                <p className="text-xs text-white/30 text-center py-8">No subscriptions yet.</p>
+                <ExampleRows className="py-3" note="No subscriptions yet:" rows={[{ primary: "Summit Wealth Partners — Growth", secondary: "$5,000 / month", meta: "Next charge Jan 5" }]} />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
@@ -183,7 +184,7 @@ export default function AdminBilling() {
 
             <CardContent className="overflow-auto">
               {invoices.length === 0 ? (
-                <p className="text-xs text-white/30 text-center py-8">No invoices yet.</p>
+                <ExampleRows className="py-3" note="No invoices yet:" rows={[{ primary: "INV-0001 · Summit Wealth Partners", secondary: "Setup fee", meta: "$10,000 · Paid" }]} />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
@@ -216,7 +217,7 @@ export default function AdminBilling() {
             <CardHeader className="pb-2"><CardTitle className="text-sm text-white/80">Payment Records</CardTitle></CardHeader>
             <CardContent className="overflow-auto">
               {payments.length === 0 ? (
-                <p className="text-xs text-white/30 text-center py-8">No payment records yet.</p>
+                <ExampleRows className="py-3" note="No payments yet:" rows={[{ primary: "Summit Wealth Partners", secondary: "Card · Stripe", meta: "$10,000 · Dec 5" }]} />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">
@@ -248,7 +249,7 @@ export default function AdminBilling() {
             <CardHeader className="pb-2"><CardTitle className="text-sm text-white/80">Contract Records</CardTitle></CardHeader>
             <CardContent className="overflow-auto">
               {contracts.length === 0 ? (
-                <p className="text-xs text-white/30 text-center py-8">No contracts yet.</p>
+                <ExampleRows className="py-3" note="No contracts yet:" rows={[{ primary: "Service Agreement — Growth · Summit Wealth Partners", secondary: "Signed by Dana Lee", meta: "Dec 5" }]} />
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full">

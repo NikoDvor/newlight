@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Download, FileSignature, Loader2, Plus, Undo2 } from "lucide-react";
 import { toast } from "sonner";
@@ -131,8 +132,7 @@ export default function AdminContractors() {
           <W9LinkCard />
           {loading ? <Loader2 className="h-5 w-5 animate-spin text-white/60" /> : hires.length === 0 ? (
             <div className="rounded-2xl border border-white/12 bg-[hsl(222,40%,8%)] p-8 text-center">
-              <p className="font-bold text-white">No contractors yet</p>
-              <p className="mt-1 text-sm text-white/75">Add one and they'll see "My Paperwork" the next time they log in.</p>
+              <ExampleRows className="text-left" note={'No contractors yet. Add one and they\'ll see "My Paperwork" the next time they log in. They show like this:'} rows={[{ primary: "Alex Rivera · California", secondary: "Agreement signed Dec 2 · W-9 received", meta: "Ready to be paid" }]} />
             </div>
           ) : (
             <div className="space-y-2">

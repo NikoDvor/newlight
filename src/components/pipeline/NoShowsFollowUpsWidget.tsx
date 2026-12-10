@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, PhoneCall, UserX } from "lucide-react";
@@ -152,7 +153,7 @@ export default function NoShowsFollowUpsWidget({ repUserId, repNames, range, con
             {list === null ? (
               <tr><td colSpan={5} className="px-4 py-8 text-center text-white/40">Loading…</td></tr>
             ) : slice.length === 0 ? (
-              <tr><td colSpan={5} className="px-4 py-8 text-center text-white/40">{tab === "noshow" ? "No no-shows or expired meetings in this period." : "No follow-ups in this period."}</td></tr>
+              <tr><td colSpan={5} className="px-4 py-8 text-center text-white/40">{tab === "noshow" ? <ExampleRows note="No no-shows or expired meetings in this period. They show like this:" rows={[{ primary: "Harbor Financial · Discovery", secondary: "Niko Dvortcsak · no-show logged", meta: "Rebook" }, { primary: "Summit Wealth · Closing", secondary: "No outcome by end of day", meta: "Expired" }]} /> : <ExampleRows note="No follow-ups in this period. They show like this:" rows={[{ primary: "Summit Wealth Partners · Callback", secondary: "Niko Dvortcsak · set after a discovery", meta: "Tomorrow 9:00 AM" }]} />}</td></tr>
             ) : tab === "noshow" ? (slice as NoShowRow[]).map((r) => (
               <tr key={r.key} className="border-t border-white/[0.06]">
                 <td className="px-4 py-2 text-white">{r.company}</td>

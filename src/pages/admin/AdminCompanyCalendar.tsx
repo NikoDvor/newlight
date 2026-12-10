@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Check, ChevronsUpDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -194,7 +195,7 @@ export default function AdminCompanyCalendar({ embedded = false }: { embedded?: 
             <MonthGrid monthCursor={cursor} selectedDay={selectedDay} events={visible}
               onSelectDay={(d) => { setSelectedDay(d); }} />
             <DayView day={selectedDay} events={visible} />
-            {visible.length === 0 && <CalendarEmptyState title="No meetings this month" description="Try another month or clear the filters." compact />}
+            {visible.length === 0 && <ExampleRows className="py-2" note="No meetings this month. Every meeting lists here like this (try another month or clear the filters):" rows={[{ primary: "Discovery · Summit Wealth Partners", secondary: "Niko Dvortcsak · Dana Lee", meta: "Thu 10:00 AM" }, { primary: "Service meeting · Harbor Financial", secondary: "Jordan Sunia · weekly review", meta: "Fri 1:00 PM" }]} />}
           </>
         ) : view === "week" ? (
           <WeekGrid weekCursor={selectedDay} selectedDay={selectedDay} events={visible}

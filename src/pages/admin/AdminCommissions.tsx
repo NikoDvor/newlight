@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, Download, Loader2, Plus, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -83,7 +84,7 @@ export default function AdminCommissions() {
         </TabsList>
         <TabsContent value="owed" className="mt-4">
           {owedRows.length === 0 ? (
-            <p className="rounded-xl border border-white/10 bg-white/[0.03] p-6 text-center text-sm text-white/60">No commission owed. It shows here as soon as a salesman with signed paperwork closes a paying client.</p>
+            <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><ExampleRows note="No commission owed. It shows here as soon as a salesman with signed paperwork closes a paying client:" rows={[{ primary: "Alex Rivera", secondary: "W-9 on file · next due Jan 15", meta: "$2,500 owed now · $1,250 not due" }]} /></div>
           ) : (
             <div className="overflow-x-auto rounded-xl border border-white/10 bg-white/[0.03]">
               <table className="w-full text-sm">
@@ -222,7 +223,7 @@ function PayoutsTab({ payouts, payeeName, hires, onChanged }: { payouts: Payout[
         <select className={`${selectCls} w-auto`} value={month} onChange={(e) => setMonth(e.target.value)}>{months.map((m) => <option key={m} value={m}>{label(m)}</option>)}</select>
         <p className="text-xs text-white/75">Once a month: open your bank statement and tick each line that matches. Sent in {label(month)}: <b className="text-white">{money(inMonth.reduce((s, p) => s + Number(p.total), 0))}</b></p>
       </div>
-      {inMonth.length === 0 ? <Empty title="No payments this month" body="Payments you record show up here to match against your bank statement." /> : (
+      {inMonth.length === 0 ? <div className="rounded-2xl border border-white/12 bg-[hsl(222,40%,8%)] p-4"><ExampleRows note="No payments this month. Payments you record show up here to tick against your bank statement:" rows={[{ primary: "Alex Rivera · Wire", secondary: "Confirmation 8841-22", meta: "$2,500 · Dec 15 · not matched" }]} /></div> : (
         <div className="space-y-1.5">
           {inMonth.map((p) => (
             <div key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/12 bg-[hsl(222,40%,9%)] px-3 py-2.5 text-sm">

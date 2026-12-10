@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Check, X, Save, Landmark, ShieldCheck, Calculator, ListChecks, Settings2, Receipt, BookOpen } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -87,7 +88,7 @@ function Approvals() {
     <div className={card}>
       <div className="text-sm font-semibold text-white mb-1">Custom-priced deals (reject if needed)</div>
       <p className="text-xs text-white/45 mb-3">Salesmen can price freely. Reject a deal here to lock its Pay &amp; Sign link and notify the salesman.</p>
-      {rows.length === 0 ? <p className="py-4 text-center text-sm text-white/40">No custom-priced deals.</p> : (
+      {rows.length === 0 ? <ExampleRows className="py-2" note="No custom-priced deals. One shows like this, with Reject if needed:" rows={[{ primary: "Harbor Financial — Growth", secondary: "Setup $8,000 (default $10,000) · $4,000/mo · Niko Dvortcsak", meta: "Dec 9" }]} /> : (
         <div className="space-y-2">
           {rows.map((d) => {
             const dflt = d.pricing_defaults || {};

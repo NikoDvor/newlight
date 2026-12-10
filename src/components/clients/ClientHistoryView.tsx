@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Film, Search, Users } from "lucide-react";
 import type { ClientHistory, HistMeeting, InteractionKind } from "@/lib/clientHistory";
@@ -96,7 +97,7 @@ function MeetingList({ title, rows }: { title: string; rows: HistMeeting[] }) {
   return (
     <div className={card}>
       <p className={h2}>{title} · {rows.length}</p>
-      {rows.length === 0 ? <p className="text-sm text-white/45">None.</p> : (
+      {rows.length === 0 ? <ExampleRows note="None yet. They list like this:" rows={[{ primary: title.startsWith("Service") ? "Service meeting · weekly review" : title.startsWith("Onboarding") ? "Onboarding (Form 4)" : "Discovery (Form 1)", secondary: "With Dana Lee · Jordan Sunia", meta: "Attended" }]} /> : (
         <ul className="divide-y divide-white/5 max-h-96 overflow-y-auto">
           {rows.map((m) => {
             const past = Date.parse(m.starts_at) <= Date.now();
@@ -178,7 +179,7 @@ export function ClientInteractions({ h }: { h: ClientHistory }) {
             className="w-full bg-white/5 border border-white/10 rounded-md pl-7 pr-2 py-1 text-xs text-white placeholder:text-white/30" />
         </div>
       </div>
-      {rows.length === 0 ? <p className="text-sm text-white/45">Nothing logged{kind !== "all" || q ? " for this filter" : ""}.</p> : (
+      {rows.length === 0 ? (kind !== "all" || q ? <p className="text-sm text-white/45">Nothing logged for this filter.</p> : <ExampleRows note="Nothing logged yet. Every call, text, email, meeting and note shows here, newest first:" rows={[{ primary: "Call · Schedule callback", secondary: "Objection: too busy", meta: "Nov 20 · Niko Dvortcsak" }, { primary: "Text message", secondary: "Hi Dana — quick question about Summit's booking page…", meta: "Nov 21" }]} />) : (
         <ol className="relative border-l border-white/10 ml-1.5 space-y-2.5">
           {slice.map((x, i) => (
             <li key={i} className="pl-3 relative">

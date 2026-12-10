@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { CheckSquare, Plus, Square, Trash2, Timer, Pencil, Check, X, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
@@ -148,7 +149,10 @@ export default function TaskBox({ repNames, category = "dashboard", title: dayHe
 
       <div className={`flex-1 px-2 py-2 ${full ? "" : "overflow-y-auto max-h-[300px]"}`}>
         {tasks === null ? <p className="text-center text-xs text-white/40 py-8">Loading…</p>
-          : shown.length === 0 ? <p className="text-center text-xs text-white/40 py-3">{needle ? "No tasks match." : isToday ? "Nothing for today yet. Add the first task below." : "No tasks due in this period. Add one below."}</p>
+          : shown.length === 0 ? (needle ? <p className="text-center text-xs text-white/40 py-3">No tasks match.</p> : <div className="px-1 py-1"><ExampleRows note={isToday ? "Nothing for today yet. Add one below — it shows like this:" : "No tasks due in this period. Add one below — it shows like this:"} rows={[
+            { primary: "Call back Harbor Financial about pricing", secondary: "3:00 PM · Niko Dvortcsak", meta: "in 2h 15m" },
+            { primary: "Send Q1 report to Summit Wealth", secondary: "Due Fri · Jordan Sunia", meta: "in 2d 4h" },
+          ]} /></div>)
           : slice.map((t) => {
             const done = t.status === "completed";
             const c = countdown(t.due_date, now);

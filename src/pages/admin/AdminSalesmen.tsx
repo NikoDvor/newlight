@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2, Mail, Phone } from "lucide-react";
@@ -198,7 +199,7 @@ function FileView({ userId }: { userId: string }) {
       <div className="grid gap-3 lg:grid-cols-2">
         <div className={card}>
           <div className="flex items-baseline justify-between"><p className={h2}>Paperwork</p><Link to="/admin/contractors" className={linkCls}>Contractor Paperwork →</Link></div>
-          {!hire ? <p className="text-sm text-white/45">No contractor paperwork on file.</p> : (
+          {!hire ? <ExampleRows note="No contractor paperwork on file. Once added it shows like this:" rows={[{ primary: "Contractor Agreement · California", secondary: "Signed Dec 2 · W-9 received Dec 3", meta: "Ready to be paid" }]} /> : (
             <>
               <p className={`text-sm ${hire.status === "ended" ? "text-red-300" : "text-white/85"}`}>
                 {PAPERWORK_LABEL[hire.status] || hire.status}{hire.status === "ended" && hire.ended_at ? ` ${day(hire.ended_at)}` : ""}
@@ -214,7 +215,7 @@ function FileView({ userId }: { userId: string }) {
         </div>
         <div className={card}>
           <div className="flex items-baseline justify-between"><p className={h2}>Recordings</p><Link to="/admin/recordings" className={linkCls}>All recordings →</Link></div>
-          {f.recordings.length === 0 ? <p className="text-sm text-white/45">No recordings yet.</p> : (
+          {f.recordings.length === 0 ? <ExampleRows note="No recordings yet:" rows={[{ primary: "Discovery · Summit Wealth Partners", meta: "Dec 3 · 42m" }]} /> : (
             <ul className="space-y-1 text-sm">
               {f.recordings.map((r) => <li key={r.id} className="flex justify-between gap-2"><span className="truncate text-white/85">{r.title || r.meeting_kind || "Meeting"}</span><span className="shrink-0 text-xs text-white/45">{when(r.started_at)}{r.duration_minutes ? ` · ${r.duration_minutes}m` : ""}</span></li>)}
             </ul>

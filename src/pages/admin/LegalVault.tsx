@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useState } from "react";
 import { Archive, Download, Eye, FileText, Loader2, Lock, Search, ShieldCheck, Trash2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -158,7 +159,7 @@ function Records({ rows, hires }: { rows: Row[]; hires: Hire[] }) {
         </select>
         <Button variant="outline" onClick={csv} disabled={!shown.length}><Download className="mr-1.5 h-4 w-4" />Index (CSV)</Button>
       </div>
-      {shown.length === 0 ? <Empty title="No records yet" body="Signed agreements, payouts, state reports and company documents appear here automatically." /> : (
+      {shown.length === 0 ? <div className="rounded-2xl border border-white/12 bg-[hsl(222,40%,8%)] p-4"><ExampleRows note="No records yet. Signed agreements, payouts, state reports and company documents appear here automatically:" rows={[{ primary: "Contractor Agreement — Alex Rivera", secondary: "Rep signed document · locked", meta: "Dec 2" }, { primary: "Service Agreement — Summit Wealth Partners", secondary: "Client service agreement", meta: "Dec 5" }]} /></div> : (
         <div className="space-y-1.5">
           {shown.map((r) => (
             <div key={`${r.kind}:${r.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-white/12 bg-[hsl(222,40%,9%)] px-3 py-2.5 text-sm">

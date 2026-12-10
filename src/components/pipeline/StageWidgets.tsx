@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
@@ -252,8 +253,8 @@ export default function StageWidgets({ repUserId, repNames, range, control, tick
                   {loading ? (
                     <tr><td colSpan={6} className="px-4 py-8 text-center text-white/40">Loading…</td></tr>
                   ) : slice.length === 0 ? (
-                    <tr><td colSpan={6} className="px-4 py-8 text-center text-white/40">
-                      {open === "cold" ? "No cold leads match." : `No ${META[open].label.toLowerCase()} leads ${period === "all" ? "yet" : "in this period"}.`}
+                    <tr><td colSpan={6} className="px-4 py-4 text-center text-white/40">
+                      {open === "cold" ? "No cold leads match." : <ExampleRows className="text-left" note={`No ${META[open].label.toLowerCase()} leads ${period === "all" ? "yet" : "in this period"}. They list like this:`} rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: open === "won" ? "Paid + signed Dec 5" : open === "hot" ? "Form 2 done Dec 3" : "Form 1 booked Nov 26" }]} />}
                     </td></tr>
                   ) : open === "cold" ? (slice as Lead[]).map((l) => (
                     <tr key={l.id} className="border-t border-white/[0.06] hover:bg-white/[0.03]">
