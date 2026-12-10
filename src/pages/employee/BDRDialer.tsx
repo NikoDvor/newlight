@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import { isoDay, setWorked } from "@/lib/salesBoard";
 import { ownerClientId } from "@/lib/newlightInternal";
 import { useNavigate } from "react-router-dom";
 import { Loader2, BookOpen, Phone, Calendar, CalendarClock, Search, X, Trash2, Trophy, ChevronDown } from "lucide-react";
@@ -166,6 +167,7 @@ export default function BDRDialer() {
   const [listOrder, setListOrder] = useState<Record<string, number>>({});
   const [townOrder, setTownOrder] = useState<Record<string, number>>({});
   const autoPicked = useRef(false);
+  const workedLogged = useRef("");
   const [showDialed, setShowDialed] = useState(false);
   // Firm-size sort: off = default order, asc = smallest firms (0 / unknown AUM) first, desc = biggest first.
   const [aumSort, setAumSort] = useState<"off" | "asc" | "desc">("off");
@@ -553,6 +555,14 @@ export default function BDRDialer() {
     });
     if (error) {
       setDialLog(prev => prev.filter(d => d.dialed_at !== nowIso));
+      return;
+    }
+    // Dec 9 2026 (Niko): the first dial of the day logs it as a worked day — with the time and his browser's
+    // time zone — so nobody has to switch anything on. Duplicates are ignored by setWorked.
+    const today = isoDay(new Date());
+    if (workedLogged.current !== today) {
+      workedLogged.current = today;
+      setWorked(userId, new Date(), true).catch(() => { workedLogged.current = ""; });
     }
   }, [userId]);
 

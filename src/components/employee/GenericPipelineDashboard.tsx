@@ -20,8 +20,7 @@ import LiveBelt from "@/components/pipeline/LiveBelt";
 import TodayStrip from "@/components/pipeline/TodayStrip";
 import WhyStrip from "@/components/pipeline/WhyStrip";
 import { CallbacksSection } from "@/components/employee/CallbacksSection";
-import { Switch } from "@/components/ui/switch";
-import { setWorked, isoDay, WORKED } from "@/lib/salesBoard";
+import { isoDay, WORKED } from "@/lib/salesBoard";
 import { RepScorecard } from "@/components/employee/RepScorecard";
 
 /* ── Glass panel class shared across cards ── */
@@ -137,8 +136,8 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
   const [training, setTraining] = useState<TrainingStats | null>(null);
   const [dailyActivity, setDailyActivity] = useState<{ day: string; count: number }[]>([]);
   const [dialCounts, setDialCounts] = useState({ today: 0, week: 0, month: 0 });
-  // Per-salesman daily call quota (set by admin, default 250). Dec 9 2026: salesmen log the days they work;
-  // the quota applies on a logged day or any day they make a call.
+  // Per-salesman daily call quota (set by admin, default 250). Dec 9 2026: a day is worked when he dials —
+  // the first dial logs it automatically (with the time and his time zone).
   const [dialGoal, setDialGoal] = useState<number>(DAILY_DIAL_GOAL);
   const [workingToday, setWorkingToday] = useState(false);
   useEffect(() => {
@@ -149,11 +148,6 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
     db.from("sales_rep_days_off").select("id").eq("user_id", user.id).eq("day", isoDay(new Date())).eq("reason", WORKED).maybeSingle()
       .then(({ data }: any) => setWorkingToday(!!data));
   }, [user?.id]);
-  const toggleWorkingToday = async (v: boolean) => {
-    if (!user?.id) return;
-    setWorkingToday(v);
-    try { await setWorked(user.id, new Date(), v); } catch { setWorkingToday(!v); }
-  };
   const [pipelineValue, setPipelineValue] = useState(0);
 
 
@@ -377,11 +371,11 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
                 </div>
               </div>
               <div className={`text-sm font-semibold ${tone.text}`}>
-                {!workingToday && dialCounts.today === 0 ? "Log today as a working day to start your quota" : hit ? `✓ Quota reached — ${dialCounts.today - dialGoal} over` : `${remaining} to your daily quota`}
+                {!workingToday && dialCounts.today === 0 ? "Your quota starts with your first dial today" : hit ? `✓ Quota reached — ${dialCounts.today - dialGoal} over` : `${remaining} to your daily quota`}
               </div>
-              <label className="flex items-center gap-2 text-xs text-muted-foreground" title="Log each day you work. Your call quota counts only on days you work (a day you make calls counts too).">
-                <Switch checked={workingToday || dialCounts.today > 0} disabled={dialCounts.today > 0} onCheckedChange={toggleWorkingToday} /> Working today{dialCounts.today > 0 && !workingToday ? " (you've made calls)" : ""}
-              </label>
+              <p className="text-xs text-muted-foreground" title="Your first dial of the day logs it as a worked day automatically. The call quota counts only on days you dial.">
+                {workingToday || dialCounts.today > 0 ? "✓ Working today — logged with your first dial" : "Not dialing yet today"}
+              </p>
               <div className="flex gap-4 text-xs">
                 <div><span className="text-muted-foreground">Week</span> <span className="text-foreground font-semibold ml-1 tabular-nums"><PulseNumber value={dialCounts.week} /></span></div>
                 <div><span className="text-muted-foreground">Month</span> <span className="text-foreground font-semibold ml-1 tabular-nums"><PulseNumber value={dialCounts.month} /></span></div>

@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Switch } from "@/components/ui/switch";
 import { AlertTriangle, Camera, ChevronLeft, ChevronRight, EyeOff, PhoneCall, Users } from "lucide-react";
 import { GRAINS, isCurrent, periodAt, stepPeriod, type Period } from "@/lib/periods";
 import { toast } from "@/hooks/use-toast";
@@ -74,11 +73,6 @@ export default function SalesmanTrackingTable({ range, control }: { range?: Peri
   }, [period.start.getTime(), period.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); const i = setInterval(load, 120_000); return () => clearInterval(i); }, [load]);
 
-  const toggleWorked = async (m: Salesman, worked: boolean) => {
-    try { await setWorked(m.user_id, new Date(), worked); load(); }
-    catch (e: any) { toast({ title: "Couldn't save", description: e.message, variant: "destructive" }); }
-  };
-
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
       <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
@@ -142,12 +136,10 @@ export default function SalesmanTrackingTable({ range, control }: { range?: Peri
                   <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.followUps}</td>
                   <td className={`px-4 py-2.5 text-right tabular-nums font-semibold ${t.overdue ? "text-red-300" : "text-white/60"}`}>{t.overdue}</td>
                   <td className="px-4 py-2.5 text-right">
-                    <div className="inline-flex items-center gap-2">
-                      {(t.startedAt || t.firstCallToday) && <span className="text-[10px] text-white/50 whitespace-nowrap">
-                        {t.startedAt ? `Started ${timeBoth(t.startedAt, t.tz)}` : `First call ${timeBoth(t.firstCallToday!, t.tz)}`}
-                      </span>}
-                      <Switch checked={workingToday} disabled={t.callsToday > 0 && !t.loggedToday} onCheckedChange={(v) => toggleWorked(m, v)} aria-label={`${m.full_name} working today`} />
-                    </div>
+                    {/* Dec 9 2026: no switch — his first dial logs the day (time + time zone) automatically. */}
+                    {workingToday
+                      ? <span className="text-[11px] text-emerald-300 whitespace-nowrap">{t.startedAt ? `Started ${timeBoth(t.startedAt, t.tz)}` : t.firstCallToday ? `First call ${timeBoth(t.firstCallToday, t.tz)}` : "Working"}</span>
+                      : <span className="text-[11px] text-white/35 whitespace-nowrap">Not dialing yet</span>}
                   </td>
                 </tr>
               );
