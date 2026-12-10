@@ -203,7 +203,7 @@ export default function Auth() {
           <p className="text-xs text-white/40 text-center mt-6">
             Don't have access?{" "}
             <Link
-              to="/sales/book/team"
+              to="/sales/book/niko-dcced0"
               className="font-semibold"
               style={{ color: "hsl(211,96%,60%)" }}
             >

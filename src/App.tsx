@@ -311,6 +311,13 @@ const App = () => {
               <Route path="/bdr/book/:slug" element={<BDRBookingPublic />} />
               <Route path="/bdr/meet/:slug" element={<BDRBookingPublic mode="meeting" />} />
               {/* Dec 10 2026: one salesman role — /sales/ is the main booking address; /bdr/ and /sdr/ keep working */}
+              {/* "Book a demo" team link → Niko's calendar until a shared team calendar exists */}
+              <Route path="/sales/book/team" element={<Navigate to="/sales/book/niko-dcced0" replace />} />
+              <Route path="/sales/meet/team" element={<Navigate to="/sales/meet/niko-dcced0" replace />} />
+              <Route path="/bdr/book/team" element={<Navigate to="/sales/book/niko-dcced0" replace />} />
+              <Route path="/bdr/meet/team" element={<Navigate to="/sales/meet/niko-dcced0" replace />} />
+              <Route path="/sdr/book/team" element={<Navigate to="/sales/book/niko-dcced0" replace />} />
+              <Route path="/sdr/meet/team" element={<Navigate to="/sales/meet/niko-dcced0" replace />} />
               <Route path="/sales/book/:slug" element={<BDRBookingPublic />} />
               <Route path="/sales/meet/:slug" element={<BDRBookingPublic mode="meeting" />} />
               <Route path="/sdr/book/:slug" element={<BDRBookingPublic />} />
