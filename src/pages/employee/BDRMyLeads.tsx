@@ -970,10 +970,13 @@ export default function BDRMyLeads() {
         <div className="overflow-x-auto whitespace-nowrap scrollbar-hide -mx-1 px-1">
           <div className="flex gap-2">
             <Button className="flex-shrink-0" variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
+            <Button className="flex-shrink-0" variant="ghost" size="sm" onClick={() => setShowHowTo(true)}>How to import &amp; research queue</Button>
             <Button className="flex-shrink-0" size="sm" onClick={() => setShowAdd(true)}><Plus className="h-4 w-4 mr-1" /> Add Lead</Button>
           </div>
         </div>
       </div>
+
+      <HowToImportModal open={showHowTo} onClose={() => setShowHowTo(false)} />
 
       {/* Tab switcher */}
       <div className="flex gap-1 rounded-xl p-1" style={{ background: "hsla(215,35%,10%,.6)" }}>

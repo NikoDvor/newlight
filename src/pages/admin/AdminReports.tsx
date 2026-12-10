@@ -59,7 +59,7 @@ export default function AdminReports() {
     // Sales data
     Promise.all([
       supabase.from("crm_contacts").select("id, lead_source", { count: "exact" }).not("client_id", "in", DEMO_CLIENTS_FILTER),
-      supabase.from("crm_deals").select("deal_value, pipeline_stage, status, assigned_user_id").not("client_id", "in", DEMO_CLIENTS_FILTER),
+      supabase.from("crm_deals").select("deal_value, pipeline_stage, status, assigned_user_id:assigned_user").not("client_id", "in", DEMO_CLIENTS_FILTER),
       supabase.from("proposals").select("id, status:proposal_status").not("client_id", "in", DEMO_CLIENTS_FILTER),
       supabase.from("calendar_events").select("id, calendar_status, calendar_id"),
     ]).then(([contacts, deals, proposals, events]) => {
@@ -125,8 +125,8 @@ export default function AdminReports() {
 
     // Billing data
     Promise.all([
-      supabase.from("subscriptions" as any).select("status, monthly_amount, setup_fee").not("client_id", "in", DEMO_CLIENTS_FILTER),
-      supabase.from("invoices" as any).select("status, total_amount").not("client_id", "in", DEMO_CLIENTS_FILTER),
+      supabase.from("subscriptions" as any).select("status:subscription_status, monthly_amount, setup_fee:setup_fee_amount").not("client_id", "in", DEMO_CLIENTS_FILTER),
+      supabase.from("invoices" as any).select("status:invoice_status, total_amount").not("client_id", "in", DEMO_CLIENTS_FILTER),
       supabase.from("billing_accounts").select("billing_status").not("client_id", "in", DEMO_CLIENTS_FILTER),
     ]).then(([subs, invoices, accounts]) => {
       const s = (subs.data || []) as any[];

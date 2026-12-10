@@ -27,11 +27,13 @@ export default function EmployeePaySign() {
   useEffect(() => {
     (async () => {
       if (!leadId) { setError("Missing lead id"); setLoading(false); return; }
-      const { data: dealRow, error: dealErr } = await supabase
-        .from("crm_deals")
-        .select("id, deal_name, pay_sign_status, service_agreement_envelope_id, payment_invoice_id, proposal_id_current, contact_id")
-        .eq("id", leadId)
-        .maybeSingle();
+      // The route param may be a deal id or a lead id (Dec 10 2026): a lead id resolves to that lead's deal.
+      const DEAL_COLS = "id, deal_name, pay_sign_status, service_agreement_envelope_id, payment_invoice_id, proposal_id_current, contact_id";
+      let { data: dealRow, error: dealErr } = await supabase.from("crm_deals").select(DEAL_COLS).eq("id", leadId).maybeSingle();
+      if (!dealRow && !dealErr) {
+        const { data: lead } = await (supabase as any).from("nl_bdr_leads").select("crm_deal_id").eq("id", leadId).maybeSingle();
+        if (lead?.crm_deal_id) ({ data: dealRow, error: dealErr } = await supabase.from("crm_deals").select(DEAL_COLS).eq("id", lead.crm_deal_id).maybeSingle());
+      }
       if (dealErr || !dealRow) { setError(dealErr?.message || "Deal not found"); setLoading(false); return; }
       setDeal(dealRow);
 

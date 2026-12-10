@@ -381,17 +381,21 @@ async function firstPaymentFollowUps(sb: SB, deal: any, row: any) {
     if (!invId) {
       // The invoice belongs to the client being sold (their own account), never NewLight's internal account (Dec 2026).
       const billCid = billClientId(deal);
-      if (!billCid) throw new Error(`Deal ${deal.id} has no client account to bill yet`);
-      let { data: ba } = await sb.from("billing_accounts").select("id").eq("client_id", billCid).order("created_at").limit(1).maybeSingle();
-      if (!ba) ba = (await sb.from("billing_accounts").insert({ client_id: billCid }).select("id").single()).data;
-      const { data: inv } = await sb.from("invoices").insert({
-        client_id: billCid, billing_account_id: ba.id, invoice_number: `INV-${Date.now().toString(36).toUpperCase()}`,
-        provisioned_client_id: deal.provisioned_client_id ?? null, invoice_type: row.kind === "annual" ? "annual" : "initial_fee",
-        invoice_status: "pending", subtotal_amount: row.amount, tax_amount: 0, total_amount: row.amount, amount_paid: 0,
-        issued_at: new Date().toISOString(), deal_id: deal.id,
-      }).select("id").single();
-      invId = inv?.id ?? null;
-      if (invId) await sb.from("crm_deals").update({ payment_invoice_id: invId }).eq("id", deal.id);
+      if (!billCid) {
+        // Dec 10 2026: no client account yet → skip only the invoice; the deal still moves to Paid / Paid & Signed below.
+        console.warn(`[nlBilling firstPaymentFollowUps] deal ${deal.id} has no client account yet — paid without an invoice`);
+      } else {
+        let { data: ba } = await sb.from("billing_accounts").select("id").eq("client_id", billCid).order("created_at").limit(1).maybeSingle();
+        if (!ba) ba = (await sb.from("billing_accounts").insert({ client_id: billCid }).select("id").single()).data;
+        const { data: inv } = await sb.from("invoices").insert({
+          client_id: billCid, billing_account_id: ba.id, invoice_number: `INV-${Date.now().toString(36).toUpperCase()}`,
+          provisioned_client_id: deal.provisioned_client_id ?? null, invoice_type: row.kind === "annual" ? "annual" : "initial_fee",
+          invoice_status: "pending", subtotal_amount: row.amount, tax_amount: 0, total_amount: row.amount, amount_paid: 0,
+          issued_at: new Date().toISOString(), deal_id: deal.id,
+        }).select("id").single();
+        invId = inv?.id ?? null;
+        if (invId) await sb.from("crm_deals").update({ payment_invoice_id: invId }).eq("id", deal.id);
+      }
     }
     if (invId) {
       await sb.from("invoices").update({ invoice_status: "paid", amount_paid: row.amount, paid_at: new Date().toISOString(), payment_method: row.method }).eq("id", invId);
