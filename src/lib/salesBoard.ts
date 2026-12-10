@@ -242,12 +242,12 @@ export async function loadProfile(userId: string, target: number, span: Span): P
   const dayList = Array.from(worked).filter((d) => d >= isoDay(s) && d < isoDay(e) && d <= todayKey).sort().reverse();
   const workDays = dayList.length;
   const logAt = new Map((offs || []).map((o: any) => [o.day, o.created_at]));
-  const dayTz = new Map((offs || []).filter((o: any) => o.tz).map((o: any) => [o.day, o.tz as string]));
-  const hisTz = (await lastTz([userId]))[userId] || null;
+  const dayTz = new Map<string, string>((offs || []).filter((o: any) => o.tz).map((o: any) => [o.day as string, o.tz as string]));
+  const hisTz: string | null = ((await lastTz([userId]))[userId] as string | undefined) || null;
   const byDay = new Map<string, string[]>();
   dialTimes.forEach((x: any) => { const k = isoDay(new Date(x.dialed_at)); byDay.set(k, [...(byDay.get(k) || []), x.dialed_at]); });
   const workedDays = dayList.map((d) => { const c = byDay.get(d) || []; // Calls per hour of his day (viewer's local clock, 0–23).
-    const tz = dayTz.get(d) || hisTz;
+    const tz: string | null = dayTz.get(d) || hisTz;
     const byHour = new Array(24).fill(0); c.forEach((t) => { byHour[new Date(t).getHours()]++; });
     const byHourHis = new Array(24).fill(0); c.forEach((t) => { byHourHis[hourIn(t, tz)]++; });
     return { day: d, startedAt: (logAt.get(d) as string) || null, firstCall: c[0] || null, lastCall: c[c.length - 1] || null, calls: c.length, byHour, tz, byHourHis }; });
