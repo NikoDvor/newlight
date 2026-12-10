@@ -126,5 +126,16 @@ Deno.serve(async (req) => {
     sent.push(`callback:${l.id}`);
   }
 
+  // Hand off to the sales nudges (outcome overdue, Pay & Sign unopened, expired no Form 2, morning summary).
+  // Runs in the background so this cron call still returns fast; same cron headers are forwarded.
+  if (req.headers.get("x-cron-secret")) {
+    const fwd: Record<string, string> = { "Content-Type": "application/json", "x-cron-secret": req.headers.get("x-cron-secret")! };
+    for (const h of ["authorization", "apikey"]) { const v = req.headers.get(h); if (v) fwd[h] = v; }
+    const task = fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/nl-sales-nudges`, { method: "POST", headers: fwd, body: "{}" })
+      .then((r) => r.text()).catch((e) => console.error("[nl-speed-alerts] nudges hand-off failed:", (e as Error).message));
+    const rt = (globalThis as any).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(task); else await task;
+  }
+
   return json({ ok: true, sent });
 });

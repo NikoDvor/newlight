@@ -7,9 +7,10 @@
 //          the salesman gets an in-app note that it went out.
 //     C) Expired, no Form 2: a lead expired because the discovery happened but no Form 2 was filled
 //        → the salesman and admin get an in-app notification (+ the salesman an email).
-//   mode=morning (query or JSON body, daily, early Pacific morning):
+//   Morning (sent once a day on the first run between 7 and 11am PT; or force with mode=morning):
 //     D) Admin morning summary: today's meetings, what's late, Pay & Sign waiting, overdue payments, yesterday's dials
 //        → email to team@newlightgen.com + one admin notification.
+// Triggered by nl-speed-alerts' cron (every 10 min) — Lovable can't add new cron jobs.
 // Auth: cron secret, or admin/operator staff (for a manual run).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { cronAuthorized, requireStaff, authJson } from "../_shared/auth.ts";
@@ -72,9 +73,9 @@ Deno.serve(async (req) => {
     if (rep.email) await sendEmail(rep.email, title, `<p><b>${esc(title)}</b></p><p>${esc(message)}</p><p><a href="${APP}/employee">Open My Pipeline</a></p>`, `${title}\n\n${message}\n\n${APP}/employee`);
   }
 
-  if (mode === "morning") {
+  async function morning(): Promise<Record<string, unknown>> {
     const dayKey = ptDay(new Date(now));
-    if (!(await claim("morning_summary", dayKey))) return json({ ok: true, skipped: "already sent today" });
+    if (!(await claim("morning_summary", dayKey))) return { ok: true, skipped: "already sent today" };
     const S = ptMidnight(new Date(now)).toISOString(), E = ptMidnight(new Date(now), 1).toISOString();
     const yS = ptMidnight(new Date(now), -1).toISOString();
     const [meetings, overdueEv, cbs, waiting, payOverdue, dialsY, expired] = await Promise.all([
@@ -123,7 +124,15 @@ Deno.serve(async (req) => {
       `<p><a href="${APP}/admin">Open the Dashboard</a></p>`;
     await sendEmail(OPS_EMAIL, title, html, `${title}\n\n${lines.join("\n")}${list.length ? `\n\nToday's meetings (PT)\n${list.join("\n")}` : ""}\n\n${APP}/admin`);
     await notify(null, title, lines.join(" · "), "morning_summary", dayKey);
-    return json({ ok: true, sent: ["morning_summary"] });
+    return { ok: true, sent: ["morning_summary"] };
+  }
+
+  if (mode === "morning") return json(await morning());
+  // No separate cron: the regular run sends the morning summary once, on its first run between 7 and 11am PT.
+  const ptHour = +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date(now)) % 24;
+  if (ptHour >= 7 && ptHour < 11) {
+    const m = await morning();
+    if (m.sent) sent.push("morning_summary");
   }
 
   // A) Outcome overdue (2h after the meeting ended, within the last 2 days).
