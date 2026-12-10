@@ -148,6 +148,13 @@
       "when": 1796929199623,
       "tag": "0020_client_vault_calendar_owner_contributions",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796933095297,
+      "tag": "0021_restrict_salesmen_from_client_service_data",
+      "breakpoints": true
     }
   ]
 }
