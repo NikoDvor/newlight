@@ -4182,6 +4182,82 @@ export type Database = {
           },
         ]
       }
+      client_vault_items: {
+        Row: {
+          assigned_to: string | null
+          body: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          done_at: string | null
+          due_on: string | null
+          event_id: string | null
+          file_name: string | null
+          file_path: string | null
+          id: string
+          kind: string
+          mime_type: string | null
+          size_bytes: number | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          body?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          due_on?: string | null
+          event_id?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          kind: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          body?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          due_on?: string | null
+          event_id?: string | null
+          file_name?: string | null
+          file_path?: string | null
+          id?: string
+          kind?: string
+          mime_type?: string | null
+          size_bytes?: number | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_vault_items_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "client_vault_items_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "bdr_calendar_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_websites: {
         Row: {
           build_status: string
