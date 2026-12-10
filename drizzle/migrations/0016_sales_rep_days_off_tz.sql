@@ -1,0 +1,1 @@
+ALTER TABLE public.sales_rep_days_off ADD COLUMN tz text;
