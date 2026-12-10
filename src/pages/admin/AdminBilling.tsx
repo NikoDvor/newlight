@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
-import { DEMO_CLIENTS_FILTER } from "@/lib/newlightInternal";
+import { DEMO_CLIENTS_FILTER, NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 import { supabase } from "@/integrations/supabase/client";
 
 
@@ -299,7 +299,9 @@ function AdhocInvoiceDialog({ open, onOpenChange, onCreated }: { open: boolean; 
   useEffect(() => {
     if (!open) return;
     setLink(null); setCopied(false);
-    supabase.from("clients").select("id, business_name").order("business_name").limit(500)
+    // Live clients only (Dec 9 2026 audit): no archived, demo or NewLight's own workspace.
+    supabase.from("clients").select("id, business_name").not("id", "in", DEMO_CLIENTS_FILTER).neq("id", NEWLIGHT_INTERNAL_CLIENT_ID)
+      .or("status.is.null,status.neq.archived").order("business_name").limit(1000)
       .then(r => setClients(r.data ?? []));
   }, [open]);
 

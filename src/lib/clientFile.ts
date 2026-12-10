@@ -46,13 +46,14 @@ export async function loadClientList(): Promise<ClientListRow[]> {
   const clientIds = list.map((d) => d.provisioned_client_id);
   const dealIds = list.map((d) => d.id);
   const [{ data: clients }, { data: sched }, nm] = await Promise.all([
-    db.from("clients").select("id, business_name, owner_name, former_client_at, billing_paused_at").in("id", clientIds),
+    db.from("clients").select("id, business_name, owner_name, former_client_at, billing_paused_at, status").in("id", clientIds),
     db.from("nl_billing_schedule").select("deal_id, due_date, amount, label, status, paid_at").in("deal_id", dealIds),
     names(list.map((d) => d.assigned_user)),
   ]);
   const cMap = new Map(((clients || []) as any[]).map((c) => [c.id, c]));
   const now = Date.now();
-  return list.map((d) => {
+  // Archived workspaces (test clients) stay out of the Clients list (Dec 9 2026 audit).
+  return list.filter((d) => (cMap.get(d.provisioned_client_id) as any)?.status !== "archived").map((d) => {
     const c = cMap.get(d.provisioned_client_id) || {};
     const rows = ((sched || []) as any[]).filter((s) => s.deal_id === d.id);
     const open = rows.filter((s) => !s.paid_at && !OPEN_EXCLUDE.includes(s.status))

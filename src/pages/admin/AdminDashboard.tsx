@@ -1,3 +1,4 @@
+import { DEMO_CLIENTS_FILTER, NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 import { motion } from "framer-motion";
 import { Users, Activity, DollarSign, AlertTriangle, Zap, Server, Plus, ArrowRight, Hammer, Clock, CheckCircle2, Play, Target, FileText, Briefcase, Building2, ExternalLink, Search } from "lucide-react";
 import { NewLightHero } from "@/components/admin/NewLightHero";
@@ -41,10 +42,10 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     Promise.all([
-      supabase.from("clients").select("id", { count: "exact", head: true }).eq("payment_status", "paid").then(({ count }) => setClientCount(count ?? 0)),
-      supabase.from("clients").select("id", { count: "exact", head: true }).or("payment_status.neq.paid,payment_status.is.null").then(({ count }) => setPotentialClientCount(count ?? 0)),
-      supabase.from("clients").select("id, business_name, status").neq("status", "archived").order("created_at", { ascending: false }).limit(5).then(({ data }) => setRecentClients(data ?? [])),
-      supabase.from("clients").select("id, business_name, status, payment_status, created_at").order("created_at", { ascending: false }).then(({ data }) => setAllClients(data ?? [])),
+      supabase.from("clients").select("id", { count: "exact", head: true }).eq("payment_status", "paid").not("id", "in", DEMO_CLIENTS_FILTER).neq("id", NEWLIGHT_INTERNAL_CLIENT_ID).or("status.is.null,status.neq.archived").then(({ count }) => setClientCount(count ?? 0)),
+      supabase.from("clients").select("id", { count: "exact", head: true }).or("payment_status.neq.paid,payment_status.is.null").not("id", "in", DEMO_CLIENTS_FILTER).neq("id", NEWLIGHT_INTERNAL_CLIENT_ID).or("status.is.null,status.neq.archived").then(({ count }) => setPotentialClientCount(count ?? 0)),
+      supabase.from("clients").select("id, business_name, status").neq("status", "archived").not("id", "in", DEMO_CLIENTS_FILTER).neq("id", NEWLIGHT_INTERNAL_CLIENT_ID).order("created_at", { ascending: false }).limit(5).then(({ data }) => setRecentClients(data ?? [])),
+      supabase.from("clients").select("id, business_name, status, payment_status, created_at").not("id", "in", DEMO_CLIENTS_FILTER).neq("id", NEWLIGHT_INTERNAL_CLIENT_ID).or("status.is.null,status.neq.archived").order("created_at", { ascending: false }).then(({ data }) => setAllClients(data ?? [])),
       supabase.from("fix_now_items").select("id", { count: "exact", head: true }).eq("status", "open").then(({ count }) => setFixCount(count ?? 0)),
       supabase.from("audit_logs").select("action, module, created_at, metadata").order("created_at", { ascending: false }).limit(8).then(({ data }) => setRecentActivity(data ?? [])),
       supabase.from("automations").select("id, enabled").then(({ data }) => {

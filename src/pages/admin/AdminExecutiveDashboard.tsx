@@ -70,7 +70,7 @@ export default function AdminExecutiveDashboard() {
 
     Promise.all([
       supabase.from("clients").select("id, business_name", { count: "exact" })
-        .eq("payment_status", "paid").not("id", "in", EXCLUDED_FILTER),
+        .eq("payment_status", "paid").not("id", "in", EXCLUDED_FILTER).or("status.is.null,status.neq.archived"),
       supabase.from("prospects").select("id", { count: "exact", head: true }),
       supabase.from("crm_contacts").select("id", { count: "exact", head: true }),
       supabase.from("calendar_events").select("id, calendar_status", { count: "exact" }),
