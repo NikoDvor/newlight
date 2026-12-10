@@ -28,7 +28,7 @@ interface FollowRow { id: string; company: string; rep: string | null; at: strin
 
 function endOfDay(iso: string) { const d = new Date(iso); d.setHours(23, 59, 59, 999); return d.getTime(); }
 
-export default function NoShowsFollowUpsWidget({ repUserId, repNames, range, control }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string }; control?: ReactNode }) {
+export default function NoShowsFollowUpsWidget({ repUserId, repNames, range, control, tick = 0 }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string }; control?: ReactNode; tick?: number }) {
   const rangeKey = range ? `${range.start.getTime()}-${range.end.getTime()}` : "";
   const [tab, setTab] = useState<Tab>("noshow");
   const [period, setPeriod] = useState<PeriodKey>("week");
@@ -108,7 +108,7 @@ export default function NoShowsFollowUpsWidget({ repUserId, repNames, range, con
       if (!cancelled) setNoShows(rows);
     })();
     return () => { cancelled = true; };
-  }, [tab, period, repUserId, rangeKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tab, period, repUserId, rangeKey, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list: any[] | null = tab === "noshow" ? noShows : follows;
   const pages = Math.max(1, Math.ceil((list?.length || 0) / PAGE));

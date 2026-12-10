@@ -51,6 +51,14 @@ export default function AdminPipeline() {
     belt: periodAt("week"), meetings: periodAt("week"), tasks: periodAt("week"), stages: periodAt("week"), noshows: periodAt("week"), salesmen: periodAt("week"),
   }));
   const today = periodAt("day");
+  // Live data (Dec 9 2026): every widget reloads quietly every 2 minutes and whenever you come back to the tab.
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const bump = () => { if (document.visibilityState === "visible") setTick((t) => t + 1); };
+    const i = setInterval(bump, 120_000);
+    document.addEventListener("visibilitychange", bump);
+    return () => { clearInterval(i); document.removeEventListener("visibilitychange", bump); };
+  }, []);
   const rangeOf = (k: SectionKey): Period => (todayMode ? today : periods[k]);
   const setPeriod = (k: SectionKey) => (p: Period) => setPeriods((o) => ({ ...o, [k]: p }));
   const controlOf = (k: SectionKey) => (todayMode ? undefined : k === "tasks" || k === "meetings"
@@ -122,13 +130,13 @@ export default function AdminPipeline() {
           <section id="dash-meetings" className="scroll-mt-4 space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
             <div className="grid items-start gap-4 lg:grid-cols-2">
-              <MeetingsWidget repUserId={rep || undefined} repNames={repNames} range={rangeOf("meetings")} control={controlOf("meetings")} />
-              <TaskBox repNames={staff} range={rangeOf("tasks")} control={controlOf("tasks")} />
+              <MeetingsWidget repUserId={rep || undefined} repNames={repNames} range={rangeOf("meetings")} control={controlOf("meetings")} tick={tick} />
+              <TaskBox repNames={staff} range={rangeOf("tasks")} control={controlOf("tasks")} tick={tick} />
             </div>
           </section>
-          <div id="dash-stages" className="scroll-mt-4"><StageWidgets repUserId={rep || undefined} repNames={repNames} range={rangeOf("stages")} control={controlOf("stages")} /></div>
-          <div id="dash-noshows" className="scroll-mt-4"><NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} range={rangeOf("noshows")} control={controlOf("noshows")} /></div>
-          <div id="dash-salesmen" className="scroll-mt-4"><SalesmanTrackingTable range={rangeOf("salesmen")} control={controlOf("salesmen")} /></div>
+          <div id="dash-stages" className="scroll-mt-4"><StageWidgets repUserId={rep || undefined} repNames={repNames} range={rangeOf("stages")} control={controlOf("stages")} tick={tick} /></div>
+          <div id="dash-noshows" className="scroll-mt-4"><NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} range={rangeOf("noshows")} control={controlOf("noshows")} tick={tick} /></div>
+          <div id="dash-salesmen" className="scroll-mt-4"><SalesmanTrackingTable range={rangeOf("salesmen")} control={controlOf("salesmen")} repUserId={rep || undefined} tick={tick} /></div>
           {/* Settings only the owner can fill that something already depends on — last, so the day's work comes first. */}
           <SetupNeeded />
         </>

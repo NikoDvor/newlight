@@ -69,7 +69,7 @@ function scheduleText(d: any): string {
   return parts.join(" + ") || "—";
 }
 
-export default function StageWidgets({ repUserId, repNames, range, control }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string }; control?: ReactNode }) {
+export default function StageWidgets({ repUserId, repNames, range, control, tick = 0 }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string }; control?: ReactNode; tick?: number }) {
   const rangeKey = range ? `${range.start.getTime()}-${range.end.getTime()}` : "";
   const [counts, setCounts] = useState<Record<Stage, number | null>>({ cold: null, warm: null, hot: null, won: null });
   const [open, setOpen] = useState<Stage | null>(null);
@@ -100,7 +100,7 @@ export default function StageWidgets({ repUserId, repNames, range, control }: { 
       }));
       setCounts({ cold: c.count ?? 0, warm: w.count ?? 0, hot: h.count ?? 0, won: wn.count ?? 0 });
     })();
-  }, [leadsQ]);
+  }, [leadsQ, tick]);
 
   useEffect(() => { setPage(0); }, [open, period, q, repUserId, rangeKey]);
 

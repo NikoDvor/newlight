@@ -38,7 +38,7 @@ function countdown(iso: string | null, now: number) {
 const fmtDT = (iso: string) => `${new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })} ${new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}`;
 const fmtT = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 
-export default function TaskBox({ repNames, category = "dashboard", title: dayHeading = "Today's tasks", range, control }: { repNames: Record<string, string>; category?: string; title?: string; range?: Range; control?: ReactNode }) {
+export default function TaskBox({ repNames, category = "dashboard", title: dayHeading = "Today's tasks", range, control, tick = 0 }: { repNames: Record<string, string>; category?: string; title?: string; range?: Range; control?: ReactNode; tick?: number }) {
   const todayStart = useMemo(() => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }, []);
   const isToday = !range || (range.grain === "day" && range.start.getTime() <= Date.now() && Date.now() < range.end.getTime());
   const allTime = range?.grain === "all";
@@ -83,6 +83,7 @@ export default function TaskBox({ repNames, category = "dashboard", title: dayHe
     setTasks(all);
   }, [category, winKey, includesNow, allTime, full]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (tick) load(); }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = async () => {
     if (!title.trim()) return;

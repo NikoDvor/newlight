@@ -94,7 +94,7 @@ function BdrStageRateCard({
     <div className="rounded-xl p-3.5" style={SUBPANEL}>
       <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold">{title}</p>
       <p className="text-3xl font-bold tabular-nums leading-none mt-2" style={{ color: accent }}>
-        {fmtPct(stage.rate, 1)}
+        {stage.n ? fmtPct(stage.rate, 1) : "—"}
       </p>
       <p className="text-[10px] text-white/35 tabular-nums mt-1">
         n={stage.n}
@@ -369,9 +369,12 @@ export function PipelineRevenueOpportunity({
             <StatTile
               icon={trendDelta > 0.005 ? TrendingUp : trendDelta < -0.005 ? TrendingDown : Minus}
               label="Close rate"
-              value={fmtPct(model.bookedClose.rate, 1)}
-              sub={`All time · first booked meeting → won · ${model.bookedClose.won} of ${model.bookedClose.decided} decided${model.bookedClose.open ? ` · ${model.bookedClose.open} in progress` : ""} · ${trendDelta >= 0 ? "+" : ""}${(trendDelta * 100).toFixed(1)}pt vs last wk`}
-              tone={trendDelta >= 0 ? "good" : "bad"}
+              // Real rates only (Dec 9 2026): "—" until at least one booked lead is decided.
+              value={model.bookedClose.decided ? fmtPct(model.bookedClose.rate, 1) : "—"}
+              sub={model.bookedClose.decided
+                ? `All time · first booked meeting → won · ${model.bookedClose.won} of ${model.bookedClose.decided} decided${model.bookedClose.open ? ` · ${model.bookedClose.open} in progress` : ""} · ${trendDelta >= 0 ? "+" : ""}${(trendDelta * 100).toFixed(1)}pt vs last wk`
+                : `No booked leads decided yet${model.bookedClose.open ? ` · ${model.bookedClose.open} in progress` : ""}`}
+              tone={!model.bookedClose.decided ? undefined : trendDelta >= 0 ? "good" : "bad"}
             />
           </div>
         </div>
@@ -705,7 +708,7 @@ export function PipelineRevenueOpportunity({
               className="text-3xl font-bold tabular-nums leading-none mt-2"
               style={{ color: "hsl(152 62% 55%)" }}
             >
-              {fmtPct(bdrStageRates.finalClose.rate, 1)}
+              {bdrStageRates.finalClose.n ? fmtPct(bdrStageRates.finalClose.rate, 1) : "—"}
             </p>
             <p className="text-[10px] text-white/35 tabular-nums mt-1">
               n={bdrStageRates.finalClose.n}
@@ -779,7 +782,7 @@ export function PipelineRevenueOpportunity({
                     >
                       <td className="py-2 text-white/80">{repNames[r.userId] || `Rep ${r.userId.slice(0, 6)}`}</td>
                       <td className="py-2 text-right tabular-nums font-semibold" style={{ color: "hsl(var(--nl-sky))" }}>
-                        {fmtPct(r.closeRate, 1)}
+                        {r.closeSample ? fmtPct(r.closeRate, 1) : "—"}
                         {r.lowConfidence && <span className="text-white/30 font-normal"> ·n={r.closeSample}</span>}
                       </td>
                       <td className="py-2 text-right tabular-nums text-white/70">{r.activeDeals}</td>
@@ -914,10 +917,10 @@ export function StatTile({
   label: string;
   value: string;
   sub: string;
-  tone: "good" | "warn" | "bad";
+  tone?: "good" | "warn" | "bad";
 }) {
   const color =
-    tone === "good" ? "hsl(152 62% 55%)" : tone === "warn" ? "hsl(38 95% 65%)" : "hsl(0 68% 62%)";
+    tone === "good" ? "hsl(152 62% 55%)" : tone === "warn" ? "hsl(38 95% 65%)" : tone === "bad" ? "hsl(0 68% 62%)" : "hsla(0,0%,100%,.55)";
   return (
     <div className="rounded-xl px-3.5 py-2.5 min-w-[124px]" style={SUBPANEL}>
       <p className="text-[9px] uppercase tracking-wider text-white/35 font-semibold flex items-center gap-1">

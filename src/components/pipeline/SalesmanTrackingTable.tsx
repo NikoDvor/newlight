@@ -57,7 +57,7 @@ export function PeriodSelect({ value, onChange }: { value: Period; onChange: (p:
 }
 
 /** range: the Dashboard's period control drives the table (its own picker is hidden). */
-export default function SalesmanTrackingTable({ range, control }: { range?: Period; control?: ReactNode } = {}) {
+export default function SalesmanTrackingTable({ range, control, repUserId, tick = 0 }: { range?: Period; control?: ReactNode; repUserId?: string; tick?: number } = {}) {
   const [men, setMen] = useState<Salesman[]>([]);
   const [rows, setRows] = useState<Record<string, PeriodRow>>({});
   const [ownPeriod, setPeriod] = useState<Period>(() => periodAt("day"));
@@ -67,10 +67,12 @@ export default function SalesmanTrackingTable({ range, control }: { range?: Peri
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const list = await loadSalesmen();
+    // The Dashboard's salesman filter narrows the table too.
+    const list = (await loadSalesmen()).filter((m) => !repUserId || m.user_id === repUserId);
     const [t, u] = await Promise.all([loadPeriodRows(list.map((m) => m.user_id), period.start, period.end), avatarUrls(list.map((m) => m.avatar_url))]);
     setMen(list); setRows(t); setUrls(u); setLoading(false);
-  }, [period.start.getTime(), period.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [period.start.getTime(), period.end.getTime(), repUserId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (tick) load(); }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); const i = setInterval(load, 120_000); return () => clearInterval(i); }, [load]);
 
   return (

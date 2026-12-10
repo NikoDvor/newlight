@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, Users } from "lucide-react";
 import { ChevronLeft, ChevronRight, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,11 +37,12 @@ function label(span: Span, offset: number, [s, e]: [Date, Date]) {
 interface Row { id: string; starts_at: string; meeting_kind: string; user_id: string | null; lead_id: string; company: string; attendees: string[]; state: "upcoming" | "logged" | "overdue"; result?: string }
 
 /** range: the Dashboard's period control drives this widget (its own Today/Week/Month is hidden). */
-export default function MeetingsWidget({ repUserId, repNames, range, control }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string }; control?: ReactNode }) {
+export default function MeetingsWidget({ repUserId, repNames, range, control, tick = 0 }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string }; control?: ReactNode; tick?: number }) {
   const [span, setSpan] = useState<Span>("day");
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [q, setQ] = useState("");
+  const lastKey = useRef("");
   const [page, setPage] = useState(0);
   const b = useMemo<[Date, Date]>(() => (range ? [range.start, range.end] : bounds(span, offset)), [span, offset, range?.start.getTime(), range?.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -51,7 +52,9 @@ export default function MeetingsWidget({ repUserId, repNames, range, control }: 
 
   useEffect(() => {
     let cancelled = false;
-    setRows(null);
+    // A refresh tick reloads quietly; a new period or salesman shows "Loading…".
+    const key = `${b[0].getTime()}-${b[1].getTime()}-${repUserId}-${multiDay}`;
+    if (key !== lastKey.current) { lastKey.current = key; setRows(null); }
     (async () => {
       let x = db.from("bdr_calendar_events").select("id, starts_at, meeting_kind, user_id, lead_id")
         .in("meeting_kind", TRACKED).not("lead_id", "is", null)
@@ -89,7 +92,7 @@ export default function MeetingsWidget({ repUserId, repNames, range, control }: 
       if (!cancelled) setRows(out);
     })();
     return () => { cancelled = true; };
-  }, [b, repUserId, multiDay]);
+  }, [b, repUserId, multiDay, tick]);
 
   const needle = q.trim().toLowerCase();
   const shown = useMemo(() => (rows || []).filter((r) => !needle
