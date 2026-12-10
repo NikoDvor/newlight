@@ -16,6 +16,9 @@ const ZONE_COLOR: Record<string, string> = {
 };
 const zc = (z: string) => ZONE_COLOR[GZONES[z]?.c] ?? "hsl(197,100%,62%)";
 const RED = "hsl(0,85%,66%)";
+const GROUP_LABEL: Record<string, string> = { cold: "Cold", warm: "Warm", hot: "Hot", won: "Won" };
+/** The one number each color shows while closed: calls (Cold), first meetings booked (Warm), waiting to Pay & Sign (Hot), won (Won). */
+const HEADLINE: Record<string, string> = { cold: "dial", warm: "form1", hot: "form3", won: "won" };
 
 /** The Dashboard widget that covers each stop in more depth (ids set in AdminPipeline). */
 export const TARGET: Record<string, string> = {
@@ -41,58 +44,110 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
   useEffect(() => { setData(null); setFailed(false); load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
 
   const stops = PIPELINE;
-  const grad = useMemo(() => {
-    let acc = 0;
-    const zones: { z: string; n: number }[] = [];
-    stops.forEach((s) => { const last = zones[zones.length - 1]; if (last && last.z === s.z) last.n++; else zones.push({ z: s.z, n: 1 }); });
-    return "linear-gradient(90deg," + zones.map((z) => { const a = (acc / stops.length) * 100; acc += z.n; return `${zc(z.z)} ${a}% ${(acc / stops.length) * 100}%`; }).join(",") + ")";
+  // Dec 9 2026 (Niko): the belt starts as four colors — Cold · Warm · Hot · Won — one circle each.
+  // Tap a color to open its steps (e.g. Hot → 10 11 12 13); tap a step for its list. "Show all steps" opens every color.
+  const groups = useMemo(() => {
+    const out: { key: string; label: string; color: string; ids: string[] }[] = [];
+    stops.forEach((s, i) => {
+      const key = GZONES[s.z]?.c || s.z;
+      const last = out[out.length - 1];
+      if (last && last.key === key) last.ids.push(s.id);
+      else out.push({ key, label: GROUP_LABEL[key] || GZONES[s.z]?.l || key, color: zc(s.z), ids: [s.id] });
+      void i;
+    });
+    return out;
   }, [stops]);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const toggleGroup = (k: string) => setExpanded((x) => { const n = new Set(x); n.has(k) ? n.delete(k) : n.add(k); return n; });
+  const allOpen = expanded.size === groups.length;
   const lateTotal = data ? Object.values(data).reduce((t, c) => t + (c.late || 0), 0) : 0;
+  const numOf = (id: string) => stops.findIndex((x) => x.id === id) + 1;
+
+  const Stop = ({ id }: { id: string }) => {
+    const s = stops.find((x) => x.id === id)!;
+    const c = data?.[s.id];
+    const late = c?.late || 0;
+    return (
+      <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
+        title={late ? (c?.lateText ?? `${late} ${c?.lateLabel}`) : s.t}
+        className={`group relative grid w-[118px] shrink-0 grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
+        <span className="absolute left-0 right-0 top-[54px] h-1" style={{ background: zc(s.z) }} />
+        <span className="self-end pb-1.5 text-[11.5px] font-semibold leading-tight text-white/90">
+          <small className="block font-mono text-[10px] font-medium text-white/55">{s.small}</small>{s.t}
+        </span>
+        <span className="relative z-[1] grid h-[24px] w-[24px] place-items-center rounded-full border-[3px] bg-[hsl(222,45%,7%)] font-mono text-[10px] font-bold transition group-hover:bg-white group-hover:text-black"
+          style={{ borderColor: zc(s.z) }}>{numOf(s.id)}</span>
+        <span className="mt-2 grid w-full justify-items-center gap-0.5">
+          {!data ? (failed ? <span className="text-white/35">—</span> : <Loader2 className="h-3.5 w-3.5 animate-spin text-white/30" />) : (
+            <>
+              <span className="text-[20px] font-bold tabular-nums leading-none text-white">{c?.n == null ? "—" : c.n.toLocaleString()}</span>
+              <span className="text-[10.5px] leading-tight text-white/50">{c?.sub}</span>
+              {late > 0 && (
+                <span className="mt-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-tight"
+                  style={{ color: RED, background: "hsla(0,85%,60%,.14)" }}>{c?.lateText ?? `${late} ${c?.lateLabel}`}</span>
+              )}
+            </>
+          )}
+        </span>
+      </button>
+    );
+  };
+
+  const Group = ({ g }: { g: (typeof groups)[number] }) => {
+    const late = data ? g.ids.reduce((t, id) => t + (data[id]?.late || 0), 0) : 0;
+    const head = data?.[HEADLINE[g.key] || g.ids[0]];
+    return (
+      <button type="button" onClick={() => toggleGroup(g.key)} aria-expanded={false} title={`Show ${g.label} steps ${numOf(g.ids[0])}${g.ids.length > 1 ? `–${numOf(g.ids[g.ids.length - 1])}` : ""}`}
+        className="group relative grid w-[150px] shrink-0 grid-rows-[42px_34px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors hover:bg-white/[0.04]">
+        <span className="absolute left-0 right-0 top-[58px] h-1" style={{ background: g.color }} />
+        <span className="self-end pb-1.5 text-[12.5px] font-bold leading-tight" style={{ color: g.color }}>
+          {g.label}
+          <small className="block font-mono text-[10px] font-medium text-white/45">steps {numOf(g.ids[0])}{g.ids.length > 1 ? `–${numOf(g.ids[g.ids.length - 1])}` : ""}</small>
+        </span>
+        <span className="relative z-[1] grid h-[32px] w-[32px] place-items-center rounded-full border-[4px] bg-[hsl(222,45%,7%)] transition group-hover:bg-white"
+          style={{ borderColor: g.color }}>
+          <ChevronRight className="h-3.5 w-3.5 text-white/70 group-hover:text-black" />
+        </span>
+        <span className="mt-2 grid w-full justify-items-center gap-0.5">
+          {!data ? (failed ? <span className="text-white/35">—</span> : <Loader2 className="h-3.5 w-3.5 animate-spin text-white/30" />) : (
+            <>
+              <span className="text-[20px] font-bold tabular-nums leading-none text-white">{head?.n == null ? "—" : head.n.toLocaleString()}</span>
+              <span className="text-[10.5px] leading-tight text-white/50">{head?.sub}</span>
+              {late > 0 && (
+                <span className="mt-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-tight" style={{ color: RED, background: "hsla(0,85%,60%,.14)" }}>{late} late</span>
+              )}
+            </>
+          )}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className="rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.62)]">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3">
         <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">{mine ? "My pipeline today · live" : "Today's pipeline · live"}</p>
-        <p className="text-[11px] text-white/50">
-          {failed ? <span style={{ color: RED }}>Couldn't load — retrying every 2 min</span> : !data ? "Loading…" : lateTotal ? <span style={{ color: RED }}>{lateTotal} late · tap a stop to see who</span> : "Tap a stop to see who"}
+        <p className="flex items-center gap-3 text-[11px] text-white/50">
+          <span>{failed ? <span style={{ color: RED }}>Couldn't load — retrying every 2 min</span> : !data ? "Loading…" : lateTotal ? <span style={{ color: RED }}>{lateTotal} late · tap a color to open it</span> : "Tap a color to open its steps"}</span>
+          <button type="button" onClick={() => setExpanded(allOpen ? new Set() : new Set(groups.map((g) => g.key)))} className="text-[hsl(197,100%,68%)] hover:underline">
+            {allOpen ? "Collapse" : "Show all steps"}
+          </button>
         </p>
       </div>
       <div className="relative">
       <div className="overflow-x-auto" onScroll={(ev) => { const t = ev.currentTarget; setMore(t.scrollLeft + t.clientWidth < t.scrollWidth - 8); }}>
-        <div className="relative px-4 pb-4 pt-2" style={{ width: Math.max(stops.length * 124, 860) }}>
-          <div className="relative grid" style={{ gridTemplateColumns: `repeat(${stops.length}, 1fr)` }}>
-            <div className="absolute left-[3%] right-[3%] top-[54px] h-1 rounded" style={{ background: grad }} />
-            {stops.map((s, i) => {
-              const c = data?.[s.id];
-              const late = c?.late || 0;
-              return (
-                <button key={s.id} type="button" onClick={() => setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
-                  title={late ? (c?.lateText ?? `${late} ${c?.lateLabel}`) : s.t}
-                  className={`group grid grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
-                  <span className="self-end pb-1.5 text-[11.5px] font-semibold leading-tight text-white/90">
-                    <small className="block font-mono text-[10px] font-medium text-white/55">{s.small}</small>{s.t}
-                  </span>
-                  <span className="relative z-[1] grid h-[24px] w-[24px] place-items-center rounded-full border-[3px] bg-[hsl(222,45%,7%)] font-mono text-[10px] font-bold transition group-hover:bg-white group-hover:text-black"
-                    style={{ borderColor: zc(s.z) }}>{i + 1}</span>
-                  <span className="mt-2 grid w-full justify-items-center gap-0.5">
-                    {!data ? (failed ? <span className="text-white/35">—</span> : <Loader2 className="h-3.5 w-3.5 animate-spin text-white/30" />) : (
-                      <>
-                        <span className="text-[20px] font-bold tabular-nums leading-none text-white">{c?.n == null ? "—" : c.n.toLocaleString()}</span>
-                        <span className="text-[10.5px] leading-tight text-white/50">{c?.sub}</span>
-                        {late > 0 && (
-                          <span className="mt-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-tight"
-                            style={{ color: RED, background: "hsla(0,85%,60%,.14)" }}>{c?.lateText ?? `${late} ${c?.lateLabel}`}</span>
-                        )}
-                      </>
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="flex w-max min-w-full items-stretch justify-between gap-0 px-4 pb-4 pt-2">
+          {groups.map((g) => expanded.has(g.key) ? (
+            <div key={g.key} className="flex shrink-0 flex-col rounded-xl ring-1 ring-white/10">
+              <button type="button" onClick={() => toggleGroup(g.key)} className="mx-auto -mb-1 mt-1 rounded-full px-2 text-[10px] font-bold uppercase tracking-wider hover:underline" style={{ color: g.color }}>
+                {g.label} · close
+              </button>
+              <div className="flex">{g.ids.map((id) => <Stop key={id} id={id} />)}</div>
+            </div>
+          ) : <Group key={g.key} g={g} />)}
         </div>
       </div>
-      {more && (
+      {more && expanded.size > 0 && (
         <div className="pointer-events-none absolute inset-y-0 right-0 flex w-14 items-center justify-end rounded-r-2xl pr-1"
           style={{ background: "linear-gradient(90deg, transparent, hsla(222,44%,6%,.95))" }}>
           <ChevronRight className="h-5 w-5 text-white/60" />
