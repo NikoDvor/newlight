@@ -93,7 +93,10 @@ Deno.serve(async (req) => {
 
     // Try invite first — if user exists, this will fail with a known error
     // Derive site URL for activation redirect
-    const siteUrl = (Deno.env.get("SITE_URL") || supabaseUrl.replace(".supabase.co", ".lovable.app")).replace(/\/$/, "");
+    // Dec 10 2026: invites landed on newlightgen.com (the marketing site → 404). Send them to the app the admin
+    // invited from (newlight-app.com or a lovable preview), never to the marketing site.
+    const reqOrigin = (req.headers.get("origin") || "").replace(/\/$/, "");
+    const siteUrl = /^https:\/\/((www\.)?newlight-app\.com|[\w-]+\.lovable\.app)$/.test(reqOrigin) ? reqOrigin : "https://newlight-app.com";
     const activateRedirect = `${siteUrl}/activate`;
 
     const { data: inviteData, error: inviteError } =
