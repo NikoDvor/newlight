@@ -38,6 +38,7 @@ export function ClientJourney({ h }: { h: ClientHistory }) {
         <Stat k="Onboarding / service meetings" v={`${j.onboardingMeetings.total} / ${j.serviceMeetings.total}`}
           sub={`${j.serviceMeetings.held} service held${j.serviceMeetings.next ? ` · next ${day(j.serviceMeetings.next)}` : j.serviceMeetings.last ? ` · last ${day(j.serviceMeetings.last)}` : ""}`} />
       </div>
+      <p className="text-xs text-white/55 mt-3">Vault: {h.vault.notes} meeting notes · {h.vault.files} files · {h.vault.openIssues} open issue{h.vault.openIssues === 1 ? "" : "s"} · {h.vault.openHomework} open homework</p>
       {h.objections.length > 0 && (
         <p className="text-xs text-white/55 mt-3">Objections raised: {Array.from(new Set(h.objections.map((o) => pretty(o.category)))).join(", ")}</p>
       )}

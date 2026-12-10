@@ -10,6 +10,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { OPEN_EXCLUDE, dueAt, loadClientFile, loadClientList, localDay, type ClientFile, type ClientListRow } from "@/lib/clientFile";
 import { loadClientHistory, type ClientHistory } from "@/lib/clientHistory";
 import { ClientForms, ClientInteractions, ClientJourney, ClientMeetings } from "@/components/clients/ClientHistoryView";
+import { ClientVault } from "@/components/clients/ClientVault";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 const AdminCombinedDashboard = lazy(() => import("@/pages/admin/AdminCombinedDashboard"));
@@ -320,6 +321,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
       </div>
 
       {hist && <>
+        <ClientVault clientId={clientId} meetings={hist.meetings} onChange={() => loadClientHistory(f, clientId).then(setHist).catch(() => {})} />
         <ClientForms h={hist} />
         <ClientMeetings h={hist} />
         <ClientInteractions h={hist} />

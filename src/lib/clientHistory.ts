@@ -37,6 +37,7 @@ export interface ClientHistory {
     daysToClose: number | null;
   };
   objections: { category: string; at: string; kind: string | null }[];
+  vault: { files: number; notes: number; openIssues: number; openHomework: number };
 }
 
 const pretty = (k: string) => k.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -97,6 +98,9 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
     db.from("notification_send_log").select("created_at, channel, recipient_email, recipient_phone, subject, body_preview, action_type, send_status")
       .or([`client_id.eq.${clientId}`, ...emailsOf.map((e) => `recipient_email.eq."${e}"`)].join(",")).order("created_at").limit(500),
   ]);
+  // Vault (meeting files, notes, issues, homework) — table may not exist yet on older databases.
+  const { data: vaultRows } = await db.from("client_vault_items").select("kind, title, body, status, assigned_to, created_at, done_at, file_name").eq("client_id", clientId).then((r: any) => r, () => ({ data: [] }));
+  const vault = (vaultRows || []) as any[];
   const tIds = ((textLeads || []) as any[]).map((t) => t.id);
   const texts: any[] = tIds.length ? await batchIn("nl_text_sends", "channel, body, sent_at, created_at", "text_lead_id", tIds) : [];
 
@@ -271,6 +275,11 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
   (f.schedule || []).forEach((s: any) => { if (s.paid_at) I.push({ at: s.paid_at, kind: "payment", title: `Paid ${usd(s.amount)} · ${s.label || s.kind}`, detail: s.method === "wire" ? "Wire" : "Card / ACH" }); });
   if (lead?.customer_notes) I.push({ at: lead.created_at, kind: "note", title: "Customer notes", detail: lead.customer_notes });
   if (lead?.notes) I.push({ at: lead.created_at, kind: "note", title: "Lead notes", detail: lead.notes });
+  vault.forEach((v) => {
+    const label = v.kind === "file" ? "File shown" : v.kind === "note" ? "Meeting notes" : v.kind === "issue" ? "Issue raised" : "Homework";
+    I.push({ at: v.created_at, kind: v.kind === "file" ? "document" : "note", title: `${label} · ${v.title}`, detail: [v.file_name, v.body, v.kind === "homework" && v.assigned_to ? `Owed by ${v.assigned_to === "client" ? "the client" : "NewLight"}` : null].filter(Boolean).join(" · ") || null });
+    if (v.done_at) I.push({ at: v.done_at, kind: "note", title: `${label} done · ${v.title}` });
+  });
   const interactions = I.filter((x) => x.at).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 
   // ---- Journey ----
@@ -288,6 +297,10 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
 
   return {
     forms, meetings, interactions,
+    vault: {
+      files: vault.filter((v) => v.kind === "file").length, notes: vault.filter((v) => v.kind === "note").length,
+      openIssues: vault.filter((v) => v.kind === "issue" && v.status === "open").length, openHomework: vault.filter((v) => v.kind === "homework" && v.status === "open").length,
+    },
     objections: ((objs || []) as any[]).map((o) => ({ category: o.objection_category, at: o.created_at, kind: o.meeting_kind })),
     journey: {
       firstTouch, firstBooked: firstBookedAt, discoveryHeld: discHeld?.starts_at || null,
