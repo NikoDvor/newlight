@@ -168,6 +168,7 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial }: { ma
   const span = { start: period.start, end: period.end };
   const label = period.grain === "all" ? "all time" : period.label;
   const [stats, setStats] = useState<ProfileStats | null>(null);
+  const [openDay, setOpenDay] = useState<string | null>(null);
   const [target, setTarget] = useState(String(man.daily_call_target));
   const [img, setImg] = useState<string | null>(photo);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -245,13 +246,44 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial }: { ma
               <section>
                 <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Days worked · {label}</p>
                 <div className="divide-y divide-white/[0.06] rounded-xl border border-white/10 max-h-56 overflow-y-auto">
-                  {stats.workedDays.map((d) => (
-                    <div key={d.day} className="grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-2 text-xs">
-                      <span className="text-white/85">{new Date(`${d.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
-                      <span className="text-white/60 tabular-nums">{d.startedAt ? `Started ${fmtTime(d.startedAt)}` : "Not switched on"}</span>
-                      <span className="text-white/50 tabular-nums">{d.calls ? `${d.calls} call${d.calls === 1 ? "" : "s"} · ${fmtTime(d.firstCall!)}–${fmtTime(d.lastCall!)}` : "No calls"}</span>
-                    </div>
-                  ))}
+                  {stats.workedDays.map((d) => {
+                    const isOpen = openDay === d.day;
+                    // Hours shown: from his start (switch or first call) to his last call, at least 8 AM–5 PM.
+                    const used = d.byHour.map((n, h) => (n ? h : -1)).filter((h) => h >= 0);
+                    const startH = d.startedAt ? new Date(d.startedAt).getHours() : 8;
+                    const from = Math.min(8, startH, ...used), to = Math.max(17, ...used);
+                    const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+                    const max = Math.max(1, ...d.byHour);
+                    const hl = (h: number) => `${h % 12 || 12}${h < 12 ? "a" : "p"}`;
+                    return (
+                      <div key={d.day}>
+                        <button type="button" onClick={() => setOpenDay(isOpen ? null : d.day)}
+                          className="w-full grid grid-cols-[1fr_auto_auto_auto] gap-3 px-3 py-2 text-xs text-left hover:bg-white/[0.04]">
+                          <span className="text-white/85">{new Date(`${d.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
+                          <span className="text-white/60 tabular-nums">{d.startedAt ? `Started ${fmtTime(d.startedAt)}` : "Not switched on"}</span>
+                          <span className="text-white/50 tabular-nums">{d.calls ? `${d.calls} call${d.calls === 1 ? "" : "s"} · ${fmtTime(d.firstCall!)}–${fmtTime(d.lastCall!)}` : "No calls"}</span>
+                          <ChevronRight className={`h-3.5 w-3.5 text-white/40 transition-transform ${isOpen ? "rotate-90" : ""}`} />
+                        </button>
+                        {isOpen && (
+                          <div className="px-3 pb-3">
+                            <p className="text-[10px] text-white/45 mb-1.5">Calls by hour</p>
+                            <div className="flex items-end gap-1 h-24">
+                              {hours.map((h) => {
+                                const n = d.byHour[h];
+                                return (
+                                  <div key={h} className="flex-1 flex flex-col items-center justify-end h-full" title={`${hl(h)}–${hl(h + 1)}: ${n} call${n === 1 ? "" : "s"}`}>
+                                    <span className="text-[9px] tabular-nums text-white/70 mb-0.5">{n || ""}</span>
+                                    <div className="w-full rounded-t bg-[hsl(197,100%,55%)]" style={{ height: `${(n / max) * 70}%`, minHeight: n ? 3 : 1, opacity: n ? 1 : 0.15 }} />
+                                    <span className="text-[9px] text-white/40 mt-1">{hl(h)}</span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </section>
             )}

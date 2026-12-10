@@ -168,7 +168,7 @@ export interface ProfileStats {
   followUps: { id: string; company: string; at: string }[];
   calls: number; callGoal: number; daysWorked: number;
   /** Each worked day in the span, newest first: when he switched "Working today" on, and his first and last call. */
-  workedDays: { day: string; startedAt: string | null; firstCall: string | null; lastCall: string | null; calls: number }[];
+  workedDays: { day: string; startedAt: string | null; firstCall: string | null; lastCall: string | null; calls: number; byHour: number[] }[];
 }
 
 /** Profile popup numbers for one salesman, for today or this week. */
@@ -221,7 +221,9 @@ export async function loadProfile(userId: string, target: number, span: Span): P
   const logAt = new Map((offs || []).map((o: any) => [o.day, o.created_at]));
   const byDay = new Map<string, string[]>();
   dialTimes.forEach((x: any) => { const k = isoDay(new Date(x.dialed_at)); byDay.set(k, [...(byDay.get(k) || []), x.dialed_at]); });
-  const workedDays = dayList.map((d) => { const c = byDay.get(d) || []; return { day: d, startedAt: (logAt.get(d) as string) || null, firstCall: c[0] || null, lastCall: c[c.length - 1] || null, calls: c.length }; });
+  const workedDays = dayList.map((d) => { const c = byDay.get(d) || []; // Calls per hour of his day (viewer's local clock, 0–23).
+    const byHour = new Array(24).fill(0); c.forEach((t) => { byHour[new Date(t).getHours()]++; });
+    return { day: d, startedAt: (logAt.get(d) as string) || null, firstCall: c[0] || null, lastCall: c[c.length - 1] || null, calls: c.length, byHour }; });
   return {
     meetingsBooked: booked.count ?? 0,
     meetings: (inSpan || []).map((x: any) => ({ id: x.id, company: (nm.get(x.lead_id) as string) || "—", starts_at: x.starts_at, kind: x.meeting_kind })),
