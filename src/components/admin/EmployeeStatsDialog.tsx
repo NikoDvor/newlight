@@ -1,3 +1,4 @@
+import { fetchRows } from "@/lib/salesBoard";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -107,24 +108,24 @@ export function EmployeeStatsDialog(props: Props) {
       } catch { /* ignore */ }
 
       // Sessions
-      const { data: sessions } = await supabase
+      // Every session, paged past the 1,000-row read cap (it used to stop at 500).
+      const sArr: any[] = await fetchRows(() => (supabase as any)
         .from("user_sessions")
         .select("login_at, duration_seconds, device_type")
         .eq("user_id", userId)
-        .order("login_at", { ascending: false })
-        .limit(500);
-      const sArr = sessions ?? [];
+        .order("login_at", { ascending: false }), 100000).catch(() => []);
       setSessionCount(sArr.length);
       setTotalSeconds(sArr.reduce((acc, s: any) => acc + (s.duration_seconds || 0), 0));
       setLastSession(sArr[0] ? { login_at: sArr[0].login_at, device_type: (sArr[0] as any).device_type } : null);
 
       // Pipeline counts from nl_bdr_leads.pipeline_stage / status
       try {
-        const { data: leads } = await (supabase as any)
+        // Paged: a salesman can own more than 1,000 leads (it showed "1000" for 1,209).
+        const leads = await fetchRows(() => (supabase as any)
           .from("nl_bdr_leads")
-          .select("status, pipeline_stage")
+          .select("id, status, pipeline_stage")
           .eq("user_id", userId)
-          .limit(5000);
+          .order("id"), 100000);
         const counts: Record<string, number> = { Cold: 0, Warm: 0, Hot: 0, Won: 0 };
         (leads ?? []).forEach((l: any) => {
           const key = String(l.pipeline_stage || l.status || "").toLowerCase();
@@ -138,11 +139,11 @@ export function EmployeeStatsDialog(props: Props) {
         setPipelineCounts({ Cold: 0, Warm: 0, Hot: 0, Won: 0 });
       }
 
-      // Dials from bdr_call_outcomes
+      // Dials = calls placed (dial log), same as Salesmen Performance.
       let dials = 0;
       try {
         const { count } = await (supabase as any)
-          .from("bdr_call_outcomes")
+          .from("nl_bdr_dial_log")
           .select("id", { count: "exact", head: true })
           .eq("bdr_user_id", userId);
         dials = count ?? 0;
