@@ -134,6 +134,13 @@
       "when": 1796923694274,
       "tag": "0018_notifications_internal_rls_tighten",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796927489006,
+      "tag": "0019_client_vault_items",
+      "breakpoints": true
     }
   ]
 }
