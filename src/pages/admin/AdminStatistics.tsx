@@ -124,13 +124,16 @@ export default function AdminStatistics() {
       )}
       {(t === "funnel" || t === "cold") && <Live key={`${t}-${win.since}-${rep}`} tab={t} win={win} rep={rep} />}
       {t === "reps" && (
-        <p className="text-xs text-white/50">Want to hear the calls behind the numbers? <Link to="/admin/recordings" className="text-[hsl(var(--nl-sky))] hover:underline">Open meeting recordings →</Link></p>
+        <p className="text-xs text-white/50">Want to hear the calls behind the numbers? <Link to="/admin/recordings" className="text-[hsl(var(--nl-sky))] hover:underline">Open meeting recordings →</Link> · Dials, hours, quota days and training per salesman: <Link to="/admin/salesmen-performance" className="text-[hsl(var(--nl-sky))] hover:underline">Salesmen Performance →</Link></p>
       )}
       {(t === "meetings" || t === "losses" || t === "reps") && (
         <AdminBdrMeetingAnalytics key={t} embedded section={t} range="all" window={win} repUserId={rep}
           onRepChange={(id) => setPick({ ...pick, rep: id || "all" })} />
       )}
-      {t === "scorecard" && <AdminRepScorecard />}
+      {t === "scorecard" && <>
+        <p className="text-xs text-white/50">Each salesman's full numbers for any period — dials, hours dialing, quota days, meetings, closes and training — are on <Link to="/admin/salesmen-performance" className="text-[hsl(var(--nl-sky))] hover:underline">Team → Salesmen Performance →</Link></p>
+        <AdminRepScorecard />
+      </>}
     </div>
   );
 }
