@@ -1,47 +1,35 @@
 project_id = "irvrmkshjcyabjubihmp"
 
-[functions.client-manifest]
-verify_jwt = false
-
-[functions.bdr-book]
-verify_jwt = false
-
-[functions.impersonate-user]
-verify_jwt = false
-[functions.process-email-queue]
-verify_jwt = true
-
-[functions.seo-generate-plan]
-verify_jwt = false
-
-[functions.stripe-webhook]
-verify_jwt = false
-
-[functions.document-envelope-action]
-verify_jwt = false
-
-[functions.meeting-notetaker-webhook]
-verify_jwt = false
-
-[functions.ai-citation-check]
-verify_jwt = false
-
-[functions.meeting-reminder-scan]
-verify_jwt = false
-
-[functions.revenue-webhook]
-verify_jwt = false
-
-
-[functions.track-call]
-verify_jwt = false
-
-
-[functions.account-recovery]
-verify_jwt = false
-
-[functions.site-track]
-verify_jwt = false
-
-[functions.site-speed-check]
-verify_jwt = false
+[functions]
+  [functions.account-recovery]
+    verify_jwt = false
+  [functions.ai-citation-check]
+    verify_jwt = false
+  [functions.auth-email-hook]
+    verify_jwt = false
+  [functions.bdr-book]
+    verify_jwt = false
+  [functions.client-manifest]
+    verify_jwt = false
+  [functions.document-envelope-action]
+    verify_jwt = false
+  [functions.impersonate-user]
+    verify_jwt = false
+  [functions.meeting-notetaker-webhook]
+    verify_jwt = false
+  [functions.meeting-reminder-scan]
+    verify_jwt = false
+  [functions.process-email-queue]
+    verify_jwt = true
+  [functions.revenue-webhook]
+    verify_jwt = false
+  [functions.seo-generate-plan]
+    verify_jwt = false
+  [functions.site-speed-check]
+    verify_jwt = false
+  [functions.site-track]
+    verify_jwt = false
+  [functions.stripe-webhook]
+    verify_jwt = false
+  [functions.track-call]
+    verify_jwt = false
