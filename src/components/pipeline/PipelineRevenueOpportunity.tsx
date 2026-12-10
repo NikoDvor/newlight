@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { computeCloseRates, loadCloseRateData, type CloseRates } from "@/lib/closeRates";
+import { periodAt } from "@/lib/periods";
 import { isNewLightInternal } from "@/lib/newlightInternal";
 import { motion, AnimatePresence, useReducedMotion, animate as fmAnimate } from "framer-motion";
 import {
@@ -157,6 +159,15 @@ export function PipelineRevenueOpportunity({
   const { loading, model, openDeals, repNames, vertical, refresh } =
     source === "bdr" ? bdrData : crmData;
   const bdrStageRates = source === "bdr" ? bdrData.stageCloseRates : null;
+  // Dec 10 2026 (Niko): NewLight's own close rate comes from the same place as Statistics → Close Rates and
+  // Salesmen Performance (leads whose first meeting was booked → paid + signed), so the numbers never disagree.
+  const [nlRate, setNlRate] = useState<CloseRates | null>(null);
+  useEffect(() => {
+    if (source !== "bdr") return;
+    let off = false;
+    loadCloseRateData().then((d) => { if (!off) setNlRate(computeCloseRates(d, periodAt("all"))); }).catch(() => {});
+    return () => { off = true; };
+  }, [source, model]);
 
 
   const baseRates = useMemo(() => (model?.stageRates ?? []).map((s) => s.rate), [model]);
@@ -367,14 +378,16 @@ export function PipelineRevenueOpportunity({
               </div>
             )}
             <StatTile
-              icon={trendDelta > 0.005 ? TrendingUp : trendDelta < -0.005 ? TrendingDown : Minus}
+              icon={nlRate ? Minus : trendDelta > 0.005 ? TrendingUp : trendDelta < -0.005 ? TrendingDown : Minus}
               label="Close rate"
               // Real rates only (Dec 9 2026): "—" until at least one booked lead is decided.
-              value={model.bookedClose.decided ? fmtPct(model.bookedClose.rate, 1) : "—"}
-              sub={model.bookedClose.decided
+              value={nlRate ? (nlRate.wonOfBooked.pct == null ? "—" : fmtPct(nlRate.wonOfBooked.pct, 1)) : model.bookedClose.decided ? fmtPct(model.bookedClose.rate, 1) : "—"}
+              sub={nlRate
+                ? (nlRate.booked ? `All time · first booked meeting → paid + signed · ${nlRate.wonOfBooked.num} of ${nlRate.booked} booked leads` : "No booked leads yet")
+                : model.bookedClose.decided
                 ? `All time · first booked meeting → won · ${model.bookedClose.won} of ${model.bookedClose.decided} decided${model.bookedClose.open ? ` · ${model.bookedClose.open} in progress` : ""} · ${trendDelta >= 0 ? "+" : ""}${(trendDelta * 100).toFixed(1)}pt vs last wk`
                 : `No booked leads decided yet${model.bookedClose.open ? ` · ${model.bookedClose.open} in progress` : ""}`}
-              tone={!model.bookedClose.decided ? undefined : trendDelta >= 0 ? "good" : "bad"}
+              tone={nlRate ? undefined : !model.bookedClose.decided ? undefined : trendDelta >= 0 ? "good" : "bad"}
             />
           </div>
         </div>
