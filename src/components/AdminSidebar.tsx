@@ -38,7 +38,6 @@ const adminGroups: NavGroup[] = [
     items: [
       { title: "Deals", description: "Every lead from Warm to Won, by salesman — flagged deals first.", url: "/admin/sales-pipeline", icon: Briefcase },
       { title: "Lead Organization", description: "Every lead, meeting and follow-up by salesman, plus reassigning, territories and imports.", url: "/admin/lead-organization", icon: Globe },
-      { title: "Dialer Activity", description: "Dialer log: call volume and connects. For outcome percentages see Statistics, Cold Outreach.", url: "/admin/bdr-performance", icon: TrendingUp },
       { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
     ],
   },
@@ -55,6 +54,7 @@ const adminGroups: NavGroup[] = [
     items: [
       { title: "Calendars", description: "Every real meeting, and each team member's calendar and booking links.", url: "/admin/staff-calendars", icon: Calendar },
       { title: "Salesmen", description: "One file per salesman: pay owed, paperwork and W-9, recordings, numbers, training.", url: "/admin/salesmen", icon: Users },
+      { title: "Salesmen Performance", description: "Dials, days and hours worked, quota hit, meetings booked, closes and training progress — any day, week, month, quarter, year or all time.", url: "/admin/salesmen-performance", icon: TrendingUp },
       { title: "Team & Access", description: "Positions, roles and invites: Head of Operations, Salesmen, Admin.", url: "/admin/team", icon: Users },
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript. Coaching.", url: "/admin/recordings", icon: Film },
     ],
@@ -83,7 +83,8 @@ export function AdminSidebar() {
   const isActive = (path: string) => {
     // The Dashboard has its own tabs (Pipeline, Service, Calendar), so all of them keep "Dashboard" lit.
     if (path === "/admin") return location.pathname === "/admin" || location.pathname.startsWith("/admin/pipeline");
-    return location.pathname.startsWith(path);
+    // Exact page or its sub-pages ("/admin/salesmen" must not light up for "/admin/salesmen-performance").
+    return location.pathname === path || location.pathname.startsWith(path + "/");
   };
 
   const allGroups = adminGroups;

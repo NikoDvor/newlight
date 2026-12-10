@@ -227,8 +227,8 @@ function FileView({ userId }: { userId: string }) {
           <p className="mt-1 text-xs text-white/45">{f.training.lastAt ? `Last finished a chapter ${when(f.training.lastAt)}` : "No chapters finished yet"}</p>
         </div>
         <div className={card}>
-          <p className={h2}>Days worked, logged (last 30 days)</p>
-          <p className="text-sm text-white/80">{f.daysWorked.length ? `${f.daysWorked.length} · ${f.daysWorked.map(day).join(" · ")}` : "None logged yet"}</p>
+          <p className={h2}>Days worked (last 30 days, logged by the first dial)</p>
+          <p className="text-sm text-white/80">{f.daysWorked.length ? `${f.daysWorked.length} · ${f.daysWorked.map(day).join(" · ")}` : "None yet"}</p>
         </div>
       </div>
     </div>

@@ -121,6 +121,7 @@ const AdminClientRevenue = lazyP(() => import("./pages/admin/AdminClientRevenue"
 const AdminClientHub = lazyP(() => import("./pages/admin/AdminClientHub"));
 const AdminDeals = lazyP(() => import("./pages/admin/AdminDeals"));
 const AdminSalesmen = lazyP(() => import("./pages/admin/AdminSalesmen"));
+const AdminSalesPerformance = lazyP(() => import("./pages/admin/AdminSalesPerformance"));
 const AdminAutomations = lazyP(() => import("./pages/admin/AdminAutomations"));
 const AdminLaunchChecklist = lazyP(() => import("./pages/admin/AdminLaunchChecklist"));
 const AdminArchitecture = lazyP(() => import("./pages/admin/AdminArchitecture"));
@@ -339,6 +340,7 @@ const App = () => {
 
                 <Route path="monitoring" element={<AdminMonitoring />} />
                 <Route path="team" element={<AdminTeam />} />
+                <Route path="salesmen-performance" element={<AdminSalesPerformance />} />
                 <Route path="salesmen" element={<AdminSalesmen />} />
                 <Route path="salesmen/:userId" element={<AdminSalesmen />} />
                 <Route path="training-center" element={<AcademyHub />} />
@@ -414,7 +416,8 @@ const App = () => {
                 <Route path="clients/:clientId/implementation" element={<AdminImplementationDetail />} />
                 <Route path="onboarding-command-center" element={<AdminOnboardingCommandCenter />} />
                 <Route path="sales-control-center" element={<Navigate to="/admin/packages-pricing" replace />} />
-                <Route path="bdr-performance" element={<AdminBDRPerformance />} />
+                {/* Dec 9 2026: Dialer Activity folded into Team → Salesmen Performance. */}
+                <Route path="bdr-performance" element={<Navigate to="/admin/salesmen-performance" replace />} />
                 <Route path="outreach-stats" element={<AdminOutreachStats />} />
                 <Route path="statistics" element={<AdminStatistics />} />
                 <Route path="statistics/:tab" element={<AdminStatistics />} />

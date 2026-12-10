@@ -59,7 +59,7 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "Statistics — Losses", url: "/admin/statistics/losses", icon: BarChart3, groupLabel: "Pipeline" },
   { title: "Statistics — By Salesman", url: "/admin/statistics/reps", icon: BarChart3, groupLabel: "Pipeline" },
   { title: "Statistics — Rep Scorecard", url: "/admin/statistics/scorecard", icon: BarChart3, groupLabel: "Pipeline" },
-  { title: "Dialer Activity", url: "/admin/bdr-performance", icon: TrendingUp, groupLabel: "Sales" },
+  { title: "Salesmen Performance", url: "/admin/salesmen-performance", icon: TrendingUp, groupLabel: "Team" },
   // Clients & Success
   { title: "Client Accounts", url: "/admin/clients", icon: Users, groupLabel: "Clients & Success" },
   { title: "Onboarding Ops", url: "/admin/onboarding-command-center", icon: Rocket, groupLabel: "Clients & Success" },
