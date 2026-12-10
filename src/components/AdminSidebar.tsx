@@ -25,7 +25,6 @@ const adminGroups: NavGroup[] = [
     ungrouped: true,
     items: [
       { title: "Dashboard", description: "Your day: the live pipeline belt, what's late and who's on it. Pipeline and Service tabs.", url: "/admin", icon: LayoutDashboard },
-      { title: "Calendars", description: "Every real meeting, and each team member's calendar and booking links.", url: "/admin/staff-calendars", icon: Calendar },
       { title: "Growth Systems", description: "Each client's Website, SEO / AI Visibility, Ads, LinkedIn and Results — pick a company, do the work.", url: "/admin/growth", icon: Rocket },
       { title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses, objections and salesmen.", url: "/admin/statistics", icon: BarChart3 },
     ],
@@ -56,6 +55,7 @@ const adminGroups: NavGroup[] = [
   {
     label: "Team",
     items: [
+      { title: "Calendars", description: "Every real meeting, and each team member's calendar and booking links.", url: "/admin/staff-calendars", icon: Calendar },
       { title: "Salesmen", description: "One file per salesman: pay owed, paperwork and W-9, recordings, numbers, training.", url: "/admin/salesmen", icon: Users },
       { title: "Team & Access", description: "Positions, roles and invites: Head of Operations, Salesmen, Admin.", url: "/admin/team", icon: Users },
       { title: "Training Center", description: "The Academy, team progress, glossary, vault and the Pipeline Guide.", url: "/admin/training-center", icon: GraduationCap },
