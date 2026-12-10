@@ -62,12 +62,21 @@ Deno.serve(async (req) => {
         return json({ error: "target_email does not match target_user_id" }, 400);
       }
       if (!(await checkScope(target_user_id))) return json({ error: "Forbidden" }, 403);
-      const redirectTo = body.redirect_to ?? `${new URL(req.url).origin}/reset-password`;
-      const { error } = await admin.auth.admin.generateLink({
-        type: "recovery",
-        email: target_email,
-        options: { redirectTo },
-      });
+      const redirectTo = body.redirect_to ?? "https://newlight-app.com/reset-password";
+      // Dec 10 2026: generateLink only *creates* a link — it never emailed anyone. resetPasswordForEmail sends it.
+      const { error } = await admin.auth.resetPasswordForEmail(target_email, { redirectTo });
+      if (error) return json({ error: error.message }, 400);
+      return json({ ok: true });
+    }
+
+    // Dec 10 2026 (Niko): admins set a password on any staff account from its profile in Team & Access.
+    // The employee can change it themselves afterwards under My Profile → Account.
+    if (action === "set_password") {
+      if (!isAdmin) return json({ error: "Only admins can set passwords" }, 403);
+      if (!target_user_id) return json({ error: "target_user_id required" }, 400);
+      const pw = String(body.password || "");
+      if (pw.length < 8) return json({ error: "Password must be at least 8 characters" }, 400);
+      const { error } = await admin.auth.admin.updateUserById(target_user_id, { password: pw, email_confirm: true });
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true });
     }

@@ -34,6 +34,10 @@ export function EmployeeStatsDialog(props: Props) {
   const { open, onOpenChange, userId, role, clientId, clientName, status, onMutated, returnPath } = props;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  // Set password (Dec 10 2026): admin types a password for this person; they can change it later in My Profile.
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pw1, setPw1] = useState("");
+  const [pw2, setPw2] = useState("");
   const [details, setDetails] = useState<UserDetails>({});
   const [profile, setProfile] = useState<{ full_name?: string } | null>(null);
   const [workspaceLabel, setWorkspaceLabel] = useState<string | null>(null);
@@ -327,15 +331,36 @@ export function EmployeeStatsDialog(props: Props) {
               )}
             </Section>
 
+            {pwOpen && (
+              <form className="rounded-lg border border-white/10 bg-white/[0.03] p-3 space-y-2" onSubmit={async (e) => {
+                e.preventDefault();
+                if (pw1.length < 8) return toast.error("Password must be at least 8 characters");
+                if (pw1 !== pw2) return toast.error("The two passwords don't match");
+                await invokeAction("set_password", { password: pw1 });
+                setPw1(""); setPw2(""); setPwOpen(false);
+              }}>
+                <p className="text-xs text-white/70">Set a password for {profile?.full_name || details.email}. Give it to them yourself; they can change it any time under My Profile → Account.</p>
+                <div className="flex flex-wrap gap-2">
+                  <input type="password" autoComplete="new-password" value={pw1} onChange={(e) => setPw1(e.target.value)} placeholder="New password (8+ characters)"
+                    className="flex-1 min-w-[180px] bg-white/5 border border-white/10 rounded-md px-2 py-1.5 text-xs text-white" />
+                  <input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="Confirm password"
+                    className="flex-1 min-w-[180px] bg-white/5 border border-white/10 rounded-md px-2 py-1.5 text-xs text-white" />
+                  <Button size="sm" type="submit" disabled={!!busy}>Save password</Button>
+                </div>
+              </form>
+            )}
             {/* Account controls */}
             <div className="flex flex-wrap gap-2 pt-2 border-t border-white/[0.06]">
               <Button
                 size="sm"
                 variant="outline"
                 disabled={!!busy}
-                onClick={() => invokeAction("force_password_reset", { redirect_to: `${window.location.origin}/reset-password` })}
+                onClick={() => invokeAction("force_password_reset", { redirect_to: `${/lovable\.app$/.test(window.location.hostname) ? window.location.origin : "https://newlight-app.com"}/reset-password` })}
               >
-                <KeyRound className="h-3.5 w-3.5 mr-1" /> Force password reset
+                <KeyRound className="h-3.5 w-3.5 mr-1" /> Email a reset link
+              </Button>
+              <Button size="sm" variant="outline" disabled={!!busy} onClick={() => setPwOpen((v) => !v)}>
+                <KeyRound className="h-3.5 w-3.5 mr-1" /> Set password
               </Button>
               {status === "active" ? (
                 <Button size="sm" variant="outline" disabled={!!busy} onClick={() => invokeAction("suspend")}>
