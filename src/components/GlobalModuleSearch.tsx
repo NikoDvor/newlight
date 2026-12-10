@@ -73,7 +73,6 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "System Settings", url: "/admin/settings", icon: SettingsIcon, groupLabel: "System" },
   { title: "Salesmen", url: "/admin/salesmen", icon: Users, groupLabel: "Team" },
   { title: "Team & Access", url: "/admin/team", icon: Users, groupLabel: "Team" },
-  { title: "Training Center", url: "/admin/training-center", icon: Users, groupLabel: "Team" },
 ];
 
 // Sourced from src/components/EmployeeLayout.tsx (navItems + BDR Certification).

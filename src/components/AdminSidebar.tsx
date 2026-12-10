@@ -31,6 +31,8 @@ const adminGroups: NavGroup[] = [
   },
   // Dec 9 2026: the dropdowns are broader — Lead Supply + Sales Tools → Sales; Won Clients → Clients;
   // Calendars + Sales Team → Team (Company Calendar is the Dashboard's Calendar tab); System stays.
+  // Dec 9 2026 (later, Niko): Training Center, Calculator, Client Showcase, Notifications and Contacts & Inbound are
+  // off the admin menu (their pages still open by link); Packages & Pricing and the pay/legal pages live under System.
   {
     label: "Sales",
     items: [
@@ -38,10 +40,6 @@ const adminGroups: NavGroup[] = [
       { title: "Lead Organization", description: "Every lead, meeting and follow-up by salesman, plus reassigning, territories and imports.", url: "/admin/lead-organization", icon: Globe },
       { title: "Dialer Activity", description: "Dialer log: call volume and connects. For outcome percentages see Statistics, Cold Outreach.", url: "/admin/bdr-performance", icon: TrendingUp },
       { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
-      { title: "Contacts & Inbound", description: "NewLight's companies, contacts and website leads (read-only).", url: "/admin/inbound", icon: Inbox },
-      { title: "Calculator", description: "The discovery script and calculator — practice, or open any lead's numbers.", url: "/admin/calculator", icon: Calculator },
-      { title: "Client Showcase", description: "Screen-share in meetings: the three steps, the client pipeline and the packages, by type of firm.", url: "/admin/showcase", icon: Presentation },
-      { title: "Packages & Pricing", description: "Package prices, deals priced off the defaults, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
     ],
   },
   {
@@ -58,11 +56,7 @@ const adminGroups: NavGroup[] = [
       { title: "Calendars", description: "Every real meeting, and each team member's calendar and booking links.", url: "/admin/staff-calendars", icon: Calendar },
       { title: "Salesmen", description: "One file per salesman: pay owed, paperwork and W-9, recordings, numbers, training.", url: "/admin/salesmen", icon: Users },
       { title: "Team & Access", description: "Positions, roles and invites: Head of Operations, Salesmen, Admin.", url: "/admin/team", icon: Users },
-      { title: "Training Center", description: "The Academy, team progress, glossary, vault and the Pipeline Guide.", url: "/admin/training-center", icon: GraduationCap },
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript. Coaching.", url: "/admin/recordings", icon: Film },
-      { title: "Contractor Paperwork", description: "Add a commission-only rep, see who has signed their agreement and sent their W-9.", url: "/admin/contractors", icon: FileSignature },
-      { title: "Commissions & Payouts", description: "Who is owed what and by when, record the wires you send, match your bank statement, year-end 1099 totals.", url: "/admin/commissions", icon: Wallet },
-      { title: "Legal Vault", description: "Every signed agreement, payout, state filing and company document in one place, with legal hold and a change log.", url: "/admin/legal-vault", icon: ShieldCheck },
     ],
   },
   {
@@ -70,7 +64,10 @@ const adminGroups: NavGroup[] = [
     items: [
       { title: "System Settings", description: "Configure platform-wide administrative settings.", url: "/admin/settings", icon: SettingsIcon },
       { title: "Branding", description: "NewLight's logo, colors and app name.", url: "/admin/branding", icon: Palette },
-      { title: "Notifications", description: "NewLight's alerts.", url: "/admin/notifications", icon: Bell },
+      { title: "Packages & Pricing", description: "Package prices, deals priced off the defaults, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
+      { title: "Contractor Paperwork", description: "Add a commission-only rep, see who has signed their agreement and sent their W-9.", url: "/admin/contractors", icon: FileSignature },
+      { title: "Commissions & Payouts", description: "Who is owed what and by when, record the wires you send, match your bank statement, year-end 1099 totals.", url: "/admin/commissions", icon: Wallet },
+      { title: "Legal Vault", description: "Every signed agreement, payout, state filing and company document in one place, with legal hold and a change log.", url: "/admin/legal-vault", icon: ShieldCheck },
     ],
   },
 ];

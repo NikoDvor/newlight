@@ -163,7 +163,7 @@ export default function SalesmanTrackingTable({ range, control }: { range?: Peri
   );
 }
 
-function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial }: { man: Salesman; photo: string | null; onClose: () => void; onChanged: () => void; initial?: Period }) {
+export function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial }: { man: Salesman; photo: string | null; onClose: () => void; onChanged: () => void; initial?: Period }) {
   const [period, setPeriod] = useState<Period>(() => initial || periodAt("week"));
   const span = { start: period.start, end: period.end };
   const label = period.grain === "all" ? "all time" : period.label;
