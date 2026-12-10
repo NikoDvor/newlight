@@ -210,7 +210,6 @@ const BDRMyLeads = lazyP(() => import("./pages/employee/BDRMyLeads"));
 const LeadOrganization = lazyP(() => import("./pages/employee/LeadOrganization"));
 const BDRMyStats = lazyP(() => import("./pages/employee/BDRMyStats"));
 const BDRDialer = lazyP(() => import("./pages/employee/BDRDialer"));
-const BDREmail = lazyP(() => import("./pages/employee/BDREmail"));
 const BDROutreach = lazyP(() => import("./pages/employee/BDROutreach"));
 const PostLibrary = lazyP(() => import("./pages/employee/PostLibrary"));
 
@@ -258,7 +257,7 @@ function RoutePreloader() {
     if (!portal || (window as any).__nl_preloaded?.[portal]) return;
     ((window as any).__nl_preloaded ||= {})[portal] = true;
     const list: { preload: () => Promise<unknown> }[] = portal === "employee"
-      ? [LeadOrganization, BDRMyLeads, BDRDialer, BDRCalendar, BDRMyStats, CalculatorPage, ClientShowcase, BDREmail, BDROutreach, BDRLeadSourcing,
+      ? [LeadOrganization, BDRMyLeads, BDRDialer, BDRCalendar, BDRMyStats, CalculatorPage, ClientShowcase, BDROutreach, BDRLeadSourcing,
          ClosePrep, EmployeePaySign, AcademyHub, AcademyModule, AcademyChapter, EmployeeRecordings, MyPaperwork, MyProfilePage, BDRDashboard]
       : [AdminPipeline, AdminResults, AdminRecordings, AdminLeadOrganization, AdminBDRPerformance, AdminOutreachStats,
          CalculatorPage, ClientShowcase, AdminPackagesPricing, AdminClientHub, AdminClients, AdminCompanyCalendar,
@@ -487,7 +486,7 @@ const App = () => {
                 <Route path="lead-sourcing" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRLeadSourcing /></ClientFlagGate>} />
                 <Route path="team-pipeline" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRTeamPipeline /></ClientFlagGate>} />
                 <Route path="dialer" element={<ClientFlagGate flag="has_sales_team" source="employee"><SellGate><BDRDialer /></SellGate></ClientFlagGate>} />
-                <Route path="email" element={<ClientFlagGate flag="has_sales_team" source="employee"><SellGate><BDREmail /></SellGate></ClientFlagGate>} />
+                <Route path="email" element={<Navigate to="/employee/dialer" replace />} />
                 <Route path="outreach" element={<ClientFlagGate flag="has_sales_team" source="employee"><SellGate><BDROutreach /></SellGate></ClientFlagGate>} />
                 <Route path="posts" element={<ClientFlagGate flag="has_sales_team" source="employee"><SellGate><PostLibrary /></SellGate></ClientFlagGate>} />
 

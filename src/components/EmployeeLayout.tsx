@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Outlet, Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { Linkedin, LayoutDashboard, Presentation, Calculator, FileSignature, Film, Award, BarChart3, CalendarDays, CheckCircle2, ClipboardList, Footprints, GraduationCap, KeyRound, Lock, LogOut, Mail, MapPin, MessageSquare, Phone, Search, Target, UserCircle, Users, Zap } from "lucide-react";
+import { ChevronRight, Linkedin, LayoutDashboard, Presentation, Calculator, FileSignature, Film, Award, BarChart3, CalendarDays, CheckCircle2, ClipboardList, Footprints, GraduationCap, KeyRound, Lock, LogOut, Mail, MapPin, MessageSquare, Phone, Search, Target, UserCircle, Users, Zap } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,81 +20,100 @@ import { hasAdminBackup, restoreAdminSession } from "@/lib/impersonation";
 import { AdminImpersonationBar } from "@/components/AdminImpersonationBar";
 import PaperworkBanner from "@/components/employee/PaperworkBanner";
 
-const navGroups: { label?: string; items: { title: string; url: string; icon: any }[] }[] = [
-  {
-    items: [{ title: "My Pipeline", url: "/employee", icon: BarChart3 }],
-  },
-  {
-    label: "Work the pipeline",
-    items: [
-      { title: "Lead Organization", url: "/employee/lead-organization", icon: LayoutDashboard },
-      { title: "My Leads", url: "/employee/leads", icon: ClipboardList },
-      { title: "My Calendar", url: "/employee/calendar", icon: CalendarDays },
-      { title: "Calculator", url: "/employee/calculator", icon: Calculator },
-      { title: "Client Showcase", url: "/employee/showcase", icon: Presentation },
-    ],
-  },
-  {
-    label: "Get leads",
-    items: [
-      { title: "Dialer", url: "/employee/dialer", icon: Phone },
-      { title: "Email", url: "/employee/email", icon: Mail },
-      { title: "Text & LinkedIn", url: "/employee/outreach", icon: MessageSquare },
-      { title: "Post Library", url: "/employee/posts", icon: Linkedin },
-      { title: "Lead Sourcing", url: "/employee/lead-sourcing", icon: Search },
-    ],
-  },
-  {
-    label: "Results",
-    items: [{ title: "My Stats", url: "/employee/my-stats", icon: Target }, { title: "My Recordings", url: "/employee/recordings", icon: Film }],
-  },
-  {
-    label: "Learn",
-    items: [{ title: "Training Center", url: "/employee/training", icon: GraduationCap }],
-  },
-  {
-    items: [{ title: "My Paperwork & Pay", url: "/employee/paperwork", icon: FileSignature }, { title: "My Profile", url: "/employee/profile", icon: UserCircle }],
-  },
+type NavItem = { title: string; url: string; icon: any };
+/**
+ * Salesman sidebar (Dec 9 2026, Niko): three pages on top with no dropdown, four dropdowns, My Profile pinned
+ * to the bottom. Email was removed (its route still redirects to the Dialer).
+ */
+const TOP: NavItem[] = [
+  { title: "My Pipeline", url: "/employee", icon: BarChart3 },
+  { title: "Lead Organization", url: "/employee/lead-organization", icon: LayoutDashboard },
+  { title: "My Stats", url: "/employee/my-stats", icon: Target },
 ];
+const DROPDOWNS: { label: string; items: NavItem[] }[] = [
+  { label: "Leads", items: [
+    { title: "My Leads", url: "/employee/leads", icon: ClipboardList },
+    { title: "Lead Sourcing", url: "/employee/lead-sourcing", icon: Search },
+  ] },
+  { label: "Outreach", items: [
+    { title: "Dialer", url: "/employee/dialer", icon: Phone },
+    { title: "Text & LinkedIn", url: "/employee/outreach", icon: MessageSquare },
+    { title: "Post Library", url: "/employee/posts", icon: Linkedin },
+  ] },
+  { label: "Onboarding", items: [
+    { title: "Training Center", url: "/employee/training", icon: GraduationCap },
+    { title: "My Paperwork & Pay", url: "/employee/paperwork", icon: FileSignature },
+  ] },
+  { label: "Meetings", items: [
+    { title: "Calculator", url: "/employee/calculator", icon: Calculator },
+    { title: "Client Showcase", url: "/employee/showcase", icon: Presentation },
+    { title: "My Recordings", url: "/employee/recordings", icon: Film },
+    { title: "My Calendar", url: "/employee/calendar", icon: CalendarDays },
+  ] },
+];
+const PROFILE: NavItem = { title: "My Profile", url: "/employee/profile", icon: UserCircle };
 
 function EmployeeSidebar() {
   const location = useLocation();
-  const { userRole, employeeProfile, user } = useWorkspace();
+  const { userRole, employeeProfile } = useWorkspace();
   const dashboardRoute = getEmployeeRoute(userRole, employeeProfile?.job_title) || "/employee/generic";
+  const urlOf = (item: NavItem) => (item.url === "/employee" ? dashboardRoute : item.url);
+  const isActive = (item: NavItem) => {
+    const url = urlOf(item);
+    if (item.url === "/employee") return location.pathname === dashboardRoute;
+    return location.pathname === url || location.pathname.startsWith(url + "/");
+  };
+  // A dropdown starts open when you're on one of its pages; otherwise closed.
+  const [open, setOpen] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(DROPDOWNS.map((g) => [g.label, g.items.some(isActive)])));
+  useEffect(() => {
+    const hit = DROPDOWNS.find((g) => g.items.some(isActive));
+    if (hit && !open[hit.label]) setOpen((o) => ({ ...o, [hit.label]: true }));
+  }, [location.pathname]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const Item = ({ item, indent }: { item: NavItem; indent?: boolean }) => (
+    <SidebarMenuItem>
+      <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.title}>
+        <NavLink to={urlOf(item)} className={`text-muted-foreground hover:text-foreground ${indent ? "pl-4" : ""}`}>
+          <item.icon className="h-4 w-4" />
+          <span>{item.title}</span>
+        </NavLink>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+
   return (
     <Sidebar collapsible="icon" className="border-r border-border/50">
-      <SidebarContent className="bg-background/95">
-        <SidebarGroup>
+      <SidebarContent className="bg-background/95 flex flex-col">
+        <SidebarGroup className="flex-1">
           <div className="px-3 py-4 flex items-center gap-2">
             <img src={newlightLogo} alt="NewLight" className="h-7 w-auto object-contain" />
             <span className="text-xs font-bold text-foreground/80 group-data-[collapsible=icon]:hidden">Employee Portal</span>
           </div>
           <SidebarGroupContent>
-            {navGroups.map((group, gi) => (
-              <SidebarMenu key={group.label || `group-${gi}`}>
-                {group.label && (
-                  <SidebarMenuItem className="pointer-events-none">
-                    <div className="px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground group-data-[collapsible=icon]:hidden">
-                      {group.label}
-                    </div>
-                  </SidebarMenuItem>
-                )}
-                {group.items.map((item) => {
-                  const url = item.url === "/employee" ? dashboardRoute : item.url;
-                  const active = location.pathname === url || (item.url === "/employee/calculator" && location.pathname.startsWith(url)) || (item.url === "/employee" && location.pathname === dashboardRoute);
-                  return (
-                    <SidebarMenuItem key={item.title}>
-                      <SidebarMenuButton asChild isActive={active} tooltip={item.title}>
-                        <NavLink to={url} className="text-muted-foreground hover:text-foreground">
-                          <item.icon className="h-4 w-4" />
-                          <span>{item.title}</span>
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
+            <SidebarMenu>{TOP.map((item) => <Item key={item.title} item={item} />)}</SidebarMenu>
+            {DROPDOWNS.map((g) => (
+              <SidebarMenu key={g.label} className="mt-1">
+                <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
+                  <button type="button" onClick={() => setOpen((o) => ({ ...o, [g.label]: !o[g.label] }))} aria-expanded={!!open[g.label]}
+                    className="flex w-full items-center justify-between px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground hover:text-foreground">
+                    {g.label}
+                    <ChevronRight className={`h-3.5 w-3.5 transition-transform ${open[g.label] ? "rotate-90" : ""}`} />
+                  </button>
+                </SidebarMenuItem>
+                {/* Collapsed (icon) sidebar: always show every icon so nothing is hidden behind a closed dropdown. */}
+                {g.items.map((item) => (
+                  <div key={item.title} className={open[g.label] ? "" : "hidden group-data-[collapsible=icon]:block"}>
+                    <Item item={item} indent />
+                  </div>
+                ))}
               </SidebarMenu>
             ))}
+          </SidebarGroupContent>
+        </SidebarGroup>
+        <SidebarGroup className="mt-auto border-t border-border/50">
+          <SidebarGroupContent>
+            <SidebarMenu><Item item={PROFILE} /></SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
