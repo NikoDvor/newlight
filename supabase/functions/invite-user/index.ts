@@ -59,7 +59,11 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { email, role, client_id, replace_roles } = await req.json();
+    const { email, role, client_id, replace_roles, full_name: givenName } = await req.json();
+    // Dec 10 2026: branded invite emails show who it's for, their role, who invited them and when (also keeps
+    // Gmail from folding a re-sent invite into "•••" because each email's text is different).
+    const inviteeName = String(givenName || "").trim() || email.split("@")[0];
+    const ROLE_LABEL: Record<string, string> = { admin: "Admin", operator: "Operator", marketing_staff: "Team member", service_poc: "Service", client_owner: "Client owner", client_team: "Client team", read_only: "Read-only", project_manager: "Project manager" };
 
     if (!email || !role) {
       return new Response(
@@ -98,10 +102,20 @@ Deno.serve(async (req) => {
     const reqOrigin = (req.headers.get("origin") || "").replace(/\/$/, "");
     const siteUrl = /^https:\/\/((www\.)?newlight-app\.com|[\w-]+\.lovable\.app)$/.test(reqOrigin) ? reqOrigin : "https://newlight-app.com";
     const activateRedirect = `${siteUrl}/activate`;
+    const inviteMeta = async () => {
+      const { data: me } = await adminClient.from("employee_profiles").select("full_name").eq("user_id", caller.id).maybeSingle();
+      return {
+        full_name: inviteeName,
+        invited_role: role,
+        invited_role_label: ROLE_LABEL[role] || "Team member",
+        invited_by_name: (me?.full_name || "The NewLight team").replace(/\s*\(.*?\)\s*$/, ""),
+        invited_at: new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT",
+      };
+    };
 
     const { data: inviteData, error: inviteError } =
       await adminClient.auth.admin.inviteUserByEmail(email, {
-        data: { full_name: email.split("@")[0] },
+        data: await inviteMeta(),
         redirectTo: activateRedirect,
       });
 
@@ -135,7 +149,7 @@ Deno.serve(async (req) => {
             type: "invite",
             email,
             options: {
-              data: { full_name: email.split("@")[0] },
+              data: await inviteMeta(),
             },
           });
 
@@ -209,6 +223,12 @@ Deno.serve(async (req) => {
           client_id: targetClientId,
         });
 
+    // A signup trigger gives every brand-new auth user a default client_team role (no client). Staff invites
+    // shouldn't keep it (Dec 10 2026).
+    if (!roleError && !isClientRole && !alreadyExisted) {
+      await adminClient.from("user_roles").delete().eq("user_id", userId).eq("role", "client_team").is("client_id", null);
+    }
+
     if (roleError) {
       return new Response(JSON.stringify({ error: roleError.message }), {
         status: 400,
@@ -229,7 +249,7 @@ Deno.serve(async (req) => {
         .upsert(
           {
             user_id: userId,
-            full_name: email.split("@")[0],
+            full_name: inviteeName,
             email,
             employee_role: role,
             status: "active",

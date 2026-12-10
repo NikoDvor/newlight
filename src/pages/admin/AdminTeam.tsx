@@ -52,6 +52,7 @@ export default function AdminTeam() {
   // Invite dialog
   const [showInvite, setShowInvite] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteName, setInviteName] = useState("");
   const [inviteRole, setInviteRole] = useState("client_owner");
   const [inviteClientId, setInviteClientId] = useState("");
 
@@ -277,6 +278,7 @@ export default function AdminTeam() {
       const res = await supabase.functions.invoke("invite-user", {
         body: {
           email: inviteEmail,
+          full_name: inviteName.trim() || undefined,
           role: inviteRole,
           client_id: ["client_owner", "client_team", "read_only", "project_manager"].includes(inviteRole) ? inviteClientId || null : null,
         },
@@ -286,7 +288,7 @@ export default function AdminTeam() {
       } else {
         toast.success("Invitation sent to " + inviteEmail);
         setShowInvite(false);
-        setInviteEmail("");
+        setInviteEmail(""); setInviteName("");
         fetchData();
       }
     } catch (err: any) {
@@ -518,6 +520,11 @@ export default function AdminTeam() {
             <DialogContent style={{ background: "hsl(218 35% 12%)", border: "1px solid hsla(211,96%,60%,.15)", color: "white" }}>
               <DialogHeader><DialogTitle className="text-white">Invite User</DialogTitle></DialogHeader>
               <div className="space-y-3 mt-2">
+                <div>
+                  <label className="text-xs text-white/50 mb-1 block">Full name (shown in their invite email)</label>
+                  <Input value={inviteName} onChange={e => setInviteName(e.target.value)} placeholder="Jane Smith"
+                    className="bg-white/[0.06] border-white/10 text-white placeholder:text-white/30" />
+                </div>
                 <div>
                   <label className="text-xs text-white/50 mb-1 block">Email</label>
                   <Input value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="user@example.com"
