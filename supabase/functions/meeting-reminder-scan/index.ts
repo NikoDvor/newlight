@@ -248,14 +248,15 @@ Deno.serve(async (req) => {
 
       // ---- Insert BDR in-app notification ----
       let notifOk = false;
-      if (evt.user_id && evt.client_id) {
+      // Sales meetings are admin-owned (client_id null) — the salesman still gets the in-app reminder.
+      if (evt.user_id) {
         const title = `Meeting in ${w.label}`;
         const zoomLine = away ? "\nAway from our Zoom — the client gets no reminders for this one." : zoomUrl ? `\nZoom: ${zoomUrl}` : "";
         const message = `Upcoming meeting with ${who} at ${new Date(evt.starts_at as string).toLocaleString("en-US", {
           weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "America/Los_Angeles",
         })} PT.${zoomLine}`;
         const { error: notifErr } = await supabase.from("notifications").insert({
-          client_id: evt.client_id as string,
+          client_id: (evt.client_id as string) || null,
           recipient_user_id: evt.user_id as string,
           type: "meeting_reminder",
           title,

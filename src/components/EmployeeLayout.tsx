@@ -15,6 +15,7 @@ import { CheckForUpdatesButton } from "@/components/CheckForUpdatesButton";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
 
 import { GlobalModuleSearch } from "@/components/GlobalModuleSearch";
+import { EmployeeBell } from "@/components/employee/EmployeeBell";
 import { supabase } from "@/integrations/supabase/client";
 import { hasAdminBackup, restoreAdminSession } from "@/lib/impersonation";
 import { AdminImpersonationBar } from "@/components/AdminImpersonationBar";
@@ -164,6 +165,7 @@ export function EmployeeLayout() {
                 <CheckForUpdatesButton />
               </div>
               <GlobalModuleSearch variant="employee" />
+              <EmployeeBell />
               <div className="hidden sm:flex flex-col items-end leading-tight">
                 <span className="text-xs font-semibold text-foreground/80 max-w-40 truncate">{name}</span>
                 <span className="text-[10px] text-primary font-bold uppercase tracking-wide">{badge}</span>

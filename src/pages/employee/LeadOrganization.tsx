@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { ptMidnight } from "@/lib/pacific";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -207,6 +208,8 @@ export default function LeadOrganization({ admin = false }: { admin?: boolean } 
   const repIds = useMemo(() => [...new Set(raw.leads.map((l) => l.user_id))].sort((a, b) => (reps[a] || "").localeCompare(reps[b] || "")), [raw.leads, reps]);
   const now = useNow(1000);
   const [profile, setProfile] = useState<string | null>(null); // Lead profile sheet
+  // ?lead=<id> opens that lead (used by the notification bell).
+  useEffect(() => { const id = params.get("lead"); if (id) setProfile(id); }, [params]);
   const [full, setFull] = useState<string | null>(null);       // full record (edit) panel
 
   // Per-lead facts used on every page
@@ -402,7 +405,9 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
   const [dlg, setDlg] = useState<{ title: string; items: Acct[] } | null>(null);
   const { atRisk, lost } = useRiskBuckets(data, facts, now);
   const upcoming = data.events.filter((e) => isMeeting(e) && new Date(e.starts_at).getTime() >= now - 60 * 60_000 && (!e.attendance || e.attendance === "pending"));
-  const today = upcoming.filter((e) => new Date(e.starts_at).toDateString() === new Date(now).toDateString()).length;
+  // Whole Pacific day, including meetings already held — same count as the My Pipeline "Meetings today" tile.
+  const d0 = ptMidnight(new Date(now)).getTime(), d1 = ptMidnight(new Date(now), 1).getTime();
+  const today = data.events.filter((e) => { const t = new Date(e.starts_at).getTime(); return isMeeting(e) && t >= d0 && t < d1; }).length;
   const next24 = upcoming.filter((e) => new Date(e.starts_at).getTime() - now < 86400_000).length;
   const uniq = (b: { items: Acct[] }[]) => new Set(b.flatMap((x) => x.items.map((i) => i.lead.id))).size;
   const riskN = uniq(atRisk), lostN = uniq(lost.filter((b) => b.k !== "Never touched yet"));

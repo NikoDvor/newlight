@@ -188,6 +188,20 @@ const STATUS_CFG: Record<string, { label: string; bg: string; text: string }> = 
 /* Latest meeting per lead, used for attendance tracking */
 interface LatestMeeting { id: string; starts_at: string; attendance: string | null; source: string | null; reschedule_count: number | null; meeting_kind?: string | null; attempt_number?: number | null }
 
+/** Newest PAST meeting per lead that still needs an outcome — so a later booked meeting doesn't hide it (Dec 10). */
+function overdueByLead(evts: any[], outs: any[]): Record<string, LatestMeeting> {
+  const logged = new Set((outs || []).filter((o: any) => o.meeting_kind !== "pay_sign").map((o: any) => o.event_id));
+  const map: Record<string, LatestMeeting> = {};
+  (evts || []).forEach((e: any) => {
+    if (!e.lead_id || logged.has(e.id) || !needsOutcome(e, false)) return;
+    const prev = map[e.lead_id];
+    if (!prev || new Date(e.starts_at).getTime() > new Date(prev.starts_at).getTime()) {
+      map[e.lead_id] = { id: e.id, starts_at: e.starts_at, attendance: e.attendance, source: e.source ?? null, reschedule_count: e.reschedule_count ?? null, meeting_kind: e.meeting_kind ?? null, attempt_number: e.attempt_number ?? null };
+    }
+  });
+  return map;
+}
+
 /** Hours remaining before the 72h Unattended auto-revert. */
 function unattendedHoursLeft(since: string): number {
   const ms = new Date(since).getTime() + 72 * 3600_000 - Date.now();
@@ -232,6 +246,7 @@ export default function BDRMyLeads() {
   const [selectMode, setSelectMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [latestMeetingByLead, setLatestMeetingByLead] = useState<Record<string, LatestMeeting>>({});
+  const [overdueMeetingByLead, setOverdueMeetingByLead] = useState<Record<string, LatestMeeting>>({});
   /** All outcome rows for my leads, keyed by lead id (newest first). */
   const [outcomesByLead, setOutcomesByLead] = useState<Record<string, OutcomeRow[]>>({});
   const [journeyByLead, setJourneyByLead] = useState<Map<string, LeadJourney>>(new Map());
@@ -305,11 +320,13 @@ export default function BDRMyLeads() {
       // newest first across chunks, like the single query used to return
       const outs = ([] as any[]).concat(...outPages).sort((a: any, b: any) => String(b.logged_at || "").localeCompare(String(a.logged_at || "")));
       setJourneyByLead(buildLeadJourney(allEvts, outs as any));
+      setOverdueMeetingByLead(overdueByLead(allEvts, outs));
       const om: Record<string, OutcomeRow[]> = {};
       outs.forEach((o: OutcomeRow) => { if (o.lead_id) (om[o.lead_id] ||= []).push(o); });
       setOutcomesByLead(om);
     } else {
       setLatestMeetingByLead({});
+      setOverdueMeetingByLead({});
       setOutcomesByLead({});
       setJourneyByLead(new Map());
     }
@@ -348,6 +365,8 @@ export default function BDRMyLeads() {
       return n;
     });
     setOutcomesByLead(prev => ({ ...prev, [leadId]: (outs || []) as OutcomeRow[] }));
+    const od = overdueByLead(evts || [], outs || [])[leadId];
+    setOverdueMeetingByLead(prev => { const n = { ...prev }; if (od) n[leadId] = od; else delete n[leadId]; return n; });
     const j = buildLeadJourney((evts || []) as any, (outs || []) as any).get(leadId);
     setJourneyByLead(prev => { const n = new Map(prev); if (j) n.set(leadId, j); else n.delete(leadId); return n; });
   }, [user?.id]);
@@ -1209,7 +1228,7 @@ export default function BDRMyLeads() {
                           <div className="mt-1"><JourneyCompact journey={journeyByLead.get(lead.id)!} /></div>
                         )}
                         {(() => {
-                          const m = latestMeetingByLead[lead.id];
+                          const m = overdueMeetingByLead[lead.id] || latestMeetingByLead[lead.id];
                           const leadOutcomes = outcomesByLead[lead.id] || [];
                           if (m && OUTCOME_KINDS.includes((m.meeting_kind || "") as any)) {
                             const hasOutcome = leadOutcomes.some(o => o.event_id === m.id && o.meeting_kind !== "pay_sign");
@@ -1529,8 +1548,8 @@ export default function BDRMyLeads() {
         onCancelMeeting={handleCancelMeeting}
       />
       <MeetingOutcomeSheet
-        event={outcomeLeadSheet && latestMeetingByLead[outcomeLeadSheet.id]
-          ? { ...latestMeetingByLead[outcomeLeadSheet.id], meeting_kind: latestMeetingByLead[outcomeLeadSheet.id].meeting_kind ?? null, attempt_number: latestMeetingByLead[outcomeLeadSheet.id].attempt_number ?? null, lead_id: outcomeLeadSheet.id }
+        event={outcomeLeadSheet && (overdueMeetingByLead[outcomeLeadSheet.id] || latestMeetingByLead[outcomeLeadSheet.id])
+          ? (() => { const sm = overdueMeetingByLead[outcomeLeadSheet.id] || latestMeetingByLead[outcomeLeadSheet.id]; return { ...sm, meeting_kind: sm.meeting_kind ?? null, attempt_number: sm.attempt_number ?? null, lead_id: outcomeLeadSheet.id }; })()
           : null}
         lead={outcomeLeadSheet}
         onCancel={() => setOutcomeLeadSheet(null)}

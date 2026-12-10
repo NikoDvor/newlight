@@ -125,6 +125,11 @@ Deno.serve(async (req) => {
         unattended_warned_at: null,
         outcome_history: history,
       }).eq("id", lead.id);
+      await supabase.from("notifications").insert({
+        recipient_user_id: lead.user_id, client_id: null, type: "sales_nudge", is_read: false,
+        title: "Lead moved to Cold", message: `"${lead.business_name}" sat 72 hours with no meeting rescheduled, so it went back to Cold.`,
+        linked_type: "nl_bdr_lead", linked_id: lead.id,
+      });
       expired++;
       continue;
     }
@@ -140,6 +145,11 @@ Deno.serve(async (req) => {
         const hoursLeft = Math.max(0, Math.ceil((sinceMs + EXPIRE_AFTER_MS - now) / 3600_000));
         const msg = `NewLight: "${lead.business_name}" has ${hoursLeft}h left before it auto-reverts to Cold. Reschedule now to keep it in ${lead.unattended_return_stage || "its current stage"}.`;
         if (email) await sendEmail(email, `Unattended lead expiring soon — ${lead.business_name}`, `Hi ${name || "there"},\n\n${msg}\n\n— NewLight`);
+        await supabase.from("notifications").insert({
+          recipient_user_id: lead.user_id, client_id: null, type: "sales_nudge", is_read: false,
+          title: "Lead going cold soon", message: msg.replace(/^NewLight: /, ""),
+          linked_type: "nl_bdr_lead", linked_id: lead.id,
+        });
       } catch (e) { console.error("[unattended-sweep] notify failed:", e); }
       warned++;
     }
