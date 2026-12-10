@@ -70,7 +70,7 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
     return (
       <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
         title={late ? (c?.lateText ?? `${late} ${c?.lateLabel}`) : s.t}
-        className={`group relative grid w-[118px] shrink-0 grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
+        className={`group relative grid min-w-[118px] flex-1 grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
         <span className="absolute left-0 right-0 top-[54px] h-1" style={{ background: zc(s.z) }} />
         <span className="self-end pb-1.5 text-[11.5px] font-semibold leading-tight text-white/90">
           <small className="block font-mono text-[10px] font-medium text-white/55">{s.small}</small>{s.t}
@@ -98,13 +98,13 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
     const head = data?.[HEADLINE[g.key] || g.ids[0]];
     return (
       <button type="button" onClick={() => toggleGroup(g.key)} aria-expanded={false} title={`Show ${g.label} steps ${numOf(g.ids[0])}${g.ids.length > 1 ? `–${numOf(g.ids[g.ids.length - 1])}` : ""}`}
-        className="group relative grid w-[150px] shrink-0 grid-rows-[42px_34px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors hover:bg-white/[0.04]">
-        <span className="absolute left-0 right-0 top-[58px] h-1" style={{ background: g.color }} />
+        className="group relative grid min-w-[140px] flex-1 grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors hover:bg-white/[0.04]">
+        <span className="absolute left-0 right-0 top-[54px] h-1" style={{ background: g.color }} />
         <span className="self-end pb-1.5 text-[12.5px] font-bold leading-tight" style={{ color: g.color }}>
           {g.label}
           <small className="block font-mono text-[10px] font-medium text-white/45">steps {numOf(g.ids[0])}{g.ids.length > 1 ? `–${numOf(g.ids[g.ids.length - 1])}` : ""}</small>
         </span>
-        <span className="relative z-[1] grid h-[32px] w-[32px] place-items-center rounded-full border-[4px] bg-[hsl(222,45%,7%)] transition group-hover:bg-white"
+        <span className="relative z-[1] -my-[3px] grid h-[32px] w-[32px] place-items-center rounded-full border-[4px] bg-[hsl(222,45%,7%)] transition group-hover:bg-white"
           style={{ borderColor: g.color }}>
           <ChevronRight className="h-3.5 w-3.5 text-white/70 group-hover:text-black" />
         </span>
@@ -135,14 +135,14 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
         </p>
       </div>
       <div className="relative">
-      <div className="overflow-x-auto" onScroll={(ev) => { const t = ev.currentTarget; setMore(t.scrollLeft + t.clientWidth < t.scrollWidth - 8); }}>
-        <div className="flex w-max min-w-full items-stretch justify-between gap-0 px-4 pb-4 pt-2">
+      <div className="overflow-x-auto [scrollbar-width:thin]" onScroll={(ev) => { const t = ev.currentTarget; setMore(t.scrollLeft + t.clientWidth < t.scrollWidth - 8); }}>
+        <div className="flex min-w-full items-start px-4 pb-4 pt-3" style={{ width: expanded.size ? "max-content" : undefined }}>
           {groups.map((g) => expanded.has(g.key) ? (
-            <div key={g.key} className="flex shrink-0 flex-col rounded-xl ring-1 ring-white/10">
-              <button type="button" onClick={() => toggleGroup(g.key)} className="mx-auto -mb-1 mt-1 rounded-full px-2 text-[10px] font-bold uppercase tracking-wider hover:underline" style={{ color: g.color }}>
+            <div key={g.key} className="relative flex rounded-xl ring-1 ring-white/10" style={{ flex: `${g.ids.length} 1 0%` }}>
+              <button type="button" onClick={() => toggleGroup(g.key)} className="absolute left-1/2 top-0 z-[2] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[hsl(222,44%,8%)] px-2 text-[10px] font-bold uppercase tracking-wider hover:underline" style={{ color: g.color }}>
                 {g.label} · close
               </button>
-              <div className="flex">{g.ids.map((id) => <Stop key={id} id={id} />)}</div>
+              <div className="flex w-full">{g.ids.map((id) => <Stop key={id} id={id} />)}</div>
             </div>
           ) : <Group key={g.key} g={g} />)}
         </div>
