@@ -1,3 +1,4 @@
+import { ClientVault } from "@/components/clients/ClientVault";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import FormsMenu from "@/components/employee/FormsMenu";
 import { Loader2, ChevronLeft, ChevronRight, Plus, Link2, Copy, Check, X, Trash2, Settings, ExternalLink, ChevronDown, Share2, ClipboardList, FileSignature } from "lucide-react";
@@ -44,7 +45,13 @@ interface Event {
   attempt_number?: number | null;
   is_external?: boolean | null;
   attendance?: string | null;
+  client_id?: string | null;
 }
+
+/** Service-side meetings (onboarding, check-ins, weekly/service meetings, anything on a client's account) open the meeting
+ *  itself — with its vault — instead of the sales lead profile (Dec 10 2026). */
+const isServiceMeeting = (e: Event) => !!e.client_id || ["onboarding", "check_in", "service"].includes(e.meeting_kind || "")
+  || ["service_meeting", "admin_weekly_recurring"].includes(e.source);
 
 const SOURCE_TONE: Record<string, string> = {
   dialer: "hsl(211,96%,62%)",       // blue – call logs
@@ -101,7 +108,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
   const [creatingExtra, setCreatingExtra] = useState(false);
 
   const handleEventClick = (e: Event) => {
-    if (e.lead_id) setProfileLeadId(e.lead_id);
+    if (e.lead_id && !isServiceMeeting(e)) setProfileLeadId(e.lead_id);
     else setSelected(e);
   };
 
@@ -119,7 +126,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
       if (me) {
         const evP = (supabase as any)
           .from("bdr_calendar_events")
-          .select("id, title, description, starts_at, ends_at, source, outcome, stage, lead_id, notes, meeting_kind, attempt_number, is_external, attendance")
+          .select("id, title, description, starts_at, ends_at, source, outcome, stage, lead_id, notes, meeting_kind, attempt_number, is_external, attendance, client_id")
           .eq("user_id", me.id)
           .or("source.is.null,source.neq.dialer")
           .order("starts_at", { ascending: true })
@@ -145,7 +152,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
       const [{ data: eventRows }, { data: allCals }] = await Promise.all([
         (supabase as any)
           .from("bdr_calendar_events")
-          .select("id, title, description, starts_at, ends_at, source, outcome, stage, lead_id, notes, meeting_kind, attempt_number, is_external, attendance")
+          .select("id, title, description, starts_at, ends_at, source, outcome, stage, lead_id, notes, meeting_kind, attempt_number, is_external, attendance, client_id")
           .eq("user_id", cal.user_id)
           .or("source.is.null,source.neq.dialer") // Dialer call outcomes stay in the data (stats) but never show on a calendar (Niko, Dec 5)
           .order("starts_at", { ascending: true }),
@@ -177,7 +184,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
     if (!calendar) return;
     const { data } = await (supabase as any)
       .from("bdr_calendar_events")
-      .select("id, title, description, starts_at, ends_at, source, outcome, stage, lead_id, notes, meeting_kind, attempt_number, is_external, attendance")
+      .select("id, title, description, starts_at, ends_at, source, outcome, stage, lead_id, notes, meeting_kind, attempt_number, is_external, attendance, client_id")
       .eq("user_id", calendar.user_id)
       .or("source.is.null,source.neq.dialer") // Dialer call outcomes stay in the data (stats) but never show on a calendar (Niko, Dec 5)
       .order("starts_at", { ascending: true });
@@ -390,7 +397,8 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
         onExtrasChanged={reloadCalendars}
       />
 
-      <EventDetailDialog event={selected} bookingUrl={bookingUrl} onClose={() => setSelected(null)} onDeleted={() => { setSelected(null); refresh(); }} />
+      <EventDetailDialog event={selected} bookingUrl={bookingUrl} onClose={() => setSelected(null)} onDeleted={() => { setSelected(null); refresh(); }}
+        onOpenLead={(id) => { setSelected(null); setProfileLeadId(id); }} />
 
       <CustomerProfilePanel
         open={!!profileLeadId}
@@ -759,8 +767,18 @@ function ShareDialog({ open, onOpenChange, origin, primary, extras, onExtrasChan
 }
 
 
-function EventDetailDialog({ event, onClose, onDeleted, bookingUrl = "" }: { event: Event | null; onClose: () => void; onDeleted: () => void; bookingUrl?: string }) {
+function EventDetailDialog({ event, onClose, onDeleted, bookingUrl = "", onOpenLead }: { event: Event | null; onClose: () => void; onDeleted: () => void; bookingUrl?: string; onOpenLead?: (leadId: string) => void }) {
   const [deleting, setDeleting] = useState(false);
+  // The client account this meeting belongs to (its own client_id, or the lead's provisioned workspace) — for the vault.
+  const [vaultClient, setVaultClient] = useState<string | null>(null);
+  useEffect(() => {
+    setVaultClient(null);
+    if (!event) return;
+    if (event.client_id) { setVaultClient(event.client_id); return; }
+    if (!event.lead_id || !isServiceMeeting(event)) return;
+    (supabase as any).from("nl_bdr_leads").select("provisioned_client_id").eq("id", event.lead_id).maybeSingle()
+      .then(({ data }: any) => setVaultClient(data?.provisioned_client_id || null));
+  }, [event?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [cancelLead, setCancelLead] = useState<OutcomeLead | null>(null);
   const [numbersOpen, setNumbersOpen] = useState(false);
   if (!event) return null;
@@ -810,6 +828,12 @@ function EventDetailDialog({ event, onClose, onDeleted, bookingUrl = "" }: { eve
           </div>
           {event.description && <p className="text-white/70 whitespace-pre-wrap">{event.description}</p>}
           {event.notes && event.notes !== event.description && <p className="text-white/60 text-xs whitespace-pre-wrap">{event.notes}</p>}
+          {event.lead_id && onOpenLead && isServiceMeeting(event) && (
+            <Button type="button" size="sm" variant="outline" className="w-full border-white/15 bg-white/5 text-white hover:bg-white/10" onClick={() => onOpenLead(event.lead_id!)}>
+              Open their profile
+            </Button>
+          )}
+          {vaultClient && <ClientVault clientId={vaultClient} meetings={[]} eventId={event.id} />}
           {tracked && (event.meeting_kind === "discovery" || event.meeting_kind === "closing") && (
             <Button type="button" size="sm" variant="outline" className="w-full border-white/15 bg-white/5 text-white hover:bg-white/10"
               onClick={() => setNumbersOpen(true)}>

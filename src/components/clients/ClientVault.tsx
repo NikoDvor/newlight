@@ -36,22 +36,25 @@ const EXAMPLES: { kind: Kind; title: string; body: string; meta: string }[] = [
   { kind: "homework", title: "Send 3 client testimonials", body: "Client owes us — due before the next meeting.", meta: "Example · client · due next week" },
 ];
 
-export function ClientVault({ clientId, meetings, onChange }: { clientId: string; meetings: HistMeeting[]; onChange?: (items: Item[]) => void }) {
+/** eventId: the "this meeting" version shown on a calendar meeting — logs straight to that meeting (Dec 10 2026). */
+export function ClientVault({ clientId, meetings, onChange, eventId }: { clientId: string; meetings: HistMeeting[]; onChange?: (items: Item[]) => void; eventId?: string }) {
   const [items, setItems] = useState<Item[] | null>(null);
   const [missing, setMissing] = useState(false);
   const [filter, setFilter] = useState<Kind | "all" | "open">("all");
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState<{ kind: Kind; event_id: string; title: string; body: string; assigned_to: "client" | "newlight"; due_on: string; file: File | null }>(
-    { kind: "note", event_id: "", title: "", body: "", assigned_to: "client", due_on: "", file: null });
+    { kind: "note", event_id: eventId || "", title: "", body: "", assigned_to: "client", due_on: "", file: null });
 
   const load = async () => {
-    const { data, error } = await db.from("client_vault_items").select("*").eq("client_id", clientId).order("created_at", { ascending: false });
+    let q = db.from("client_vault_items").select("*").eq("client_id", clientId);
+    if (eventId) q = q.eq("event_id", eventId);
+    const { data, error } = await q.order("created_at", { ascending: false });
     if (error) { setMissing(/client_vault_items/.test(error.message || "")); setItems([]); return; }
     if (items !== null) onChange?.(data || []); // refresh the journey/timeline after a change, not on first load
     setItems(data || []);
   };
-  useEffect(() => { load(); }, [clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); }, [clientId, eventId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Service meetings first (that's where the weekly files come from), then onboarding, then sales.
   const meetingOpts = useMemo(() => [...meetings].sort((a, b) => b.starts_at.localeCompare(a.starts_at))
@@ -76,9 +79,9 @@ export function ClientVault({ clientId, meetings, onChange }: { clientId: string
       assigned_to: form.kind === "homework" ? form.assigned_to : null, due_on: form.kind === "homework" && form.due_on ? form.due_on : null,
     });
     setBusy(false);
-    if (error) return toast.error(error.message);
-    toast.success("Saved to the vault");
-    setForm({ kind: form.kind, event_id: form.event_id, title: "", body: "", assigned_to: "client", due_on: "", file: null });
+    if (error) return toast.error(/row-level security/i.test(error.message) ? "Only the person whose calendar this meeting is on (or an admin) can log to it." : error.message);
+    toast.success("Saved to the client's vault");
+    setForm({ kind: form.kind, event_id: eventId || form.event_id, title: "", body: "", assigned_to: "client", due_on: "", file: null });
     setAdding(false); load();
   };
   const toggle = async (it: Item) => {
@@ -89,7 +92,8 @@ export function ClientVault({ clientId, meetings, onChange }: { clientId: string
   const remove = async (it: Item) => {
     if (!window.confirm(`Delete "${it.title}" from the vault? This can't be undone.`)) return;
     if (it.file_path) await supabase.storage.from("client-vault").remove([it.file_path]);
-    await db.from("client_vault_items").delete().eq("id", it.id);
+    const { error } = await db.from("client_vault_items").delete().eq("id", it.id);
+    if (error) return toast.error("Only an admin can delete vault items.");
     load();
   };
   const open = async (it: Item) => {
@@ -111,7 +115,7 @@ export function ClientVault({ clientId, meetings, onChange }: { clientId: string
   return (
     <div className={card}>
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">Vault · files, notes, issues & homework from every meeting</p>
+        <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">{eventId ? "This meeting's vault · notes, files shown, issues & homework" : "Vault · files, notes, issues & homework from every meeting"}</p>
         <button type="button" onClick={() => setAdding((v) => !v)} disabled={missing}
           className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-white disabled:opacity-40"><Plus className="h-3.5 w-3.5" /> Add</button>
       </div>
@@ -125,10 +129,10 @@ export function ClientVault({ clientId, meetings, onChange }: { clientId: string
                 className={`px-2 py-1 rounded-md text-[11px] font-semibold ${form.kind === k ? "bg-white/15 text-white" : "bg-white/[0.04] text-white/55"}`}>{KIND[k].l}</button>
             ))}
           </div>
-          <select value={form.event_id} onChange={(e) => setForm((f) => ({ ...f, event_id: e.target.value }))} className={`${inp} w-full`}>
+          {!eventId && <select value={form.event_id} onChange={(e) => setForm((f) => ({ ...f, event_id: e.target.value }))} className={`${inp} w-full`}>
             <option value="" className="bg-[hsl(215,35%,12%)]">Not from a specific meeting</option>
             {meetingOpts.map((m) => <option key={m.id} value={m.id} className="bg-[hsl(215,35%,12%)]">{meetingKindLabel(m.kind)} · {day(m.starts_at)}</option>)}
-          </select>
+          </select>}
           <input value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder={form.kind === "note" ? "Meeting title, e.g. Weekly review" : form.kind === "file" ? "What it is (optional — uses the file name)" : form.kind === "issue" ? "The issue they raised" : "The homework"} className={`${inp} w-full`} />
           <textarea value={form.body} onChange={(e) => setForm((f) => ({ ...f, body: e.target.value }))} rows={form.kind === "note" ? 5 : 2}
             placeholder={form.kind === "note" ? "What was covered, decisions, next steps…" : "Details (optional)"} className={`${inp} w-full`} />
