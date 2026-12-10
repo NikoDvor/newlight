@@ -279,7 +279,8 @@ export default function AdminTeam() {
         body: {
           email: inviteEmail,
           full_name: inviteName.trim() || undefined,
-          role: inviteRole,
+          role: inviteRole === "service" ? "admin" : inviteRole,
+          position: inviteRole === "service" ? "Service" : inviteRole === "marketing_staff" ? "Salesman" : inviteRole === "admin" ? "Admin" : undefined,
           client_id: ["client_owner", "client_team", "read_only", "project_manager"].includes(inviteRole) ? inviteClientId || null : null,
         },
       });
@@ -287,6 +288,15 @@ export default function AdminTeam() {
         toast.error(await describeInvokeError(res, "Failed to invite user"));
       } else {
         toast.success("Invitation sent to " + inviteEmail);
+        // Service employees get the Service Calendar template straight away (Dec 10 2026).
+        const newId = res.data?.user_id;
+        if (inviteRole === "service" && newId && !res.data?.already_existed) {
+          const { data: tpl } = await (supabase as any).from("bdr_calendars").select("id").eq("is_template", true).eq("calendar_type", "service").limit(1).maybeSingle();
+          if (tpl?.id) {
+            const { error: calErr } = await (supabase as any).rpc("nl_assign_calendar_template", { _template_id: tpl.id, _user_id: newId });
+            if (calErr) toast.error("Invite sent, but the Service Calendar wasn't attached: " + calErr.message);
+          }
+        }
         setShowInvite(false);
         setInviteEmail(""); setInviteName("");
         fetchData();
@@ -535,6 +545,7 @@ export default function AdminTeam() {
                   <select value={inviteRole} onChange={e => setInviteRole(e.target.value)}
                     className="w-full h-10 rounded-md bg-white/[0.06] border border-white/10 text-white text-sm px-3">
                     <option value="admin">Admin</option>
+                    <option value="service">Service employee (admin access + service calendar)</option>
                     <option value="marketing_staff">Salesmen</option>
                     <option value="client_owner">Client Owner</option>
                   </select>
