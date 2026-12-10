@@ -126,7 +126,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
     loadClientHistory(x, clientId).then(setHist).catch(() => setHist(null));
   });
   useEffect(() => { reload(); }, [clientId]); // eslint-disable-line
-  useLiveRefresh(reload, ["crm_deals", "clients", "nl_billing_schedule", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_activities", "notifications"]);
+  useLiveRefresh(reload, ["crm_deals", "clients", "nl_billing_schedule", "bdr_calendar_events", "bdr_meeting_outcomes", "notifications"]);
 
   if (!f) return <Spin />;
   if (!f.client) return <p className="text-sm text-white/50 p-6">Client not found.</p>;
