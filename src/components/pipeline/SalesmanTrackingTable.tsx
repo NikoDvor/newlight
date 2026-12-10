@@ -40,6 +40,23 @@ export function PeriodBar({ value, onChange }: { value: Period; onChange: (p: Pe
   );
 }
 
+/** Compact version for small boxes (Tasks, Meetings): a period dropdown and ‹ label ›. */
+export function PeriodSelect({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+  return (
+    <div className="inline-flex items-center gap-1">
+      <select value={value.grain} onChange={(e) => onChange(periodAt(e.target.value as Period["grain"]))} aria-label="Period"
+        className="bg-white/5 border border-white/10 rounded-md px-1.5 py-1 text-[11px] font-semibold text-white">
+        {GRAINS.map((g) => <option key={g.key} value={g.key} className="bg-[hsl(215,35%,12%)]">{g.key === "day" ? "Day" : g.label}</option>)}
+      </select>
+      {value.grain !== "all" && <>
+        <button type="button" aria-label="Previous" onClick={() => onChange(stepPeriod(value, -1))} className="h-6 w-6 grid place-items-center rounded-md bg-white/5 hover:bg-white/10 text-white/70"><ChevronLeft className="h-3.5 w-3.5" /></button>
+        <span className="text-[11px] font-semibold text-white whitespace-nowrap">{value.label}</span>
+        <button type="button" aria-label="Next" disabled={isCurrent(value)} onClick={() => onChange(stepPeriod(value, 1))} className="h-6 w-6 grid place-items-center rounded-md bg-white/5 hover:bg-white/10 text-white/70 disabled:opacity-30"><ChevronRight className="h-3.5 w-3.5" /></button>
+      </>}
+    </div>
+  );
+}
+
 /** range: the Dashboard's period control drives the table (its own picker is hidden). */
 export default function SalesmanTrackingTable({ range, control }: { range?: Period; control?: ReactNode } = {}) {
   const [men, setMen] = useState<Salesman[]>([]);

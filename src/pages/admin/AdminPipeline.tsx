@@ -5,7 +5,7 @@ import { OverdueAlert } from "@/components/insights/StatisticsRevenue";
 import { supabase } from "@/integrations/supabase/client";
 import { PipelineRevenueOpportunity } from "@/components/pipeline/PipelineRevenueOpportunity";
 import LiveBelt from "@/components/pipeline/LiveBelt";
-import { PeriodBar } from "@/components/pipeline/SalesmanTrackingTable";
+import { PeriodBar, PeriodSelect } from "@/components/pipeline/SalesmanTrackingTable";
 import { periodAt, type Period } from "@/lib/periods";
 import SetupNeeded from "@/components/admin/SetupNeeded";
 import StageWidgets from "@/components/pipeline/StageWidgets";
@@ -52,7 +52,10 @@ export default function AdminPipeline() {
   }));
   const today = periodAt("day");
   const rangeOf = (k: SectionKey): Period => (todayMode ? today : periods[k]);
-  const controlOf = (k: SectionKey) => (todayMode ? undefined : <PeriodBar value={periods[k]} onChange={(p) => setPeriods((o) => ({ ...o, [k]: p }))} />);
+  const setPeriod = (k: SectionKey) => (p: Period) => setPeriods((o) => ({ ...o, [k]: p }));
+  const controlOf = (k: SectionKey) => (todayMode ? undefined : k === "tasks" || k === "meetings"
+    ? <PeriodSelect value={periods[k]} onChange={setPeriod(k)} />
+    : <PeriodBar value={periods[k]} onChange={setPeriod(k)} />);
   useEffect(() => {
     try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ rep })); } catch { /* per-viewer convenience only */ }
   }, [rep]);
