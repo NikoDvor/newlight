@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
 import BeltStopList from "@/components/pipeline/BeltStopList";
@@ -29,7 +30,7 @@ export const TARGET: Record<string, string> = {
 };
 
 /** `mine`: the salesman's own belt on My Pipeline (no jump links — those widgets are admin-only). */
-export default function LiveBelt({ repUserId, mine = false, range }: { repUserId?: string; mine?: boolean; range?: Period }) {
+export default function LiveBelt({ repUserId, mine = false, range, control }: { repUserId?: string; mine?: boolean; range?: Period; control?: ReactNode }) {
   // A picked period other than today: counts for that period, no "late" badges, no stop lists (those are today's work).
   const periodMode = !!range && !(range.grain === "day" && isCurrent(range));
   const [data, setData] = useState<BeltData | null>(null);
@@ -132,6 +133,7 @@ export default function LiveBelt({ repUserId, mine = false, range }: { repUserId
 
   return (
     <div className="rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.62)]">
+      {control && <div className="px-4 pt-3">{control}</div>}
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3">
         <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">{periodMode ? `${mine ? "My pipeline" : "Pipeline"} · ${range!.grain === "all" ? "all time" : range!.label}` : mine ? "My pipeline today · live" : "Today's pipeline · live"}</p>
         <p className="flex items-center gap-3 text-[11px] text-white/50">

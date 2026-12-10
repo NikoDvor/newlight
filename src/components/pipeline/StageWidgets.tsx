@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Search, Snowflake, Flame, CalendarCheck, Trophy, X } from "lucide-react";
@@ -68,7 +69,7 @@ function scheduleText(d: any): string {
   return parts.join(" + ") || "—";
 }
 
-export default function StageWidgets({ repUserId, repNames, range }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string } }) {
+export default function StageWidgets({ repUserId, repNames, range, control }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string }; control?: ReactNode }) {
   const rangeKey = range ? `${range.start.getTime()}-${range.end.getTime()}` : "";
   const [counts, setCounts] = useState<Record<Stage, number | null>>({ cold: null, warm: null, hot: null, won: null });
   const [open, setOpen] = useState<Stage | null>(null);
@@ -217,6 +218,8 @@ export default function StageWidgets({ repUserId, repNames, range }: { repUserId
             className="rounded-2xl border bg-white/[0.03] overflow-hidden" style={{ borderColor: STAGE_COLOR[open] }}>
             <div className="p-3 sm:p-4 flex flex-wrap items-center gap-2 border-b border-white/10">
               <span className="text-sm font-semibold text-white mr-1" style={{ color: STAGE_COLOR[open] }}>{META[open].label} leads</span>
+              {open !== "cold" && control}
+              {open !== "cold" && range && !control && <span className="text-[11px] text-white/45">{range.grain === "all" ? "All time" : range.label}</span>}
               {open !== "cold" && !range && (
                 <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10">
                   {PERIODS.map((p) => (

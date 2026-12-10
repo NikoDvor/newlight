@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, PhoneCall, UserX } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,7 +28,7 @@ interface FollowRow { id: string; company: string; rep: string | null; at: strin
 
 function endOfDay(iso: string) { const d = new Date(iso); d.setHours(23, 59, 59, 999); return d.getTime(); }
 
-export default function NoShowsFollowUpsWidget({ repUserId, repNames, range }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string } }) {
+export default function NoShowsFollowUpsWidget({ repUserId, repNames, range, control }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string }; control?: ReactNode }) {
   const rangeKey = range ? `${range.start.getTime()}-${range.end.getTime()}` : "";
   const [tab, setTab] = useState<Tab>("noshow");
   const [period, setPeriod] = useState<PeriodKey>("week");
@@ -122,6 +123,8 @@ export default function NoShowsFollowUpsWidget({ repUserId, repNames, range }: {
           <button type="button" onClick={() => setTab("noshow")} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 ${tab === "noshow" ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}><UserX className="h-3.5 w-3.5" /> No-Shows</button>
           <button type="button" onClick={() => setTab("followup")} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 ${tab === "followup" ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}><PhoneCall className="h-3.5 w-3.5" /> Follow-Ups</button>
         </div>
+        {control && <div className="ml-auto">{control}</div>}
+        {range && !control && <span className="ml-auto text-[11px] text-white/45">{range.grain === "all" ? "All time" : range.label}</span>}
         {!range && <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10 ml-auto">
           {PERIODS.map((p) => (
             <button key={p.k} type="button" onClick={() => setPeriod(p.k)}

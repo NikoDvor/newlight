@@ -41,12 +41,18 @@ export default function AdminPipeline() {
   const { tab = "overview" } = useParams<{ tab?: string }>();
   const [reps, setReps] = useState<{ user_id: string; full_name: string }[]>([]);
   const [rep, setRep] = useState<string>(() => loadFilter().rep);
-  // Dashboard period control (Dec 9 2026, Niko): one big Today switch; off = pick any day, week, month, quarter, year or all time.
+  // Dashboard periods (Dec 9 2026, Niko): the Today switch forces every section to today. Off, each section has its own
+  // Day/Week/Month/Quarter/Year/All time picker, set independently.
   // Drives the belt, Meetings, Cold/Warm/Hot/Won, No-shows/Follow-ups and the Salesmen table. Priority Actions,
   // the revenue headline (a right-now snapshot) and today's tasks don't follow it; the AI Growth Advisor tab neither.
   const [todayMode, setTodayMode] = useState(true);
-  const [picked, setPicked] = useState<Period>(() => periodAt("week"));
-  const range: Period = todayMode ? periodAt("day") : picked;
+  type SectionKey = "belt" | "meetings" | "stages" | "noshows" | "salesmen";
+  const [periods, setPeriods] = useState<Record<SectionKey, Period>>(() => ({
+    belt: periodAt("week"), meetings: periodAt("week"), stages: periodAt("week"), noshows: periodAt("week"), salesmen: periodAt("week"),
+  }));
+  const today = periodAt("day");
+  const rangeOf = (k: SectionKey): Period => (todayMode ? today : periods[k]);
+  const controlOf = (k: SectionKey) => (todayMode ? undefined : <PeriodBar value={periods[k]} onChange={(p) => setPeriods((o) => ({ ...o, [k]: p }))} />);
   useEffect(() => {
     try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ rep })); } catch { /* per-viewer convenience only */ }
   }, [rep]);
@@ -96,21 +102,16 @@ export default function AdminPipeline() {
       </div>
 
       {tab === "overview" && (
-        <div className={`rounded-2xl border p-3 sm:p-4 flex flex-wrap items-center gap-4 ${todayMode ? "border-[hsla(197,100%,60%,.45)] bg-[hsla(197,100%,55%,.08)]" : "border-white/10 bg-white/[0.03]"}`}>
-          <button type="button" role="switch" aria-checked={todayMode} onClick={() => setTodayMode((v) => !v)}
-            className="flex items-center gap-3 text-left">
-            <span className={`relative h-9 w-16 rounded-full transition-colors ${todayMode ? "bg-[hsl(197,100%,45%)]" : "bg-white/15"}`}>
-              <span className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow transition-all ${todayMode ? "left-8" : "left-1"}`} />
-            </span>
-            <span>
-              <span className="block text-lg font-bold text-white leading-tight">Today</span>
-              <span className="block text-[11px] text-white/55">{todayMode ? "Everything below shows today. Turn off to pick any period." : "Off — everything below follows the period you pick."}</span>
-            </span>
+        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
+          <button type="button" role="switch" aria-checked={todayMode} aria-label="Today" onClick={() => setTodayMode((v) => !v)}
+            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${todayMode ? "bg-[hsl(197,100%,45%)]" : "bg-white/15"}`}>
+            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${todayMode ? "left-[18px]" : "left-0.5"}`} />
           </button>
-          {!todayMode && <div className="sm:ml-auto"><PeriodBar value={picked} onChange={setPicked} /></div>}
+          <span className="text-sm font-semibold text-white">Today</span>
+          <span className="text-[11px] text-white/50">{todayMode ? "Every section shows today only." : "Off — each section has its own time filter."}</span>
         </div>
       )}
-      {tab === "overview" && <LiveBelt repUserId={rep || undefined} range={range} />}
+      {tab === "overview" && <LiveBelt repUserId={rep || undefined} range={rangeOf("belt")} control={controlOf("belt")} />}
 
       {tab === "overview" && (
         <>
@@ -120,13 +121,13 @@ export default function AdminPipeline() {
           <section id="dash-meetings" className="scroll-mt-4 space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
             <div className="grid items-start gap-4 lg:grid-cols-2">
-              <MeetingsWidget repUserId={rep || undefined} repNames={repNames} range={range} />
+              <MeetingsWidget repUserId={rep || undefined} repNames={repNames} range={rangeOf("meetings")} control={controlOf("meetings")} />
               <TaskBox repNames={staff} />
             </div>
           </section>
-          <div id="dash-stages" className="scroll-mt-4"><StageWidgets repUserId={rep || undefined} repNames={repNames} range={range} /></div>
-          <div id="dash-noshows" className="scroll-mt-4"><NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} range={range} /></div>
-          <div id="dash-salesmen" className="scroll-mt-4"><SalesmanTrackingTable range={range} /></div>
+          <div id="dash-stages" className="scroll-mt-4"><StageWidgets repUserId={rep || undefined} repNames={repNames} range={rangeOf("stages")} control={controlOf("stages")} /></div>
+          <div id="dash-noshows" className="scroll-mt-4"><NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} range={rangeOf("noshows")} control={controlOf("noshows")} /></div>
+          <div id="dash-salesmen" className="scroll-mt-4"><SalesmanTrackingTable range={rangeOf("salesmen")} control={controlOf("salesmen")} /></div>
           {/* Settings only the owner can fill that something already depends on — last, so the day's work comes first. */}
           <SetupNeeded />
         </>

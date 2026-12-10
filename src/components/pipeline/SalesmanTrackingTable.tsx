@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
@@ -40,7 +41,7 @@ export function PeriodBar({ value, onChange }: { value: Period; onChange: (p: Pe
 }
 
 /** range: the Dashboard's period control drives the table (its own picker is hidden). */
-export default function SalesmanTrackingTable({ range }: { range?: Period } = {}) {
+export default function SalesmanTrackingTable({ range, control }: { range?: Period; control?: ReactNode } = {}) {
   const [men, setMen] = useState<Salesman[]>([]);
   const [rows, setRows] = useState<Record<string, PeriodRow>>({});
   const [ownPeriod, setPeriod] = useState<Period>(() => periodAt("day"));
@@ -67,7 +68,7 @@ export default function SalesmanTrackingTable({ range }: { range?: Period } = {}
         <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(268,82%,72%)]">
           <Users className="h-3.5 w-3.5" /> Salesmen
         </span>
-        {!range ? <div className="ml-auto"><PeriodBar value={period} onChange={(p) => { setLoading(true); setPeriod(p); }} /></div>
+        {control ? <div className="ml-auto">{control}</div> : !range ? <div className="ml-auto"><PeriodBar value={period} onChange={(p) => { setLoading(true); setPeriod(p); }} /></div>
           : <span className="ml-auto text-[11px] text-white/45">{period.grain === "all" ? "All time" : period.label}</span>}
       </div>
       <div className="overflow-x-auto">

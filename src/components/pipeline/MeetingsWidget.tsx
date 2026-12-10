@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Video } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -32,7 +33,7 @@ function label(span: Span, offset: number, [s, e]: [Date, Date]) {
 interface Row { id: string; starts_at: string; meeting_kind: string; user_id: string | null; lead_id: string; company: string; state: "upcoming" | "logged" | "overdue"; result?: string }
 
 /** range: the Dashboard's period control drives this widget (its own Today/Week/Month is hidden). */
-export default function MeetingsWidget({ repUserId, repNames, range }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string } }) {
+export default function MeetingsWidget({ repUserId, repNames, range, control }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string }; control?: ReactNode }) {
   const [span, setSpan] = useState<Span>("day");
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -80,6 +81,7 @@ export default function MeetingsWidget({ repUserId, repNames, range }: { repUser
         <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(199,90%,62%)]">
           <Video className="h-3.5 w-3.5" /> Meetings
         </span>
+        {control && <div className="ml-auto">{control}</div>}
         {!range && <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10 ml-auto">
           {(["day", "week", "month"] as Span[]).map((s) => (
             <button key={s} type="button" onClick={() => setSpan(s)}
@@ -89,7 +91,7 @@ export default function MeetingsWidget({ repUserId, repNames, range }: { repUser
           ))}
         </div>}
       </div>
-      {range ? (
+      {range ? (control ? <div className="px-4 py-1.5 text-right text-[11px] text-white/40">{rows ? rows.length : "…"} meetings</div> :
         <div className="px-4 py-2 text-center text-xs font-semibold text-white">{range.grain === "all" ? "All time" : range.label}<span className="text-white/40 font-normal"> · {rows ? rows.length : "…"}</span></div>
       ) : <div className="px-4 py-2 flex items-center justify-between">
         <button type="button" onClick={() => setOffset((o) => o - 1)} className="p-1 rounded-md border border-white/10 hover:bg-white/10" aria-label="Previous"><ChevronLeft className="h-3.5 w-3.5 text-white/70" /></button>
