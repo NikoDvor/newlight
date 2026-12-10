@@ -24,7 +24,8 @@ const adminGroups: NavGroup[] = [
     label: "Dashboard",
     ungrouped: true,
     items: [
-      { title: "Dashboard", description: "Your day: the live pipeline belt, what's late and who's on it. Pipeline, Service and Calendar tabs.", url: "/admin", icon: LayoutDashboard },
+      { title: "Dashboard", description: "Your day: the live pipeline belt, what's late and who's on it. Pipeline and Service tabs.", url: "/admin", icon: LayoutDashboard },
+      { title: "Calendars", description: "Every real meeting, and each team member's calendar and booking links.", url: "/admin/staff-calendars", icon: Calendar },
       { title: "Growth Systems", description: "Each client's Website, SEO / AI Visibility, Ads, LinkedIn and Results — pick a company, do the work.", url: "/admin/growth", icon: Rocket },
       { title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses, objections and salesmen.", url: "/admin/statistics", icon: BarChart3 },
     ],
@@ -61,7 +62,6 @@ const adminGroups: NavGroup[] = [
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript. Coaching.", url: "/admin/recordings", icon: Film },
       { title: "Contractor Paperwork", description: "Add a commission-only rep, see who has signed their agreement and sent their W-9.", url: "/admin/contractors", icon: FileSignature },
       { title: "Commissions & Payouts", description: "Who is owed what and by when, record the wires you send, match your bank statement, year-end 1099 totals.", url: "/admin/commissions", icon: Wallet },
-      { title: "Staff Calendars", description: "See every employee's individual calendar across every client.", url: "/admin/staff-calendars", icon: Calendar },
       { title: "Legal Vault", description: "Every signed agreement, payout, state filing and company document in one place, with legal hold and a change log.", url: "/admin/legal-vault", icon: ShieldCheck },
     ],
   },
@@ -85,7 +85,7 @@ export function AdminSidebar() {
 
   const isActive = (path: string) => {
     // The Dashboard has its own tabs (Pipeline, Service, Calendar), so all of them keep "Dashboard" lit.
-    if (path === "/admin") return location.pathname === "/admin" || location.pathname.startsWith("/admin/pipeline") || location.pathname.startsWith("/admin/company-calendar");
+    if (path === "/admin") return location.pathname === "/admin" || location.pathname.startsWith("/admin/pipeline");
     return location.pathname.startsWith(path);
   };
 

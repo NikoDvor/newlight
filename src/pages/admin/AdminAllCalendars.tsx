@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { NEWLIGHT_DEMO_CLIENT_IDS } from "@/lib/newlightInternal";
 import { CalendarTemplates } from "@/components/admin/CalendarTemplates";
 import {
   Loader2, Link2, Copy, Check, Search,
@@ -21,6 +22,9 @@ interface UnifiedCalendar {
   ownerName: string;
   ownerEmail?: string;
   ownerDeleted?: boolean;
+  /** Not someone on the team today (off the sales team, deactivated, test / demo / deleted workspace). */
+  inactive?: boolean;
+  inactiveWhy?: string;
   category: "salesmen" | "client_booking" | "other";
   searchSlugs: string;
   calendarName: string;
@@ -81,11 +85,14 @@ const CHIPS: { key: ChipKey; label: string }[] = [
 interface Props {
   title?: string;
   subtitle?: string;
+  /** Inside the Calendars page: no page header (the page has its own). */
+  embedded?: boolean;
 }
 
 export default function AdminAllCalendars({
   title = "All Calendars",
   subtitle = "Every calendar in the system — BDR pipeline, staff, service POC, team and booking calendars — with all public booking forms.",
+  embedded = false,
 }: Props = {}) {
   const [chip, setChip] = useState<ChipKey>("all");
   const navigate = useNavigate();
@@ -95,6 +102,7 @@ export default function AdminAllCalendars({
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [bookings, setBookings] = useState<Record<string, BookingRow[]>>({});
@@ -196,10 +204,11 @@ export default function AdminAllCalendars({
       const nameMap: Record<string, string> = {};
       const emailMap: Record<string, string> = {};
       const knownUser = new Set<string>();
+      const profileOf: Record<string, any> = {};
       if (allUserIds.length) {
         const [wuRes, epRes] = await Promise.all([
           supabase.from("workspace_users").select("user_id, full_name, email").in("user_id", allUserIds),
-          (supabase as any).from("employee_profiles").select("user_id, full_name, email").in("user_id", allUserIds),
+          (supabase as any).from("employee_profiles").select("user_id, full_name, email, status, show_on_sales_board").in("user_id", allUserIds),
         ]);
         (wuRes.data || []).forEach((u: any) => {
           if (!u.user_id) return;
@@ -210,6 +219,7 @@ export default function AdminAllCalendars({
         (epRes.data || []).forEach((u: any) => {
           if (!u.user_id) return;
           knownUser.add(u.user_id);
+          profileOf[u.user_id] = u;
           if (u.full_name) nameMap[u.user_id] = u.full_name;
           if (u.email) emailMap[u.user_id] = u.email;
         });
@@ -218,10 +228,26 @@ export default function AdminAllCalendars({
       // Client business names (all clients — used for context and as owner fallback)
       const clientIds = [...new Set(genCals.map((c) => c.client_id).filter(Boolean))];
       const clientMap: Record<string, string> = {};
+      const clientStatus: Record<string, string | null> = {};
       if (clientIds.length) {
-        const { data } = await supabase.from("clients").select("id, business_name").in("id", clientIds as string[]);
-        (data || []).forEach((c: any) => { clientMap[c.id] = c.business_name; });
+        const { data } = await (supabase as any).from("clients").select("id, business_name, status").in("id", clientIds as string[]);
+        (data || []).forEach((c: any) => { clientMap[c.id] = c.business_name; clientStatus[c.id] = c.status; });
       }
+      // Who is on the team today: an active staff profile; salesmen must be on the sales team (Team → Salesmen).
+      const bdrInactive = (c: any): string | null => {
+        if (!c.user_id || !knownUser.has(c.user_id)) return "No account";
+        const p = profileOf[c.user_id];
+        if (p && p.status && p.status !== "active") return "Not active";
+        if ((c.calendar_type || "sales") === "sales" && p?.show_on_sales_board === false) return "Not on the sales team";
+        return null;
+      };
+      const genInactive = (c: any): string | null => {
+        if (c.client_id && NEWLIGHT_DEMO_CLIENT_IDS.includes(c.client_id)) return "Training demo";
+        if (c.client_id && !(c.client_id in clientMap)) return "Workspace deleted";
+        if (c.client_id && clientStatus[c.client_id] === "archived") return "Archived workspace";
+        if (c.is_active === false) return "Turned off";
+        return null;
+      };
 
       const linksByCal: Record<string, string[]> = {};
       (linkRes.data || []).forEach((l: any) => {
@@ -233,7 +259,9 @@ export default function AdminAllCalendars({
         ...bdrCals.map((c) => {
           const ct = bdrCounts[c.id] || { total: 0, upcoming: 0 };
           const deleted = !!c.user_id && !knownUser.has(c.user_id);
+          const why = bdrInactive(c);
           return {
+            inactive: !!why, inactiveWhy: why || undefined,
             key: `bdr-${c.id}`,
             id: c.id,
             source: "bdr" as const,
@@ -261,7 +289,9 @@ export default function AdminAllCalendars({
         ...genCals.map((c) => {
           const ct = genCounts[c.id] || { total: 0, upcoming: 0 };
           const type = c.calendar_type || "other";
+          const why = genInactive(c);
           return {
+            inactive: !!why, inactiveWhy: why || undefined,
             key: `cal-${c.id}`,
             id: c.id,
             source: "generic" as const,
@@ -301,10 +331,12 @@ export default function AdminAllCalendars({
     setTimeout(() => setCopied(null), 1500);
   };
 
+  const inactiveN = items.filter((i) => i.inactive).length;
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
+    const pool = showInactive ? items : items.filter((i) => !i.inactive);
+    if (!q) return pool;
+    return pool.filter(
       (i) =>
         i.ownerName.toLowerCase().includes(q) ||
         (i.ownerEmail || "").toLowerCase().includes(q) ||
@@ -312,7 +344,7 @@ export default function AdminAllCalendars({
         (i.contextLabel || "").toLowerCase().includes(q) ||
         i.searchSlugs.toLowerCase().includes(q),
     );
-  }, [items, query]);
+  }, [items, query, showInactive]);
 
   const chipCounts = useMemo(() => {
     const c: Record<ChipKey, number> = { all: searched.length, salesmen: 0, client_booking: 0, other: 0 };
@@ -333,11 +365,13 @@ export default function AdminAllCalendars({
     );
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 text-white max-w-full overflow-x-hidden">
-      <header className="space-y-1">
-        <h1 className="text-2xl font-semibold">{title}</h1>
-        <p className="text-sm text-white/60">{subtitle}</p>
-      </header>
+    <div className={`${embedded ? "" : "p-4 sm:p-6 "}space-y-6 text-white max-w-full overflow-x-hidden`}>
+      {!embedded && (
+        <header className="space-y-1">
+          <h1 className="text-2xl font-semibold">{title}</h1>
+          <p className="text-sm text-white/60">{subtitle}</p>
+        </header>
+      )}
 
       <CalendarTemplates onAssigned={() => setReloadKey((k) => k + 1)} />
 
@@ -367,7 +401,14 @@ export default function AdminAllCalendars({
         ))}
       </div>
 
-      <div className="text-xs text-white/40">{filtered.length} calendar{filtered.length === 1 ? "" : "s"}</div>
+      <div className="flex flex-wrap items-center gap-3 text-xs text-white/40">
+        <span>{filtered.length} calendar{filtered.length === 1 ? "" : "s"}{showInactive ? "" : " · people on the team now"}</span>
+        {inactiveN > 0 && (
+          <button onClick={() => setShowInactive((v) => !v)} className="text-[hsl(211,96%,70%)] hover:underline">
+            {showInactive ? "Hide inactive calendars" : `Show ${inactiveN} inactive (past staff, test and demo)`}
+          </button>
+        )}
+      </div>
 
       <div className="space-y-3">
         {filtered.length === 0 && (
@@ -384,6 +425,9 @@ export default function AdminAllCalendars({
                 <div className="min-w-0 flex-1 basis-full sm:basis-0">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-lg font-semibold break-words min-w-0">{c.ownerName}</span>
+                    {c.inactive && !c.ownerDeleted && (
+                      <span className="text-[11px] px-2 py-0.5 rounded-full border bg-white/5 border-white/15 text-white/50">{c.inactiveWhy}</span>
+                    )}
                     {c.ownerDeleted && (
                       <span className="text-[11px] px-2 py-0.5 rounded-full border bg-amber-500/15 border-amber-400/30 text-amber-300">
                         Owner account deleted

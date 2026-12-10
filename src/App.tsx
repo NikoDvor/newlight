@@ -442,7 +442,7 @@ const App = () => {
                 <Route path="websites" element={<AdminWebsites />} />
                 <Route path="staff-calendars" element={<AdminStaffCalendars />} />
                 <Route path="staff-calendars/:calendarId" element={<AdminStaffCalendarView />} />
-                <Route path="company-calendar" element={<AdminCompanyCalendar />} />
+                <Route path="company-calendar" element={<Navigate to="/admin/staff-calendars" replace />} />
                 <Route path="client-intelligence/health" element={<Navigate to="/admin/won-clients/health" replace />} />
                 <Route path="client-intelligence/revenue" element={<Navigate to="/admin/statistics/revenue" replace />} />
                 <Route path="client-intelligence/alerts" element={<Navigate to="/admin/won-clients/health" replace />} />

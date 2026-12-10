@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { OverdueAlert } from "@/components/insights/StatisticsRevenue";
@@ -16,7 +16,6 @@ import ServiceDashboard from "@/components/service/ServiceDashboard";
 import { loadSalesmen } from "@/lib/salesBoard";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
 
-const AdminCompanyCalendar = lazy(() => import("@/pages/admin/AdminCompanyCalendar"));
 // The salesman filter, remembered while you switch tabs.
 const FILTER_KEY = "nl_admin_pipeline_filter";
 function loadFilter(): { rep: string } {
@@ -35,7 +34,6 @@ function loadFilter(): { rep: string } {
 const TABS = [
   { key: "overview", label: "Pipeline", to: "/admin" },
   { key: "service", label: "Service", to: "/admin/pipeline/service" },
-  { key: "calendar", label: "Calendar", to: "/admin/pipeline/calendar" },
 ] as const;
 
 export default function AdminPipeline() {
@@ -64,7 +62,8 @@ export default function AdminPipeline() {
   const repNames = useMemo(() => ({ ...staff, ...Object.fromEntries(reps.map((r) => [r.user_id, r.full_name])) }), [reps, staff]);
   if (tab === "results") return <Navigate to="/admin/statistics" replace />;
   if (tab === "board") return <Navigate to="/admin/sales-pipeline" replace />;
-  if (tab === "meetings") return <Navigate to="/admin/pipeline/calendar" replace />;
+  // Calendar moved to its own page (Dec 9 2026): Calendars → Meetings / Team calendars.
+  if (tab === "meetings" || tab === "calendar") return <Navigate to="/admin/staff-calendars" replace />;
   if (!TABS.some((t) => t.key === tab)) return <Navigate to="/admin" replace />;
 
   return (
@@ -109,7 +108,6 @@ export default function AdminPipeline() {
         </>
       )}
       {tab === "service" && <ServiceDashboard />}
-      {tab === "calendar" && <Suspense fallback={null}><AdminCompanyCalendar /></Suspense>}
     </div>
   );
 }

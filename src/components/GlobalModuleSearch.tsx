@@ -45,7 +45,7 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "Growth Systems", url: "/admin/growth", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Service dashboard", url: "/admin/pipeline/service", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Deals board", url: "/admin/sales-pipeline", icon: LayoutDashboard, groupLabel: "Sales Tools" },
-  { title: "Dashboard — Calendar", url: "/admin/pipeline/calendar", icon: LayoutDashboard, groupLabel: "General" },
+  { title: "Calendars — meetings and team calendars", url: "/admin/staff-calendars", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Clients", url: "/admin/won-clients", icon: Users, groupLabel: "Won Clients" },
   { title: "Clients — Health", url: "/admin/won-clients/health", icon: LayoutDashboard, groupLabel: "Won Clients" },
   { title: "Fix Now", url: "/admin/fix-now", icon: AlertTriangle, groupLabel: "General" },

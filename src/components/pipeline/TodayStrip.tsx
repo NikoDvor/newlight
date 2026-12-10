@@ -88,7 +88,7 @@ export default function TodayStrip({ scope, repUserId }: { scope: "team" | "mine
 
   const team = scope === "team";
   const allTiles = [
-    { k: "today", label: "Meetings today", icon: CalendarClock, to: team ? "/admin/pipeline/calendar" : "/employee/calendar", color: "hsl(199,90%,62%)" },
+    { k: "today", label: "Meetings today", icon: CalendarClock, to: team ? "/admin/staff-calendars" : "/employee/calendar", color: "hsl(199,90%,62%)" },
     ...(team ? [] : [{ k: "overdue", label: "Outcomes overdue", icon: AlertTriangle, to: "/employee", color: "hsl(0,72%,64%)", alert: true }]),
     { k: "form1", label: "Form 1s this week", icon: CalendarPlus, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(38,92%,58%)" },
     { k: "form2", label: "Form 2s this week", icon: ClipboardCheck, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(14,90%,62%)" },

@@ -60,7 +60,7 @@ function SearchSelect({ value, onChange, options, allLabel }: {
   );
 }
 
-export default function AdminCompanyCalendar() {
+export default function AdminCompanyCalendar({ embedded = false }: { embedded?: boolean } = {}) {
   const [view, setView] = useState<View>("month");
   const [cursor, setCursor] = useState(() => new Date());
   const [selectedDay, setSelectedDay] = useState(() => new Date());
@@ -163,10 +163,12 @@ export default function AdminCompanyCalendar() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold text-foreground">Company Calendar</h1>
-        <p className="text-sm text-muted-foreground">Every booked meeting across every client and your own team, in one view.</p>
-      </div>
+      {!embedded && (
+        <div>
+          <h1 className="text-2xl font-semibold text-foreground">Company Calendar</h1>
+          <p className="text-sm text-muted-foreground">Every booked meeting across every client and your own team, in one view.</p>
+        </div>
+      )}
 
       <div className="rounded-2xl p-4 flex flex-col sm:flex-row gap-3 sm:items-center" style={cardStyle}>
         <SearchSelect value={clientFilter} onChange={setClientFilter} options={clientOpts} allLabel="All Clients" />

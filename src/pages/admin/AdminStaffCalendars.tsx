@@ -4,7 +4,11 @@ import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { Calendar, Eye, Loader2 } from "lucide-react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { lazy, Suspense } from "react";
+import { useSearchParams } from "react-router-dom";
+import { NewLightHero } from "@/components/admin/NewLightHero";
 import AdminAllCalendars from "./AdminAllCalendars";
+const AdminCompanyCalendar = lazy(() => import("./AdminCompanyCalendar"));
 
 interface ClientOption {
   id: string;
@@ -20,10 +24,32 @@ export default function AdminStaffCalendars() {
       </div>
     );
   }
-  if (isAdmin) {
-    return <AdminAllCalendars title="Staff Calendars" subtitle="Every calendar in the system, labelled by account." />;
-  }
+  if (isAdmin) return <AdminCalendars />;
   return <ClientStaffCalendars />;
+}
+
+/**
+ * Admin → Calendars (Dec 9 2026, Niko): the one place for calendars.
+ *   Meetings — every real booked meeting (was the Dashboard's Calendar tab / Company Calendar)
+ *   Calendars — each team member's calendar, templates and booking links (was Staff Calendars);
+ *               past staff, test and demo calendars are hidden behind "Show inactive".
+ */
+function AdminCalendars() {
+  const [params, setParams] = useSearchParams();
+  const view = params.get("view") === "setup" ? "setup" : "meetings";
+  const pill = (on: boolean) => `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${on ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`;
+  return (
+    <div className="space-y-5">
+      <NewLightHero title="Calendars" subtitle="Every real meeting, and each team member's calendar and booking links" />
+      <div className="flex w-fit gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+        <button className={pill(view === "meetings")} onClick={() => setParams({})}>Meetings</button>
+        <button className={pill(view === "setup")} onClick={() => setParams({ view: "setup" })}>Team calendars</button>
+      </div>
+      {view === "meetings"
+        ? <Suspense fallback={<div className="grid place-items-center py-10"><Loader2 className="h-5 w-5 animate-spin text-white/40" /></div>}><AdminCompanyCalendar embedded /></Suspense>
+        : <AdminAllCalendars embedded />}
+    </div>
+  );
 }
 
 function ClientStaffCalendars() {
@@ -43,12 +69,10 @@ function ClientStaffCalendars() {
           .order("created_at", { ascending: false }),
         supabase
           .from("clients")
-          .select("id, business_name, status")
+          .select("id, business_name")
           .order("business_name"),
       ]);
-      // Archived workspaces (old test accounts) don't show their calendars here.
-      const archived = new Set(((clientRes as any).data || []).filter((c: any) => c.status === "archived").map((c: any) => c.id));
-      const cals = (calRes.data || []).filter((c: any) => !c.client_id || !archived.has(c.client_id));
+      const cals = calRes.data || [];
 
       // For calendars without a worker_id, resolve display info via calendar_user_access -> workspace_users
       const unlinkedIds = cals.filter((c: any) => !c.worker_id).map((c: any) => c.id);
@@ -66,7 +90,7 @@ function ClientStaffCalendars() {
       }
 
       setStaffCalendars(cals.map((c: any) => ({ ...c, _wsUser: wsUserByCalendar[c.id] || null })));
-      setClients(((clientRes.data || []) as any[]).filter((c: any) => c.status !== "archived"));
+      setClients(clientRes.data || []);
       setLoading(false);
     };
     fetchData();
