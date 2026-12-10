@@ -4,7 +4,6 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { OverdueAlert } from "@/components/insights/StatisticsRevenue";
 import { supabase } from "@/integrations/supabase/client";
 import { PipelineRevenueOpportunity } from "@/components/pipeline/PipelineRevenueOpportunity";
-import TodayStrip from "@/components/pipeline/TodayStrip";
 import LiveBelt from "@/components/pipeline/LiveBelt";
 import SetupNeeded from "@/components/admin/SetupNeeded";
 import StageWidgets from "@/components/pipeline/StageWidgets";
@@ -89,22 +88,24 @@ export default function AdminPipeline() {
       </div>
 
       {tab === "overview" && <LiveBelt repUserId={rep || undefined} />}
-      {tab === "overview" && <SetupNeeded />}
-
-      {tab === "overview" && <TodayStrip scope="team" repUserId={rep || undefined} />}
 
       {tab === "overview" && (
         <>
           {rep && <p className="text-[11px] text-white/45 -mb-2">The revenue headline always shows the whole team; the widgets below follow the salesman filter.</p>}
           <OverdueAlert />
           <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" sections={["headline"]} />
-          <div id="dash-meetings" className="grid gap-4 lg:grid-cols-2 scroll-mt-4">
-            <MeetingsWidget repUserId={rep || undefined} repNames={repNames} />
-            <TaskBox repNames={staff} />
-          </div>
+          <section id="dash-meetings" className="scroll-mt-4 space-y-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              <MeetingsWidget repUserId={rep || undefined} repNames={repNames} />
+              <TaskBox repNames={staff} />
+            </div>
+          </section>
           <div id="dash-stages" className="scroll-mt-4"><StageWidgets repUserId={rep || undefined} repNames={repNames} /></div>
           <div id="dash-noshows" className="scroll-mt-4"><NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} /></div>
           <div id="dash-salesmen" className="scroll-mt-4"><SalesmanTrackingTable /></div>
+          {/* Settings only the owner can fill that something already depends on — last, so the day's work comes first. */}
+          <SetupNeeded />
         </>
       )}
       {tab === "service" && <ServiceDashboard />}

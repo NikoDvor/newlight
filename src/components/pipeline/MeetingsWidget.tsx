@@ -74,7 +74,7 @@ export default function MeetingsWidget({ repUserId, repNames }: { repUserId?: st
   const multiDay = span !== "day";
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] flex flex-col min-h-[320px]">
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03] flex flex-col">
       <div className="p-4 pb-3 flex flex-wrap items-center gap-2 border-b border-white/10">
         <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(199,90%,62%)]">
           <Video className="h-3.5 w-3.5" /> Meetings
@@ -97,7 +97,7 @@ export default function MeetingsWidget({ repUserId, repNames }: { repUserId?: st
         {rows === null ? (
           <p className="text-center text-xs text-white/40 py-8">Loading…</p>
         ) : rows.length === 0 ? (
-          <p className="text-center text-xs text-white/40 py-8">No meetings.</p>
+          <p className="text-center text-xs text-white/40 py-3">No meetings.</p>
         ) : rows.map((r) => (
           <div key={r.id} className="flex items-center gap-3 px-2 py-2 rounded-lg hover:bg-white/[0.04]">
             <div className="w-16 shrink-0 text-right">

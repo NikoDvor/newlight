@@ -77,7 +77,7 @@ export default function TaskBox({ repNames, category = "dashboard", title: headi
   const open = (tasks || []).filter((t) => t.status !== "completed").length;
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.03] flex flex-col min-h-[320px]">
+    <div className="rounded-2xl border border-white/10 bg-white/[0.03] flex flex-col">
       <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
         <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(45,95%,60%)]">
           <CheckSquare className="h-3.5 w-3.5" /> {heading}
@@ -87,7 +87,7 @@ export default function TaskBox({ repNames, category = "dashboard", title: headi
 
       <div className="flex-1 overflow-y-auto max-h-[300px] px-2 py-2">
         {tasks === null ? <p className="text-center text-xs text-white/40 py-8">Loading…</p>
-          : tasks.length === 0 ? <p className="text-center text-xs text-white/40 py-8">Nothing for today yet. Add the first task below.</p>
+          : tasks.length === 0 ? <p className="text-center text-xs text-white/40 py-3">Nothing for today yet. Add the first task below.</p>
           : tasks.map((t) => {
             const done = t.status === "completed";
             const c = countdown(t.due_date, now);
