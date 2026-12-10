@@ -272,7 +272,7 @@ export default function AdminAllCalendars({
             ownerEmail: emailMap[c.user_id],
             ownerDeleted: deleted,
             category: (c.calendar_type || "sales") === "sales" ? "salesmen" : "other",
-            searchSlugs: c.booking_slug ? `${c.booking_slug} /bdr/book/${c.booking_slug} /bdr/meet/${c.booking_slug}` : "",
+            searchSlugs: c.booking_slug ? `${c.booking_slug} /sales/book/${c.booking_slug} /sales/meet/${c.booking_slug} /bdr/book/${c.booking_slug} /bdr/meet/${c.booking_slug}` : "",
             calendarName: c.name,
             typeLabel: c.calendar_type === "service" ? "Service Calendar" : c.calendar_type && c.calendar_type !== "sales" ? `${c.calendar_type[0].toUpperCase()}${c.calendar_type.slice(1)} Calendar` : "Sales Calendar",
 
@@ -283,8 +283,8 @@ export default function AdminAllCalendars({
             hours: `${hoursSummary(c.availability)}${c.timezone ? ` · ${String(c.timezone).split("/").pop()?.replace("_", " ")}` : ""}`,
             links: c.booking_slug
               ? [
-                  { label: "Discovery Booking (Form 1)", path: `/bdr/book/${c.booking_slug}` },
-                  { label: "Meeting Link (no form)", path: `/bdr/meet/${c.booking_slug}` },
+                  { label: "Discovery Booking (Form 1)", path: `/sales/book/${c.booking_slug}` },
+                  { label: "Meeting Link (no form)", path: `/sales/meet/${c.booking_slug}` },
                 ]
               : [],
             note: c.calendar_type === "service" ? "Hosts Pay & Sign onboarding meetings" : "Also receives: Close Prep closing meetings",

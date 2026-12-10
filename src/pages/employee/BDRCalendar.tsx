@@ -213,7 +213,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
   }, [visibleEvents]);
 
   const origin = typeof window !== "undefined" ? window.location.origin : "https://newlight-app.com";
-  const bookingUrl = calendar?.booking_slug ? `${origin}/bdr/book/${calendar.booking_slug}` : "";
+  const bookingUrl = calendar?.booking_slug ? `${origin}/sales/book/${calendar.booking_slug}` : "";
 
   const onCellClick = (date: Date) => {
     const d = new Date(date);
@@ -680,7 +680,7 @@ function ShareDialog({ open, onOpenChange, origin, primary, extras, onExtrasChan
   };
 
   const discoveryUrlFor = (c: BdrCalendar) =>
-    c.booking_slug ? `${origin}/bdr/book/${c.booking_slug}` : "";
+    c.booking_slug ? `${origin}/sales/book/${c.booking_slug}` : "";
 
   const saveRename = async (cal: BdrCalendar) => {
     const nextName = editingName.trim();

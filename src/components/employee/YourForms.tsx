@@ -46,7 +46,7 @@ export function YourForms() {
 
   if (!cal) return null;
 
-  const meetingUrl = cal.booking_slug ? `${origin}/bdr/meet/${cal.booking_slug}` : "";
+  const meetingUrl = cal.booking_slug ? `${origin}/sales/meet/${cal.booking_slug}` : "";
   const forms: FormItem[] = [
     {
       kind: "link",
@@ -55,7 +55,7 @@ export function YourForms() {
       icon: Users,
       name: "Discovery Form",
       badge: "Books Meeting 1",
-      url: cal.booking_slug ? `${origin}/bdr/book/${cal.booking_slug}` : "",
+      url: cal.booking_slug ? `${origin}/sales/book/${cal.booking_slug}` : "",
       active: cal.booking_active !== false,
       hint: "Your booking link — send it on the call and walk them through booking.",
     },

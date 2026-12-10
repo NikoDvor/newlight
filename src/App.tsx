@@ -310,6 +310,15 @@ const App = () => {
               <Route path="/book/:slug" element={<BookingPage />} />
               <Route path="/bdr/book/:slug" element={<BDRBookingPublic />} />
               <Route path="/bdr/meet/:slug" element={<BDRBookingPublic mode="meeting" />} />
+              {/* Dec 10 2026: one salesman role — /sales/ is the main booking address; /bdr/ and /sdr/ keep working */}
+              <Route path="/sales/book/:slug" element={<BDRBookingPublic />} />
+              <Route path="/sales/meet/:slug" element={<BDRBookingPublic mode="meeting" />} />
+              <Route path="/sdr/book/:slug" element={<BDRBookingPublic />} />
+              <Route path="/sdr/meet/:slug" element={<BDRBookingPublic mode="meeting" />} />
+              <Route path="/bdr" element={<Navigate to="/employee/generic" replace />} />
+              <Route path="/sdr" element={<Navigate to="/employee/generic" replace />} />
+              <Route path="/salesman" element={<Navigate to="/employee/generic" replace />} />
+              <Route path="/salesmen" element={<Navigate to="/employee/generic" replace />} />
               <Route path="/app/:slug" element={<AppDownload />} />
               <Route path="/webinar/:slug" element={<WebinarRegistration />} />
               <Route path="/w/:slug" element={<WorkspaceEntry />} />
@@ -441,6 +450,9 @@ const App = () => {
                 <Route path="territories" element={<Navigate to="/admin/lead-organization/territories" replace />} />
                 <Route path="lead-import" element={<Navigate to="/admin/lead-organization/import" replace />} />
                 <Route path="bdr-calendars" element={<Navigate to="/admin/staff-calendars" replace />} />
+                <Route path="sdr-performance" element={<Navigate to="/admin/salesmen-performance" replace />} />
+                <Route path="sdr-calendars" element={<Navigate to="/admin/staff-calendars" replace />} />
+                <Route path="sdr-meeting-analytics" element={<Navigate to="/admin/statistics" replace />} />
                 <Route path="calendars" element={<Navigate to="/admin/staff-calendars" replace />} />
                 <Route path="websites" element={<AdminWebsites />} />
                 <Route path="staff-calendars" element={<AdminStaffCalendars />} />
@@ -469,6 +481,10 @@ const App = () => {
                 <Route index element={<Navigate to="/employee/generic" replace />} />
                 <Route path="bdr" element={<Navigate to="/employee/generic" replace />} />
                 <Route path="sdr" element={<Navigate to="/employee/generic" replace />} />
+                <Route path="salesman" element={<Navigate to="/employee/generic" replace />} />
+                <Route path="salesmen" element={<Navigate to="/employee/generic" replace />} />
+                <Route path="bdr/*" element={<Navigate to="/employee/generic" replace />} />
+                <Route path="sdr/*" element={<Navigate to="/employee/generic" replace />} />
                 <Route path="account-manager" element={<AccountManagerDashboard />} />
                 <Route path="support" element={<SupportEmployeeDashboard />} />
                 <Route path="generic" element={<GenericEmployeeDashboard />} />
@@ -484,6 +500,8 @@ const App = () => {
                 <Route path="training/pipeline-guide" element={<PipelineGuide />} />
                 <Route path="training/*" element={<Navigate to="/employee/training" replace />} />
                 <Route path="certification/bdr" element={<Navigate to="/employee/training/m/10" replace />} />
+                <Route path="certification/sdr" element={<Navigate to="/employee/training/m/10" replace />} />
+                <Route path="certification/salesman" element={<Navigate to="/employee/training/m/10" replace />} />
                 <Route path="leads" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRMyLeads /></ClientFlagGate>} />
                 <Route path="lead-organization" element={<ClientFlagGate flag="has_sales_team" source="employee"><LeadOrganization /></ClientFlagGate>} />
                 <Route path="my-stats" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRMyStats /></ClientFlagGate>} />

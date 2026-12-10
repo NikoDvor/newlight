@@ -559,7 +559,7 @@ export default function AdminCloseCenter() {
             { label: "Meeting 1 Link", slug: bookingLinks.meeting1 },
             { label: "Meeting 2 Link", slug: bookingLinks.meeting2 },
           ] as const).filter(r => !!r.slug).map(row => {
-            const url = `${window.location.origin}/bdr/book/${row.slug}`;
+            const url = `${window.location.origin}/sales/book/${row.slug}`;
             return (
               <div key={row.label} className="flex items-center gap-2">
                 <span className="text-[10px] font-semibold text-white/50 uppercase tracking-wider w-[92px] shrink-0">

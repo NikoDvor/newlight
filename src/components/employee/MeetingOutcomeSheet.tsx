@@ -285,7 +285,7 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
 
   // Attended, but they want another meeting before the next form. Logged as its own outcome (not a reschedule),
   // and the new meeting is numbered as follow-up N so close rates can count meetings needed before each form.
-  const meetingUrl = meetSlug ? `${window.location.origin}/bdr/meet/${meetSlug}` : "";
+  const meetingUrl = meetSlug ? `${window.location.origin}/sales/meet/${meetSlug}` : "";
   const saveAnotherMeeting = () => run(async () => {
     if (!moreReason) throw new Error("Pick why they want another meeting.");
     if (howBook === "link") {

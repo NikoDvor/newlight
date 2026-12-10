@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
 
     const { data: cal } = await admin.from("bdr_calendars").select("booking_slug").eq("id", evt.calendar_id).maybeSingle();
     if (!cal?.booking_slug) return json({ ok: false, error: "Salesman has no meeting link" }, 400);
-    const link = `${APP_ORIGIN}/bdr/meet/${cal.booking_slug}`;
+    const link = `${APP_ORIGIN}/sales/meet/${cal.booking_slug}`;
     const rep = await repContact(admin, evt.user_id);
     const kindName = evt.meeting_kind === "closing" ? "closing meeting" : evt.meeting_kind === "onboarding" ? "onboarding meeting" : "meeting";
 

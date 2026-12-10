@@ -57,8 +57,8 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
   const navigate = useNavigate();
   const slug = useBookingSlug();
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const form1Url = slug ? `${origin}/bdr/book/${slug}` : "";
-  const meetUrl = slug ? `${origin}/bdr/meet/${slug}` : "";
+  const form1Url = slug ? `${origin}/sales/book/${slug}` : "";
+  const meetUrl = slug ? `${origin}/sales/meet/${slug}` : "";
   const [picker, setPicker] = useState<{ kind: Kind; rows: LeadRow[] } | null>(null);
 
   const pick = async (kind: Kind) => {
