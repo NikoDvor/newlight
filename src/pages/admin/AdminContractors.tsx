@@ -178,8 +178,8 @@ function AddDialog({ states, userId, existing, prefill, onClose, onSaved }: { st
   const [email, setEmail] = useState(prefill?.email ?? "");
   const [biz, setBiz] = useState("");
   const [state, setState] = useState("");
-  const [rate, setRate] = useState(15);
-  const [terms, setTerms] = useState(defaultCommissionTerms(15));
+  const [rate, setRate] = useState(35);
+  const [terms, setTerms] = useState(defaultCommissionTerms(35));
   const [busy, setBusy] = useState(false);
   const st = states.find((s) => s.state_code === state);
   const dup = existing.some((h) => h.status !== "ended" && h.email.toLowerCase() === email.trim().toLowerCase());
@@ -251,8 +251,8 @@ function AddDialog({ states, userId, existing, prefill, onClose, onSaved }: { st
             {st?.allowed && st.report_note && <p className="mt-1.5 text-xs text-white/80"><b className="text-white">Your to-do:</b> {st.report_note} Do it on the state's website with their W-9 (never in this app).</p>}
           </Field>
           <Field label="Commission">
-            <div className="grid-preserve grid grid-cols-2 gap-2">
-              {[{ r: 15, l: "15% of setup (books meetings)" }, { r: 20, l: "20% of setup (closes)" }].map((x) => (
+            <div className="grid-preserve grid grid-cols-3 gap-2">
+              {[{ r: 35, l: "35% of setup (books + closes)" }, { r: 15, l: "15% (books only)" }, { r: 20, l: "20% (closes only)" }].map((x) => (
                 <button key={x.r} type="button" onClick={() => pickRate(x.r)} className="rounded-lg border px-3 py-2 text-left text-xs font-semibold"
                   style={rate === x.r ? { borderColor: "hsl(197,100%,60%)", background: "hsla(197,100%,55%,.14)", color: "white" } : { borderColor: "rgba(255,255,255,.15)", color: "rgba(255,255,255,.85)" }}>{x.l}</button>
               ))}

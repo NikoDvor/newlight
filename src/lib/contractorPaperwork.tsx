@@ -43,7 +43,9 @@ export const STATUS_COLOR: Record<HireStatus, string> = {
 /** Exhibit A text for a new contractor. Rates follow the packages & billing spec (setup fee only). */
 export function defaultCommissionTerms(ratePct: number) {
   return [
-    `- **Rate:** ${ratePct}% of the **setup fee** paid by each client the Contractor brings in.`,
+    ratePct === 35
+      ? `- **Rate:** 35% of the **setup fee** paid by each client the Contractor brings in: 15% for booking the first meeting plus 20% for closing it.`
+      : `- **Rate:** ${ratePct}% of the **setup fee** paid by each client the Contractor brings in.`,
     `- Commission is on the setup fee **only**: never on monthly fees, retainers, revenue commissions the client pays the Company, ad budgets, or the extra 10% charged on payment plans.`,
     `- **Payment plans:** half of the commission is earned when each of the two setup payments clears.`,
     `- **Annual plans:** commission is figured on the regular setup amount for that package.`,
