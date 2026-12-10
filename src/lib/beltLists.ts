@@ -74,7 +74,7 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
       const behind = behindPace(calls, goal, now);
       return {
         key: m.user_id, title: m.full_name,
-        state: isOff ? "Not logged as working today" : goal ? `${calls} / ${goal} calls${behind ? " · behind pace" : ""}` : `${calls} calls`,
+        state: isOff ? "No dials yet today" : goal ? `${calls} / ${goal} calls${behind ? " · behind pace" : ""}` : `${calls} calls`,
         tone: isOff ? "info" : behind ? "late" : goal && calls >= goal ? "ok" : "info",
       } as StopRow;
     }).sort((a, b) => (a.tone === "late" ? 0 : 1) - (b.tone === "late" ? 0 : 1));

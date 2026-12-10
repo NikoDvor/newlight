@@ -121,7 +121,7 @@ export default function SalesmanTrackingTable({ range, control, repUserId, tick 
                     </button>
                   </td>
                   <td className="px-4 py-2.5">
-                    {!quota && !t.calls ? <span className="text-white/45">No days worked</span> : (
+                    {!quota && !t.calls ? <span className="text-white/45">No dials</span> : (
                       <div>
                         <div className="flex items-baseline gap-1 tabular-nums">
                           <span className={`font-semibold ${hit ? "text-emerald-300" : "text-white"}`}>{t.calls.toLocaleString()}</span>

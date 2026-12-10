@@ -134,7 +134,7 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
 
   return {
     leads: { n: pulled, sub: !runs.length && (weekend || dow === 5) ? "no delivery tonight" : lastRunLabel(runs, now), late: emptyPulls, lateLabel: emptyPulls === 1 ? "salesman got none" : "salesmen got none" },
-    dial: { n: calls, sub: quota ? `of ${quota.toLocaleString()} quota` : "no one logged as working yet", late: behind ? 1 : 0, lateText: "behind pace" },
+    dial: { n: calls, sub: quota ? `of ${quota.toLocaleString()} quota` : "no dials yet today", late: behind ? 1 : 0, lateText: "behind pace" },
     callback: { n: (cbsToday as any).count ?? 0, sub: "still due today", late: (cbsLate as any).count ?? 0, lateLabel: "time passed" },
     form1: { n: (booked as any).count ?? 0, sub: "booked today" },
     remind: { n: todayAndTomorrow, sub: "meetings today + tomorrow", late: missedReminder, lateLabel: "reminder not sent" },
@@ -188,7 +188,7 @@ export async function loadBeltRange(repUserId: string | undefined, start: Date, 
   const pulled = (pulls as any[]).reduce((t, r) => t + Number(r.pulled || 0), 0);
   return {
     leads: { n: pulled, sub: "handed out" },
-    dial: { n: (dialRows as any[]).length, sub: quota ? `of ${quota.toLocaleString()} quota` : "no days worked" },
+    dial: { n: (dialRows as any[]).length, sub: quota ? `of ${quota.toLocaleString()} quota` : "no dials in this period" },
     callback: { n: (cbs as any).count ?? 0, sub: "callbacks set" },
     form1: { n: (booked as any).count ?? 0, sub: "booked" },
     remind: { n: ev.length, sub: "meetings" },
