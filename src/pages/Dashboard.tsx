@@ -393,7 +393,7 @@ function SystemActivityPulse({ activities }: { activities: any[] }) {
 function PriorityInsights({ metrics, isNewClient }: { metrics: any; isNewClient: boolean }) {
   const insights: { label: string; desc: string; icon: any; type: "alert" | "opportunity" | "info"; to: string }[] = [];
 
-  if (metrics.overdueFollowUps > 0) insights.push({ label: `${metrics.overdueFollowUps} overdue follow-up${metrics.overdueFollowUps > 1 ? "s" : ""}`, desc: "Revenue at risk — take action now", icon: AlertTriangle, type: "alert", to: "/follow-up-queue" });
+  if (metrics.overdueFollowUps > 0) insights.push({ label: `${metrics.overdueFollowUps} overdue follow-up${metrics.overdueFollowUps > 1 ? "s" : ""}`, desc: "Revenue at risk — take action now", icon: AlertTriangle, type: "alert", to: "/follow-ups" });
   if (metrics.pendingProposals > 0) insights.push({ label: `${metrics.pendingProposals} proposal${metrics.pendingProposals > 1 ? "s" : ""} awaiting signature`, desc: "Follow up to close revenue", icon: FileText, type: "opportunity", to: "/proposals" });
   if (metrics.openDeals > 0 && metrics.pipelineValue > 0) insights.push({ label: `$${metrics.pipelineValue.toLocaleString()} in open pipeline`, desc: "Move deals forward to close", icon: TrendingUp, type: "opportunity", to: "/pipeline" });
   if (isNewClient) insights.push({ label: "Complete your setup", desc: "Unlock full system capabilities", icon: Rocket, type: "info", to: "/setup-center" });
@@ -1038,7 +1038,7 @@ export default function Dashboard() {
               <KpiCard label="Contacts" value={metrics.contacts} sub="Total in CRM" icon={Users} to="/crm" />
               <KpiCard label="Appointments" value={metrics.upcomingEvents} sub={`${metrics.completedEvents} completed`} icon={Calendar} accent to="/calendar" />
               <KpiCard label="Proposals" value={metrics.pendingProposals} sub="Awaiting signature" icon={FileText} to="/proposals" />
-              <KpiCard label="Follow-Ups" value={metrics.overdueFollowUps} sub={metrics.overdueFollowUps > 0 ? "Needs attention" : "All clear"} icon={Clock} to="/follow-up-queue" />
+              <KpiCard label="Follow-Ups" value={metrics.overdueFollowUps} sub={metrics.overdueFollowUps > 0 ? "Needs attention" : "All clear"} icon={Clock} to="/follow-ups" />
             </motion.div>
           </motion.div>
 
@@ -1090,7 +1090,7 @@ export default function Dashboard() {
                       <p className="text-xs text-muted-foreground">Overall workspace wellbeing</p>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => navigate("/success-center")}>
+                  <Button variant="outline" size="sm" className="h-8 text-xs gap-1" onClick={() => navigate("/client-success")}>
                     View Details <ChevronRight className="h-3 w-3" />
                   </Button>
                 </div>

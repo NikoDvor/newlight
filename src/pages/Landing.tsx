@@ -239,21 +239,21 @@ export default function Landing() {
 
           <div className="flex items-center gap-1 sm:gap-2 md:gap-3">
             <NavItem
-              href="/get-started"
-              label="Schedule a Walkthrough"
+              href="/sales/book/niko-dcced0"
+              label="Get Started"
               icon={<CalendarIcon />}
               navigate={navigate}
             />
             <span className="hidden sm:block w-px h-4 bg-[rgba(33,150,243,0.25)]" />
             <NavItem
               href="mailto:team@newlightgen.com"
-              label="Contact Support"
+              label="team@newlightgen.com"
               icon={<SupportIcon />}
             />
             <span className="hidden sm:block w-px h-4 bg-[rgba(33,150,243,0.25)]" />
             <NavItem
               href="tel:+18058363557"
-              label="Call Now"
+              label="(805) 836-3557"
               icon={<PhoneIcon />}
             />
           </div>
@@ -329,7 +329,7 @@ export default function Landing() {
             custom={4}
           >
             <button
-              onClick={() => navigate("/get-started")}
+              onClick={() => navigate("/sales/book/niko-dcced0")}
               className="inline-flex items-center justify-center font-bold transition-all hover:brightness-110"
               style={{
                 background: ELECTRIC,

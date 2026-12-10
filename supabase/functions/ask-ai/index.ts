@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { hasClientAccess } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,7 +29,7 @@ serve(async (req) => {
     }
 
     if (client_id) {
-      const { data: hasAccess, error: accessError } = await authClient.rpc("user_has_client_access", { _user_id: user.id, _client_id: client_id });
+      const { data: hasAccess, error: accessError } = { data: await hasClientAccess(createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!), user.id, client_id), error: null };
       if (accessError || !hasAccess) {
         return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
       }

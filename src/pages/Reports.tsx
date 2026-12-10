@@ -1,5 +1,6 @@
-import { useState } from "react";
-import { DemoDataLabel } from "@/components/SetupBanner";
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { motion } from "framer-motion";
 import { PageHeader } from "@/components/PageHeader";
 import { DataCard } from "@/components/DataCard";
@@ -19,51 +20,89 @@ import {
   ResponsiveContainer, PieChart as RechartsPie, Pie, Cell, AreaChart, Area
 } from "recharts";
 
-// Mock data
-const leadsOverTime = [
-  { month: "Oct", leads: 68 }, { month: "Nov", leads: 82 }, { month: "Dec", leads: 75 },
-  { month: "Jan", leads: 98 }, { month: "Feb", leads: 112 }, { month: "Mar", leads: 142 },
-];
+// Real workspace data (Dec 10 2026: replaced the old mock numbers).
+const SOURCE_COLORS = ["hsl(211, 96%, 56%)", "hsl(197, 92%, 68%)", "hsl(187, 70%, 58%)", "hsl(222, 68%, 44%)", "hsl(260, 60%, 62%)"];
+const money = (n: number) => "$" + Math.round(n).toLocaleString();
+const pct = (a: number, b: number) => (b > 0 ? (a / b) * 100 : 0);
+const monthKey = (d: string) => d.slice(0, 7);
+const lastMonths = (n: number) => {
+  const out: { key: string; month: string }[] = [];
+  const now = new Date();
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    out.push({ key: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`, month: d.toLocaleString("en-US", { month: "short" }) });
+  }
+  return out;
+};
 
-const bookingsOverTime = [
-  { month: "Oct", bookings: 18 }, { month: "Nov", bookings: 24 }, { month: "Dec", bookings: 20 },
-  { month: "Jan", bookings: 28 }, { month: "Feb", bookings: 32 }, { month: "Mar", bookings: 38 },
-];
+function useReportData(clientId: string | null, days: number) {
+  const [rows, setRows] = useState<{ contacts: any[]; appts: any[]; deals: any[] }>({ contacts: [], appts: [], deals: [] });
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    if (!clientId) { setLoading(false); return; }
+    let live = true;
+    setLoading(true);
+    const since = new Date(Date.now() - 183 * 86400000).toISOString();
+    const db = supabase as any;
+    Promise.all([
+      db.from("crm_contacts").select("created_at, lead_source").eq("client_id", clientId).gte("created_at", since).limit(5000),
+      db.from("appointments").select("created_at, start_time, status").eq("client_id", clientId).gte("created_at", since).limit(5000),
+      db.from("crm_deals").select("created_at, close_date, updated_at, status, pipeline_stage, deal_value, lead_source").eq("client_id", clientId).gte("created_at", since).limit(5000),
+    ]).then(([c, a, d]: any[]) => {
+      if (!live) return;
+      setRows({ contacts: c.data ?? [], appts: a.data ?? [], deals: d.data ?? [] });
+      setLoading(false);
+    });
+    return () => { live = false; };
+  }, [clientId]);
 
-const revenueGrowth = [
-  { month: "Oct", revenue: 32400 }, { month: "Nov", revenue: 38200 }, { month: "Dec", revenue: 35100 },
-  { month: "Jan", revenue: 44800 }, { month: "Feb", revenue: 51200 }, { month: "Mar", revenue: 58300 },
-];
-
-const revenueBySource = [
-  { name: "Google Ads", value: 22400, color: "hsl(211, 96%, 56%)" },
-  { name: "SEO", value: 19100, color: "hsl(197, 92%, 68%)" },
-  { name: "Facebook Ads", value: 11200, color: "hsl(187, 70%, 58%)" },
-  { name: "Referrals", value: 5600, color: "hsl(222, 68%, 44%)" },
-];
-
-const channelAttribution = [
-  { channel: "Google Ads", revenue: "$22,400", leads: 64, bookings: 18, deals: 12 },
-  { channel: "SEO", revenue: "$19,100", leads: 42, bookings: 14, deals: 9 },
-  { channel: "Facebook Ads", revenue: "$11,200", leads: 24, bookings: 8, deals: 5 },
-  { channel: "Referrals", revenue: "$5,600", leads: 12, bookings: 6, deals: 4 },
-];
-
-const funnelStages = [
-  { stage: "Leads Created", value: 142, pct: 100 },
-  { stage: "Appointments Booked", value: 38, pct: 26.8 },
-  { stage: "Appointments Completed", value: 30, pct: 21.1 },
-  { stage: "Deals Closed", value: 18, pct: 12.7 },
-  { stage: "Revenue Earned", value: 58300, pct: 100, isCurrency: true },
-];
-
-const dealPipeline = [
-  { stage: "Qualified", count: 24 },
-  { stage: "Proposal", count: 16 },
-  { stage: "Negotiation", count: 8 },
-  { stage: "Closed Won", count: 18 },
-  { stage: "Closed Lost", count: 4 },
-];
+  const cut = Date.now() - days * 86400000;
+  const prevCut = cut - days * 86400000;
+  const inWin = (t?: string | null) => !!t && new Date(t).getTime() >= cut;
+  const inPrev = (t?: string | null) => !!t && new Date(t).getTime() >= prevCut && new Date(t).getTime() < cut;
+  const won = (x: any) => String(x.status || "").toLowerCase() === "won" || /won/i.test(String(x.pipeline_stage || ""));
+  const wonAt = (x: any) => x.close_date || x.updated_at || x.created_at;
+  const leads = rows.contacts.filter((x) => inWin(x.created_at)).length;
+  const leadsPrev = rows.contacts.filter((x) => inPrev(x.created_at)).length;
+  const booked = rows.appts.filter((x) => inWin(x.created_at)).length;
+  const bookedPrev = rows.appts.filter((x) => inPrev(x.created_at)).length;
+  const completed = rows.appts.filter((x) => inWin(x.start_time) && /complete|attended|showed/i.test(String(x.status || ""))).length;
+  const wonDeals = rows.deals.filter((x) => won(x) && inWin(wonAt(x)));
+  const revenue = wonDeals.reduce((s, x) => s + Number(x.deal_value || 0), 0);
+  const revenuePrev = rows.deals.filter((x) => won(x) && inPrev(wonAt(x))).reduce((s, x) => s + Number(x.deal_value || 0), 0);
+  const months = lastMonths(6);
+  const byMonth = (list: any[], f: (x: any) => string | null | undefined, val: (x: any) => number = () => 1) =>
+    months.map((m) => list.filter((x) => { const t = f(x); return !!t && monthKey(t) === m.key; }).reduce((s, x) => s + val(x), 0));
+  const leadsSeries = byMonth(rows.contacts, (x) => x.created_at);
+  const bookSeries = byMonth(rows.appts, (x) => x.created_at);
+  const revSeries = byMonth(rows.deals.filter(won), wonAt, (x) => Number(x.deal_value || 0));
+  const srcMap: Record<string, { revenue: number; leads: number; deals: number }> = {};
+  rows.contacts.filter((x) => inWin(x.created_at)).forEach((x) => { const k = x.lead_source || "Unknown"; (srcMap[k] ||= { revenue: 0, leads: 0, deals: 0 }).leads++; });
+  wonDeals.forEach((x) => { const k = x.lead_source || "Unknown"; const e = (srcMap[k] ||= { revenue: 0, leads: 0, deals: 0 }); e.deals++; e.revenue += Number(x.deal_value || 0); });
+  const sources = Object.entries(srcMap).sort((a, b) => b[1].revenue - a[1].revenue || b[1].leads - a[1].leads).slice(0, 5);
+  const stageMap: Record<string, number> = {};
+  rows.deals.forEach((x) => { const k = x.pipeline_stage || x.status || "Open"; stageMap[k] = (stageMap[k] || 0) + 1; });
+  const change = (a: number, b: number) => (b > 0 ? `${a >= b ? "+" : ""}${(((a - b) / b) * 100).toFixed(1)}% vs prior` : a > 0 ? "New this period" : "No data yet");
+  return {
+    loading,
+    kpi: { leads, leadsPrev, booked, bookedPrev, completed, dealsClosed: wonDeals.length, revenue, revenuePrev,
+      avgDeal: wonDeals.length ? revenue / wonDeals.length : 0, conversion: pct(wonDeals.length, leads) },
+    change,
+    leadsOverTime: months.map((m, i) => ({ month: m.month, leads: leadsSeries[i] })),
+    bookingsOverTime: months.map((m, i) => ({ month: m.month, bookings: bookSeries[i] })),
+    revenueGrowth: months.map((m, i) => ({ month: m.month, revenue: revSeries[i] })),
+    revenueBySource: sources.map(([name, v], i) => ({ name, value: v.revenue, color: SOURCE_COLORS[i % SOURCE_COLORS.length] })),
+    channelAttribution: sources.map(([channel, v]) => ({ channel, revenue: money(v.revenue), leads: v.leads, bookings: 0, deals: v.deals })),
+    funnelStages: [
+      { stage: "Leads Created", value: leads, pct: 100 },
+      { stage: "Appointments Booked", value: booked, pct: pct(booked, leads) },
+      { stage: "Appointments Completed", value: completed, pct: pct(completed, leads) },
+      { stage: "Deals Closed", value: wonDeals.length, pct: pct(wonDeals.length, leads) },
+      { stage: "Revenue Earned", value: revenue, pct: 100, isCurrency: true },
+    ],
+    dealPipeline: Object.entries(stageMap).map(([stage, count]) => ({ stage, count })),
+  };
+}
 
 const chartTooltipStyle = {
   contentStyle: {
@@ -81,16 +120,21 @@ export default function Reports() {
   const [scheduleMonthly, setScheduleMonthly] = useState(true);
   const [scheduleQuarterly, setScheduleQuarterly] = useState(false);
 
-  const aiSummary = reportType === "weekly"
-    ? "Revenue increased 12% this week. Google Ads produced the highest ROI with 18 new bookings. Conversion rate improved after increasing appointment follow-ups."
-    : reportType === "monthly"
-    ? "Revenue increased 18% this month to $58,300. Google Ads remains your top-performing channel at $22,400 in attributed revenue. SEO traffic grew 24% and is now your second largest revenue source. Appointment completion rate improved to 78.9%."
-    : "Q1 revenue reached $154,300, up 32% from Q4. Lead generation increased by 42% driven by Google Ads and SEO optimizations. Average deal size grew from $2,800 to $3,239.";
+  const { activeClientId } = useWorkspace();
+  const days = reportType === "weekly" ? 7 : reportType === "quarterly" ? 90 : 30;
+  const R = useReportData(activeClientId, days);
+  const { kpi, leadsOverTime, bookingsOverTime, revenueGrowth, revenueBySource, channelAttribution, funnelStages, dealPipeline } = R;
+  const periodWord = reportType === "weekly" ? "this week" : reportType === "quarterly" ? "this quarter" : "this month";
+  const aiSummary = R.loading
+    ? "Loading your numbers…"
+    : kpi.leads === 0 && kpi.booked === 0 && kpi.dealsClosed === 0
+    ? `No activity recorded ${periodWord} yet. As leads, bookings and closed deals come in, this report fills in automatically.`
+    : `${periodWord[0].toUpperCase() + periodWord.slice(1)}: ${kpi.leads} new leads, ${kpi.booked} appointments booked, ${kpi.dealsClosed} deals closed for ${money(kpi.revenue)}.` +
+      (revenueBySource[0] && revenueBySource[0].value > 0 ? ` Top source: ${revenueBySource[0].name} (${money(revenueBySource[0].value)}).` : "");
 
   return (
     <div>
       <PageHeader title="Reports" description="Automated performance reports and analytics">
-        <DemoDataLabel />
         <div className="flex gap-2">
           <Select value={reportType} onValueChange={setReportType}>
             <SelectTrigger className="w-[160px]"><SelectValue /></SelectTrigger>
@@ -131,13 +175,13 @@ export default function Reports() {
 
       {/* KPI Cards */}
       <WidgetGrid columns="repeat(auto-fit, minmax(180px, 1fr))">
-        <MetricCard label="Leads Generated" value="142" change="+26.8% vs prior" changeType="positive" icon={Users} />
-        <MetricCard label="Appts Booked" value="38" change="+18.7% vs prior" changeType="positive" icon={Calendar} />
-        <MetricCard label="Appts Completed" value="30" change="78.9% show rate" changeType="positive" icon={Target} />
-        <MetricCard label="Deals Closed" value="18" change="60% close rate" changeType="positive" icon={Zap} />
-        <MetricCard label="Revenue Earned" value="$58,300" change="+18% vs prior" changeType="positive" icon={DollarSign} />
-        <MetricCard label="Avg Deal Size" value="$3,239" change="+$439 vs prior" changeType="positive" icon={TrendingUp} />
-        <MetricCard label="Conversion Rate" value="12.7%" change="+2.1% vs prior" changeType="positive" icon={BarChart3} />
+        <MetricCard label="Leads Generated" value={String(kpi.leads)} change={R.change(kpi.leads, kpi.leadsPrev)} changeType={kpi.leads >= kpi.leadsPrev ? "positive" : "negative"} icon={Users} />
+        <MetricCard label="Appts Booked" value={String(kpi.booked)} change={R.change(kpi.booked, kpi.bookedPrev)} changeType={kpi.booked >= kpi.bookedPrev ? "positive" : "negative"} icon={Calendar} />
+        <MetricCard label="Appts Completed" value={String(kpi.completed)} change={kpi.booked ? `${pct(kpi.completed, kpi.booked).toFixed(1)}% show rate` : "No data yet"} changeType="positive" icon={Target} />
+        <MetricCard label="Deals Closed" value={String(kpi.dealsClosed)} change={kpi.booked ? `${pct(kpi.dealsClosed, kpi.booked).toFixed(0)}% close rate` : "No data yet"} changeType="positive" icon={Zap} />
+        <MetricCard label="Revenue Earned" value={money(kpi.revenue)} change={R.change(kpi.revenue, kpi.revenuePrev)} changeType={kpi.revenue >= kpi.revenuePrev ? "positive" : "negative"} icon={DollarSign} />
+        <MetricCard label="Avg Deal Size" value={money(kpi.avgDeal)} change={kpi.dealsClosed ? `${kpi.dealsClosed} closed` : "No data yet"} changeType="positive" icon={TrendingUp} />
+        <MetricCard label="Conversion Rate" value={`${kpi.conversion.toFixed(1)}%`} change="Leads → closed deals" changeType="positive" icon={BarChart3} />
         <MetricCard label="Top Channel" value="Google Ads" change="$22,400 revenue" changeType="positive" icon={PieChart} />
       </WidgetGrid>
 
@@ -167,7 +211,7 @@ export default function Reports() {
                           </span>
                           {!s.isCurrency && i > 0 && (
                             <Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-                              {((funnelStages[i].value / funnelStages[i - 1].value) * 100).toFixed(1)}%
+                              {funnelStages[i - 1].value ? ((funnelStages[i].value / funnelStages[i - 1].value) * 100).toFixed(1) : "0.0"}%
                             </Badge>
                           )}
                         </div>

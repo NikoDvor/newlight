@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
+import { isAdminOrOperator } from "../_shared/auth.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -40,7 +41,7 @@ Deno.serve(async (req) => {
       if (claimsErr || !claims.user) return json({ error: "Unauthorized" }, 401);
 
       // Check admin/operator role
-      const { data: roleCheck } = await supabase.rpc("is_admin_or_operator", { _user_id: claims.user.id });
+      const roleCheck = await isAdminOrOperator(supabase, claims.user.id);
       if (!roleCheck) return json({ error: "Forbidden" }, 403);
 
       const body = await req.json();

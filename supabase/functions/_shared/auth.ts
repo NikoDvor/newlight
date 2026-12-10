@@ -74,3 +74,25 @@ export async function cronAuthorized(req: Request, sb: any): Promise<boolean> {
     return false;
   }
 }
+
+/**
+ * Same rule as private.user_has_client_access, run with a service-role client
+ * (that function lives in the private schema, which the API can't call).
+ * Admin/operator, a role row for this client, the employee's own client, or an active workspace membership.
+ */
+export async function hasClientAccess(sb: any, userId: string, clientId: string): Promise<boolean> {
+  if (!userId || !clientId) return false;
+  const { data: roles } = await sb.from("user_roles").select("role, client_id").eq("user_id", userId);
+  if ((roles ?? []).some((r: any) => r.role === "admin" || r.role === "operator" || r.client_id === clientId)) return true;
+  const { data: emp } = await sb.from("employee_profiles").select("id").eq("user_id", userId).eq("client_id", clientId).limit(1);
+  if ((emp ?? []).length) return true;
+  const { data: wu } = await sb.from("workspace_users").select("id").eq("user_id", userId).eq("client_id", clientId).limit(1);
+  return (wu ?? []).length > 0;
+}
+
+/** Same rule as private.is_admin_or_operator (admin, operator, service_poc). */
+export async function isAdminOrOperator(sb: any, userId: string): Promise<boolean> {
+  if (!userId) return false;
+  const { data } = await sb.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "operator", "service_poc"]).limit(1);
+  return (data ?? []).length > 0;
+}

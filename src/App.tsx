@@ -318,6 +318,7 @@ const App = () => {
               <Route path="/bdr/meet/team" element={<Navigate to="/sales/meet/niko-dcced0" replace />} />
               <Route path="/sdr/book/team" element={<Navigate to="/sales/book/niko-dcced0" replace />} />
               <Route path="/sdr/meet/team" element={<Navigate to="/sales/meet/niko-dcced0" replace />} />
+              <Route path="/get-started" element={<Navigate to="/sales/book/niko-dcced0" replace />} />
               <Route path="/sales/book/:slug" element={<BDRBookingPublic />} />
               <Route path="/sales/meet/:slug" element={<BDRBookingPublic mode="meeting" />} />
               <Route path="/sdr/book/:slug" element={<BDRBookingPublic />} />
