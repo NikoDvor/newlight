@@ -200,7 +200,7 @@ export function AdminSidebar() {
         </div>
       </SidebarHeader>
 
-      <SidebarContent className="px-2 relative z-10 overflow-y-auto max-h-screen overscroll-contain">
+      <SidebarContent className="px-2 relative z-10 overflow-y-auto max-h-screen overscroll-contain nl-scrollbar">
         {adminGroups.map(renderGroup)}
       </SidebarContent>
 

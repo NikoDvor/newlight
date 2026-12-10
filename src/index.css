@@ -381,6 +381,23 @@
     display: none;
   }
 
+  /* Themed scrollbar (Dec 10 2026): thin, no track or arrows, a faint blue thumb that brightens on hover. */
+  .nl-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: hsla(211, 96%, 60%, 0.22) transparent;
+  }
+  .nl-scrollbar:hover {
+    scrollbar-color: hsla(211, 96%, 60%, 0.45) transparent;
+  }
+  .nl-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+  .nl-scrollbar::-webkit-scrollbar-track { background: transparent; }
+  .nl-scrollbar::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
+  .nl-scrollbar::-webkit-scrollbar-thumb {
+    background: hsla(211, 96%, 60%, 0.22);
+    border-radius: 9999px;
+  }
+  .nl-scrollbar:hover::-webkit-scrollbar-thumb { background: hsla(211, 96%, 60%, 0.45); }
+
   /* Glass card — dark-optimized */
   .card-widget {
     @apply text-card-foreground rounded-2xl p-6;
