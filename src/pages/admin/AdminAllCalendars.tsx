@@ -1,3 +1,4 @@
+import { hoursSummary } from "@/components/admin/CalendarTemplates";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +37,8 @@ interface UnifiedCalendar {
   active: boolean;
   links: BookingLink[];
   note?: string;
+  /** Booking hours, e.g. "Mon–Fri 09:00–17:00" (Dec 10 2026). */
+  hours?: string;
 }
 
 interface BookingRow {
@@ -167,7 +170,7 @@ export default function AdminAllCalendars({
       const [bdrRes, genRes, bdrEvtRes, evtRes, linkRes] = await Promise.all([
         (supabase as any)
           .from("bdr_calendars")
-          .select("id, user_id, name, booking_slug, booking_active, calendar_type, is_template")
+          .select("id, user_id, name, booking_slug, booking_active, calendar_type, is_template, availability, timezone")
           .eq("is_template", false)
           .order("name"),
         (supabase as any)
@@ -277,6 +280,7 @@ export default function AdminAllCalendars({
             total: ct.total,
             upcoming: ct.upcoming,
             active: !!c.booking_active,
+            hours: `${hoursSummary(c.availability)}${c.timezone ? ` · ${String(c.timezone).split("/").pop()?.replace("_", " ")}` : ""}`,
             links: c.booking_slug
               ? [
                   { label: "Discovery Booking (Form 1)", path: `/bdr/book/${c.booking_slug}` },
@@ -447,6 +451,14 @@ export default function AdminAllCalendars({
                   </div>
                 </div>
 
+                {c.hours && (
+                  <div className="flex items-center gap-2 text-xs flex-wrap">
+                    <span className="text-white/60">Hours: {c.hours}</span>
+                    {c.source === "bdr" && !c.ownerDeleted && (
+                      <button onClick={() => navigate(`${calBase}/${c.id}?settings=1`)} className="text-[hsl(211,96%,70%)] hover:underline">Edit hours</button>
+                    )}
+                  </div>
+                )}
                 <div className="flex items-center gap-3 text-xs flex-wrap">
                   <span className="text-white/70">
                     <CalendarIcon className="h-3 w-3 inline mr-1" />

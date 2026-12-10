@@ -91,7 +91,8 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
   const [showAdd, setShowAdd] = useState(false);
   const [addPrefill, setAddPrefill] = useState<Date | null>(null);
   const [showShare, setShowShare] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  // "?settings=1" (the Calendars page's "Edit hours") opens Calendar settings straight away.
+  const [showSettings, setShowSettings] = useState(() => new URLSearchParams(window.location.search).get("settings") === "1");
   const [copied, setCopied] = useState(false);
   const [selected, setSelected] = useState<Event | null>(null);
   const [profileLeadId, setProfileLeadId] = useState<string | null>(null);

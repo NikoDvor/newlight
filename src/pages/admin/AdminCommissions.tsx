@@ -24,7 +24,7 @@ const selectCls = "h-10 w-full rounded-md border border-input bg-background px-3
 
 export default function AdminCommissions() {
   const { isAdmin, user } = useWorkspace();
-  const [d, setD] = useState<{ hires: Hire[]; payouts: Payout[]; states: StateRow[] } | null>(null);
+  const [d, setD] = useState<{ hires: Hire[]; payouts: Payout[]; states: StateRow[]; entries: any[] } | null>(null);
   const [adding, setAdding] = useState(false);
 
   const load = useCallback(async () => {
@@ -32,10 +32,12 @@ export default function AdminCommissions() {
       db.from("nl_contractor_hires").select("id, full_name, email, state_code, status, w9_received_at").order("full_name"),
       db.from("nl_commission_payouts").select("*").order("sent_on", { ascending: false }),
       db.from("nl_contractor_states").select("state_code, state_name, tax_note"),
+      // Unpaid commission lines (Dec 10 2026): the "Owed" tab — what each salesman is owed now and later.
+      db.from("nl_commission_entries").select("hire_id, amount, status, earned_on, due_on, payout_id").is("payout_id", null).neq("status", "reversed").order("earned_on").range(0, 9999),
     ]);
     const err = q.find((r: any) => r.error)?.error;
     if (err) toast.error(err.message);
-    setD({ hires: q[0].data ?? [], payouts: q[1].data ?? [], states: q[2].data ?? [] });
+    setD({ hires: q[0].data ?? [], payouts: q[1].data ?? [], states: q[2].data ?? [], entries: q[3].data ?? [] });
   }, []);
   useEffect(() => { load(); }, [load]);
   useLiveRefresh(load, ["nl_commission_entries", "nl_contractor_hires", "nl_billing_schedule"]);
@@ -47,6 +49,15 @@ export default function AdminCommissions() {
   const year = String(new Date().getFullYear());
   const ytd = d.payouts.filter((p) => p.sent_on.startsWith(year)).reduce((s, p) => s + Number(p.total), 0);
   const unmatched = d.payouts.filter((p) => !p.reconciled_at).length;
+  // Owed now = earned on or before today; "not due yet" = earned later (e.g. after the guarantee window).
+  const today = todayISO();
+  const owedRows = d.hires.map((hire) => {
+    const mine = d.entries.filter((e) => e.hire_id === hire.id);
+    const owed = mine.filter((e) => !e.earned_on || e.earned_on <= today).reduce((t, e) => t + Number(e.amount || 0), 0);
+    const pending = mine.filter((e) => e.earned_on && e.earned_on > today).reduce((t, e) => t + Number(e.amount || 0), 0);
+    const nextDue = mine.map((e) => e.due_on || e.earned_on).filter(Boolean).sort()[0] || null;
+    return { hire, owed, pending, nextDue };
+  }).filter((r) => r.owed || r.pending).sort((a, b) => b.owed - a.owed);
 
   return (
     <div className="space-y-6">
@@ -58,16 +69,44 @@ export default function AdminCommissions() {
         <Button onClick={() => setAdding(true)}><Plus className="mr-1.5 h-4 w-4" /> Record payment</Button>
       </div>
 
-      <div className="grid-preserve grid grid-cols-2 gap-2 sm:gap-3">
+      <div className="grid-preserve grid grid-cols-3 gap-2 sm:gap-3">
+        <Stat label="Owed now" value={money(owedRows.reduce((t, r) => t + r.owed, 0))} color={owedRows.some((r) => r.owed) ? "hsl(35 92% 66%)" : "hsl(215 15% 70%)"} />
         <Stat label={`Paid in ${year}`} value={money(ytd)} color="hsl(152 60% 58%)" />
         <Stat label="Not matched to bank yet" value={String(unmatched)} color={unmatched ? "hsl(35 92% 66%)" : "hsl(215 15% 70%)"} />
       </div>
 
-      <Tabs defaultValue="payouts">
+      <Tabs defaultValue="owed">
         <TabsList>
+          <TabsTrigger value="owed">Owed</TabsTrigger>
           <TabsTrigger value="payouts">Payments &amp; bank match</TabsTrigger>
           <TabsTrigger value="year">Year-end 1099s</TabsTrigger>
         </TabsList>
+        <TabsContent value="owed" className="mt-4">
+          {owedRows.length === 0 ? (
+            <p className="rounded-xl border border-white/10 bg-white/[0.03] p-6 text-center text-sm text-white/60">No commission owed. It shows here as soon as a salesman with signed paperwork closes a paying client.</p>
+          ) : (
+            <div className="overflow-x-auto rounded-xl border border-white/10 bg-white/[0.03]">
+              <table className="w-full text-sm">
+                <thead className="text-xs text-white/45"><tr>
+                  <th className="p-3 text-left font-medium">Salesman</th><th className="px-3 text-left font-medium">W-9</th>
+                  <th className="px-3 text-right font-medium">Owed now</th><th className="px-3 text-right font-medium">Not due yet</th>
+                  <th className="px-3 text-left font-medium">Next due</th><th className="p-3" /></tr></thead>
+                <tbody>
+                  {owedRows.map((r) => (
+                    <tr key={r.hire.id} className="border-t border-white/5">
+                      <td className="p-3 text-white">{r.hire.full_name}<p className="text-xs text-white/40">{r.hire.email}</p></td>
+                      <td className="px-3">{r.hire.w9_received_at ? <span className="text-emerald-300">On file</span> : <span className="text-amber-300">Missing — can't pay yet</span>}</td>
+                      <td className="px-3 text-right font-semibold text-white tabular-nums">{money(r.owed)}</td>
+                      <td className="px-3 text-right text-white/60 tabular-nums">{money(r.pending)}</td>
+                      <td className="px-3 text-white/60">{r.nextDue ? fmtDate(r.nextDue) : "—"}</td>
+                      <td className="p-3 text-right">{r.owed > 0 && r.hire.w9_received_at ? <Button size="sm" variant="outline" onClick={() => setAdding(true)}>Record payment</Button> : null}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </TabsContent>
         <TabsContent value="payouts" className="mt-4">
           <PayoutsTab payouts={d.payouts} payeeName={payeeName} hires={d.hires} onChanged={load} />
         </TabsContent>
