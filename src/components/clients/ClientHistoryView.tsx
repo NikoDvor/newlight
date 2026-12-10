@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Film, Search, Users } from "lucide-react";
 import type { ClientHistory, HistMeeting, InteractionKind } from "@/lib/clientHistory";
-import { meetingKindLabel } from "@/lib/clientHistory";
+import { meetingKindLabel, resultLabel } from "@/lib/clientHistory";
 
 /** Complete client profile (Dec 10 2026): journey, every form, every meeting, every interaction. */
 const card = "rounded-2xl border border-white/10 bg-white/[0.03] p-4";
@@ -112,7 +112,7 @@ function MeetingList({ title, rows }: { title: string; rows: HistMeeting[] }) {
                     </span>
                   </span>
                   <span className={`text-xs shrink-0 ${ATT_TONE[m.attendance || ""] || "text-white/50"}`}>
-                    {m.attendance ? pretty(m.attendance) : past ? "No outcome yet" : "Upcoming"}{m.result ? ` · ${pretty(m.result)}` : ""}
+                    {m.attendance ? pretty(m.attendance) : past ? "No outcome yet" : "Upcoming"}{m.result ? ` · ${resultLabel(m.kind, m.result)}` : ""}
                   </span>
                 </button>
                 {isOpen && (

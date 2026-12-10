@@ -47,6 +47,10 @@ const show = (v: any): string => {
   if (typeof v === "object") return Object.entries(v).map(([k, x]) => `${pretty(k)}: ${show(x)}`).join(" · ");
   return String(v);
 };
+const phoneFmt = (v: any) => { const d = String(v || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(v || ""); };
+/** "won" on a discovery means they moved on to Form 2; on a closing it means they signed. */
+const resultLabel = (kind: string, r: string | null) => !r ? "" : r === "won" ? (kind === "discovery" ? "Moved on to Form 2" : kind === "closing" ? "Won — going to Pay & Sign" : "Done") : r === "another_meeting" ? "Needs another meeting" : pretty(r);
+export { resultLabel };
 const usd = (n: any) => (n == null || n === "" ? null : `$${Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 })}`);
 const KIND: Record<string, string> = { discovery: "Discovery (Form 1)", closing: "Closing (Form 2)", pay_sign: "Pay & Sign (Form 3)", onboarding: "Onboarding (Form 4)", check_in: "Check-in", service: "Service meeting" };
 export const meetingKindLabel = (k: string) => KIND[k] || pretty(k || "meeting");
@@ -132,7 +136,7 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
     if (m.customer_name) f1rows.push({ q: "Name", a: m.customer_name });
     if (m.business_name) f1rows.push({ q: "Business", a: m.business_name });
     if (m.email) f1rows.push({ q: "Email", a: m.email });
-    if (m.phone) f1rows.push({ q: "Phone", a: m.phone });
+    if (m.phone) f1rows.push({ q: "Phone", a: phoneFmt(m.phone) });
     if (m.sms_consent != null) f1rows.push({ q: "Agreed to texts", a: m.sms_consent ? `Yes${m.sms_consent_at ? ` (${new Date(m.sms_consent_at).toLocaleString()})` : ""}` : "No" });
     f1rows.push({ q: "Booked by", a: m.via === "meeting_link" ? "Client, from a meeting link" : disc.source === "booking_form" || disc.source === "round_robin" ? "Client, on the booking page" : `${nm.get(disc.user_id) || "Salesman"} (from the dialer)` });
   }
@@ -254,7 +258,7 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
     I.push({ at: m.created_at, kind: "meeting", title: `${meetingKindLabel(m.kind)} booked for ${new Date(m.starts_at).toLocaleString()}`, who: m.owner });
     if (Date.parse(m.starts_at) <= Date.now() || m.attendance) I.push({ at: m.starts_at, kind: "meeting", title: `${meetingKindLabel(m.kind)} · ${m.attendance ? pretty(m.attendance) : "no outcome logged"}`, detail: m.attendees.length ? `With ${m.attendees.join(", ")}` : null, who: m.owner });
   });
-  (outcomes as any[]).forEach((o) => I.push({ at: o.logged_at, kind: "outcome", title: `Outcome · ${meetingKindLabel(o.meeting_kind)} · ${pretty(String(o.result || o.attendance || ""))}`, detail: [o.next_step ? `Next: ${pretty(o.next_step)}` : null, o.primary_lost_reason ? `Lost: ${pretty(o.primary_lost_reason)}` : null, o.notes].filter(Boolean).join(" · ") || null, who: nm.get(o.rep_user_id) || null }));
+  (outcomes as any[]).forEach((o) => I.push({ at: o.logged_at, kind: "outcome", title: `Outcome · ${meetingKindLabel(o.meeting_kind)} · ${o.result ? resultLabel(o.meeting_kind, o.result) : pretty(String(o.attendance || ""))}`, detail: [o.next_step ? `Next: ${pretty(o.next_step)}` : null, o.primary_lost_reason ? `Lost: ${pretty(o.primary_lost_reason)}` : null, o.notes].filter(Boolean).join(" · ") || null, who: nm.get(o.rep_user_id) || null }));
   ((acts || []) as any[]).forEach((a) => I.push({ at: a.created_at, kind: "note", title: pretty(String(a.activity_type || "Note")), detail: a.activity_note, who: nm.get(a.created_by) || null }));
   ((objs || []) as any[]).forEach((o) => I.push({ at: o.created_at, kind: "objection", title: `Objection · ${pretty(String(o.objection_category))}`, detail: o.meeting_kind ? `On the ${meetingKindLabel(o.meeting_kind)}` : null }));
   (Array.isArray(lead?.outcome_history) ? lead.outcome_history : []).forEach((h: any) => { if (h?.timestamp) I.push({ at: h.timestamp, kind: "system", title: h.label || pretty(String(h.outcome || "Update")), detail: h.notes || h.note || null }); });
@@ -265,7 +269,7 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
     if (env.completed_at) I.push({ at: env.completed_at, kind: "document", title: `Signed: ${env.title}` });
   });
   (f.schedule || []).forEach((s: any) => { if (s.paid_at) I.push({ at: s.paid_at, kind: "payment", title: `Paid ${usd(s.amount)} · ${s.label || s.kind}`, detail: s.method === "wire" ? "Wire" : "Card / ACH" }); });
-  if (lead?.customer_notes) I.push({ at: lead.updated_at || lead.created_at, kind: "note", title: "Customer notes", detail: lead.customer_notes });
+  if (lead?.customer_notes) I.push({ at: lead.created_at, kind: "note", title: "Customer notes", detail: lead.customer_notes });
   if (lead?.notes) I.push({ at: lead.created_at, kind: "note", title: "Lead notes", detail: lead.notes });
   const interactions = I.filter((x) => x.at).sort((a, b) => String(b.at).localeCompare(String(a.at)));
 
