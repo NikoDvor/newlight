@@ -7,7 +7,7 @@
 //          the salesman gets an in-app note that it went out.
 //     C) Expired, no Form 2: a lead expired because the discovery happened but no Form 2 was filled
 //        → the salesman and admin get an in-app notification (+ the salesman an email).
-//   ?mode=morning (daily, early Pacific morning):
+//   mode=morning (query or JSON body, daily, early Pacific morning):
 //     D) Admin morning summary: today's meetings, what's late, Pay & Sign waiting, overdue payments, yesterday's dials
 //        → email to team@newlightgen.com + one admin notification.
 // Auth: cron secret, or admin/operator staff (for a manual run).
@@ -51,7 +51,9 @@ Deno.serve(async (req) => {
     const auth = await requireStaff(req, admin);
     if (!auth.ok) return authJson(auth, corsHeaders);
   }
-  const mode = new URL(req.url).searchParams.get("mode") || "nudges";
+  let bodyMode = "";
+  try { bodyMode = String((await req.clone().json())?.mode || ""); } catch { /* no body */ }
+  const mode = new URL(req.url).searchParams.get("mode") || bodyMode || "nudges";
   const now = Date.now();
   const sent: string[] = [];
 
