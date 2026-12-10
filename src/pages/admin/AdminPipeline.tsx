@@ -31,7 +31,7 @@ function loadFilter(): { rep: string } {
  *   are on the belt (Discovery / Closing stops) and the Calendar tab.
  */
 const TABS = [
-  { key: "overview", label: "AI Insights", to: "/admin" },
+  { key: "overview", label: "Dashboard", to: "/admin" },
   { key: "service", label: "Service", to: "/admin/pipeline/service" },
 ] as const;
 
@@ -67,7 +67,7 @@ export default function AdminPipeline() {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <NewLightHero title="Dashboard" subtitle="Your day: what's moving through the pipeline today, what's late and who's on it" />
+      <NewLightHero title="AI Insights" subtitle="Your day: what's moving through the pipeline today, what's late and who's on it" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">

@@ -24,7 +24,7 @@ const adminGroups: NavGroup[] = [
     label: "Dashboard",
     ungrouped: true,
     items: [
-      { title: "Dashboard", description: "Your day: the live pipeline belt, what's late and who's on it. AI Insights and Service tabs.", url: "/admin", icon: LayoutDashboard },
+      { title: "AI Insights", description: "Your day: the live pipeline belt, what's late and who's on it. Dashboard and Service tabs.", url: "/admin", icon: LayoutDashboard },
       { title: "Growth Systems", description: "Each client's Website, SEO / AI Visibility, Ads, LinkedIn and Results — pick a company, do the work.", url: "/admin/growth", icon: Rocket },
       { title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses, objections and salesmen.", url: "/admin/statistics", icon: BarChart3 },
     ],
