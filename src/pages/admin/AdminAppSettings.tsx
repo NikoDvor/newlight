@@ -104,10 +104,27 @@ export default function AdminAppSettings() {
                 <Bell className="h-4 w-4 text-white/50" />
                 <div>
                   <p className="text-xs font-medium text-white/80">Push Notifications</p>
-                  <p className="text-[10px] text-white/40">Coming soon</p>
+                  <p className="text-[10px] text-white/40">Not connected yet. Preview below</p>
                 </div>
               </div>
               <Switch checked={pushNotifications} onCheckedChange={setPushNotifications} disabled />
+            </div>
+            {/* Dec 10 2026: preview of how push notifications will look on a phone. No real data. */}
+            <div className="rounded-xl p-3" style={{ background: "hsla(211,96%,60%,.04)", border: "1px dashed hsla(211,96%,60%,.25)" }}>
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-white/50">Preview</p>
+              {[
+                { t: "New meeting booked", d: "A prospect booked through your booking link." },
+                { t: "Meeting in 15 minutes", d: "Tap to open the meeting and the lead's file." },
+                { t: "Client paid & signed", d: "A new client finished Pay & Sign." },
+              ].map((n) => (
+                <div key={n.t} className="mb-1.5 flex items-start gap-2.5 rounded-lg px-3 py-2 last:mb-0" style={{ background: "rgba(255,255,255,.06)" }}>
+                  <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md" style={{ background: "hsla(211,96%,60%,.25)" }}><Bell className="h-3.5 w-3.5 text-white/80" /></div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-white/85">NewLight · {n.t}</p>
+                    <p className="truncate text-[10px] text-white/50">{n.d}</p>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </DataCard>
