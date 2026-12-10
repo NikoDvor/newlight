@@ -32,7 +32,7 @@ function loadFilter(): { rep: string } {
  */
 const TABS = [
   { key: "overview", label: "Dashboard", to: "/admin" },
-  { key: "service", label: "Service", to: "/admin/pipeline/service" },
+  { key: "service", label: "AI Growth Advisor", to: "/admin/pipeline/service" },
 ] as const;
 
 export default function AdminPipeline() {
