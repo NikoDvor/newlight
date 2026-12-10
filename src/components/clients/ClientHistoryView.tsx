@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, FileText, Film, Search, Users } from "lucide-react";
 import type { ClientHistory, HistMeeting, InteractionKind } from "@/lib/clientHistory";
 import { meetingKindLabel, resultLabel } from "@/lib/clientHistory";
+import { LogMeeting, MeetingEditor } from "@/components/clients/ClientMeetingLog";
 
 /** Complete client profile (Dec 10 2026): journey, every form, every meeting, every interaction. */
 const card = "rounded-2xl border border-white/10 bg-white/[0.03] p-4";
@@ -92,8 +93,9 @@ export function ClientForms({ h }: { h: ClientHistory }) {
 
 const ATT_TONE: Record<string, string> = { attended: "text-emerald-300", showed: "text-emerald-300", no_show: "text-red-300", rescheduled: "text-amber-300", cancelled: "text-white/40" };
 
-function MeetingList({ title, rows }: { title: string; rows: HistMeeting[] }) {
+function MeetingList({ title, rows, edit }: { title: string; rows: HistMeeting[]; edit?: { clientId: string; onChange: () => void } }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   return (
     <div className={card}>
       <p className={h2}>{title} · {rows.length}</p>
@@ -108,7 +110,7 @@ function MeetingList({ title, rows }: { title: string; rows: HistMeeting[] }) {
                   <span className="min-w-0">
                     <span className="text-sm text-white block truncate">{meetingKindLabel(m.kind)}{m.external ? " · off our Zoom" : ""}</span>
                     <span className="text-[11px] text-white/45 flex items-center gap-2 flex-wrap">
-                      {when(m.starts_at)}{m.owner ? ` · ${m.owner}` : ""}
+                      {when(m.starts_at)}{m.owner ? ` · ${m.loggedBy ? "attended by " : ""}${m.owner}` : ""}{m.series ? " · recurring" : ""}
                       {m.attendees.length > 0 && <span className="inline-flex items-center gap-1"><Users className="h-3 w-3" />{m.attendees.join(", ")}</span>}
                       {m.recording && <span className="inline-flex items-center gap-1"><Film className="h-3 w-3" />recording</span>}
                     </span>
@@ -126,6 +128,9 @@ function MeetingList({ title, rows }: { title: string; rows: HistMeeting[] }) {
                     {m.notes && <p className="whitespace-pre-wrap">Meeting notes: {m.notes}</p>}
                     {m.transcript && <p className="text-white/50">Transcript on file — open Recordings to read it.</p>}
                     {!m.next_step && !m.lost && !m.outcome_notes && !m.notes && !m.transcript && <p className="text-white/40">No notes logged.</p>}
+                    {edit && (editId === m.id
+                      ? <MeetingEditor m={m} clientId={edit.clientId} onDone={() => { setEditId(null); edit.onChange(); }} />
+                      : <button type="button" onClick={() => setEditId(m.id)} className="mt-1 px-2 py-1 rounded-md bg-white/10 text-white text-[11px] font-semibold hover:bg-white/15">Edit · notes, file, move, cancel</button>)}
                   </div>
                 )}
               </li>
@@ -137,12 +142,17 @@ function MeetingList({ title, rows }: { title: string; rows: HistMeeting[] }) {
   );
 }
 
-export function ClientMeetings({ h }: { h: ClientHistory }) {
+/** clientId + onChange turn on manual logging/editing (Dec 10 2026): log a meeting or call, move/cancel/end a series. */
+export function ClientMeetings({ h, clientId, clientName, onChange }: { h: ClientHistory; clientId?: string; clientName?: string; onChange?: () => void }) {
+  const edit = clientId && onChange ? { clientId, onChange } : undefined;
   return (
-    <div className="grid lg:grid-cols-3 gap-3">
-      <MeetingList title="Sales meetings (to get signed)" rows={h.meetings.filter((m) => m.phase === "sales")} />
-      <MeetingList title="Onboarding meetings" rows={h.meetings.filter((m) => m.phase === "onboarding")} />
-      <MeetingList title="Service meetings" rows={h.meetings.filter((m) => m.phase === "service").slice().reverse()} />
+    <div className="space-y-3">
+      {edit && <LogMeeting clientId={edit.clientId} clientName={clientName || "client"} onDone={edit.onChange} />}
+      <div className="grid lg:grid-cols-3 gap-3">
+        <MeetingList title="Sales meetings (to get signed)" rows={h.meetings.filter((m) => m.phase === "sales")} />
+        <MeetingList title="Onboarding meetings" rows={h.meetings.filter((m) => m.phase === "onboarding")} edit={edit} />
+        <MeetingList title="Service meetings & calls" rows={h.meetings.filter((m) => m.phase === "service").slice().reverse()} edit={edit} />
+      </div>
     </div>
   );
 }

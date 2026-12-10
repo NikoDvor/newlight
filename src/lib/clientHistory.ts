@@ -20,6 +20,8 @@ export interface HistMeeting {
   id: string; starts_at: string; created_at: string; title: string | null; kind: string; phase: "sales" | "onboarding" | "service";
   attendance: string | null; result: string | null; next_step: string | null; outcome_notes: string | null; lost: string | null;
   notes: string | null; owner: string | null; attendees: string[]; recording: boolean; transcript: boolean; external: boolean; reschedules: number;
+  /** Manual logging (Dec 10 2026): who logged it (= who attended for service staff), recurring series, raw fields for editing. */
+  ends_at: string | null; user_id: string | null; series: string | null; loggedBy: string | null; manual: boolean; rawKind: string | null; metadata: any;
 }
 export interface FormAnswers { label: string; at: string | null; rows: { q: string; a: string }[]; note?: string }
 
@@ -53,7 +55,7 @@ const phoneFmt = (v: any) => { const d = String(v || "").replace(/\D/g, "").repl
 const resultLabel = (kind: string, r: string | null) => !r ? "" : r === "won" ? (kind === "discovery" ? "Moved on to Form 2" : kind === "closing" ? "Won — going to Pay & Sign" : "Done") : r === "another_meeting" ? "Needs another meeting" : pretty(r);
 export { resultLabel };
 const usd = (n: any) => (n == null || n === "" ? null : `$${Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 })}`);
-const KIND: Record<string, string> = { discovery: "Discovery (Form 1)", closing: "Closing (Form 2)", pay_sign: "Pay & Sign (Form 3)", onboarding: "Onboarding (Form 4)", check_in: "Check-in", service: "Service meeting" };
+const KIND: Record<string, string> = { discovery: "Discovery (Form 1)", closing: "Closing (Form 2)", pay_sign: "Pay & Sign (Form 3)", onboarding: "Onboarding (Form 4)", check_in: "Check-in", service: "Service meeting", phone_call: "Phone call" };
 export const meetingKindLabel = (k: string) => KIND[k] || pretty(k || "meeting");
 
 async function batchIn(table: string, cols: string, key: string, ids: string[], extra?: (q: any) => any) {
@@ -74,7 +76,7 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
   const paidAt = deal?.paid_signed_at ? Date.parse(deal.paid_signed_at) : null;
 
   // Meetings: the lead's meetings + any meeting booked against this client's account (service, weekly, check-ins).
-  const evCols = "id, user_id, title, starts_at, created_at, meeting_kind, attendance, notes, metadata, source, is_external, reschedule_count, zoom_transcript, description";
+  const evCols = "id, user_id, title, starts_at, ends_at, recurrence_series_id, created_at, meeting_kind, attendance, notes, metadata, source, is_external, reschedule_count, zoom_transcript, description";
   const [{ data: leadEv }, { data: clientEv }] = await Promise.all([
     leadId ? db.from("bdr_calendar_events").select(evCols).eq("lead_id", leadId) : Promise.resolve({ data: [] }),
     db.from("bdr_calendar_events").select(evCols).eq("client_id", clientId),
@@ -114,19 +116,23 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
   (outcomes as any[]).forEach((o) => { if (o.event_id) outByEvent.set(o.event_id, o); });
   const meetings: HistMeeting[] = events.map((e) => {
     const o = outByEvent.get(e.id);
-    const kind = e.meeting_kind || (e.source === "service_meeting" || e.source === "admin_weekly_recurring" ? "service" : "meeting");
+    const md = e.metadata && typeof e.metadata === "object" ? e.metadata : {};
+    const kind = md.channel === "phone" ? "phone_call" : e.meeting_kind || (e.source === "service_meeting" || e.source === "admin_weekly_recurring" ? "service" : "meeting");
     const t = Date.parse(e.starts_at);
-    const phase: HistMeeting["phase"] = kind === "onboarding" ? "onboarding"
+    const phase: HistMeeting["phase"] = md.phase === "service" || md.phase === "onboarding" || md.phase === "sales" ? md.phase
+      : kind === "onboarding" ? "onboarding"
       : ["service", "check_in"].includes(kind) || e.source === "service_meeting" || e.source === "admin_weekly_recurring" || (paidAt != null && t > paidAt && !["discovery", "closing", "pay_sign"].includes(kind)) ? "service" : "sales";
     const rec = (recs as any[]).find((r) => r.event_id === e.id);
     return {
       id: e.id, starts_at: e.starts_at, created_at: e.created_at, title: e.title, kind, phase,
       attendance: o?.attendance || e.attendance || null, result: o?.result || null, next_step: o?.next_step || null,
       outcome_notes: o?.notes || null, lost: o?.primary_lost_reason || (Array.isArray(o?.lost_reasons) && o.lost_reasons.length ? o.lost_reasons.join(", ") : null),
-      notes: e.notes || e.description || null, owner: nm.get(e.user_id) || null,
+      notes: e.notes || e.description || null, owner: md.logged_by_name || nm.get(e.user_id) || null,
       attendees: (attendees as any[]).filter((a) => a.event_id === e.id).map((a) => a.name || a.email).filter(Boolean),
       recording: !!(rec && (rec.video_path || rec.audio_path || rec.zoom_share_url)), transcript: !!(e.zoom_transcript || rec?.transcript),
       external: !!e.is_external, reschedules: Number(e.reschedule_count || 0),
+      ends_at: e.ends_at || null, user_id: e.user_id || null, series: e.recurrence_series_id || null,
+      loggedBy: md.logged_by_name || null, manual: !!md.manual_log, rawKind: e.meeting_kind || null, metadata: md,
     };
   }).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 

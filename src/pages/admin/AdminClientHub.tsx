@@ -324,7 +324,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
       {hist && <>
         <ClientVault clientId={clientId} meetings={hist.meetings} onChange={() => loadClientHistory(f, clientId).then(setHist).catch(() => {})} />
         <ClientForms h={hist} />
-        <ClientMeetings h={hist} />
+        <ClientMeetings h={hist} clientId={clientId} clientName={c.business_name || "client"} onChange={() => loadClientHistory(f, clientId).then(setHist).catch(() => {})} />
         <ClientInteractions h={hist} />
       </>}
 
