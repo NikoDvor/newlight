@@ -162,6 +162,13 @@
       "when": 1796933772027,
       "tag": "0022_salesmen_own_rows_only",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796945400388,
+      "tag": "0023_cron_http_post_timeout_120_seconds",
+      "breakpoints": true
     }
   ]
 }
