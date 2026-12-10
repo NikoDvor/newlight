@@ -15282,6 +15282,7 @@ export type Database = {
           id: string
           logged_by: string | null
           reason: string | null
+          tz: string | null
           user_id: string
         }
         ComputedFields: never
@@ -15291,6 +15292,7 @@ export type Database = {
           id?: string
           logged_by?: string | null
           reason?: string | null
+          tz?: string | null
           user_id: string
         }
         Update: {
@@ -15299,6 +15301,7 @@ export type Database = {
           id?: string
           logged_by?: string | null
           reason?: string | null
+          tz?: string | null
           user_id?: string
         }
         Relationships: []
