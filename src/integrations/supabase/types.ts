@@ -6481,6 +6481,7 @@ export type Database = {
         Row: {
           avatar_url: string | null
           client_id: string | null
+          commission_eligible: boolean
           created_at: string
           daily_call_target: number
           department: string | null
@@ -6498,6 +6499,7 @@ export type Database = {
         Insert: {
           avatar_url?: string | null
           client_id?: string | null
+          commission_eligible?: boolean
           created_at?: string
           daily_call_target?: number
           department?: string | null
@@ -6514,6 +6516,7 @@ export type Database = {
         Update: {
           avatar_url?: string | null
           client_id?: string | null
+          commission_eligible?: boolean
           created_at?: string
           daily_call_target?: number
           department?: string | null
