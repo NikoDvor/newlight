@@ -93,6 +93,14 @@ export default function AdminPipeline() {
           ))}
         </div>
         {tab === "overview" && <div className="flex items-center gap-2">
+          <button type="button" role="switch" aria-checked={todayMode} onClick={() => setTodayMode((v) => !v)}
+            title={todayMode ? "Every section shows today only" : "Each section uses its own time filter"}
+            className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold text-white ${todayMode ? "border-[hsla(197,100%,60%,.5)] bg-[hsla(197,100%,55%,.15)]" : "border-white/10 bg-white/5"}`}>
+            <span className={`relative h-3.5 w-6 shrink-0 rounded-full transition-colors ${todayMode ? "bg-[hsl(197,100%,45%)]" : "bg-white/20"}`}>
+              <span className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-all ${todayMode ? "left-[12px]" : "left-0.5"}`} />
+            </span>
+            Today
+          </button>
           <select value={rep} onChange={(e) => setRep(e.target.value)}
             className="bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white">
             <option value="" className="bg-[hsl(215,35%,12%)]">All salesmen</option>
@@ -101,16 +109,6 @@ export default function AdminPipeline() {
         </div>}
       </div>
 
-      {tab === "overview" && (
-        <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2">
-          <button type="button" role="switch" aria-checked={todayMode} aria-label="Today" onClick={() => setTodayMode((v) => !v)}
-            className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${todayMode ? "bg-[hsl(197,100%,45%)]" : "bg-white/15"}`}>
-            <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${todayMode ? "left-[18px]" : "left-0.5"}`} />
-          </button>
-          <span className="text-sm font-semibold text-white">Today</span>
-          <span className="text-[11px] text-white/50">{todayMode ? "Every section shows today only." : "Off — each section has its own time filter."}</span>
-        </div>
-      )}
       {tab === "overview" && <LiveBelt repUserId={rep || undefined} range={rangeOf("belt")} control={controlOf("belt")} />}
 
       {tab === "overview" && (
