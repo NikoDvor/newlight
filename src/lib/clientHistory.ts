@@ -140,12 +140,26 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
   // Booking-form answers: submissions to any NewLight booking form whose answers carry this client's email or phone.
   const contactKeys = [lead?.email, lead?.phone, lead?.owner_direct_phone, f.client?.owner_email, f.client?.owner_phone, disc?.metadata?.email, disc?.metadata?.phone]
     .filter(Boolean).map((x: string) => String(x).toLowerCase().replace(/[^a-z0-9@.]/g, ""));
-  if (contactKeys.length) {
+  // Linked answers first (Dec 10 2026: bookings save the form_submission_id on the meeting); older bookings fall back to matching.
+  const linkedIds = events.map((e) => e.metadata?.form_submission_id).filter(Boolean) as string[];
+  const seenSubs = new Set<string>();
+  if (linkedIds.length) {
+    const subs = await batchIn("form_submissions", "id, form_id, submission_data, submitted_at, created_at", "id", linkedIds);
+    const fields = subs.length ? await batchIn("form_fields", "form_id, field_key, field_label", "form_id", Array.from(new Set(subs.map((x) => x.form_id)))) : [];
+    subs.forEach((sub) => {
+      seenSubs.add(sub.id);
+      const lab = new Map(fields.filter((x) => x.form_id === sub.form_id).map((x) => [x.field_key, x.field_label]));
+      f1rows.push(...Object.entries(sub.submission_data || {}).map(([k, v]) => ({ q: lab.get(k) || pretty(k), a: show(v) })));
+    });
+  }
+  if (disc?.metadata?.modules_of_interest) f1rows.push({ q: "Interested in", a: show(disc.metadata.modules_of_interest) });
+  if (disc?.metadata?.has_sales_team != null) f1rows.push({ q: "Has a sales team", a: show(disc.metadata.has_sales_team) });
+  if (contactKeys.length && !linkedIds.length) {
     const { data: cals } = await db.from("bdr_calendars").select("booking_form_id, closing_booking_form_id, payment_booking_form_id");
     const formIds = Array.from(new Set(((cals || []) as any[]).flatMap((c) => [c.booking_form_id, c.closing_booking_form_id, c.payment_booking_form_id]).filter(Boolean)));
     if (formIds.length) {
       const subs = await batchIn("form_submissions", "id, form_id, submission_data, submitted_at, created_at", "form_id", formIds as string[], (q) => q.order("created_at", { ascending: false }).limit(1000));
-      const mine = subs.filter((s) => {
+      const mine = subs.filter((s) => !seenSubs.has(s.id)).filter((s) => {
         const txt = JSON.stringify(s.submission_data || {}).toLowerCase().replace(/[^a-z0-9@.]/g, "");
         return contactKeys.some((k) => k.length >= 7 && txt.includes(k));
       });

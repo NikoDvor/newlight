@@ -17,7 +17,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const body = await req.json();
-    const { booking_slug, customer_name, business_name, phone, email, starts_at, duration_minutes, notes, modules_of_interest, logo_url, has_sales_team, sales_team_size, sms_consent, website, form_elapsed_ms, meeting_kind } = body || {};
+    const { booking_slug, customer_name, business_name, phone, email, starts_at, duration_minutes, notes, modules_of_interest, logo_url, has_sales_team, sales_team_size, sms_consent, website, form_elapsed_ms, meeting_kind, form_submission_id } = body || {};
+    // Dec 10 2026: the booking-form answers (form_submissions row) are linked to the meeting so the client's file shows them.
+    const formSubmissionId: string | null = typeof form_submission_id === "string" && /^[0-9a-f-]{36}$/i.test(form_submission_id) ? form_submission_id : null;
     const isMeeting = meeting_kind === "meeting";
 
     // Spam guards — silent drops so bots get no signal.
@@ -394,6 +396,9 @@ Deno.serve(async (req) => {
           origin_calendar_id: originCal.id,
           meeting_kind: "discovery",
           sms_consent: smsConsentClean,
+          ...(formSubmissionId ? { form_submission_id: formSubmissionId } : {}),
+          ...(modulesClean ? { modules_of_interest: modulesClean } : {}),
+          ...(hasSalesTeamClean != null ? { has_sales_team: hasSalesTeamClean } : {}),
           ...(smsConsentClean === true ? { sms_consent_at: new Date().toISOString() } : {}),
         },
       })
