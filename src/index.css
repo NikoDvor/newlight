@@ -381,23 +381,6 @@
     display: none;
   }
 
-  /* Themed scrollbar (Dec 10 2026): thin, no track or arrows, a faint blue thumb that brightens on hover. */
-  .nl-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: hsla(211, 96%, 60%, 0.22) transparent;
-  }
-  .nl-scrollbar:hover {
-    scrollbar-color: hsla(211, 96%, 60%, 0.45) transparent;
-  }
-  .nl-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
-  .nl-scrollbar::-webkit-scrollbar-track { background: transparent; }
-  .nl-scrollbar::-webkit-scrollbar-button { display: none; height: 0; width: 0; }
-  .nl-scrollbar::-webkit-scrollbar-thumb {
-    background: hsla(211, 96%, 60%, 0.22);
-    border-radius: 9999px;
-  }
-  .nl-scrollbar:hover::-webkit-scrollbar-thumb { background: hsla(211, 96%, 60%, 0.45); }
-
   /* Glass card — dark-optimized */
   .card-widget {
     @apply text-card-foreground rounded-2xl p-6;
@@ -1439,4 +1422,22 @@
 .dash-orb--secondary,
 .dash-card::after {
   animation: none !important;
+}
+
+/* Themed scrollbars everywhere (Dec 10 2026, Jordan): thin, no white track or arrows, a faint blue thumb
+   that brightens when the pointer is over the scrolling area. In @layer base so .scrollbar-hide and
+   [scrollbar-width:none] utilities still hide a bar where one is meant to be hidden. */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsla(211, 96%, 60%, 0.22) transparent;
+  }
+  *:hover {
+    scrollbar-color: hsla(211, 96%, 60%, 0.45) transparent;
+  }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-thumb { background: hsla(211, 96%, 60%, 0.22); border-radius: 9999px; }
+  *:hover::-webkit-scrollbar-thumb { background: hsla(211, 96%, 60%, 0.45); }
 }
