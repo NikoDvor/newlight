@@ -5,6 +5,8 @@ import { OverdueAlert } from "@/components/insights/StatisticsRevenue";
 import { supabase } from "@/integrations/supabase/client";
 import { PipelineRevenueOpportunity } from "@/components/pipeline/PipelineRevenueOpportunity";
 import LiveBelt from "@/components/pipeline/LiveBelt";
+import { PeriodBar } from "@/components/pipeline/SalesmanTrackingTable";
+import { periodAt, type Period } from "@/lib/periods";
 import SetupNeeded from "@/components/admin/SetupNeeded";
 import StageWidgets from "@/components/pipeline/StageWidgets";
 import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
@@ -39,6 +41,12 @@ export default function AdminPipeline() {
   const { tab = "overview" } = useParams<{ tab?: string }>();
   const [reps, setReps] = useState<{ user_id: string; full_name: string }[]>([]);
   const [rep, setRep] = useState<string>(() => loadFilter().rep);
+  // Dashboard period control (Dec 9 2026, Niko): one big Today switch; off = pick any day, week, month, quarter, year or all time.
+  // Drives the belt, Meetings, Cold/Warm/Hot/Won, No-shows/Follow-ups and the Salesmen table. Priority Actions,
+  // the revenue headline (a right-now snapshot) and today's tasks don't follow it; the AI Growth Advisor tab neither.
+  const [todayMode, setTodayMode] = useState(true);
+  const [picked, setPicked] = useState<Period>(() => periodAt("week"));
+  const range: Period = todayMode ? periodAt("day") : picked;
   useEffect(() => {
     try { sessionStorage.setItem(FILTER_KEY, JSON.stringify({ rep })); } catch { /* per-viewer convenience only */ }
   }, [rep]);
@@ -87,7 +95,22 @@ export default function AdminPipeline() {
         </div>}
       </div>
 
-      {tab === "overview" && <LiveBelt repUserId={rep || undefined} />}
+      {tab === "overview" && (
+        <div className={`rounded-2xl border p-3 sm:p-4 flex flex-wrap items-center gap-4 ${todayMode ? "border-[hsla(197,100%,60%,.45)] bg-[hsla(197,100%,55%,.08)]" : "border-white/10 bg-white/[0.03]"}`}>
+          <button type="button" role="switch" aria-checked={todayMode} onClick={() => setTodayMode((v) => !v)}
+            className="flex items-center gap-3 text-left">
+            <span className={`relative h-9 w-16 rounded-full transition-colors ${todayMode ? "bg-[hsl(197,100%,45%)]" : "bg-white/15"}`}>
+              <span className={`absolute top-1 h-7 w-7 rounded-full bg-white shadow transition-all ${todayMode ? "left-8" : "left-1"}`} />
+            </span>
+            <span>
+              <span className="block text-lg font-bold text-white leading-tight">Today</span>
+              <span className="block text-[11px] text-white/55">{todayMode ? "Everything below shows today. Turn off to pick any period." : "Off — everything below follows the period you pick."}</span>
+            </span>
+          </button>
+          {!todayMode && <div className="sm:ml-auto"><PeriodBar value={picked} onChange={setPicked} /></div>}
+        </div>
+      )}
+      {tab === "overview" && <LiveBelt repUserId={rep || undefined} range={range} />}
 
       {tab === "overview" && (
         <>
@@ -97,13 +120,13 @@ export default function AdminPipeline() {
           <section id="dash-meetings" className="scroll-mt-4 space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
             <div className="grid items-start gap-4 lg:grid-cols-2">
-              <MeetingsWidget repUserId={rep || undefined} repNames={repNames} />
+              <MeetingsWidget repUserId={rep || undefined} repNames={repNames} range={range} />
               <TaskBox repNames={staff} />
             </div>
           </section>
-          <div id="dash-stages" className="scroll-mt-4"><StageWidgets repUserId={rep || undefined} repNames={repNames} /></div>
-          <div id="dash-noshows" className="scroll-mt-4"><NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} /></div>
-          <div id="dash-salesmen" className="scroll-mt-4"><SalesmanTrackingTable /></div>
+          <div id="dash-stages" className="scroll-mt-4"><StageWidgets repUserId={rep || undefined} repNames={repNames} range={range} /></div>
+          <div id="dash-noshows" className="scroll-mt-4"><NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} range={range} /></div>
+          <div id="dash-salesmen" className="scroll-mt-4"><SalesmanTrackingTable range={range} /></div>
           {/* Settings only the owner can fill that something already depends on — last, so the day's work comes first. */}
           <SetupNeeded />
         </>

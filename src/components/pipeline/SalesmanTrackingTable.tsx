@@ -39,10 +39,12 @@ export function PeriodBar({ value, onChange }: { value: Period; onChange: (p: Pe
   );
 }
 
-export default function SalesmanTrackingTable() {
+/** range: the Dashboard's period control drives the table (its own picker is hidden). */
+export default function SalesmanTrackingTable({ range }: { range?: Period } = {}) {
   const [men, setMen] = useState<Salesman[]>([]);
   const [rows, setRows] = useState<Record<string, PeriodRow>>({});
-  const [period, setPeriod] = useState<Period>(() => periodAt("day"));
+  const [ownPeriod, setPeriod] = useState<Period>(() => periodAt("day"));
+  const period = range || ownPeriod;
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<Salesman | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,7 +53,7 @@ export default function SalesmanTrackingTable() {
     const list = await loadSalesmen();
     const [t, u] = await Promise.all([loadPeriodRows(list.map((m) => m.user_id), period.start, period.end), avatarUrls(list.map((m) => m.avatar_url))]);
     setMen(list); setRows(t); setUrls(u); setLoading(false);
-  }, [period]);
+  }, [period.start.getTime(), period.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); const i = setInterval(load, 120_000); return () => clearInterval(i); }, [load]);
 
   const toggleWorked = async (m: Salesman, worked: boolean) => {
@@ -65,7 +67,8 @@ export default function SalesmanTrackingTable() {
         <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(268,82%,72%)]">
           <Users className="h-3.5 w-3.5" /> Salesmen
         </span>
-        <div className="ml-auto"><PeriodBar value={period} onChange={(p) => { setLoading(true); setPeriod(p); }} /></div>
+        {!range ? <div className="ml-auto"><PeriodBar value={period} onChange={(p) => { setLoading(true); setPeriod(p); }} /></div>
+          : <span className="ml-auto text-[11px] text-white/45">{period.grain === "all" ? "All time" : period.label}</span>}
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">

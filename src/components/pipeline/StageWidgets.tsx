@@ -68,7 +68,8 @@ function scheduleText(d: any): string {
   return parts.join(" + ") || "—";
 }
 
-export default function StageWidgets({ repUserId, repNames }: { repUserId?: string; repNames: Record<string, string> }) {
+export default function StageWidgets({ repUserId, repNames, range }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string } }) {
+  const rangeKey = range ? `${range.start.getTime()}-${range.end.getTime()}` : "";
   const [counts, setCounts] = useState<Record<Stage, number | null>>({ cold: null, warm: null, hot: null, won: null });
   const [open, setOpen] = useState<Stage | null>(null);
   const [period, setPeriod] = useState<PeriodKey>("week");
@@ -100,7 +101,7 @@ export default function StageWidgets({ repUserId, repNames }: { repUserId?: stri
     })();
   }, [leadsQ]);
 
-  useEffect(() => { setPage(0); }, [open, period, q, repUserId]);
+  useEffect(() => { setPage(0); }, [open, period, q, repUserId, rangeKey]);
 
   // Table data for the open widget.
   useEffect(() => {
@@ -125,7 +126,8 @@ export default function StageWidgets({ repUserId, repNames }: { repUserId?: stri
       const { data: leads } = await x.order("updated_at", { ascending: false }).limit(1000);
       const ls: Lead[] = leads || [];
       const ids = ls.map((l) => l.id);
-      const b = periodBounds(period);
+      // The Dashboard's period control wins over this widget's own period chips.
+      const b: [Date, Date] | null = range ? (range.grain === "all" ? null : [range.start, range.end]) : periodBounds(period);
 
       if (open === "won") {
         const dealIds = ls.map((l) => l.crm_deal_id).filter(Boolean) as string[];
@@ -173,7 +175,7 @@ export default function StageWidgets({ repUserId, repNames }: { repUserId?: stri
       if (!cancelled) { setMeetRows(rows); setLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [open, period, q, page, leadsQ]);
+  }, [open, period, q, page, leadsQ, rangeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const total = open === "cold" ? coldTotal : open === "won" ? wonRows.length : meetRows.length;
   const pages = Math.max(1, Math.ceil(total / PAGE));
@@ -215,7 +217,7 @@ export default function StageWidgets({ repUserId, repNames }: { repUserId?: stri
             className="rounded-2xl border bg-white/[0.03] overflow-hidden" style={{ borderColor: STAGE_COLOR[open] }}>
             <div className="p-3 sm:p-4 flex flex-wrap items-center gap-2 border-b border-white/10">
               <span className="text-sm font-semibold text-white mr-1" style={{ color: STAGE_COLOR[open] }}>{META[open].label} leads</span>
-              {open !== "cold" && (
+              {open !== "cold" && !range && (
                 <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10">
                   {PERIODS.map((p) => (
                     <button key={p.k} type="button" onClick={() => setPeriod(p.k)}

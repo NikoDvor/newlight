@@ -149,3 +149,57 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
     won: { n: (won as any).count ?? 0, sub: "won today", late: uid ? 0 : (overduePay as any).count ?? 0, lateLabel: "payments overdue" },
   };
 }
+
+/**
+ * The belt for any picked period (Dashboard period control, Dec 9 2026). Counts what happened inside [start, end);
+ * no red "late" badges here — those are about right now and only show on Today.
+ */
+export async function loadBeltRange(repUserId: string | undefined, start: Date, end: Date): Promise<BeltData> {
+  const uid = repUserId || null;
+  const S = iso(start), E = iso(end);
+  const by = (q: any, col: string) => (uid ? q.eq(col, uid) : q);
+  const todayKey = ymd(new Date());
+  const [salesmen, pulls, dialRows, logged, cbs, evts, booked, noShows, form2, sent, won] = await Promise.all([
+    loadSalesmen(),
+    fetchRows(() => by(db.from("nl_lead_auto_pull_log").select("pulled, run_at").gte("run_at", S).lt("run_at", E), "rep_user_id").order("run_at")).catch(() => []),
+    fetchRows(() => by(db.from("nl_bdr_dial_log").select("bdr_user_id, dialed_at").gte("dialed_at", S).lt("dialed_at", E), "bdr_user_id").order("dialed_at"), 200000),
+    fetchRows(() => by(db.from("sales_rep_days_off").select("user_id, day").eq("reason", WORKED).gte("day", ymd(start)).lt("day", ymd(end)), "user_id").order("day")),
+    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", S).lt("callback_at", E), "user_id").then(ok),
+    fetchRows(() => by(db.from("bdr_calendar_events").select("meeting_kind, is_extra, starts_at")
+      .in("meeting_kind", TRACKED).not("lead_id", "is", null).gte("starts_at", S).lt("starts_at", E)
+      .or("attendance.is.null,attendance.not.in.(rescheduled,cancelled)"), "user_id").order("starts_at"), 100000),
+    by(db.from("bdr_calendar_events").select("id", { count: "exact", head: true }).eq("meeting_kind", "discovery").not("lead_id", "is", null)
+      .eq("reschedule_count", 0).not("is_extra", "is", true).in("source", BOOKED_SOURCES).gte("created_at", S).lt("created_at", E), "user_id").then(ok),
+    by(db.from("bdr_meeting_outcomes").select("id", { count: "exact", head: true }).eq("attendance", "no_show").in("meeting_kind", SALES_KINDS)
+      .gte("logged_at", S).lt("logged_at", E), "rep_user_id").then(ok),
+    by(db.from("crm_deals").select("id", { count: "exact", head: true }).gte("close_prep_completed_at", S).lt("close_prep_completed_at", E), "assigned_user").then(ok),
+    by(db.from("crm_deals").select("id", { count: "exact", head: true }).gte("pay_sign_sent_at", S).lt("pay_sign_sent_at", E), "assigned_user").then(ok),
+    by(db.from("crm_deals").select("id", { count: "exact", head: true }).gte("paid_signed_at", S).lt("paid_signed_at", E), "assigned_user").then(ok),
+  ]);
+  // Quota for the period = each salesman's daily quota × the days they worked (logged, or with calls), up to today.
+  const mine = salesmen.filter((m) => !uid || m.user_id === uid);
+  const days = new Map<string, Set<string>>();
+  const add = (u: string, d: string) => { if (d > todayKey) return; if (!days.has(u)) days.set(u, new Set()); days.get(u)!.add(d); };
+  (logged as any[]).forEach((x) => add(x.user_id, x.day));
+  (dialRows as any[]).forEach((x) => add(x.bdr_user_id, ymd(new Date(x.dialed_at))));
+  const quota = mine.reduce((t, m) => t + Number(m.daily_call_target || 0) * (days.get(m.user_id)?.size || 0), 0);
+  const ev = evts as any[];
+  const count = (k: string, extra: boolean) => ev.filter((x) => x.meeting_kind === k && !!x.is_extra === extra).length;
+  const pulled = (pulls as any[]).reduce((t, r) => t + Number(r.pulled || 0), 0);
+  return {
+    leads: { n: pulled, sub: "handed out" },
+    dial: { n: (dialRows as any[]).length, sub: quota ? `of ${quota.toLocaleString()} quota` : "no days worked" },
+    callback: { n: (cbs as any).count ?? 0, sub: "callbacks set" },
+    form1: { n: (booked as any).count ?? 0, sub: "booked" },
+    remind: { n: ev.length, sub: "meetings" },
+    handoff: { n: null, sub: "Done by hand for now" },
+    disc: { n: count("discovery", false), sub: "meetings" },
+    extra1: { n: count("discovery", true), sub: "meetings" },
+    missed: { n: (noShows as any).count ?? 0, sub: "no-shows" },
+    form2: { n: (form2 as any).count ?? 0, sub: "filled" },
+    closing: { n: count("closing", false), sub: "meetings" },
+    extra2: { n: count("closing", true), sub: "meetings" },
+    form3: { n: (sent as any).count ?? 0, sub: "sent" },
+    won: { n: (won as any).count ?? 0, sub: "won" },
+  };
+}

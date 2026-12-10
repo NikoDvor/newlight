@@ -31,11 +31,12 @@ function label(span: Span, offset: number, [s, e]: [Date, Date]) {
 
 interface Row { id: string; starts_at: string; meeting_kind: string; user_id: string | null; lead_id: string; company: string; state: "upcoming" | "logged" | "overdue"; result?: string }
 
-export default function MeetingsWidget({ repUserId, repNames }: { repUserId?: string; repNames: Record<string, string> }) {
+/** range: the Dashboard's period control drives this widget (its own Today/Week/Month is hidden). */
+export default function MeetingsWidget({ repUserId, repNames, range }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string } }) {
   const [span, setSpan] = useState<Span>("day");
   const [offset, setOffset] = useState(0);
   const [rows, setRows] = useState<Row[] | null>(null);
-  const b = useMemo(() => bounds(span, offset), [span, offset]);
+  const b = useMemo<[Date, Date]>(() => (range ? [range.start, range.end] : bounds(span, offset)), [span, offset, range?.start.getTime(), range?.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { setOffset(0); }, [span]);
 
@@ -71,7 +72,7 @@ export default function MeetingsWidget({ repUserId, repNames }: { repUserId?: st
     return () => { cancelled = true; };
   }, [b, repUserId]);
 
-  const multiDay = span !== "day";
+  const multiDay = range ? range.grain !== "day" : span !== "day";
 
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] flex flex-col">
@@ -79,20 +80,22 @@ export default function MeetingsWidget({ repUserId, repNames }: { repUserId?: st
         <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(199,90%,62%)]">
           <Video className="h-3.5 w-3.5" /> Meetings
         </span>
-        <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10 ml-auto">
+        {!range && <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10 ml-auto">
           {(["day", "week", "month"] as Span[]).map((s) => (
             <button key={s} type="button" onClick={() => setSpan(s)}
               className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${span === s ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}>
               {s === "day" ? "Today" : s === "week" ? "Week" : "Month"}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
-      <div className="px-4 py-2 flex items-center justify-between">
+      {range ? (
+        <div className="px-4 py-2 text-center text-xs font-semibold text-white">{range.grain === "all" ? "All time" : range.label}<span className="text-white/40 font-normal"> · {rows ? rows.length : "…"}</span></div>
+      ) : <div className="px-4 py-2 flex items-center justify-between">
         <button type="button" onClick={() => setOffset((o) => o - 1)} className="p-1 rounded-md border border-white/10 hover:bg-white/10" aria-label="Previous"><ChevronLeft className="h-3.5 w-3.5 text-white/70" /></button>
         <span className="text-xs font-semibold text-white">{label(span, offset, b)}<span className="text-white/40 font-normal"> · {rows ? rows.length : "…"}</span></span>
         <button type="button" onClick={() => setOffset((o) => o + 1)} className="p-1 rounded-md border border-white/10 hover:bg-white/10" aria-label="Next"><ChevronRight className="h-3.5 w-3.5 text-white/70" /></button>
-      </div>
+      </div>}
       <div className="flex-1 overflow-y-auto max-h-[340px] px-2 pb-2">
         {rows === null ? (
           <p className="text-center text-xs text-white/40 py-8">Loading…</p>

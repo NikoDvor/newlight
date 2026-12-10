@@ -27,18 +27,20 @@ interface FollowRow { id: string; company: string; rep: string | null; at: strin
 
 function endOfDay(iso: string) { const d = new Date(iso); d.setHours(23, 59, 59, 999); return d.getTime(); }
 
-export default function NoShowsFollowUpsWidget({ repUserId, repNames }: { repUserId?: string; repNames: Record<string, string> }) {
+export default function NoShowsFollowUpsWidget({ repUserId, repNames, range }: { repUserId?: string; repNames: Record<string, string>; range?: { start: Date; end: Date; label: string; grain?: string } }) {
+  const rangeKey = range ? `${range.start.getTime()}-${range.end.getTime()}` : "";
   const [tab, setTab] = useState<Tab>("noshow");
   const [period, setPeriod] = useState<PeriodKey>("week");
   const [page, setPage] = useState(0);
   const [noShows, setNoShows] = useState<NoShowRow[] | null>(null);
   const [follows, setFollows] = useState<FollowRow[] | null>(null);
 
-  useEffect(() => { setPage(0); }, [tab, period, repUserId]);
+  useEffect(() => { setPage(0); }, [tab, period, repUserId, rangeKey]);
 
   useEffect(() => {
     let cancelled = false;
-    const b = periodBounds(period);
+    // The Dashboard's period control wins over this widget's own chips.
+    const b: [Date, Date] | null = range ? (range.grain === "all" ? null : [range.start, range.end]) : periodBounds(period);
     const since = b ? b[0].toISOString() : new Date(Date.now() - 365 * 86400_000).toISOString();
     const until = b ? b[1].toISOString() : new Date(Date.now() + 365 * 86400_000).toISOString();
 
@@ -105,7 +107,7 @@ export default function NoShowsFollowUpsWidget({ repUserId, repNames }: { repUse
       if (!cancelled) setNoShows(rows);
     })();
     return () => { cancelled = true; };
-  }, [tab, period, repUserId]);
+  }, [tab, period, repUserId, rangeKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const list: any[] | null = tab === "noshow" ? noShows : follows;
   const pages = Math.max(1, Math.ceil((list?.length || 0) / PAGE));
@@ -120,12 +122,12 @@ export default function NoShowsFollowUpsWidget({ repUserId, repNames }: { repUse
           <button type="button" onClick={() => setTab("noshow")} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 ${tab === "noshow" ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}><UserX className="h-3.5 w-3.5" /> No-Shows</button>
           <button type="button" onClick={() => setTab("followup")} className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 ${tab === "followup" ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}><PhoneCall className="h-3.5 w-3.5" /> Follow-Ups</button>
         </div>
-        <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10 ml-auto">
+        {!range && <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10 ml-auto">
           {PERIODS.map((p) => (
             <button key={p.k} type="button" onClick={() => setPeriod(p.k)}
               className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${period === p.k ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}>{p.l}</button>
           ))}
-        </div>
+        </div>}
       </div>
       <p className="px-4 pt-2 text-[10px] text-white/40">
         {tab === "noshow"

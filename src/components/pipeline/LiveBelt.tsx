@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
 import BeltStopList from "@/components/pipeline/BeltStopList";
 import { GZONES, PIPELINE } from "@/lib/salesPipeline";
-import { loadBelt, type BeltData } from "@/lib/liveBelt";
+import { loadBelt, loadBeltRange, type BeltData } from "@/lib/liveBelt";
+import { isCurrent, type Period } from "@/lib/periods";
 
 /**
  * Admin Dashboard, top (Dec 9 2026): the Pipeline Guide's sideways belt, live for today.
@@ -28,7 +29,9 @@ export const TARGET: Record<string, string> = {
 };
 
 /** `mine`: the salesman's own belt on My Pipeline (no jump links — those widgets are admin-only). */
-export default function LiveBelt({ repUserId, mine = false }: { repUserId?: string; mine?: boolean }) {
+export default function LiveBelt({ repUserId, mine = false, range }: { repUserId?: string; mine?: boolean; range?: Period }) {
+  // A picked period other than today: counts for that period, no "late" badges, no stop lists (those are today's work).
+  const periodMode = !!range && !(range.grain === "day" && isCurrent(range));
   const [data, setData] = useState<BeltData | null>(null);
   const [failed, setFailed] = useState(false);
   const [more, setMore] = useState(false);
@@ -38,10 +41,10 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
   const seq = useRef(0);
   const load = useCallback(() => {
     const n = ++seq.current;
-    loadBelt(repUserId)
+    (periodMode ? loadBeltRange(repUserId, range!.start, range!.end) : loadBelt(repUserId))
       .then((d) => { if (n === seq.current) { setData(d); setFailed(false); } })
       .catch(() => { if (n === seq.current) setFailed(true); });
-  }, [repUserId]);
+  }, [repUserId, periodMode, range?.start.getTime(), range?.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setData(null); setFailed(false); load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
 
   const stops = PIPELINE;
@@ -72,7 +75,7 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
     const c = data?.[s.id];
     const late = c?.late || 0;
     return (
-      <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
+      <button type="button" onClick={() => !periodMode && setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
         title={late ? (c?.lateText ?? `${late} ${c?.lateLabel}`) : s.t}
         className={`group relative grid min-w-[118px] flex-1 grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
         <span className="absolute left-0 right-0 top-[54px] h-1" style={{ background: zc(s.z) }} />
@@ -130,7 +133,7 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
   return (
     <div className="rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.62)]">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3">
-        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">{mine ? "My pipeline today · live" : "Today's pipeline · live"}</p>
+        <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">{periodMode ? `${mine ? "My pipeline" : "Pipeline"} · ${range!.grain === "all" ? "all time" : range!.label}` : mine ? "My pipeline today · live" : "Today's pipeline · live"}</p>
         <p className="flex items-center gap-3 text-[11px] text-white/50">
           <span>{failed ? <span style={{ color: RED }}>Couldn't load — retrying every 2 min</span> : !data ? "Loading…" : lateTotal ? <span style={{ color: RED }}>{lateTotal} late · tap a color to open it</span> : "Tap a color to open its steps"}</span>
           <button type="button" onClick={() => setExpanded(allOpen ? new Set() : new Set(groups.map((g) => g.key)))} className="text-[hsl(197,100%,68%)] hover:underline">
@@ -158,7 +161,7 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
         </div>
       )}
       </div>
-      {open && (
+      {open && !periodMode && (
         <BeltStopList stop={open} title={stops.find((x) => x.id === open)?.t || ""} color={zc(stops.find((x) => x.id === open)?.z || "")}
           repUserId={repUserId} jumpTo={mine ? undefined : TARGET[open]} onClose={() => setOpen(null)} onChanged={load} />
       )}
