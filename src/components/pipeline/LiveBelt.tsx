@@ -135,8 +135,8 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
         </p>
       </div>
       <div className="relative">
-      <div className="overflow-x-auto [scrollbar-width:thin]" onScroll={(ev) => { const t = ev.currentTarget; setMore(t.scrollLeft + t.clientWidth < t.scrollWidth - 8); }}>
-        <div className="flex min-w-full items-start px-4 pb-4 pt-3" style={{ width: expanded.size ? "max-content" : undefined }}>
+      <div className="overflow-x-auto [scrollbar-width:thin] [&::-webkit-scrollbar-button]:hidden" onScroll={(ev) => { const t = ev.currentTarget; setMore(t.scrollLeft + t.clientWidth < t.scrollWidth - 8); }}>
+        <div className="flex min-w-full items-start px-4 pb-4 pt-3">
           {groups.map((g) => expanded.has(g.key) ? (
             <div key={g.key} className="relative flex rounded-xl ring-1 ring-white/10" style={{ flex: `${g.ids.length} 1 0%` }}>
               <button type="button" onClick={() => toggleGroup(g.key)} className="absolute left-1/2 top-0 z-[2] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[hsl(222,44%,8%)] px-2 text-[10px] font-bold uppercase tracking-wider hover:underline" style={{ color: g.color }}>
