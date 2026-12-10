@@ -12865,6 +12865,28 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_zip_geo: {
+        Row: {
+          created_at: string
+          lat: number
+          lng: number
+          zip: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          lat: number
+          lng: number
+          zip: string
+        }
+        Update: {
+          created_at?: string
+          lat?: number
+          lng?: number
+          zip?: string
+        }
+        Relationships: []
+      }
       notification_send_log: {
         Row: {
           action_type: string
@@ -19239,6 +19261,16 @@ export type Database = {
         }
         Returns: number
       }
+      nl_pool_city_geo: {
+        Args: { _state: string }
+        Returns: {
+          available: number
+          city: string
+          city_key: string
+          lat: number
+          lng: number
+        }[]
+      }
       nl_pool_claim_email_for: {
         Args: { _city: string; _count: number; _rep: string; _state: string }
         Returns: number
@@ -19300,6 +19332,10 @@ export type Database = {
           state: string
           total: number
         }[]
+      }
+      nl_pool_zips_missing_geo: {
+        Args: { _states: string[] }
+        Returns: string[]
       }
       nl_recovery_check: {
         Args: { _answer: string; _email: string }
@@ -19397,6 +19433,7 @@ export type Database = {
           with_reps: number
         }[]
       }
+      nl_territory_sync_pool: { Args: { _states?: string[] }; Returns: Json }
       nl_text_book: { Args: { _id: string }; Returns: string }
       nl_text_caps: { Args: { _uid: string }; Returns: Record<string, unknown> }
       nl_text_flags: { Args: { _firm_ids: string[] }; Returns: Json }

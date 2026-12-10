@@ -169,6 +169,20 @@
       "when": 1796945400388,
       "tag": "0023_cron_http_post_timeout_120_seconds",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796945841150,
+      "tag": "0024_sec_pool_import_territory_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796945953422,
+      "tag": "0025_territory_sync_pool_variable_names",
+      "breakpoints": true
     }
   ]
 }
