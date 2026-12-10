@@ -1,4 +1,5 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { useSalesmanHome } from "@/components/SalesmanGuard";
 import { AdminSidebar } from "@/components/AdminSidebar";
 import { Outlet, useLocation, Navigate, useNavigate } from "react-router-dom";
 import { LogOut, UserCircle, Zap } from "lucide-react";
@@ -18,6 +19,7 @@ export function AdminLayout() {
   const location = useLocation();
   const navigate = useNavigate();
   const { viewMode, user, isAdmin, isSessionLoading, signOut } = useWorkspace();
+  const salesmanHome = useSalesmanHome();
   useClientManifest({ adminPortal: true });
 
   // Wait for session restoration to avoid a false redirect on refresh (sync-forced).
@@ -32,7 +34,8 @@ export function AdminLayout() {
   }
 
   if (!isAdmin) {
-    return <Navigate to="/dashboard" replace />;
+    // Salesmen go straight to their own portal — never via /dashboard (Dec 10 2026).
+    return <Navigate to={salesmanHome || "/dashboard"} replace />;
   }
 
   return (

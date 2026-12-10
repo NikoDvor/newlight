@@ -1,4 +1,5 @@
 import { lazy, Suspense } from "react";
+import { SalesmanGuard } from "@/components/SalesmanGuard";
 import { Loader2 } from "lucide-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
@@ -319,7 +320,7 @@ const App = () => {
               <Route path="/pay-sign/:token" element={<PaySign />} />
               <Route path="/meeting-texts/:token" element={<MeetingTextsOptIn />} />
               <Route path="/sign/:token" element={<PaySign />} />
-              <Route path="/activation" element={<Activation />} />
+              <Route path="/activation" element={<SalesmanGuard><Activation /></SalesmanGuard>} />
               <Route path="/site/:clientSlug/:pageSlug" element={<PublicSite />} />
 
               {/* Admin Portal */}

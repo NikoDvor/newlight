@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSalesmanHome } from "@/components/SalesmanGuard";
 import { useParams, Navigate, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -14,6 +15,9 @@ import { Button } from "@/components/ui/button";
 export default function WorkspaceEntry() {
   const { slug } = useParams<{ slug: string }>();
   const { setActiveClientId, setViewMode, user, userRole } = useWorkspace();
+  const salesmanHome = useSalesmanHome();
+  const salesmanHomeRef = useRef(salesmanHome);
+  salesmanHomeRef.current = salesmanHome;
   const navigate = useNavigate();
   const [state, setState] = useState<"loading" | "not_found" | "ready">("loading");
   const [timedOut, setTimedOut] = useState(false);
@@ -36,6 +40,8 @@ export default function WorkspaceEntry() {
 
       if (!data) { setState("not_found"); return; }
 
+      // Salesmen never switch into a client workspace (Dec 10 2026).
+      if (salesmanHomeRef.current) { navigate(salesmanHomeRef.current, { replace: true }); return; }
       // Set workspace context immediately
       setActiveClientId(data.id);
       setViewMode("workspace");
@@ -50,12 +56,14 @@ export default function WorkspaceEntry() {
     if (!user) {
       // Not logged in → send to auth with return path back here
       navigate(`/auth?redirect=/w/${slug}`, { replace: true });
+    } else if (salesmanHome) {
+      navigate(salesmanHome, { replace: true });
     } else if (userRole) {
       // Logged in and role loaded → go to workspace dashboard
       navigate("/dashboard", { replace: true });
     }
     // If user exists but userRole is still loading, wait (with timeout fallback)
-  }, [state, user, userRole, slug, navigate]);
+  }, [state, user, userRole, slug, navigate, salesmanHome]);
 
   if (state === "not_found") {
     return (
