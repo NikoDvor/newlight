@@ -176,6 +176,9 @@ function Player({ rec, lead, canDelete, onClose, onDeleted }: { rec: RecordingRo
               </a>
             )}
             {rec.zoom_share_url && rec.zoom_share_password && <p className="text-[11px] text-white/45">Zoom passcode: {rec.zoom_share_password}</p>}
+            {!rec.video_path && !rec.audio_path && !rec.zoom_share_url && (
+              <p className="py-4 text-center text-xs text-white/50">{rec.status === "processing" ? "Still processing — the video shows here when Zoom finishes." : `No video or audio file for this recording.${rec.transcript ? " The transcript is in the Transcript tab." : ""}`}</p>
+            )}
             {rec.status === "processing" && <p className="text-[12px] text-[hsl(42,100%,65%)]">Still saving from Zoom — check back in a few minutes.</p>}
           </div>
         ) : (
