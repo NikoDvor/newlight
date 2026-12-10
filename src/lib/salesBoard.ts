@@ -4,8 +4,10 @@ import { supabase } from "@/integrations/supabase/client";
  * Data for the admin Dashboard's Salesman tracking table and profile popup (Dec 8 2026).
  * Definitions:
  *  - Calls = dials in nl_bdr_dial_log. Daily call quota = employee_profiles.daily_call_target (default 250; Option C, Dec 8 2026).
- *  - "Not working" days (sales_rep_days_off) drop out of the call quota and per-day averages;
- *    meetings booked that day still count.
+ *  - Worked days (Dec 9 2026, Niko): salesmen LOG the days they work (sales_rep_days_off rows with reason
+ *    "worked" — the table is reused, no schema change). The call quota only applies on a worked day:
+ *    a day counts as worked if it was logged OR the salesman made at least one call that day.
+ *    Fits 1099 contractors choosing their own schedule; dialing backs up a forgotten log.
  *  - Outcome overdue (Option B): a tracked meeting with no outcome 2 hours after it ended.
  *    (Moving it to Expired / No-Shows at the end of that day is a separate scheduled job.)
  *  - Follow-ups = "call me back" requests (nl_bdr_leads.callback_at).
@@ -60,13 +62,16 @@ export async function loadSalesmen(includeHidden = false): Promise<Salesman[]> {
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
 }
 
+export const WORKED = "worked";
+
 export interface TodayRow {
-  calls: number; off: boolean; meetingsToday: number; overdue: number; followUpsToday: number;
+  /** off = not a worked day (not logged and no calls); logged = they logged today as worked. */
+  calls: number; off: boolean; logged?: boolean; meetingsToday: number; overdue: number; followUpsToday: number;
 }
 
 export async function loadToday(userIds: string[]): Promise<Record<string, TodayRow>> {
   const out: Record<string, TodayRow> = {};
-  userIds.forEach((u) => (out[u] = { calls: 0, off: false, meetingsToday: 0, overdue: 0, followUpsToday: 0 }));
+  userIds.forEach((u) => (out[u] = { calls: 0, off: true, logged: false, meetingsToday: 0, overdue: 0, followUpsToday: 0 }));
   if (!userIds.length) return out;
   const s = dayStart(), e = ptMidnight(new Date(), 1);
   // Counts per salesman (head requests: the API returns at most 1000 rows per request).
@@ -75,13 +80,14 @@ export async function loadToday(userIds: string[]): Promise<Record<string, Today
       .gte("dialed_at", s.toISOString()).lt("dialed_at", e.toISOString())));
   userIds.forEach((u, i) => (out[u].calls = dialCounts[i].count ?? 0));
   const [{ data: offs }, { data: evts }, { data: cbs }] = await Promise.all([
-    db.from("sales_rep_days_off").select("user_id").in("user_id", userIds).eq("day", isoDay(s)),
+    db.from("sales_rep_days_off").select("user_id").in("user_id", userIds).eq("day", isoDay(s)).eq("reason", WORKED),
     db.from("bdr_calendar_events").select("id, user_id, starts_at, ends_at").in("user_id", userIds).in("meeting_kind", TRACKED)
       .not("lead_id", "is", null).lt("starts_at", e.toISOString()).gte("starts_at", new Date(Date.now() - 60 * 86400_000).toISOString())
       .or("attendance.is.null,attendance.not.in.(rescheduled,cancelled)").limit(5000),
     db.from("nl_bdr_leads").select("user_id").in("user_id", userIds).gte("callback_at", s.toISOString()).lt("callback_at", e.toISOString()).limit(5000),
   ]);
-  (offs || []).forEach((o: any) => out[o.user_id] && (out[o.user_id].off = true));
+  (offs || []).forEach((o: any) => out[o.user_id] && (out[o.user_id].logged = true));
+  userIds.forEach((u) => (out[u].off = !out[u].logged && out[u].calls === 0));
   (cbs || []).forEach((c: any) => out[c.user_id] && out[c.user_id].followUpsToday++);
   const ev = evts || [];
   ev.forEach((x: any) => { if (x.starts_at >= s.toISOString() && out[x.user_id]) out[x.user_id].meetingsToday++; });
@@ -113,7 +119,7 @@ export interface ProfileStats {
   objections: number;
   overdue: { id: string; company: string; starts_at: string }[];
   followUps: { id: string; company: string; at: string }[];
-  calls: number; callGoal: number; daysOff: number;
+  calls: number; callGoal: number; daysWorked: number;
 }
 
 /** Profile popup numbers for one salesman, for today or this week. */
@@ -136,8 +142,10 @@ export async function loadProfile(userId: string, target: number, span: "today" 
     db.from("nl_bdr_leads").select("id, business_name, callback_at").eq("user_id", userId)
       .gte("callback_at", todayS.toISOString()).lt("callback_at", todayE.toISOString()).order("callback_at").limit(200),
     db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).eq("bdr_user_id", userId).gte("dialed_at", S).lt("dialed_at", E),
-    db.from("sales_rep_days_off").select("day").eq("user_id", userId).gte("day", isoDay(s)).lt("day", isoDay(e)),
+    db.from("sales_rep_days_off").select("day").eq("user_id", userId).eq("reason", WORKED).gte("day", isoDay(s)).lt("day", isoDay(e)),
   ]);
+  // Days with at least one call also count as worked.
+  const dialTimes = await fetchRows(() => db.from("nl_bdr_dial_log").select("dialed_at").eq("bdr_user_id", userId).gte("dialed_at", S).lt("dialed_at", E).order("dialed_at"), 50000).catch(() => []);
   const overdue = await overdueEvents(recent || []);
   const leadIds = Array.from(new Set([...(inSpan || []), ...overdue].map((x: any) => x.lead_id).filter(Boolean)));
   const { data: leads } = leadIds.length ? await db.from("nl_bdr_leads").select("id, business_name").in("id", leadIds) : { data: [] };
@@ -149,12 +157,11 @@ export async function loadProfile(userId: string, target: number, span: "today" 
     else if (o.meeting_kind === "pay_sign") lostByForm.form3++;
     else lostByForm.other++;
   });
-  // Working days in the span so far (Mon–Fri up to today), minus logged days off.
-  const offSet = new Set((offs || []).map((o: any) => o.day));
+  // Worked days in the span so far: logged as worked, or at least one call made.
+  const worked = new Set<string>([...(offs || []).map((o: any) => o.day), ...dialTimes.map((x: any) => isoDay(new Date(x.dialed_at)))]);
   let workDays = 0;
   for (let i = 0, d = s; d < e && d <= new Date(); i++, d = ptMidnight(s, i)) {
-    const wd = pt(d).dow;
-    if ((span === "today" || (wd >= 1 && wd <= 5)) && !offSet.has(isoDay(d))) workDays++;
+    if (worked.has(isoDay(d))) workDays++;
   }
   return {
     meetingsBooked: booked.count ?? 0,
@@ -165,15 +172,15 @@ export async function loadProfile(userId: string, target: number, span: "today" 
     followUps: (cbs || []).map((c: any) => ({ id: c.id, company: c.business_name || "—", at: c.callback_at })),
     calls: dials.count ?? 0,
     callGoal: target * workDays,
-    daysOff: offSet.size,
+    daysWorked: workDays,
   };
 }
 
-/** Log or clear a "not working" day. Salesmen can log their own; admins anyone's. */
-export async function setDayOff(userId: string, day: Date, off: boolean, reason?: string) {
-  if (off) {
+/** Log or clear a worked day. Salesmen can log their own; admins anyone's. */
+export async function setWorked(userId: string, day: Date, worked: boolean) {
+  if (worked) {
     // Plain insert (salesmen may insert but not update); an existing row for that day is fine.
-    const { error } = await db.from("sales_rep_days_off").insert({ user_id: userId, day: isoDay(day), reason: reason || null });
+    const { error } = await db.from("sales_rep_days_off").insert({ user_id: userId, day: isoDay(day), reason: WORKED });
     if (error && error.code !== "23505") throw error;
   } else {
     const { error } = await db.from("sales_rep_days_off").delete().eq("user_id", userId).eq("day", isoDay(day));

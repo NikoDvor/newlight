@@ -85,7 +85,7 @@ export interface SalesmanFile {
   recordings: any[]; today: ProfileStats; week: ProfileStats;
   career: { wins: number; firstMeetings: number; leads: number };
   training: { chaptersDone: number; chaptersTotal: number; lastAt: string | null };
-  territories: any[]; daysOff: string[];
+  territories: any[]; daysWorked: string[];
 }
 
 export async function loadSalesmanFile(userId: string): Promise<SalesmanFile> {
@@ -108,7 +108,7 @@ export async function loadSalesmanFile(userId: string): Promise<SalesmanFile> {
     db.from("nl_training_progress").select("completed_at").eq("user_id", userId).order("completed_at", { ascending: false, nullsFirst: false }).limit(1),
     db.from("nl_training_chapters").select("id", { count: "exact", head: true }),
     db.from("nl_lead_territories").select("city, state, active, status, position").eq("rep_user_id", userId).order("position"),
-    db.from("sales_rep_days_off").select("day").eq("user_id", userId).gte("day", ymd(new Date(Date.now() - 30 * 86400_000))).lte("day", ymd(new Date())).order("day", { ascending: false }),
+    db.from("sales_rep_days_off").select("day").eq("user_id", userId).eq("reason", "worked").gte("day", ymd(new Date(Date.now() - 30 * 86400_000))).lte("day", ymd(new Date())).order("day", { ascending: false }),
   ]);
   const hire = hires[0] || null;
   // Pay covers every contract this person has had (re-hires keep their history).
@@ -130,6 +130,6 @@ export async function loadSalesmanFile(userId: string): Promise<SalesmanFile> {
     recordings: (recs || []) as any[], today, week,
     career: { wins: winMap.get(userId) || 0, firstMeetings: firstMeetings ?? 0, leads: leads ?? 0 },
     training: { chaptersDone: done ?? 0, chaptersTotal: total ?? 0, lastAt: last?.[0]?.completed_at || null },
-    territories: (terr || []) as any[], daysOff: ((offs || []) as any[]).map((o) => o.day),
+    territories: (terr || []) as any[], daysWorked: ((offs || []) as any[]).map((o) => o.day),
   };
 }

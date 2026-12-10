@@ -9,7 +9,7 @@ import { PAPERWORK_LABEL, loadSalesmanFile, loadSalesmanList, type SalesmanFile,
 
 /**
  * Team → Salesmen (Dec 9 2026): every salesman and one file each — role, contact, quota, today and this week,
- * career numbers, pay owed and paid, paperwork and W-9, recordings, training progress, cities and days off.
+ * career numbers, pay owed and paid, paperwork and W-9, recordings, training progress, cities and days worked.
  * Sales side only. Deeper pages are linked (Commissions, Contractor Paperwork, Recordings, Statistics).
  */
 const usd = (n: number) => `$${Math.round(n || 0).toLocaleString()}`;
@@ -210,8 +210,8 @@ function FileView({ userId }: { userId: string }) {
           <p className="mt-1 text-xs text-white/45">{f.training.lastAt ? `Last finished a chapter ${when(f.training.lastAt)}` : "No chapters finished yet"}</p>
         </div>
         <div className={card}>
-          <p className={h2}>Days off (last 30 days)</p>
-          <p className="text-sm text-white/80">{f.daysOff.length ? f.daysOff.map(day).join(" · ") : "None logged"}</p>
+          <p className={h2}>Days worked, logged (last 30 days)</p>
+          <p className="text-sm text-white/80">{f.daysWorked.length ? `${f.daysWorked.length} · ${f.daysWorked.map(day).join(" · ")}` : "None logged yet"}</p>
         </div>
       </div>
     </div>

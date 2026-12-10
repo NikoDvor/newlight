@@ -7,12 +7,12 @@ import { supabase } from "@/integrations/supabase/client";
 import { useBdrPipelineRevenue } from "@/hooks/useBdrPipelineRevenue";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 import { Avatar, avatarUrls, uploadAvatar } from "@/lib/employeeAvatars";
-import { loadSalesmen, loadToday, loadProfile, setDayOff, type Salesman, type TodayRow, type ProfileStats } from "@/lib/salesBoard";
+import { loadSalesmen, loadToday, loadProfile, setWorked, type Salesman, type TodayRow, type ProfileStats } from "@/lib/salesBoard";
 
 /**
  * Admin Dashboard: Salesman tracking table (Dec 8 2026). One row per salesman: calls today against their
  * daily call quota (Option C: a real quota with attendance tracking), meetings today, outcomes overdue (no outcome 2h after the meeting), today's follow-ups, and a
- * "Not working today" switch (salesmen can also log it themselves). Click a name for the profile popup.
+ * "Working today" switch (salesmen log their own worked days; a day with calls counts too). Click a name for the profile popup.
  */
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "numeric", day: "numeric", year: "2-digit" });
@@ -32,8 +32,8 @@ export default function SalesmanTrackingTable() {
   }, []);
   useEffect(() => { load(); const i = setInterval(load, 120_000); return () => clearInterval(i); }, [load]);
 
-  const toggleOff = async (m: Salesman, off: boolean) => {
-    try { await setDayOff(m.user_id, new Date(), off); load(); }
+  const toggleWorked = async (m: Salesman, worked: boolean) => {
+    try { await setWorked(m.user_id, new Date(), worked); load(); }
     catch (e: any) { toast({ title: "Couldn't save", description: e.message, variant: "destructive" }); }
   };
 
@@ -54,7 +54,7 @@ export default function SalesmanTrackingTable() {
               <th className="px-4 py-2 font-semibold text-right">Meetings today</th>
               <th className="px-4 py-2 font-semibold text-right">Outcomes overdue</th>
               <th className="px-4 py-2 font-semibold text-right">Follow-ups today</th>
-              <th className="px-4 py-2 font-semibold text-right">Not working today</th>
+              <th className="px-4 py-2 font-semibold text-right">Working today</th>
             </tr>
           </thead>
           <tbody>
@@ -63,7 +63,7 @@ export default function SalesmanTrackingTable() {
             ) : men.length === 0 ? (
               <tr><td colSpan={6} className="px-4 py-8 text-center text-white/40">No salesmen yet.</td></tr>
             ) : men.map((m) => {
-              const t = today[m.user_id] || { calls: 0, off: false, meetingsToday: 0, overdue: 0, followUpsToday: 0 };
+              const t = today[m.user_id] || { calls: 0, off: true, logged: false, meetingsToday: 0, overdue: 0, followUpsToday: 0 };
               const pct = Math.min(100, Math.round((t.calls / (m.daily_call_target || 250)) * 100));
               const hit = t.calls >= m.daily_call_target;
               return (
@@ -78,7 +78,7 @@ export default function SalesmanTrackingTable() {
                     </button>
                   </td>
                   <td className="px-4 py-2.5">
-                    {t.off ? <span className="text-white/45">Off today</span> : (
+                    {t.off ? <span className="text-white/45">Not logged as working</span> : (
                       <div>
                         <div className="flex items-baseline gap-1 tabular-nums">
                           <span className={`font-semibold ${hit ? "text-emerald-300" : "text-white"}`}>{t.calls}</span>
@@ -93,7 +93,7 @@ export default function SalesmanTrackingTable() {
                   <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.meetingsToday}</td>
                   <td className={`px-4 py-2.5 text-right tabular-nums font-semibold ${t.overdue ? "text-red-300" : "text-white/60"}`}>{t.overdue}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.followUpsToday}</td>
-                  <td className="px-4 py-2.5 text-right"><Switch checked={t.off} onCheckedChange={(v) => toggleOff(m, v)} aria-label={`${m.full_name} not working today`} /></td>
+                  <td className="px-4 py-2.5 text-right"><Switch checked={!t.off} disabled={t.calls > 0 && !t.logged} onCheckedChange={(v) => toggleWorked(m, v)} aria-label={`${m.full_name} working today`} /></td>
                 </tr>
               );
             })}
@@ -189,7 +189,7 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesm
               {tile("Objections logged", String(stats.objections))}
               {tile("Outcomes overdue", String(stats.overdue.length), stats.overdue.length ? "bad" : undefined)}
             </div>
-            {stats.daysOff > 0 && <p className="text-[11px] text-white/45">{stats.daysOff} day{stats.daysOff === 1 ? "" : "s"} off logged — not counted in the call quota.</p>}
+            <p className="text-[11px] text-white/45">{stats.daysWorked} day{stats.daysWorked === 1 ? "" : "s"} worked (logged, or with calls) — the call quota counts only those.</p>
 
             <section>
               <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Meetings {span === "today" ? "today" : "this week"}</p>

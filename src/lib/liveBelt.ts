@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { TRACKED, fetchRows, loadSalesmen, overdueEvents } from "@/lib/salesBoard";
+import { TRACKED, WORKED, fetchRows, loadSalesmen, overdueEvents } from "@/lib/salesBoard";
 import { pt, ptMidnight, iso, ymd } from "@/lib/pacific";
 
 /**
@@ -56,7 +56,7 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
     // Leads handed out at the last 6pm run (covers the evening before the next run).
     by(db.from("nl_lead_auto_pull_log").select("rep_user_id, pulled, run_at").gte("run_at", iso(new Date(now.getTime() - 30 * H))), "rep_user_id").then(ok),
     by(db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).gte("dialed_at", S).lt("dialed_at", E), "bdr_user_id").then(ok),
-    db.from("sales_rep_days_off").select("user_id").eq("day", ymd(now)).then(ok),
+    db.from("sales_rep_days_off").select("user_id").eq("day", ymd(now)).eq("reason", WORKED).then(ok),
     by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", NOW).lt("callback_at", E)
       .or("pipeline_stage.is.null,pipeline_stage.not.in.(won,closed_won)"), "user_id").then(ok),
     by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", iso(new Date(now.getTime() - 7 * 86400_000))).lt("callback_at", NOW)
@@ -93,9 +93,13 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
   const pulled = runs.reduce((t, r) => t + Number(r.pulled || 0), 0);
   const emptyPulls = runs.filter((r) => !Number(r.pulled)).length;
 
-  // Calls vs today's quota (working salesmen; no quota on weekends); behind = under 70% of where they should be by now.
-  const off = new Set((((offs as any).data || []) as any[]).map((o) => o.user_id));
-  const working = weekend ? [] : salesmen.filter((m) => !off.has(m.user_id) && (!uid || m.user_id === uid));
+  // Calls vs today's quota for salesmen working today (logged today as worked, or already made a call);
+  // behind = under 70% of where they should be by now.
+  const logged = new Set((((offs as any).data || []) as any[]).map((o) => o.user_id));
+  const mine = salesmen.filter((m) => !uid || m.user_id === uid);
+  const callsBy = await Promise.all(mine.map((m) => db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true })
+    .eq("bdr_user_id", m.user_id).gte("dialed_at", S).lt("dialed_at", E).then(ok).then((r: any) => r.count ?? 0)));
+  const working = mine.filter((m, i) => logged.has(m.user_id) || callsBy[i] > 0);
   const quota = working.reduce((t, m) => t + Number(m.daily_call_target || 0), 0);
   const calls = (dials as any).count ?? 0;
   const behind = behindPace(calls, quota, now);
@@ -130,7 +134,7 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
 
   return {
     leads: { n: pulled, sub: !runs.length && (weekend || dow === 5) ? "no delivery tonight" : lastRunLabel(runs, now), late: emptyPulls, lateLabel: emptyPulls === 1 ? "salesman got none" : "salesmen got none" },
-    dial: { n: calls, sub: quota ? `of ${quota.toLocaleString()} quota` : weekend ? "weekend" : "dials today", late: behind ? 1 : 0, lateText: "behind pace" },
+    dial: { n: calls, sub: quota ? `of ${quota.toLocaleString()} quota` : "no one logged as working yet", late: behind ? 1 : 0, lateText: "behind pace" },
     callback: { n: (cbsToday as any).count ?? 0, sub: "still due today", late: (cbsLate as any).count ?? 0, lateLabel: "time passed" },
     form1: { n: (booked as any).count ?? 0, sub: "booked today" },
     remind: { n: todayAndTomorrow, sub: "meetings today + tomorrow", late: missedReminder, lateLabel: "reminder not sent" },

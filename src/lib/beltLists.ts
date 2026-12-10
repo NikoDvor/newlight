@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { TRACKED, fetchRows, loadSalesmen, overdueEvents } from "@/lib/salesBoard";
+import { TRACKED, WORKED, fetchRows, loadSalesmen, overdueEvents } from "@/lib/salesBoard";
 import { behindPace, iso, ok, pt, ptMidnight, ymd } from "@/lib/liveBelt";
 
 /**
@@ -60,21 +60,21 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
   }
   if (stop === "dial") {
     // Same day (Pacific) and pace rule as the belt.
-    const { dow } = pt(now);
     const men = (await loadSalesmen()).filter((m) => !uid || m.user_id === uid);
     const [counts, offs] = await Promise.all([
       Promise.all(men.map((m) => db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).eq("bdr_user_id", m.user_id).gte("dialed_at", S).lt("dialed_at", E).then(ok))),
-      db.from("sales_rep_days_off").select("user_id").eq("day", ymd(now)).then(ok),
+      db.from("sales_rep_days_off").select("user_id").eq("day", ymd(now)).eq("reason", WORKED).then(ok),
     ]);
-    const off = new Set((((offs as any).data || []) as any[]).map((o) => o.user_id));
+    const logged = new Set((((offs as any).data || []) as any[]).map((o) => o.user_id));
     return men.map((m, i) => {
       const calls = (counts[i] as any).count ?? 0;
-      const isOff = off.has(m.user_id);
-      const goal = dow === 0 || dow === 6 || isOff ? 0 : m.daily_call_target;
+      // Quota applies on a worked day: logged as worked, or at least one call made.
+      const isOff = !logged.has(m.user_id) && calls === 0;
+      const goal = isOff ? 0 : m.daily_call_target;
       const behind = behindPace(calls, goal, now);
       return {
         key: m.user_id, title: m.full_name,
-        state: isOff ? "Not working today" : goal ? `${calls} / ${goal} calls${behind ? " · behind pace" : ""}` : `${calls} calls`,
+        state: isOff ? "Not logged as working today" : goal ? `${calls} / ${goal} calls${behind ? " · behind pace" : ""}` : `${calls} calls`,
         tone: isOff ? "info" : behind ? "late" : goal && calls >= goal ? "ok" : "info",
       } as StopRow;
     }).sort((a, b) => (a.tone === "late" ? 0 : 1) - (b.tone === "late" ? 0 : 1));

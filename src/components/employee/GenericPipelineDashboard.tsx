@@ -21,7 +21,7 @@ import TodayStrip from "@/components/pipeline/TodayStrip";
 import WhyStrip from "@/components/pipeline/WhyStrip";
 import { CallbacksSection } from "@/components/employee/CallbacksSection";
 import { Switch } from "@/components/ui/switch";
-import { setDayOff, isoDay } from "@/lib/salesBoard";
+import { setWorked, isoDay, WORKED } from "@/lib/salesBoard";
 import { RepScorecard } from "@/components/employee/RepScorecard";
 
 /* ── Glass panel class shared across cards ── */
@@ -137,22 +137,22 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
   const [training, setTraining] = useState<TrainingStats | null>(null);
   const [dailyActivity, setDailyActivity] = useState<{ day: string; count: number }[]>([]);
   const [dialCounts, setDialCounts] = useState({ today: 0, week: 0, month: 0 });
-  // Per-salesman daily call quota (set by admin, default 250) and "not working today" (Dec 8 2026, Option C:
-  // a real quota with attendance tracking).
+  // Per-salesman daily call quota (set by admin, default 250). Dec 9 2026: salesmen log the days they work;
+  // the quota applies on a logged day or any day they make a call.
   const [dialGoal, setDialGoal] = useState<number>(DAILY_DIAL_GOAL);
-  const [offToday, setOffToday] = useState(false);
+  const [workingToday, setWorkingToday] = useState(false);
   useEffect(() => {
     if (!user?.id) return;
     const db = supabase as any;
     db.from("employee_profiles").select("daily_call_target").eq("user_id", user.id).maybeSingle()
       .then(({ data }: any) => data?.daily_call_target && setDialGoal(data.daily_call_target));
-    db.from("sales_rep_days_off").select("id").eq("user_id", user.id).eq("day", isoDay(new Date())).maybeSingle()
-      .then(({ data }: any) => setOffToday(!!data));
+    db.from("sales_rep_days_off").select("id").eq("user_id", user.id).eq("day", isoDay(new Date())).eq("reason", WORKED).maybeSingle()
+      .then(({ data }: any) => setWorkingToday(!!data));
   }, [user?.id]);
-  const toggleOffToday = async (v: boolean) => {
+  const toggleWorkingToday = async (v: boolean) => {
     if (!user?.id) return;
-    setOffToday(v);
-    try { await setDayOff(user.id, new Date(), v); } catch { setOffToday(!v); }
+    setWorkingToday(v);
+    try { await setWorked(user.id, new Date(), v); } catch { setWorkingToday(!v); }
   };
   const [pipelineValue, setPipelineValue] = useState(0);
 
@@ -377,10 +377,10 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
                 </div>
               </div>
               <div className={`text-sm font-semibold ${tone.text}`}>
-                {offToday ? "Not working today" : hit ? `✓ Quota reached — ${dialCounts.today - dialGoal} over` : `${remaining} to your daily quota`}
+                {!workingToday && dialCounts.today === 0 ? "Log today as a working day to start your quota" : hit ? `✓ Quota reached — ${dialCounts.today - dialGoal} over` : `${remaining} to your daily quota`}
               </div>
-              <label className="flex items-center gap-2 text-xs text-muted-foreground" title="Days off don't count toward your call quota or daily averages">
-                <Switch checked={offToday} onCheckedChange={toggleOffToday} /> Not working today
+              <label className="flex items-center gap-2 text-xs text-muted-foreground" title="Log each day you work. Your call quota counts only on days you work (a day you make calls counts too).">
+                <Switch checked={workingToday || dialCounts.today > 0} disabled={dialCounts.today > 0} onCheckedChange={toggleWorkingToday} /> Working today{dialCounts.today > 0 && !workingToday ? " (you've made calls)" : ""}
               </label>
               <div className="flex gap-4 text-xs">
                 <div><span className="text-muted-foreground">Week</span> <span className="text-foreground font-semibold ml-1 tabular-nums"><PulseNumber value={dialCounts.week} /></span></div>
