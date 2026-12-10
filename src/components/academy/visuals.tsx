@@ -116,8 +116,8 @@ function JobFlow() {
   return (
     <Frame>
       <div className="grid grid-cols-2 gap-2 mb-2 text-[10px] font-bold tracking-[0.14em]">
-        <div className="rounded-md px-2 py-1 text-center" style={{ color: ACADEMY.electric, background: "hsla(197,100%,55%,.1)" }}>BDR · GET THE MEETING</div>
-        <div className="rounded-md px-2 py-1 text-center" style={{ color: ACADEMY.sdr, background: "hsla(262,85%,74%,.1)" }}>SDR · WIN THE CLIENT</div>
+        <div className="rounded-md px-2 py-1 text-center" style={{ color: ACADEMY.electric, background: "hsla(197,100%,55%,.1)" }}>THE CALL · GET THE MEETING</div>
+        <div className="rounded-md px-2 py-1 text-center" style={{ color: ACADEMY.sdr, background: "hsla(262,85%,74%,.1)" }}>THE MEETING · WIN THE CLIENT</div>
       </div>
       <FlowSteps steps={[
         { title: "Leads arrive", sub: "6pm, your cities" },
@@ -762,7 +762,7 @@ function FullStack() {
       <div className="inline-flex rounded-lg border border-white/10 p-0.5 mb-3">
         {(["call", "meeting"] as const).map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)} className={`rounded-md px-3 py-1 text-[11px] font-semibold ${tab === t ? "bg-white/10 text-white" : "text-white/50"}`}>
-            {t === "call" ? "The call · BDR" : "The meeting · SDR"}
+            {t === "call" ? "The call" : "The meeting"}
           </button>
         ))}
       </div>

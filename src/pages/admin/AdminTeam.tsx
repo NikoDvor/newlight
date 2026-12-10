@@ -419,7 +419,7 @@ export default function AdminTeam() {
     const phoneTrimmed = manualPhone.trim();
     const phoneRequired = ["bdr", "sdr"].includes(manualRolePreset);
     if (phoneRequired && !phoneTrimmed) {
-      toast.error("Phone number is required for BDR/SDR"); return;
+      toast.error("Phone number is required for salesmen"); return;
     }
     if (phoneTrimmed && !/^\+[1-9]\d{7,14}$/.test(phoneTrimmed)) {
       toast.error("Phone must be in E.164 format (e.g. +18055551234)"); return;
@@ -590,7 +590,7 @@ export default function AdminTeam() {
                     placeholder="+18055551234"
                     className="bg-white/[0.06] border-white/10 text-white placeholder:text-white/30"
                   />
-                  <p className="text-[10px] text-white/30 mt-1">E.164 format. Required for BDR/SDR (used for booking confirmation SMS).</p>
+                  <p className="text-[10px] text-white/30 mt-1">E.164 format. Used for salesman booking confirmation texts.</p>
                 </div>
                 <div>
                   <label className="text-xs text-white/50 mb-1 block">Temporary Password</label>

@@ -23,7 +23,7 @@ export function AudienceTag({ audience, className = "" }: { audience: Audience; 
         boxShadow: `inset 0 0 0 1px ${bdr ? "hsla(197,100%,55%,.3)" : "hsla(262,85%,74%,.3)"}`,
       }}
     >
-      {bdr ? "BDR" : "SDR"}
+      {bdr ? "CALL" : "MEETING"}
     </span>
   );
 }

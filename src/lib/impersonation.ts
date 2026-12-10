@@ -112,7 +112,7 @@ export async function startImpersonation(args: ImpersonateArgs) {
     if (vErr) throw vErr;
 
     // 4. Hard redirect so all providers re-init under the new session
-    const dest = args.destinationPath ?? "/employee/bdr";
+    const dest = args.destinationPath ?? "/employee/generic";
     window.location.href = dest;
   } catch (e) {
     // If something failed mid-flight, drop the backup so we don't strand

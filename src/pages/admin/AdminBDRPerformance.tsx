@@ -298,7 +298,7 @@ export default function AdminBDRPerformance() {
   // CSV export
   const exportCSV = () => {
     const esc = (s: any) => `"${String(s ?? "").replace(/"/g, '""')}"`;
-    const rows = [["BDR", "Business", "Owner", "Phone", "Status", "Objection", "Booking System", "Booking Platform", "Detection Methods", "Created", "Outcome History"].join(",")];
+    const rows = [["Salesman", "Business", "Owner", "Phone", "Status", "Objection", "Booking System", "Booking Platform", "Detection Methods", "Created", "Outcome History"].join(",")];
     filteredLeads.forEach(l => {
       const history = (l.outcome_history || []).map((h: any) => `${h.label} (${new Date(h.timestamp).toLocaleDateString()})`).join("; ");
       const state = bookingSystemState(l);
@@ -318,7 +318,7 @@ export default function AdminBDRPerformance() {
     URL.revokeObjectURL(url);
   };
 
-  if (loading) return <div className="p-10 text-center text-muted-foreground">Loading BDR data...</div>;
+  if (loading) return <div className="p-10 text-center text-muted-foreground">Loading salesman data...</div>;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -330,7 +330,7 @@ export default function AdminBDRPerformance() {
             Sales team results →
           </Link>
           <h1 className="text-2xl font-bold text-foreground">Dialer Activity</h1>
-          <p className="text-sm text-muted-foreground">Lead activity, outcomes, and objection data across all BDRs</p>
+          <p className="text-sm text-muted-foreground">Lead activity, outcomes, and objection data across all salesmen</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           {DATE_FILTERS.map(f => (
@@ -398,14 +398,14 @@ export default function AdminBDRPerformance() {
 
       {/* Per-BDR table */}
       <div>
-        <h2 className="text-sm font-bold text-foreground mb-3">Per-BDR Breakdown</h2>
+        <h2 className="text-sm font-bold text-foreground mb-3">Per-Salesman Breakdown</h2>
         {bdrRows.length === 0 ? (
-          <p className="text-sm text-muted-foreground text-center py-8">No BDR activity yet.</p>
+          <p className="text-sm text-muted-foreground text-center py-8">No salesman activity yet.</p>
         ) : (
           <div className="space-y-1.5">
             {/* Header */}
             <div className="hidden sm:grid grid-cols-9 gap-2 px-4 py-2 text-[10px] text-muted-foreground uppercase tracking-wide">
-              <span className="col-span-2">BDR</span><span>Leads</span><span>Contacted</span><span>Booked</span><span>Won</span><span>Lost</span><span>Conv %</span><span>Top Objection</span>
+              <span className="col-span-2">Salesman</span><span>Leads</span><span>Contacted</span><span>Booked</span><span>Won</span><span>Lost</span><span>Conv %</span><span>Top Objection</span>
             </div>
             {bdrRows.map(row => (
               <button key={row.uid} onClick={() => setSelectedBdr(row.uid)}
@@ -427,13 +427,13 @@ export default function AdminBDRPerformance() {
 
       {/* Per-BDR call breakdown */}
       <div>
-        <h2 className="text-sm font-bold text-foreground mb-3">Per-BDR Call Activity</h2>
+        <h2 className="text-sm font-bold text-foreground mb-3">Per-Salesman Call Activity</h2>
         {bdrCallRows.length === 0 ? (
           <p className="text-sm text-muted-foreground text-center py-8">No calls logged yet.</p>
         ) : (
           <div className="space-y-1.5">
             <div className="hidden sm:grid grid-cols-11 gap-2 px-4 py-2 text-[10px] text-muted-foreground uppercase tracking-wide">
-              <span className="col-span-2">BDR</span>
+              <span className="col-span-2">Salesman</span>
               <span>Today</span><span>Week</span><span>Month</span><span>Total</span>
               <span>Connect %</span><span>Dials / mtg</span>
               <span>Sched % (Total)</span><span>Days at quota / other</span><span>Top Outcome</span>

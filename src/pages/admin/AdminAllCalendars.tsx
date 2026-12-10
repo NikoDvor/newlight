@@ -94,7 +94,7 @@ interface Props {
 
 export default function AdminAllCalendars({
   title = "All Calendars",
-  subtitle = "Every calendar in the system — BDR pipeline, staff, service POC, team and booking calendars — with all public booking forms.",
+  subtitle = "Every calendar in the system — salesman pipeline, staff, service POC, team and booking calendars — with all public booking forms.",
   embedded = false,
 }: Props = {}) {
   const [chip, setChip] = useState<ChipKey>("all");

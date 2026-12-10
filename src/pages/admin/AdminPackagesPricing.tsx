@@ -333,7 +333,7 @@ function Rules({ defs }: { defs: Record<PackageKey, PackageDefaults> }) {
       "Prices fill in automatically. Salesmen can edit them; edited prices show a Custom price tag and go into the agreement. No approval step.",
       "Cancelling: 7 days' notice, no refunds. Annual doesn't renew if cancelled 7+ days before the anniversary.",
       "Upgrades are credited within 6 months. Downgrades only at renewal. Existing clients keep their price until renewal.",
-      "Salesman pay: BDR 15% / SDR 20% of the setup. On an annual payment plan, half after each payment. Paid manually.",
+      "Salesman pay: 15% of the setup for booking the meeting + 20% for closing it (35% for both). On an annual payment plan, half after each payment. Paid manually.",
     ] },
   ];
   return (

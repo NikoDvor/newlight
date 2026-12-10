@@ -758,7 +758,7 @@ export default function BDRDialer() {
   if (!leads.length) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-bold text-white">BDR Dialer</h1>
+        <h1 className="text-2xl font-bold text-white">Dialer</h1>
         <Card className="border-0 bg-white/[0.04]">
           <CardContent className="p-8 text-center">
             <p className="text-white/50 text-sm">No leads in your queue. Add leads from the My Leads page to start dialing.</p>
@@ -795,7 +795,7 @@ export default function BDRDialer() {
     <div className="space-y-4 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10" style={{ overflowX: "clip" }}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-white">BDR Dialer</h1>
+          <h1 className="text-2xl font-bold text-white">Dialer</h1>
           <p className="text-xs text-white/50 mt-1">{visibleLeads.length} lead{visibleLeads.length !== 1 ? "s" : ""} {activeList !== ALL_LIST && `in "${activeList}"`}{activeNiche !== ALL_NICHES && ` · ${activeNiche}`}{activeCity !== ALL_CITIES && ` · ${activeCity}`}{activeState !== ALL_STATES && ` · ${activeState}`}</p>
         </div>
         <div className="flex items-center gap-2">

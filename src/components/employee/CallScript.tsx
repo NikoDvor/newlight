@@ -9,7 +9,7 @@ type Which = "gatekeeper" | "owner" | "full";
 const TABS: { key: Which; label: string }[] = [
   { key: "gatekeeper", label: "Gatekeeper" },
   { key: "owner", label: "Owner" },
-  { key: "full", label: "Full BDR script" },
+  { key: "full", label: "Full call script" },
 ];
 
 const norm = (c: string) => c.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
@@ -32,7 +32,7 @@ export default function CallScript() {
 
   useEffect(() => {
     if (!open || content) return;
-    (supabase as any).from("nl_training_chapters").select("content").eq("chapter_title", "BDR Script").limit(1).maybeSingle()
+    (supabase as any).from("nl_training_chapters").select("content").eq("chapter_title", "Call Script").limit(1).maybeSingle()
       .then(({ data, error }: any) => {
         if (error || !data?.content) { setErr(true); return; }
         setContent(String(data.content));
@@ -58,9 +58,9 @@ export default function CallScript() {
             ))}
           </div>
           <div className="mt-4 space-y-5">
-            {err && <p className="text-sm text-white/60">Couldn't load the script. Open it from Training → The Sales System → BDR Script.</p>}
+            {err && <p className="text-sm text-white/60">Couldn't load the script. Open it from Training → The Sales System → Call Script.</p>}
             {!content && !err && <p className="text-sm text-white/50">Loading…</p>}
-            {content && slides.length === 0 && <p className="text-sm text-white/60">This section wasn't found in the BDR Script chapter.</p>}
+            {content && slides.length === 0 && <p className="text-sm text-white/60">This section wasn't found in the Call Script chapter.</p>}
             {slides.map((s, i) => (
               <div key={tab + i} className={i ? "border-t border-white/10 pt-4" : ""}><SlideBody slide={s} /></div>
             ))}

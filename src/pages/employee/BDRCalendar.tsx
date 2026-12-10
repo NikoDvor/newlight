@@ -63,7 +63,7 @@ const SOURCE_LABEL: Record<string, string> = {
   dialer: "Dialer",
   manual: "Manual",
   booking_form: "Booking",
-  sdr_mirror: "SDR",
+  sdr_mirror: "Shared",
   external_booking: "Booked elsewhere",
   extra_meeting: "Extra meeting",
   closing_meeting: "Closing",
@@ -1091,7 +1091,7 @@ function SettingsDialog({ open, onOpenChange, calendar, bookingUrl, onSaved, adm
             <label className="flex items-center justify-between gap-2 p-3 rounded-md bg-white/[0.03] border border-white/10 cursor-pointer">
               <div>
                 <div className="text-sm text-white">Round-Robin Pool</div>
-                <div className="text-xs text-white/50">Share inbound bookings evenly with other pool members. Least-recently-assigned BDR receives the next booking.</div>
+                <div className="text-xs text-white/50">Share inbound bookings evenly with other pool members. The salesman assigned longest ago gets the next booking.</div>
               </div>
               <input type="checkbox" checked={roundRobin}
                 onChange={e => setRoundRobin(e.target.checked)}

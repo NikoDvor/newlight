@@ -247,7 +247,7 @@ export function nextUp(d: AcademyData): { module: AcademyModule; chapter: Academ
   return null;
 }
 
-export const AUDIENCE_LABEL: Record<Audience, string | null> = { all: null, bdr: "BDR", sdr: "SDR" };
+export const AUDIENCE_LABEL: Record<Audience, string | null> = { all: null, bdr: "Call", sdr: "Meeting" };
 
 // ─── Module 9: Your Why ────────────────────────────────────────────────────
 export interface WhyRow {

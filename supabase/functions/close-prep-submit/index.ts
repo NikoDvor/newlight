@@ -299,7 +299,7 @@ Deno.serve(async (req) => {
     let dealId = lead.crm_deal_id as string | null;
     if (!dealId) {
       const { data: deal, error: dealErr } = await supabase.from("crm_deals").insert({
-        deal_name: `${lead.business_name} — BDR Lead`,
+        deal_name: `${lead.business_name} — Salesman Lead`,
         pipeline_stage: "proposal_sent",
         status: "open",
         lead_source: "bdr_field",
@@ -748,11 +748,11 @@ async function sendClosePrepNotifications(supabase: any, args: {
     : `Retainer — Initial ${fmtMoney(Number(initial_fee ?? 0))} + ${fmtMoney(Number(recurring_fee ?? 0))}/mo`;
 
   // Universal SMS
-  await sendSms(UNIVERSAL_SMS_TO, `NewLight close prep: ${repName || "BDR"} scheduled ${who} for ${whenLbl}. ${priceLine}.`);
+  await sendSms(UNIVERSAL_SMS_TO, `NewLight close prep: ${repName || "Salesman"} scheduled ${who} for ${whenLbl}. ${priceLine}.`);
 
   // Universal email (skip if rep IS team@)
   if (repEmail !== UNIVERSAL_EMAIL_TO) {
-    const subj = `Close Prep: ${who} → ${repName || "BDR"} at ${whenLbl}`;
+    const subj = `Close Prep: ${who} → ${repName || "Salesman"} at ${whenLbl}`;
     const text = `Close prep submitted.\n\nBDR: ${repName || "-"}\nClient: ${who}\nWhen: ${whenLbl}\nTerms: ${priceLine}\n${closing_notes ? `\nNotes: ${closing_notes}\n` : ""}`;
     const html = closePrepHtml({ heading: "Close Prep Submitted", repName, who, whenLbl, priceLine, closing_notes, lead });
     await sendEmail(UNIVERSAL_EMAIL_TO, subj, html, text);
@@ -949,7 +949,7 @@ function closePrepHtml(args: {
 }): string {
   const { heading, repName, who, whenLbl, priceLine, closing_notes, lead, paySignUrl, zoomJoinUrl, zoomStartUrl } = args;
   const rows: string[] = [
-    `<tr><td style="padding:6px 0;color:#6b7280;width:130px;">BDR</td><td style="padding:6px 0;"><strong>${repName || "-"}</strong></td></tr>`,
+    `<tr><td style="padding:6px 0;color:#6b7280;width:130px;">Salesman</td><td style="padding:6px 0;"><strong>${repName || "-"}</strong></td></tr>`,
     `<tr><td style="padding:6px 0;color:#6b7280;">Client</td><td style="padding:6px 0;"><strong>${who}</strong></td></tr>`,
     `<tr><td style="padding:6px 0;color:#6b7280;">Closing meeting</td><td style="padding:6px 0;"><strong>${whenLbl}</strong></td></tr>`,
     `<tr><td style="padding:6px 0;color:#6b7280;">Terms</td><td style="padding:6px 0;"><strong>${priceLine}</strong></td></tr>`,

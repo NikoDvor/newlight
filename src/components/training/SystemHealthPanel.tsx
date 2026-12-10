@@ -158,15 +158,15 @@ export default function SystemHealthPanel() {
       const dist: Record<string, number> = {};
       (leads || []).forEach((l: any) => { dist[l.status] = (dist[l.status] || 0) + 1; });
       out.push({
-        name: "BDR Performance Page Data",
+        name: "Salesman Performance Page Data",
         status: total > 0 ? "pass" : "fail",
         summary: total > 0
-          ? `✓ BDR performance data exists — ${total} leads from ${bdrs.size} BDRs`
+          ? `✓ Salesman performance data exists — ${total} leads from ${bdrs.size} salesmen`
           : "✗ No lead data — performance page will be empty",
         details: [Object.entries(dist).map(([s, n]) => `${s}: ${n}`).join(" · ") || "—"],
       });
     } catch (e: any) {
-      out.push({ name: "BDR Performance Page Data", status: "fail", summary: "✗ Query error", details: [e.message] });
+      out.push({ name: "Salesman Performance Page Data", status: "fail", summary: "✗ Query error", details: [e.message] });
     }
 
     // T7 — Module Exam Records
@@ -223,10 +223,10 @@ export default function SystemHealthPanel() {
         name: "CRM Pipeline Integrity",
         status: stuck === 0 ? "pass" : "fail",
         summary: stuck === 0
-          ? "✓ BDR pipeline deals advancing correctly"
+          ? "✓ Salesman pipeline deals advancing correctly"
           : `✗ ${stuck} deals stuck — outcome logged but pipeline not updated`,
         details: [
-          `Total BDR deals: ${(deals || []).length}`,
+          `Total salesman deals: ${(deals || []).length}`,
           Object.entries(dist).map(([s, n]) => `${s}: ${n}`).join(" · ") || "—",
         ],
       });

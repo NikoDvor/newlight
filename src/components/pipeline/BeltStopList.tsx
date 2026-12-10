@@ -34,7 +34,7 @@ export default function BeltStopList({ stop, title, color, repUserId, jumpTo, on
 
   const late = rows?.filter((r) => r.tone === "late").length || 0;
   const empty = stop === "handoff"
-    ? "Hand-offs are done by hand for now: the meeting stays on the BDR's calendar and the SDR runs it."
+    ? "Nothing here today."
     : "Nothing here today.";
 
   return (

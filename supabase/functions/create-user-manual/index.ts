@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
       return json({ error: "Only admins can create admin or operator users" }, 403);
     }
     if (["bdr", "sdr"].includes(rolePreset) && !phone) {
-      return json({ error: "Phone number is required for BDR/SDR" }, 400);
+      return json({ error: "Phone number is required for salesmen" }, 400);
     }
     if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) {
       return json({ error: "Phone must be in E.164 format (e.g. +18055551234)" }, 400);
@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
     } else if (rolePreset === "bdr") {
       platformRole = "marketing_staff";
       effectiveClientId = null; // user_roles stays platform-wide
-      effectiveJobTitle = jobTitle || "BDR";
+      effectiveJobTitle = jobTitle || "Salesman";
     } else if (rolePreset === "marketing_staff") {
       platformRole = "marketing_staff";
       effectiveClientId = null;
@@ -191,7 +191,7 @@ Deno.serve(async (req) => {
     } else if (rolePreset === "sdr") {
       platformRole = "marketing_staff";
       effectiveClientId = null;
-      effectiveJobTitle = jobTitle || "SDR";
+      effectiveJobTitle = jobTitle || "Salesman";
     } else {
       return json({ error: "Invalid role preset" }, 400);
     }

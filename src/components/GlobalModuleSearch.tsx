@@ -84,7 +84,7 @@ const EMPLOYEE_NAV: NavEntry[] = [
   { title: "Training Center", url: "/employee/training", icon: GraduationCap, groupLabel: "Employee Portal" },
   { title: "My Calendar", url: "/employee/calendar", icon: Calendar, groupLabel: "Employee Portal" },
   { title: "My Profile", url: "/employee/profile", icon: UserCircle, groupLabel: "Employee Portal" },
-  { title: "BDR Certification", url: "/employee/certification/bdr", icon: Award, groupLabel: "Employee Portal" },
+  { title: "Salesman Certification", url: "/employee/certification/bdr", icon: Award, groupLabel: "Employee Portal" },
 ];
 
 // Dedupe helper (by url).

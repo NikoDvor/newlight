@@ -562,7 +562,7 @@ async function sendBookingNotifications(supabase: any, args: {
 
 
   // 2) Universal notifications for every booking
-  const bdrLabel = ownerName || "Unknown BDR";
+  const bdrLabel = ownerName || "Unknown salesman";
   await sendSms(UNIVERSAL_SMS_TO, `NewLight booking: ${who} booked ${bdrLabel} for ${when}.`);
 
   // Skip universal email if owner already IS team@newlightgen.com (already emailed above)
@@ -573,7 +573,7 @@ async function sendBookingNotifications(supabase: any, args: {
   <div style="max-width:560px;margin:0 auto;padding:32px 24px;">
     <h1 style="font-size:22px;font-weight:700;margin:0 0 16px;">New NewLight booking</h1>
     <table style="width:100%;font-size:14px;line-height:1.6;border-collapse:collapse;margin:0 0 20px;">
-      <tr><td style="padding:6px 0;color:#6b7280;width:110px;">BDR</td><td style="padding:6px 0;"><strong>${bdrLabel}</strong></td></tr>
+      <tr><td style="padding:6px 0;color:#6b7280;width:110px;">Salesman</td><td style="padding:6px 0;"><strong>${bdrLabel}</strong></td></tr>
       <tr><td style="padding:6px 0;color:#6b7280;">Client</td><td style="padding:6px 0;"><strong>${who}</strong></td></tr>
       <tr><td style="padding:6px 0;color:#6b7280;">When</td><td style="padding:6px 0;"><strong>${when}</strong></td></tr>
     </table>

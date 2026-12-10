@@ -6,8 +6,7 @@ export function getEmployeeExperience(userRole?: string | null, jobTitle?: strin
 
   if (role === "support_staff") return "support";
   if (role !== "marketing_staff") return null;
-  if (title.includes("bdr") || title.includes("business development")) return "bdr";
-  if (title.includes("sdr") || title.includes("sales development")) return "sdr";
+  // Dec 10 2026: one salesman role — every salesman (any job title) gets the same dashboard.
   if (title.includes("account manager")) return "account-manager";
   return "generic";
 }
@@ -20,8 +19,8 @@ export function getEmployeeRoute(userRole?: string | null, jobTitle?: string | n
 
 export function getRoleBadge(jobTitle?: string | null) {
   const experience = getEmployeeExperience("marketing_staff", jobTitle);
-  if (experience === "bdr") return "BDR";
-  if (experience === "sdr") return "SDR";
+  if (experience === "bdr") return "Salesman";
+  if (experience === "sdr") return "Salesman";
   if (experience === "account-manager") return "Account Manager";
   return "Employee";
 }

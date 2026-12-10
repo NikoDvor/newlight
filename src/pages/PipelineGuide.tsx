@@ -5,7 +5,7 @@ import { ROLES, GZONES, ONBOARDING, PIPELINE, stopsFor, GCLOCK, type SalesRole, 
 
 /**
  * Pipeline Guide — Training Center (/employee/training/pipeline-guide, /admin/training-center/pipeline-guide).
- * NewLight's own sales pipeline for salesmen, by role (BDR / SDR / Both): getting started, the conveyor belt,
+ * NewLight's own sales pipeline for salesmen (one role: the whole job): getting started, the conveyor belt,
  * every stop with "Say it simply" + "Full details", what runs by itself, and the numbers. Content: src/lib/salesPipeline.ts.
  * Same layout as the Client Showcase. No page panel: the app gives every rounded box a solid backing, so the
  * moving background shows between boxes and headings rely on the app-wide text edge.
@@ -27,7 +27,8 @@ function load<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); 
 export default function PipelineGuide() {
   const loc = useLocation();
   const isAdmin = loc.pathname.startsWith("/admin");
-  const [role, setRole] = useState<SalesRole>(() => load("nl-guide-role", "both"));
+  // Dec 10 2026: one salesman role — every salesman does the whole job.
+  const role = "both" as SalesRole; const setRole = (_r: SalesRole) => {};
   const [hi, setHi] = useState<Hi>("");
   const [allKid, setAllKid] = useState(false);
   const [allDet, setAllDet] = useState(false);
@@ -35,7 +36,7 @@ export default function PipelineGuide() {
 
   const ob = useMemo(() => stopsFor(ONBOARDING, role), [role]);
   const pl = useMemo(() => stopsFor(PIPELINE, role), [role]);
-  const partnerLabel = role === "bdr" ? "Your SDR" : role === "sdr" ? "Your BDR" : "";
+  const partnerLabel = "";
   const label: Record<Exclude<GWho, "" | "data">, string> = { rep: "You", partner: partnerLabel, lead: "Prospect / client", admin: "Admin", robot: "Automatic" };
   const dim = (w: GWho) => (hi && w !== hi && w !== "" && w !== "data" ? "opacity-25" : "opacity-100");
   const r = ROLES.find((x) => x.k === role)!;
@@ -49,22 +50,13 @@ export default function PipelineGuide() {
       <header className="mb-4 mt-4 inline-grid max-w-full gap-3 rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.62)] px-5 py-4">
         <span className={eyebrow}>Training · how a lead becomes a client</span>
         <h1 className="text-[clamp(1.9rem,4.4vw,3rem)] font-extrabold leading-[1.05] tracking-tight">Pipeline Guide</h1>
-        <p className="max-w-[66ch] text-[15.5px] text-white/85">Pick your role. You'll see only your steps: how you get started, then every stop from {has("bdr") ? "the first call" : "the booked meeting"} to {has("sdr") ? "the signed client" : "the hand-off"}, in simple words first and full detail one tap away.</p>
+        <p className="max-w-[66ch] text-[15.5px] text-white/85">Your whole job, step by step: how you get started, then every stop from the first call to the signed client, in simple words first and full detail one tap away.</p>
       </header>
 
       {/* controls */}
       <div className="sticky top-0 z-20 -mx-2 mb-2 grid gap-2 border-b border-white/[0.16] bg-[hsla(222,46%,5%,.9)] px-2 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={eyebrow}>I am a</span>
-          <div className="inline-flex flex-wrap gap-0.5 rounded-xl border border-white/[0.16] bg-[hsla(220,36%,13%,.78)] p-0.5" role="group" aria-label="Role">
-            {ROLES.map((x) => (
-              <button key={x.k} type="button" aria-pressed={role === x.k} onClick={() => { setRole(x.k); if (hi === "partner" && x.k === "both") setHi(""); }}
-                className={"min-h-[36px] rounded-lg px-4 text-[14px] font-semibold transition " + (role === x.k ? "bg-[linear-gradient(120deg,hsl(217,90%,52%),hsl(197,100%,48%))] text-white shadow-[0_0_18px_-6px_hsla(197,100%,60%,.9)]" : "text-white/70 hover:text-white")}>
-                {x.l}
-              </button>
-            ))}
-          </div>
-          <span className="text-[13.5px] text-white/80">{r.d}</span>
+          <span className={eyebrow}>Salesman · first call to signed client</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={eyebrow + " mr-1"}>Highlight</span>
@@ -80,8 +72,8 @@ export default function PipelineGuide() {
 
       {/* role summary */}
       <div className="grid gap-3 pt-5 md:grid-cols-2">
-        <RoleCard on={has("bdr")} title="BDR" pay="Agreed per client" lines={["Get leads every work night", "Call firms in the Dialer", "Book the first meeting (Form 1)", "Hand it to the SDR"]} c={COL.cold} />
-        <RoleCard on={has("sdr")} title="SDR" pay="Agreed per client" lines={["Run Discovery with the Calculator", "Fill Form 2 and book the close", "Close and send Pay & Sign", "Log every meeting's outcome"]} c={COL.hot} />
+        <RoleCard on={has("bdr")} title="The call" pay="15% of the setup fee" lines={["Get leads every work night", "Call firms in the Dialer", "Book the first meeting (Form 1)", "Run discovery on the spot if they have time"]} c={COL.cold} />
+        <RoleCard on={has("sdr")} title="The meeting" pay="20% of the setup fee" lines={["Run Discovery with the Calculator", "Fill Form 2 and book the close", "Close and send Pay & Sign", "Log every meeting's outcome"]} c={COL.hot} />
       </div>
 
       <Section eyebrowText="Before your first call" title="Getting started" lede="Your first days, step by step.">
@@ -162,15 +154,9 @@ export default function PipelineGuide() {
 
 /** The live Pipeline Guide belt, embedded in Training chapters as [[visual:guide-belt]] — same data, can't drift. */
 export function GuideBeltVisual() {
-  const [role, setRole] = useState<SalesRole>(() => load("nl-guide-role", "both"));
+  const role = "both" as SalesRole;
   return (
     <div className="grid gap-2">
-      <div className="flex flex-wrap gap-1">
-        {ROLES.map((x) => (
-          <button key={x.k} type="button" aria-pressed={role === x.k} onClick={() => setRole(x.k)}
-            className={"min-h-[30px] rounded-lg px-3 text-[12.5px] font-semibold " + (role === x.k ? "bg-[hsl(211,96%,52%)] text-white" : "border border-white/[0.16] text-white/80")}>{x.l}</button>
-        ))}
-      </div>
       <Belt stops={stopsFor(PIPELINE, role)} dim={() => "opacity-100"} />
     </div>
   );
@@ -254,7 +240,7 @@ function Stop({ s, i, allKid, allDet, dim, label }: { s: GStop; i: number; allKi
   useEffect(() => setKid(allKid), [allKid]);
   useEffect(() => setDet(allDet), [allDet]);
   const c = zc(s.z);
-  const boxTitle = (h: string) => h.replace(/^BDR does$/, label.partner === "Your BDR" ? "Your BDR does" : "You do (BDR)").replace(/^SDR does$/, label.partner === "Your SDR" ? "Your SDR does" : "You do (SDR)");
+  const boxTitle = (h: string) => h;
   return (
     <article id={"gs-" + s.id} className="my-3 grid scroll-mt-36 gap-4 rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.5)] p-4 sm:grid-cols-[56px_minmax(0,1fr)] sm:p-5" style={{ "--z": c } as CSSProperties}>
       <div className="flex items-center gap-2 font-extrabold text-white/70 sm:grid sm:content-start sm:justify-items-center">

@@ -21,7 +21,7 @@ export const EVENT_LABEL: Record<EventKind, string> = {
   dialer: "Dialer",
   manual: "Manual",
   booking_form: "Booking",
-  sdr_mirror: "SDR",
+  sdr_mirror: "Shared",
   default: "Event",
 };
 

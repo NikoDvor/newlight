@@ -156,9 +156,9 @@ function steps(phone: PhoneType): Step[] {
     },
     {
       title: "Second message: your reply",
-      app: "The first message is a template. Your reply after they answer can't have a complete guide, because every reply is different. Use the BDR Script as inspiration, not word for word.",
+      app: "The first message is a template. Your reply after they answer can't have a complete guide, because every reply is different. Use the Call Script as inspiration, not word for word.",
       links: [
-        { label: "Open the BDR Script", to: "/employee/training/m/6/c/2" },
+        { label: "Open the Call Script", to: "/employee/training/m/6/c/2" },
         { label: "Open Objection Handling", to: "/employee/training/m/7" },
       ],
       lines: [
@@ -168,7 +168,7 @@ function steps(phone: PhoneType): Step[] {
         P("You do the same. You are not here to explain everything, sell, or answer every question. Your job is to guide them to the owner and set up the meeting for them. The owner is the doctor."),
         H("What to do"),
         M("Read their reply and answer it in one or two sentences."),
-        M("Open the BDR Script for ideas on how to get them to say yes to a meeting. Take the idea, then say it your own way."),
+        M("Open the Call Script for ideas on how to get them to say yes to a meeting. Take the idea, then say it your own way."),
         M("If they push back, open the matching chapter in Objection Handling."),
         M("Offer a time for a meeting with the owner, like \"Would tomorrow or Thursday work?\""),
         M("When they agree, tap Book in the app."),
@@ -178,7 +178,7 @@ function steps(phone: PhoneType): Step[] {
         H("What the app does"),
         A("Nothing for this step. The app can't write your second message. It keeps track once you log the outcome and tap Book."),
       ],
-      adv: ["Training links: Module 6 (The Sales System), chapter 2 is the BDR Script. Module 7 is Objection Handling."],
+      adv: ["Training links: Module 6 (The Sales System), chapter 2 is the Call Script. Module 7 is Objection Handling."],
     },
   ];
 }

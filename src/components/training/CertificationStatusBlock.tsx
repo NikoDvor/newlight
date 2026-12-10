@@ -84,7 +84,7 @@ export function CertificationStatusBlock() {
             <Star className="h-6 w-6" style={{ color: "hsl(45,93%,58%)" }} fill="hsl(45,93%,58%)" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-lg font-bold" style={{ color: "hsl(211,96%,56%)" }}>BDR CERTIFIED</p>
+            <p className="text-lg font-bold" style={{ color: "hsl(211,96%,56%)" }}>SALESMAN CERTIFIED</p>
             <p className="text-sm text-white/45 mt-0.5">Certified on {certDate}</p>
           </div>
           <Button asChild size="sm" variant="outline" className="shrink-0">
@@ -107,7 +107,7 @@ export function CertificationStatusBlock() {
             <Target className="h-6 w-6" style={{ color: "hsl(38,92%,50%)" }} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "hsl(38,92%,50%)" }}>BDR Certification</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: "hsl(38,92%,50%)" }}>Salesman Certification</p>
             <p className="text-sm text-white/70 mt-1">Keep going — you're {bestScore}% of the way there</p>
             <p className="text-xs text-white/35 mt-0.5">Best score: {bestScore}% · {attemptCount} attempt{attemptCount !== 1 ? "s" : ""}</p>
           </div>
@@ -130,7 +130,7 @@ export function CertificationStatusBlock() {
           <Lock className="h-6 w-6 text-white/25" />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-[10px] font-bold uppercase tracking-widest text-white/35">BDR Certification</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-white/35">Salesman Certification</p>
           <p className="text-sm text-white/45 mt-1">Complete all 8 modules to unlock your certification exam</p>
           <div className="flex items-center gap-2 mt-2">
             <Progress value={(modulesComplete / 8) * 100} className="h-1 flex-1 max-w-[120px]" />

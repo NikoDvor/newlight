@@ -159,8 +159,8 @@ function ModulePath({ data }: { data: AcademyData }) {
                       {!special && <span className="inline-flex items-center gap-1"><Clock className="h-3 w-3" />{mins} min</span>}
                       {m.has_quiz && <span className="rounded px-1 text-[9.5px] font-bold tracking-wider text-[hsl(42,100%,65%)] bg-[hsla(42,100%,60%,.1)]">QUIZ</span>}
                       {special && <span className="rounded px-1 text-[9.5px] font-bold tracking-wider text-[hsl(262,85%,78%)] bg-[hsla(262,85%,74%,.1)]">{special.toUpperCase()}</span>}
-                      {hasBdr && <span className="text-[9.5px] font-bold tracking-wider" style={{ color: ACADEMY.electric }}>BDR</span>}
-                      {hasSdr && <span className="text-[9.5px] font-bold tracking-wider" style={{ color: ACADEMY.sdr }}>SDR</span>}
+                      {hasBdr && <span className="text-[9.5px] font-bold tracking-wider" style={{ color: ACADEMY.electric }}>CALL</span>}
+                      {hasSdr && <span className="text-[9.5px] font-bold tracking-wider" style={{ color: ACADEMY.sdr }}>MEETING</span>}
                     </div>
                     {!special && <GlowBar pct={s.pct} className="mt-2.5" height={3} />}
                   </div>

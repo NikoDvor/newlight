@@ -467,8 +467,8 @@ const App = () => {
               {/* Employee Portal */}
               <Route path="/employee" element={<EmployeeLayout />}>
                 <Route index element={<Navigate to="/employee/generic" replace />} />
-                <Route path="bdr" element={<BDRDashboard />} />
-                <Route path="sdr" element={<SDRDashboard />} />
+                <Route path="bdr" element={<Navigate to="/employee/generic" replace />} />
+                <Route path="sdr" element={<Navigate to="/employee/generic" replace />} />
                 <Route path="account-manager" element={<AccountManagerDashboard />} />
                 <Route path="support" element={<SupportEmployeeDashboard />} />
                 <Route path="generic" element={<GenericEmployeeDashboard />} />

@@ -14,9 +14,9 @@ export interface GStop {
 }
 
 export const ROLES: { k: SalesRole; l: string; d: string }[] = [
-  { k: "bdr", l: "BDR", d: "You find the firms, call them, and book the first meeting." },
-  { k: "sdr", l: "SDR", d: "You run the meetings, build the price, and close the client." },
-  { k: "both", l: "Both", d: "You do the whole thing, from first call to signed client." },
+  { k: "bdr", l: "The call", d: "You find the firms, call them, and book the first meeting." },
+  { k: "sdr", l: "The meeting", d: "You run the meetings, build the price, and close the client." },
+  { k: "both", l: "Salesman", d: "You do the whole thing, from first call to signed client." },
 ];
 
 /** Zone colors (keys resolved to real colors on the page). */
@@ -45,10 +45,10 @@ export const ONBOARDING: GStop[] = [
     kid: "You sign your papers so we can pay you.", feat: ["Sign online", "W-9", "Commission only"],
     hang: [["rep", "Sign your documents"], ["rep", "Send your W-9"], ["admin", "Admin countersigns"]],
     boxes: [b("You do", [["rep", "Sign the agreement and acknowledgments in My Paperwork & Pay"], ["rep", "Send your W-9 through the secure request"], ["rep", "Add your payout bank details in My Paperwork & Pay"]]),
-      b("How you're paid", [["", "BDR: 15% of the setup fee when you booked the meeting"], ["", "SDR: 20% of the setup fee when you closed it"], ["", "Paid within 3 business days after the client's payment clears"]]),
+      b("How you're paid", [["", "15% of the setup fee for booking the first meeting"], ["", "20% more for closing it — 35% when you do both"], ["", "Paid within 3 business days after the client's payment clears"]]),
       b("Good to know", [["", "Nothing is locked while your paperwork is pending — you can call, text and book right away"]])] },
   { id: "ob-train", who: ["bdr", "sdr"], z: "start", small: "Week 1", t: "Training Center",
-    d: "Ten short modules: who we sell to, what we sell, our offer, sales fundamentals, the script, objections, closing and your Why. Some chapters are marked BDR or SDR.",
+    d: "Ten short modules: who we sell to, what we sell, our offer, sales fundamentals, the script, objections, closing and your Why. Some chapters are marked Call or Meeting.",
     kid: "You learn what we sell and how to talk about it.", feat: ["10 modules", "Quizzes on 5, 7, 8", "Streaks and XP"],
     hang: [["rep", "Swipe through the chapters"], ["rep", "Pass the quizzes"]],
     boxes: [b("You do", [["rep", "Work through Modules 1–9"], ["rep", "Fill in Your Why: your goal, deadline and dream life (private, only you see it)"]]), b("Saved", [["data", "Your progress, streak and quiz scores"]])] },
@@ -102,12 +102,6 @@ export const PIPELINE: GStop[] = [
     kid: "We remind everyone so nobody forgets the meeting.", feat: ["24h · 3h · 15m", "Texts with consent"],
     hang: [["robot", "Reminders 24h · 3h · 15m"]],
     boxes: [b("Automatic", [["robot", "Reminders to you and the prospect"], ["robot", "Skipped for meetings that moved or were cancelled"]])] },
-  { id: "handoff", who: ["bdr", "sdr"], z: "booked", small: "Hand-off", t: "BDR hands off to the SDR", tag: ["dec", "To decide"],
-    d: "When the BDR and SDR are different people, the booked meeting passes to the SDR, who runs it from here. Today the app keeps the meeting on the BDR's calendar, so the hand-off is done by hand.",
-    kid: "The person who booked the meeting passes it to the person who runs it.", feat: ["Notes passed on", "BDR still credited"],
-    hang: [["rep", "BDR passes the notes"], ["partner", "SDR takes the meeting"]],
-    boxes: [b("BDR does", [["rep", "Passes on what you learned on the call"]]), b("SDR does", [["partner", "Reads the Form 1 answers and the call notes before the meeting"]]),
-      b("Credit", [["", "The BDR earns 15% of the setup when the client pays, even though the SDR runs the meetings"]])] },
   { id: "disc", who: ["sdr"], z: "meet", small: "Meeting 1", t: "Discovery", results: true,
     d: "Run the Discovery script with the Calculator: their numbers, their goals, what one new client is worth to them. When the meeting ends, log how it went in two taps.",
     kid: "You meet, learn their numbers, and then tell the app how it went.", feat: ["Calculator", "Two-tap outcome", "Objection saved"],
@@ -151,7 +145,7 @@ export const PIPELINE: GStop[] = [
     d: "The lead turns Won, the client's onboarding starts, and your commission is recorded once their payment clears.",
     kid: "They're a client now, and you get paid.", feat: ["Lead turns Won", "Onboarding", "Commission"],
     hang: [["robot", "Lead turns Won"], ["admin", "Onboarding starts"], ["data", "Your commission"]],
-    boxes: [b("Your pay", [["", "BDR: 15% of the setup fee · SDR: 20% · Both: 35%"], ["", "Paid within 3 business days after the client's money clears"], ["", "Annual in 2 payments: half as each payment clears"]]),
+    boxes: [b("Your pay", [["", "35% of the setup fee when you book and close it (15% booking + 20% closing)"], ["", "Paid within 3 business days after the client's money clears"], ["", "Annual in 2 payments: half as each payment clears"]]),
       b("Automatic", [["robot", "Client onboarding meeting, account set up"], ["robot", "Close rates and AI Insights update"]])] },
 ];
 
@@ -159,7 +153,6 @@ const swap = (w: GWho): GWho => (w === "rep" ? "partner" : w === "partner" ? "re
 export function stopsFor(list: GStop[], role: SalesRole): GStop[] {
   if (role === "both") return list.filter((s) => s.id !== "handoff");
   return list.filter((s) => s.who.includes(role)).map((s) =>
-    // The hand-off is written from the BDR's side; for an SDR, "you" and "your BDR" swap.
     role === "sdr" && s.id === "handoff"
       ? { ...s, hang: s.hang.map(([w, t]) => [swap(w), t] as [GWho, string]), boxes: s.boxes.map((bx) => ({ ...bx, items: bx.items.map(([w, t]) => [swap(w), t] as [GWho, string]) })) }
       : s);
