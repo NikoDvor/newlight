@@ -28,21 +28,23 @@ const OPS_EMAIL = "team@newlightgen.com";
 const TZ = "America/Los_Angeles";
 const CLOSED_ENVELOPE = ["signed", "declined", "expired", "draft"];
 
+/** Pacific offset (hours behind UTC) at instant t — US rules: PDT from 2nd Sun of March 2am to 1st Sun of Nov 2am. No Intl. */
+function ptOffsetH(t: number): number {
+  const y = new Date(t).getUTCFullYear();
+  const nthSun = (m: number, n: number) => { const f = new Date(Date.UTC(y, m, 1)).getUTCDay(); return 1 + ((7 - f) % 7) + 7 * (n - 1); };
+  const dstStart = Date.UTC(y, 2, nthSun(2, 2), 10); // 2am PST = 10:00 UTC
+  const dstEnd = Date.UTC(y, 10, nthSun(10, 1), 9);  // 2am PDT = 09:00 UTC
+  return t >= dstStart && t < dstEnd ? 7 : 8;
+}
+/** Pacific wall-clock fields for instant t (read with getUTC*). */
+const ptWall = (t: number) => new Date(t - ptOffsetH(t) * H);
 /** Pacific midnight (as an instant) for the Pacific day of `d`, shifted by `offsetDays`. */
 function ptMidnight(d: Date, offsetDays = 0): Date {
-  const parts = (x: Date) => {
-    const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
-      .formatToParts(x).reduce((a: Record<string, string>, v) => { a[v.type] = v.value; return a; }, {});
-    return { y: +parts.year, m: +parts.month, d: +parts.day, hh: +parts.hour % 24, mm: +parts.minute };
-  };
-  const { y, m, d: day } = parts(d);
-  const naive = Date.UTC(y, m - 1, day + offsetDays);
-  const off = (x: Date) => { const q = parts(x); return Date.UTC(q.y, q.m - 1, q.d, q.hh, q.mm) - Math.floor(x.getTime() / MIN) * MIN; };
-  let g = new Date(naive - off(new Date(naive)));
-  g = new Date(naive - off(g));
-  return g;
+  const w = ptWall(d.getTime());
+  const naive = Date.UTC(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() + offsetDays);
+  return new Date(naive + ptOffsetH(naive + 8 * H) * H);
 }
-const ptDay = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+const ptDay = (d: Date) => ptWall(d.getTime()).toISOString().slice(0, 10);
 const ptTime = (s: string) => new Date(s).toLocaleTimeString("en-US", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
 
 Deno.serve(async (req) => {
@@ -129,7 +131,7 @@ Deno.serve(async (req) => {
 
   if (mode === "morning") return json(await morning());
   // No separate cron: the regular run sends the morning summary once, on its first run between 7 and 11am PT.
-  const ptHour = +new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour: "numeric", hour12: false }).format(new Date(now)) % 24;
+  const ptHour = ptWall(now).getUTCHours();
   if (ptHour >= 7 && ptHour < 11) {
     const m = await morning();
     if (m.sent) sent.push("morning_summary");
