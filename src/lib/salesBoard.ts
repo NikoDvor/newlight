@@ -64,6 +64,25 @@ export async function loadSalesmen(includeHidden = false): Promise<Salesman[]> {
 
 export const WORKED = "worked";
 
+/** Dec 9 2026: time zones. A salesman's zone is saved from his browser on each worked day (sales_rep_days_off.tz). */
+export const viewerTz = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return "America/Los_Angeles"; } };
+export const tzAbbr = (tz: string, at: Date = new Date()) => {
+  try { return new Intl.DateTimeFormat("en-US", { timeZone: tz, timeZoneName: "short" }).formatToParts(at).find((p) => p.type === "timeZoneName")?.value || tz; } catch { return tz; }
+};
+export const hourIn = (iso: string, tz?: string | null) => {
+  if (!tz) return new Date(iso).getHours();
+  try { return Number(new Intl.DateTimeFormat("en-US", { hour: "numeric", hourCycle: "h23", timeZone: tz }).format(new Date(iso))) % 24; } catch { return new Date(iso).getHours(); }
+};
+/** "8:42 AM" on the viewer's clock, plus "(10:42 AM CT his time)" when the salesman is in another zone. */
+export function timeBoth(iso: string, tz?: string | null) {
+  const mine = new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  if (!tz || tz === viewerTz()) return mine;
+  try {
+    const his = new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz });
+    return `${mine} (${his} ${tzAbbr(tz, new Date(iso))} his time)`;
+  } catch { return mine; }
+}
+
 export interface TodayRow {
   /** off = not a worked day (not logged and no calls); logged = they logged today as worked. */
   calls: number; off: boolean; logged?: boolean; meetingsToday: number; overdue: number; followUpsToday: number;
@@ -99,7 +118,7 @@ export async function loadToday(userIds: string[]): Promise<Record<string, Today
 export interface PeriodRow {
   calls: number; daysWorked: number; meetings: number; overdue: number; followUps: number; loggedToday: boolean; callsToday: number;
   /** Dec 9 2026: when he switched "Working today" on (the log's created_at), and his first call today. */
-  startedAt?: string | null; firstCallToday?: string | null;
+  startedAt?: string | null; firstCallToday?: string | null; tz?: string | null;
 }
 
 /** The salesmen table for any picked period: calls, worked days, meetings, follow-ups in the period; overdue outcomes are always "now". */
@@ -134,12 +153,14 @@ export async function loadPeriodRows(userIds: string[], start: Date, end: Date):
   }));
   // Today's log may sit outside the picked period — check it on its own.
   const [{ data: todayLogs }, firsts] = await Promise.all([
-    db.from("sales_rep_days_off").select("user_id, created_at").in("user_id", userIds).eq("day", todayKey).eq("reason", WORKED),
+    db.from("sales_rep_days_off").select("user_id, created_at, tz").in("user_id", userIds).eq("day", todayKey).eq("reason", WORKED),
     Promise.all(userIds.map((u) => db.from("nl_bdr_dial_log").select("dialed_at").eq("bdr_user_id", u).gte("dialed_at", tS).lt("dialed_at", tE).order("dialed_at").limit(1)
       .then(({ data }: any) => [u, data?.[0]?.dialed_at || null] as const))),
   ]);
   (todayLogs || []).forEach((x: any) => { if (out[x.user_id]) { out[x.user_id].loggedToday = true; out[x.user_id].startedAt = x.created_at; } });
   firsts.forEach(([u, at]) => { if (out[u]) out[u].firstCallToday = at; });
+  const known = await lastTz(userIds);
+  userIds.forEach((u) => { out[u].tz = known[u] || null; });
   return out;
 }
 
@@ -168,7 +189,9 @@ export interface ProfileStats {
   followUps: { id: string; company: string; at: string }[];
   calls: number; callGoal: number; daysWorked: number;
   /** Each worked day in the span, newest first: when he switched "Working today" on, and his first and last call. */
-  workedDays: { day: string; startedAt: string | null; firstCall: string | null; lastCall: string | null; calls: number; byHour: number[] }[];
+  workedDays: { day: string; startedAt: string | null; firstCall: string | null; lastCall: string | null; calls: number; byHour: number[]; tz: string | null; byHourHis: number[] }[];
+  /** His most recent known time zone (null until he logs a worked day himself). */
+  tz: string | null;
 }
 
 /** Profile popup numbers for one salesman, for today or this week. */
@@ -198,7 +221,7 @@ export async function loadProfile(userId: string, target: number, span: Span): P
     db.from("nl_bdr_leads").select("id, business_name, callback_at").eq("user_id", userId)
       .gte("callback_at", typeof span === "object" ? S : todayS.toISOString()).lt("callback_at", typeof span === "object" ? E : todayE.toISOString()).order("callback_at").limit(200),
     db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).eq("bdr_user_id", userId).gte("dialed_at", S).lt("dialed_at", E),
-    db.from("sales_rep_days_off").select("day, created_at").eq("user_id", userId).eq("reason", WORKED).gte("day", isoDay(s)).lt("day", isoDay(e)),
+    db.from("sales_rep_days_off").select("day, created_at, tz").eq("user_id", userId).eq("reason", WORKED).gte("day", isoDay(s)).lt("day", isoDay(e)),
   ]);
   // Days with at least one call also count as worked.
   const dialTimes = await fetchRows(() => db.from("nl_bdr_dial_log").select("dialed_at").eq("bdr_user_id", userId).gte("dialed_at", S).lt("dialed_at", E).order("dialed_at"), 50000).catch(() => []);
@@ -219,11 +242,15 @@ export async function loadProfile(userId: string, target: number, span: Span): P
   const dayList = Array.from(worked).filter((d) => d >= isoDay(s) && d < isoDay(e) && d <= todayKey).sort().reverse();
   const workDays = dayList.length;
   const logAt = new Map((offs || []).map((o: any) => [o.day, o.created_at]));
+  const dayTz = new Map((offs || []).filter((o: any) => o.tz).map((o: any) => [o.day, o.tz as string]));
+  const hisTz = (await lastTz([userId]))[userId] || null;
   const byDay = new Map<string, string[]>();
   dialTimes.forEach((x: any) => { const k = isoDay(new Date(x.dialed_at)); byDay.set(k, [...(byDay.get(k) || []), x.dialed_at]); });
   const workedDays = dayList.map((d) => { const c = byDay.get(d) || []; // Calls per hour of his day (viewer's local clock, 0–23).
+    const tz = dayTz.get(d) || hisTz;
     const byHour = new Array(24).fill(0); c.forEach((t) => { byHour[new Date(t).getHours()]++; });
-    return { day: d, startedAt: (logAt.get(d) as string) || null, firstCall: c[0] || null, lastCall: c[c.length - 1] || null, calls: c.length, byHour }; });
+    const byHourHis = new Array(24).fill(0); c.forEach((t) => { byHourHis[hourIn(t, tz)]++; });
+    return { day: d, startedAt: (logAt.get(d) as string) || null, firstCall: c[0] || null, lastCall: c[c.length - 1] || null, calls: c.length, byHour, tz, byHourHis }; });
   return {
     meetingsBooked: booked.count ?? 0,
     meetings: (inSpan || []).map((x: any) => ({ id: x.id, company: (nm.get(x.lead_id) as string) || "—", starts_at: x.starts_at, kind: x.meeting_kind })),
@@ -235,14 +262,27 @@ export async function loadProfile(userId: string, target: number, span: Span): P
     callGoal: target * workDays,
     daysWorked: workDays,
     workedDays,
+    tz: hisTz,
   };
+}
+
+/** Each salesman's most recent saved time zone. */
+export async function lastTz(userIds: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  if (!userIds.length) return out;
+  const { data } = await db.from("sales_rep_days_off").select("user_id, tz, day").in("user_id", userIds).not("tz", "is", null).order("day", { ascending: false }).limit(500);
+  (data || []).forEach((r: any) => { if (!out[r.user_id]) out[r.user_id] = r.tz; });
+  return out;
 }
 
 /** Log or clear a worked day. Salesmen can log their own; admins anyone's. */
 export async function setWorked(userId: string, day: Date, worked: boolean) {
   if (worked) {
     // Plain insert (salesmen may insert but not update); an existing row for that day is fine.
-    const { error } = await db.from("sales_rep_days_off").insert({ user_id: userId, day: isoDay(day), reason: WORKED });
+    // tz: the clicker's browser zone — right when the salesman logs his own day; when an admin logs it for him, null (his last known zone is used).
+    const { data: { user } } = await supabase.auth.getUser();
+    const tz = user?.id === userId ? viewerTz() : null;
+    const { error } = await db.from("sales_rep_days_off").insert({ user_id: userId, day: isoDay(day), reason: WORKED, tz });
     if (error && error.code !== "23505") throw error;
   } else {
     const { error } = await db.from("sales_rep_days_off").delete().eq("user_id", userId).eq("day", isoDay(day));

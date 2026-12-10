@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useBdrPipelineRevenue } from "@/hooks/useBdrPipelineRevenue";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 import { Avatar, avatarUrls, uploadAvatar } from "@/lib/employeeAvatars";
-import { loadSalesmen, loadPeriodRows, loadProfile, setWorked, type PeriodRow, type Salesman, type ProfileStats } from "@/lib/salesBoard";
+import { loadSalesmen, loadPeriodRows, loadProfile, setWorked, hourIn, timeBoth, tzAbbr, viewerTz, type PeriodRow, type Salesman, type ProfileStats } from "@/lib/salesBoard";
 
 /**
  * Admin Dashboard: Salesman tracking table (Dec 8 2026). One row per salesman: calls today against their
@@ -144,7 +144,7 @@ export default function SalesmanTrackingTable({ range, control }: { range?: Peri
                   <td className="px-4 py-2.5 text-right">
                     <div className="inline-flex items-center gap-2">
                       {(t.startedAt || t.firstCallToday) && <span className="text-[10px] text-white/50 whitespace-nowrap">
-                        {t.startedAt ? `Started ${fmtTime(t.startedAt)}` : `First call ${fmtTime(t.firstCallToday!)}`}
+                        {t.startedAt ? `Started ${timeBoth(t.startedAt, t.tz)}` : `First call ${timeBoth(t.firstCallToday!, t.tz)}`}
                       </span>}
                       <Switch checked={workingToday} disabled={t.callsToday > 0 && !t.loggedToday} onCheckedChange={(v) => toggleWorked(m, v)} aria-label={`${m.full_name} working today`} />
                     </div>
@@ -169,6 +169,7 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial }: { ma
   const label = period.grain === "all" ? "all time" : period.label;
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [openDay, setOpenDay] = useState<string | null>(null);
+  const [hisClock, setHisClock] = useState(false);
   const [target, setTarget] = useState(String(man.daily_call_target));
   const [img, setImg] = useState<string | null>(photo);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -249,27 +250,37 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial }: { ma
                   {stats.workedDays.map((d) => {
                     const isOpen = openDay === d.day;
                     // Hours shown: from his start (switch or first call) to his last call, at least 8 AM–5 PM.
-                    const used = d.byHour.map((n, h) => (n ? h : -1)).filter((h) => h >= 0);
-                    const startH = d.startedAt ? new Date(d.startedAt).getHours() : 8;
+                    const otherZone = !!d.tz && d.tz !== viewerTz();
+                    const series = otherZone && hisClock ? d.byHourHis : d.byHour;
+                    const used = series.map((n, h) => (n ? h : -1)).filter((h) => h >= 0);
+                    const startH = d.startedAt ? (otherZone && hisClock ? hourIn(d.startedAt, d.tz) : new Date(d.startedAt).getHours()) : 8;
                     const from = Math.min(8, startH, ...used), to = Math.max(17, ...used);
                     const hours = Array.from({ length: to - from + 1 }, (_, i) => from + i);
-                    const max = Math.max(1, ...d.byHour);
+                    const max = Math.max(1, ...series);
                     const hl = (h: number) => `${h % 12 || 12}${h < 12 ? "a" : "p"}`;
                     return (
                       <div key={d.day}>
                         <button type="button" onClick={() => setOpenDay(isOpen ? null : d.day)}
                           className="w-full grid grid-cols-[1fr_auto_auto_auto] gap-3 px-3 py-2 text-xs text-left hover:bg-white/[0.04]">
                           <span className="text-white/85">{new Date(`${d.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
-                          <span className="text-white/60 tabular-nums">{d.startedAt ? `Started ${fmtTime(d.startedAt)}` : "Not switched on"}</span>
+                          <span className="text-white/60 tabular-nums">{d.startedAt ? `Started ${timeBoth(d.startedAt, d.tz)}` : "Not switched on"}</span>
                           <span className="text-white/50 tabular-nums">{d.calls ? `${d.calls} call${d.calls === 1 ? "" : "s"} · ${fmtTime(d.firstCall!)}–${fmtTime(d.lastCall!)}` : "No calls"}</span>
                           <ChevronRight className={`h-3.5 w-3.5 text-white/40 transition-transform ${isOpen ? "rotate-90" : ""}`} />
                         </button>
                         {isOpen && (
                           <div className="px-3 pb-3">
-                            <p className="text-[10px] text-white/45 mb-1.5">Calls by hour</p>
+                            <div className="flex items-center justify-between mb-1.5">
+                              <p className="text-[10px] text-white/45">Calls by hour · {otherZone && hisClock ? `his time (${tzAbbr(d.tz!)})` : `your time (${tzAbbr(viewerTz())})`}</p>
+                              {otherZone && (
+                                <div className="inline-flex rounded-md p-0.5 bg-white/[0.04] border border-white/10">
+                                  <button type="button" onClick={() => setHisClock(false)} className={`px-2 py-0.5 rounded text-[10px] font-semibold ${!hisClock ? "bg-white/15 text-white" : "text-white/50"}`}>Your time</button>
+                                  <button type="button" onClick={() => setHisClock(true)} className={`px-2 py-0.5 rounded text-[10px] font-semibold ${hisClock ? "bg-white/15 text-white" : "text-white/50"}`}>His time</button>
+                                </div>
+                              )}
+                            </div>
                             <div className="flex items-end gap-1 h-24">
                               {hours.map((h) => {
-                                const n = d.byHour[h];
+                                const n = series[h];
                                 return (
                                   <div key={h} className="flex-1 flex flex-col items-center justify-end h-full" title={`${hl(h)}–${hl(h + 1)}: ${n} call${n === 1 ? "" : "s"}`}>
                                     <span className="text-[9px] tabular-nums text-white/70 mb-0.5">{n || ""}</span>
