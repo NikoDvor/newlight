@@ -96,7 +96,11 @@ export async function loadToday(userIds: string[]): Promise<Record<string, Today
   return out;
 }
 
-export interface PeriodRow { calls: number; daysWorked: number; meetings: number; overdue: number; followUps: number; loggedToday: boolean; callsToday: number }
+export interface PeriodRow {
+  calls: number; daysWorked: number; meetings: number; overdue: number; followUps: number; loggedToday: boolean; callsToday: number;
+  /** Dec 9 2026: when he switched "Working today" on (the log's created_at), and his first call today. */
+  startedAt?: string | null; firstCallToday?: string | null;
+}
 
 /** The salesmen table for any picked period: calls, worked days, meetings, follow-ups in the period; overdue outcomes are always "now". */
 export async function loadPeriodRows(userIds: string[], start: Date, end: Date): Promise<Record<string, PeriodRow>> {
@@ -129,8 +133,13 @@ export async function loadPeriodRows(userIds: string[], start: Date, end: Date):
     r.overdue = (await overdueEvents(recent || [])).length;
   }));
   // Today's log may sit outside the picked period — check it on its own.
-  const { data: todayLogs } = await db.from("sales_rep_days_off").select("user_id").in("user_id", userIds).eq("day", todayKey).eq("reason", WORKED);
-  (todayLogs || []).forEach((x: any) => out[x.user_id] && (out[x.user_id].loggedToday = true));
+  const [{ data: todayLogs }, firsts] = await Promise.all([
+    db.from("sales_rep_days_off").select("user_id, created_at").in("user_id", userIds).eq("day", todayKey).eq("reason", WORKED),
+    Promise.all(userIds.map((u) => db.from("nl_bdr_dial_log").select("dialed_at").eq("bdr_user_id", u).gte("dialed_at", tS).lt("dialed_at", tE).order("dialed_at").limit(1)
+      .then(({ data }: any) => [u, data?.[0]?.dialed_at || null] as const))),
+  ]);
+  (todayLogs || []).forEach((x: any) => { if (out[x.user_id]) { out[x.user_id].loggedToday = true; out[x.user_id].startedAt = x.created_at; } });
+  firsts.forEach(([u, at]) => { if (out[u]) out[u].firstCallToday = at; });
   return out;
 }
 
@@ -158,6 +167,8 @@ export interface ProfileStats {
   overdue: { id: string; company: string; starts_at: string }[];
   followUps: { id: string; company: string; at: string }[];
   calls: number; callGoal: number; daysWorked: number;
+  /** Each worked day in the span, newest first: when he switched "Working today" on, and his first and last call. */
+  workedDays: { day: string; startedAt: string | null; firstCall: string | null; lastCall: string | null; calls: number }[];
 }
 
 /** Profile popup numbers for one salesman, for today or this week. */
@@ -187,7 +198,7 @@ export async function loadProfile(userId: string, target: number, span: Span): P
     db.from("nl_bdr_leads").select("id, business_name, callback_at").eq("user_id", userId)
       .gte("callback_at", typeof span === "object" ? S : todayS.toISOString()).lt("callback_at", typeof span === "object" ? E : todayE.toISOString()).order("callback_at").limit(200),
     db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).eq("bdr_user_id", userId).gte("dialed_at", S).lt("dialed_at", E),
-    db.from("sales_rep_days_off").select("day").eq("user_id", userId).eq("reason", WORKED).gte("day", isoDay(s)).lt("day", isoDay(e)),
+    db.from("sales_rep_days_off").select("day, created_at").eq("user_id", userId).eq("reason", WORKED).gte("day", isoDay(s)).lt("day", isoDay(e)),
   ]);
   // Days with at least one call also count as worked.
   const dialTimes = await fetchRows(() => db.from("nl_bdr_dial_log").select("dialed_at").eq("bdr_user_id", userId).gte("dialed_at", S).lt("dialed_at", E).order("dialed_at"), 50000).catch(() => []);
@@ -205,7 +216,12 @@ export async function loadProfile(userId: string, target: number, span: Span): P
   // Worked days in the span so far: logged as worked, or at least one call made.
   const worked = new Set<string>([...(offs || []).map((o: any) => o.day), ...dialTimes.map((x: any) => isoDay(new Date(x.dialed_at)))]);
   const todayKey = isoDay(new Date());
-  const workDays = Array.from(worked).filter((d) => d >= isoDay(s) && d < isoDay(e) && d <= todayKey).length;
+  const dayList = Array.from(worked).filter((d) => d >= isoDay(s) && d < isoDay(e) && d <= todayKey).sort().reverse();
+  const workDays = dayList.length;
+  const logAt = new Map((offs || []).map((o: any) => [o.day, o.created_at]));
+  const byDay = new Map<string, string[]>();
+  dialTimes.forEach((x: any) => { const k = isoDay(new Date(x.dialed_at)); byDay.set(k, [...(byDay.get(k) || []), x.dialed_at]); });
+  const workedDays = dayList.map((d) => { const c = byDay.get(d) || []; return { day: d, startedAt: (logAt.get(d) as string) || null, firstCall: c[0] || null, lastCall: c[c.length - 1] || null, calls: c.length }; });
   return {
     meetingsBooked: booked.count ?? 0,
     meetings: (inSpan || []).map((x: any) => ({ id: x.id, company: (nm.get(x.lead_id) as string) || "—", starts_at: x.starts_at, kind: x.meeting_kind })),
@@ -216,6 +232,7 @@ export async function loadProfile(userId: string, target: number, span: Span): P
     calls: dials.count ?? 0,
     callGoal: target * workDays,
     daysWorked: workDays,
+    workedDays,
   };
 }
 

@@ -141,7 +141,14 @@ export default function SalesmanTrackingTable({ range, control }: { range?: Peri
                   <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.meetings}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.followUps}</td>
                   <td className={`px-4 py-2.5 text-right tabular-nums font-semibold ${t.overdue ? "text-red-300" : "text-white/60"}`}>{t.overdue}</td>
-                  <td className="px-4 py-2.5 text-right"><Switch checked={workingToday} disabled={t.callsToday > 0 && !t.loggedToday} onCheckedChange={(v) => toggleWorked(m, v)} aria-label={`${m.full_name} working today`} /></td>
+                  <td className="px-4 py-2.5 text-right">
+                    <div className="inline-flex items-center gap-2">
+                      {(t.startedAt || t.firstCallToday) && <span className="text-[10px] text-white/50 whitespace-nowrap">
+                        {t.startedAt ? `Started ${fmtTime(t.startedAt)}` : `First call ${fmtTime(t.firstCallToday!)}`}
+                      </span>}
+                      <Switch checked={workingToday} disabled={t.callsToday > 0 && !t.loggedToday} onCheckedChange={(v) => toggleWorked(m, v)} aria-label={`${m.full_name} working today`} />
+                    </div>
+                  </td>
                 </tr>
               );
             })}
@@ -233,6 +240,21 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial }: { ma
               {tile("Outcomes overdue", String(stats.overdue.length), stats.overdue.length ? "bad" : undefined)}
             </div>
             <p className="text-[11px] text-white/45">{stats.daysWorked} day{stats.daysWorked === 1 ? "" : "s"} worked (logged, or with calls) — the call quota counts only those.</p>
+
+            {stats.workedDays.length > 0 && (
+              <section>
+                <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Days worked · {label}</p>
+                <div className="divide-y divide-white/[0.06] rounded-xl border border-white/10 max-h-56 overflow-y-auto">
+                  {stats.workedDays.map((d) => (
+                    <div key={d.day} className="grid grid-cols-[1fr_auto_auto] gap-3 px-3 py-2 text-xs">
+                      <span className="text-white/85">{new Date(`${d.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</span>
+                      <span className="text-white/60 tabular-nums">{d.startedAt ? `Started ${fmtTime(d.startedAt)}` : "Not switched on"}</span>
+                      <span className="text-white/50 tabular-nums">{d.calls ? `${d.calls} call${d.calls === 1 ? "" : "s"} · ${fmtTime(d.firstCall!)}–${fmtTime(d.lastCall!)}` : "No calls"}</span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
             <section>
               <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Meetings · {label}</p>
