@@ -155,6 +155,13 @@
       "when": 1796933095297,
       "tag": "0021_restrict_salesmen_from_client_service_data",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796933772027,
+      "tag": "0022_salesmen_own_rows_only",
+      "breakpoints": true
     }
   ]
 }
