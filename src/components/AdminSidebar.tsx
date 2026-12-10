@@ -1,7 +1,6 @@
 import { useLocation, useNavigate, Link } from "react-router-dom";
 import { Users, ListChecks, ChevronLeft, Zap, Activity, Shield, LogOut, Calendar, FileText, ChevronDown, Rocket, Brain, HeartPulse, TrendingUp, AlertTriangle, Sparkles, LayoutDashboard, GitBranch, MessageSquare, Target, ClipboardList, FileSignature, Star, Share2, Search, Megaphone, Globe, LineChart, Briefcase, Wallet, Plug, Settings as SettingsIcon, Mail, BookOpen, LifeBuoy, HelpCircle, GraduationCap, CalendarCog, Bell, Image as ImageIcon, Package, ClipboardCheck, Home, ShieldCheck, Mic, Eye, BarChart3, DollarSign, Upload, TrendingDown, Inbox, CalendarClock, Palette } from "lucide-react";
 
-import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useSidebar } from "@/components/ui/sidebar";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent,
@@ -62,7 +61,6 @@ const adminGroups: NavGroup[] = [
   {
     label: "System",
     items: [
-      { title: "System Settings", description: "Configure platform-wide administrative settings.", url: "/admin/settings", icon: SettingsIcon },
       { title: "Branding", description: "NewLight's logo, colors and app name.", url: "/admin/branding", icon: Palette },
       { title: "Packages & Pricing", description: "Package prices, deals priced off the defaults, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
       { title: "Contractor Paperwork", description: "Add a commission-only rep, see who has signed their agreement and sent their W-9.", url: "/admin/contractors", icon: FileSignature },
@@ -76,7 +74,6 @@ export function AdminSidebar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { state, toggleSidebar } = useSidebar();
-  const { signOut } = useWorkspace();
   const collapsed = state === "collapsed";
 
 
@@ -207,29 +204,19 @@ export function AdminSidebar() {
         {adminGroups.map(renderGroup)}
       </SidebarContent>
 
-      <SidebarFooter className="px-2 pb-3 relative z-10">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={toggleSidebar}
-              tooltip={collapsed ? "Expand" : "Collapse"}
-              className="h-8 px-3 rounded-xl text-[12px] font-medium text-white/60 hover:text-white hover:bg-white/[0.08] transition-all duration-200 group"
-            >
-              <ChevronLeft className={`h-3.5 w-3.5 shrink-0 transition-transform duration-300 group-hover:scale-110 ${collapsed ? "rotate-180" : ""}`} />
-              {!collapsed && <span>Collapse</span>}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              onClick={signOut}
-              tooltip={collapsed ? "Sign Out" : undefined}
-              className="h-8 px-3 rounded-xl text-[12px] font-medium text-red-400/70 hover:text-red-400 hover:bg-red-500/10 transition-all duration-200 group"
-            >
-              <LogOut className="h-3.5 w-3.5 shrink-0" />
-              {!collapsed && <span>Sign Out</span>}
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      {/* Footer (Dec 10 2026, Jordan): Settings gear bottom-left, collapse arrow bottom-right — icons only.
+          Sign out is in the NL account menu at the top right. */}
+      <SidebarFooter className="px-3 pb-3 relative z-10">
+        <div className={`flex items-center border-t border-white/10 pt-2 ${collapsed ? "flex-col gap-1" : "justify-between"}`}>
+          <Link to="/admin/settings" title="Settings" aria-label="Settings"
+            className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${location.pathname.startsWith("/admin/settings") ? "bg-[hsla(211,96%,60%,.18)] text-white shadow-[inset_0_0_0_1px_hsla(211,96%,60%,.25)]" : "text-white/60 hover:text-white hover:bg-white/[0.08]"}`}>
+            <SettingsIcon className="h-4 w-4" />
+          </Link>
+          <button type="button" onClick={toggleSidebar} title={collapsed ? "Expand" : "Collapse"} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-white/60 hover:text-white hover:bg-white/[0.08] transition-all duration-200">
+            <ChevronLeft className={`h-4 w-4 transition-transform duration-300 ${collapsed ? "rotate-180" : ""}`} />
+          </button>
+        </div>
       </SidebarFooter>
     </Sidebar>
   );
