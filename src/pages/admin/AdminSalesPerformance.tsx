@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchRows, isoDay, loadSalesmen, WORKED, type Salesman } from "@/lib/salesBoard";
 import { periodAt, type Period } from "@/lib/periods";
 import { computeCloseRates, loadCloseRateData, type CRData } from "@/lib/closeRates";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /**
  * Team → Salesmen Performance (Dec 9 2026, Niko). One place for each salesman's numbers, for any day, week,
@@ -39,6 +40,7 @@ export default function AdminSalesPerformance() {
   const [training, setTraining] = useState<Record<string, Training>>({});
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Salesman | null>(null);
+  const live = useLiveVersion(["nl_bdr_dial_log", "bdr_calendar_events", "bdr_meeting_outcomes", "sales_rep_days_off", "crm_deals"], { debounceMs: 10_000, fallbackMs: 300_000 });
 
   // Salesmen, photos, close-rate data and training load once.
   useEffect(() => {
@@ -102,7 +104,7 @@ export default function AdminSalesPerformance() {
       if (!cancelled) setPerf(out);
     })();
     return () => { cancelled = true; };
-  }, [men, cr, period.start.getTime(), period.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [men, cr, period.start.getTime(), period.end.getTime(), live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const shown = useMemo(() => (men || []).filter((m) => !q.trim() || m.full_name.toLowerCase().includes(q.trim().toLowerCase())), [men, q]);
   const team = useMemo(() => {

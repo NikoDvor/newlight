@@ -5,6 +5,7 @@ import BeltStopList from "@/components/pipeline/BeltStopList";
 import { GZONES, PIPELINE } from "@/lib/salesPipeline";
 import { loadBelt, loadBeltRange, type BeltData } from "@/lib/liveBelt";
 import { isCurrent, type Period } from "@/lib/periods";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 
 /**
  * Admin Dashboard, top (Dec 9 2026): the Pipeline Guide's sideways belt, live for today.
@@ -62,6 +63,8 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
     });
     return out;
   }, [stops]);
+  // Live: re-read within seconds of a change to the sales data (realtime).
+  useLiveRefresh(load, ["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "nl_billing_schedule", "nl_bdr_dial_log"], { fallbackMs: 600_000 });
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleGroup = (k: string) => setExpanded((x) => { const n = new Set(x); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const allOpen = expanded.size === groups.length;

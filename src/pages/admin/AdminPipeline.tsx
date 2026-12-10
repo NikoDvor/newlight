@@ -16,6 +16,7 @@ import NoShowsFollowUpsWidget from "@/components/pipeline/NoShowsFollowUpsWidget
 import ServiceDashboard from "@/components/service/ServiceDashboard";
 import { loadSalesmen } from "@/lib/salesBoard";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 
 // The salesman filter, remembered while you switch tabs.
 const FILTER_KEY = "nl_admin_pipeline_filter";
@@ -59,6 +60,8 @@ export default function AdminPipeline() {
     document.addEventListener("visibilitychange", bump);
     return () => { clearInterval(i); document.removeEventListener("visibilitychange", bump); };
   }, []);
+  // Dec 10 2026: and within seconds of any change to the sales data (realtime), batched.
+  useLiveRefresh(() => setTick((t) => t + 1), ["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "nl_billing_schedule", "nl_bdr_dial_log", "crm_tasks", "sales_rep_days_off"], { debounceMs: 2000, fallbackMs: 600_000 });
   const rangeOf = (k: SectionKey): Period => (todayMode ? today : periods[k]);
   const setPeriod = (k: SectionKey) => (p: Period) => setPeriods((o) => ({ ...o, [k]: p }));
   const controlOf = (k: SectionKey) => (todayMode ? undefined : k === "tasks" || k === "meetings"

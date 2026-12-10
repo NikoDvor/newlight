@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowDown, Loader2, Phone, X } from "lucide-react";
 import CustomerProfilePanel from "@/components/CustomerProfilePanel";
 import { loadStopList, type StopRow } from "@/lib/beltLists";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 
 /**
  * Under the live belt: today's list for the tapped stop. Late rows first, in red.
@@ -27,6 +28,8 @@ export default function BeltStopList({ stop, title, color, repUserId, jumpTo, on
       .then((r) => { if (n === seq.current) setRows(r); })
       .catch(() => { if (n === seq.current) { setRows([]); setFailed(true); } });
   }, [stop, repUserId]);
+  // Live: re-read within seconds of a change to the sales data (realtime).
+  useLiveRefresh(load, ["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "nl_billing_schedule", "nl_bdr_dial_log"], { fallbackMs: 600_000 });
   useEffect(() => { setRows(null); load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
 
   const late = rows?.filter((r) => r.tone === "late").length || 0;

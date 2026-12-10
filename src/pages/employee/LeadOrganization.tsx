@@ -13,6 +13,7 @@ import LeadProfileSheet from "@/components/leadorg/LeadProfileSheet";
 import { DEAD_LABELS, REPAIR_LABELS, ago, buildTouches, reviveAfterDays, summarize, type Touch, type TouchSummary } from "@/components/leadorg/touches";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /* ───────────────────────── types & constants ───────────────────────── */
 
@@ -167,6 +168,8 @@ function useOrgData(admin = false) {
     setState({ loading: false, leads, events: (events || []) as Ev[], deals, tasks: (tasks || []) as Task[], touches, sums, linkedin });
   }, [user?.id, admin]);
   useEffect(() => { load(); }, [load]);
+  // Live: re-reads when leads, meetings, outcomes, deals or tasks change.
+  useLiveRefresh(load, ["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "crm_tasks"], { debounceMs: 3000 });
   return { ...state, reload: load };
 }
 

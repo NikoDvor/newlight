@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Countdown } from "@/components/clients/Countdown";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { OPEN_EXCLUDE, dueAt, loadClientFile, loadClientList, localDay, type ClientFile, type ClientListRow } from "@/lib/clientFile";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 const AdminCombinedDashboard = lazy(() => import("@/pages/admin/AdminCombinedDashboard"));
 
@@ -59,6 +60,7 @@ function ClientList() {
   const [q, setQ] = useState("");
   const [show, setShow] = useState<"current" | "former" | "all">("current");
   useEffect(() => { loadClientList().then(setRows); }, []);
+  useLiveRefresh(() => { loadClientList().then(setRows); }, ["crm_deals", "clients", "nl_billing_schedule"]);
   const shown = useMemo(() => (rows || [])
     .filter((r) => show === "all" || (show === "former" ? r.status === "former" : r.status !== "former"))
     .filter((r) => !q || `${r.business} ${r.owner || ""} ${r.salesman || ""}`.toLowerCase().includes(q.toLowerCase())), [rows, q, show]);
@@ -117,6 +119,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const reload = () => loadClientFile(clientId).then((x) => { setF(x); setNotes(x.client?.notes || ""); });
   useEffect(() => { reload(); }, [clientId]); // eslint-disable-line
+  useLiveRefresh(reload, ["crm_deals", "clients", "nl_billing_schedule", "bdr_calendar_events", "notifications"]);
 
   if (!f) return <Spin />;
   if (!f.client) return <p className="text-sm text-white/50 p-6">Client not found.</p>;

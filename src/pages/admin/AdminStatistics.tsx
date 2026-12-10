@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import PipelineRevenueOpportunity from "@/components/pipeline/PipelineRevenueOpportunity";
@@ -15,6 +15,7 @@ import { useResultsData, type DateWindow } from "@/lib/resultsData";
 import { loadSalesHistory } from "@/lib/salesHistory";
 import { periodAt } from "@/lib/periods";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /**
  * Statistics (Dec 8 2026): Statistics + Results merged into one module, one period picker.
@@ -87,6 +88,8 @@ export default function AdminStatistics() {
     ? { since: null, until: null }
     : { since: pick.period.start.toISOString(), until: pick.period.end.toISOString() }), [pick.period]);
   const rep = pick.rep === "all" ? "" : pick.rep;
+  // Live: re-read the numbers when sales data changes (batched, so a burst of activity is one reload).
+  const live = useLiveVersion(["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "nl_billing_schedule", "nl_bdr_dial_log"], { debounceMs: 10_000, fallbackMs: 300_000 });
 
   if (!STAT_TABS.some((t) => t.key === tab)) return <Navigate to="/admin/statistics" replace />;
   const t = tab as TabKey;
@@ -105,6 +108,7 @@ export default function AdminStatistics() {
 
       {!ALL_TIME.includes(t) && <PeriodPicker value={pick} onChange={setPick} reps={reps} />}
       {HOW[t] && <HowItWorks id={`statistics-${t}`}>{HOW[t]!.map((s, i) => <p key={i}>{s}</p>)}</HowItWorks>}
+      <Fragment key={live}>
 
       {t === "overview" && (
         <>
@@ -134,6 +138,7 @@ export default function AdminStatistics() {
         <p className="text-xs text-white/50">Each salesman's full numbers for any period — dials, hours dialing, quota days, meetings, closes and training — are on <Link to="/admin/salesmen-performance" className="text-[hsl(var(--nl-sky))] hover:underline">Team → Salesmen Performance →</Link></p>
         <AdminRepScorecard />
       </>}
+    </Fragment>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { Button } from "@/components/ui/button";
 import { PAPERWORK_LABEL, loadSalesmanFile, loadSalesmanList, type SalesmanFile, type SalesmanRow } from "@/lib/salesmanFile";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /**
  * Team → Salesmen (Dec 9 2026): every salesman and one file each — role, contact, quota, today and this week,
@@ -32,6 +33,7 @@ function ListView() {
   const [failed, setFailed] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   useEffect(() => { loadSalesmanList().then(setRows).catch(() => { setFailed(true); setRows([]); }); }, []);
+  useLiveRefresh(() => { loadSalesmanList().then(setRows).catch(() => {}); }, ["crm_deals", "nl_commission_entries", "nl_contractor_hires"]);
   // Only people on the sales board are salesmen; everyone else (owner, service staff, past reps) is one click away.
   const hiddenN = (rows || []).filter((r) => r.show_on_sales_board === false).length;
   const shown = (rows || []).filter((r) => showHidden || r.show_on_sales_board !== false);
@@ -84,6 +86,7 @@ function FileView({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const reload = () => loadSalesmanFile(userId).then((x) => { setF(x); setQuota(String(x.profile?.daily_call_target ?? "")); }).catch(() => toast.error("Couldn't load this salesman"));
   useEffect(() => { setF(null); reload(); }, [userId]); // eslint-disable-line
+  useLiveRefresh(reload, ["nl_bdr_dial_log", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "nl_commission_entries", "nl_contractor_hires", "sales_rep_days_off"]);
 
   if (!f) return <Spin />;
   if (!f.profile) return <p className="p-6 text-sm text-white/50">Salesman not found.</p>;

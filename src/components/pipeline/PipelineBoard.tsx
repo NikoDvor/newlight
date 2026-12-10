@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import CustomerProfilePanel from "@/components/CustomerProfilePanel";
 import { fmtMoney } from "@/lib/pipelineRevenue";
 import { computeDiscovery, type DiscoveryInputs } from "@/lib/discoveryNumbers";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /**
  * The pipeline as a board. Cold is the call list, so it's a single count tile
@@ -44,6 +45,8 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
   const [loading, setLoading] = useState(true);
   const [openLead, setOpenLead] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // Live: the board re-reads when leads, meetings, outcomes or deals change.
+  useLiveRefresh(() => setReload((x) => x + 1), ["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals"]);
   // Phone view: colored stage tiles; tap one to open its leads as a list.
   const [picked, setPicked] = useState<StageKey>("warm");
 

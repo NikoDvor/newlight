@@ -3,6 +3,7 @@ import { Loader2, MessageSquare, Plus, Save, Trash2 } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /** Admin: text + LinkedIn outreach results per rep and per template, and the template editor. */
 interface RepRow { rep_user_id: string; name: string; texts: number; li_requests: number; li_accepted: number; li_stale: number; li_messages: number; scheduled: number; replied: number; interested: number; booked: number; won: number; leads_touched: number }
@@ -37,6 +38,7 @@ export default function AdminOutreachStats() {
     setLoading(false);
   }, [days]);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load, ["nl_text_sends", "nl_bdr_leads"], { debounceMs: 5000 });
 
   const doSave = async (t: Tpl) => {
     const d = draft[t.id] || t;

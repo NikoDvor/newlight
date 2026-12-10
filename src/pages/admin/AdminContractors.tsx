@@ -12,6 +12,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import ContractorAlerts from "@/components/admin/ContractorAlerts";
 import { AgreementText, STATUS_COLOR, STATUS_LABEL, defaultCommissionTerms, printSignedCopy, type HireStatus } from "@/lib/contractorPaperwork";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 type StateRow = { state_code: string; state_name: string; allowed: boolean; note: string | null; report_note?: string | null; tax_note?: string | null; report_days?: number | null };
 type Hire = { id: string; email: string; full_name: string; business_name: string | null; state_code: string; commission_terms: string; status: HireStatus; user_id: string | null;
@@ -67,6 +68,7 @@ export default function AdminContractors() {
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load, ["nl_contractor_hires"]);
 
   const counts = useMemo(() => ({
     invited: hires.filter((x) => x.status === "invited").length,

@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { fmtDate, money, necThreshold, todayISO } from "@/lib/contractorPaperwork";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /**
  * Commission payments are entered by hand. There are no preset rates: you decide the amount, send it from your bank,
@@ -37,6 +38,7 @@ export default function AdminCommissions() {
     setD({ hires: q[0].data ?? [], payouts: q[1].data ?? [], states: q[2].data ?? [] });
   }, []);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load, ["nl_commission_entries", "nl_contractor_hires", "nl_billing_schedule"]);
 
   if (!isAdmin) return <p className="p-6 text-white/80">Admins only.</p>;
   if (!d) return <div className="grid place-items-center py-20"><Loader2 className="h-6 w-6 animate-spin text-white/60" /></div>;

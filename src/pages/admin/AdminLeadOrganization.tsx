@@ -10,6 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { bdrLeadStage, isLiveMeeting } from "@/lib/bdrPipelineRevenue";
 import type { CanonStage } from "@/lib/pipelineRevenue";
+import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 // Loaded only when their tab is opened (Import pulls in the ~360KB spreadsheet library).
 const AdminTerritories = lazy(() => import("@/pages/admin/AdminTerritories"));
 const AdminLeadImport = lazy(() => import("@/pages/admin/AdminLeadImport"));
@@ -119,6 +120,7 @@ function Organize() {
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useLiveRefresh(load, ["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "crm_tasks"], { debounceMs: 3000 });
 
   const repName = useMemo(() => Object.fromEntries(reps.map(r => [r.id, r.name])), [reps]);
   const open = useMemo(() => rows.filter(r => !r.closed_out_at), [rows]);
