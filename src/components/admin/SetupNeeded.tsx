@@ -55,7 +55,7 @@ export default function SetupNeeded() {
   return (
     <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-4">
       <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-amber-200">
-        <AlertTriangle className="h-4 w-4" /> Setup needed · {gaps.length} {gaps.length === 1 ? "thing" : "things"} only you can fill in
+        <AlertTriangle className="h-4 w-4" /> AI Growth Advisor · {gaps.length} {gaps.length === 1 ? "thing" : "things"} only you can fill in
       </p>
       <ul className="divide-y divide-white/5">
         {gaps.map((g) => (

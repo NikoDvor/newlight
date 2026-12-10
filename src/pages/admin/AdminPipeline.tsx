@@ -95,7 +95,7 @@ export default function AdminPipeline() {
           <OverdueAlert />
           <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" sections={["headline"]} />
           <section id="dash-meetings" className="scroll-mt-4 space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">AI Insights · meetings & tasks</p>
             <div className="grid items-start gap-4 lg:grid-cols-2">
               <MeetingsWidget repUserId={rep || undefined} repNames={repNames} />
               <TaskBox repNames={staff} />
