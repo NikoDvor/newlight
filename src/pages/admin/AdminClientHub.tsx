@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Countdown } from "@/components/clients/Countdown";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { OPEN_EXCLUDE, dueAt, loadClientFile, loadClientList, localDay, type ClientFile, type ClientListRow } from "@/lib/clientFile";
+import { loadClientHistory, type ClientHistory } from "@/lib/clientHistory";
+import { ClientForms, ClientInteractions, ClientJourney, ClientMeetings } from "@/components/clients/ClientHistoryView";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 const AdminCombinedDashboard = lazy(() => import("@/pages/admin/AdminCombinedDashboard"));
@@ -117,9 +119,14 @@ function ClientFileView({ clientId }: { clientId: string }) {
   const [f, setF] = useState<ClientFile | null>(null);
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
-  const reload = () => loadClientFile(clientId).then((x) => { setF(x); setNotes(x.client?.notes || ""); });
+  // Complete profile (Dec 10 2026): every form, meeting and interaction, loaded after the file itself.
+  const [hist, setHist] = useState<ClientHistory | null>(null);
+  const reload = () => loadClientFile(clientId).then((x) => {
+    setF(x); setNotes(x.client?.notes || "");
+    loadClientHistory(x, clientId).then(setHist).catch(() => setHist(null));
+  });
   useEffect(() => { reload(); }, [clientId]); // eslint-disable-line
-  useLiveRefresh(reload, ["crm_deals", "clients", "nl_billing_schedule", "bdr_calendar_events", "notifications"]);
+  useLiveRefresh(reload, ["crm_deals", "clients", "nl_billing_schedule", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_activities", "notifications"]);
 
   if (!f) return <Spin />;
   if (!f.client) return <p className="text-sm text-white/50 p-6">Client not found.</p>;
@@ -195,7 +202,9 @@ function ClientFileView({ clientId }: { clientId: string }) {
         </div>
       </div>
 
-      {/* Payments first: what's due */}
+      {hist ? <ClientJourney h={hist} /> : <div className={`${card} text-xs text-white/45`}>Loading the full history…</div>}
+
+      {/* Payments: what's due */}
       <div className="grid sm:grid-cols-3 gap-3">
         <div className={card}>
           <p className={h2}>Next payment</p>
@@ -310,34 +319,11 @@ function ClientFileView({ clientId }: { clientId: string }) {
         </div>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-3">
-        <div className={card}>
-          <p className={h2}>Meetings</p>
-          {f.meetings.length === 0 ? <p className="text-sm text-white/45">No meetings.</p> : (
-            <ul className="space-y-1.5 max-h-72 overflow-y-auto">
-              {f.meetings.map((m) => (
-                <li key={m.id} className="text-sm flex justify-between gap-2">
-                  <span className="text-white/85 truncate">{m.title || m.meeting_kind}</span>
-                  <span className="text-xs text-white/45 shrink-0">{when(m.starts_at)}{Date.parse(m.starts_at) < now ? ` · ${m.attendance || "pending"}` : " · upcoming"}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className={card}>
-          <p className={h2}>Contact history</p>
-          {f.contacted.length === 0 ? <p className="text-sm text-white/45">No contact logged.</p> : (
-            <ul className="space-y-1.5 max-h-72 overflow-y-auto">
-              {f.contacted.map((x, i) => (
-                <li key={i} className="text-sm flex justify-between gap-2">
-                  <span className="text-white/85 truncate">{x.kind}{x.to ? ` → ${x.to}` : ""}<span className="text-white/45"> · {x.what}</span></span>
-                  <span className="text-xs text-white/45 shrink-0">{when(x.at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </div>
+      {hist && <>
+        <ClientForms h={hist} />
+        <ClientMeetings h={hist} />
+        <ClientInteractions h={hist} />
+      </>}
 
       <div className="grid lg:grid-cols-2 gap-3">
         <div className={card}>
