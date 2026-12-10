@@ -46,9 +46,9 @@ export default function AdminPipeline() {
   // Drives the belt, Meetings, Cold/Warm/Hot/Won, No-shows/Follow-ups and the Salesmen table. Priority Actions,
   // the revenue headline (a right-now snapshot) and today's tasks don't follow it; the AI Growth Advisor tab neither.
   const [todayMode, setTodayMode] = useState(true);
-  type SectionKey = "belt" | "meetings" | "stages" | "noshows" | "salesmen";
+  type SectionKey = "belt" | "meetings" | "tasks" | "stages" | "noshows" | "salesmen";
   const [periods, setPeriods] = useState<Record<SectionKey, Period>>(() => ({
-    belt: periodAt("week"), meetings: periodAt("week"), stages: periodAt("week"), noshows: periodAt("week"), salesmen: periodAt("week"),
+    belt: periodAt("week"), meetings: periodAt("week"), tasks: periodAt("week"), stages: periodAt("week"), noshows: periodAt("week"), salesmen: periodAt("week"),
   }));
   const today = periodAt("day");
   const rangeOf = (k: SectionKey): Period => (todayMode ? today : periods[k]);
@@ -120,7 +120,7 @@ export default function AdminPipeline() {
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
             <div className="grid items-start gap-4 lg:grid-cols-2">
               <MeetingsWidget repUserId={rep || undefined} repNames={repNames} range={rangeOf("meetings")} control={controlOf("meetings")} />
-              <TaskBox repNames={staff} />
+              <TaskBox repNames={staff} range={rangeOf("tasks")} control={controlOf("tasks")} />
             </div>
           </section>
           <div id="dash-stages" className="scroll-mt-4"><StageWidgets repUserId={rep || undefined} repNames={repNames} range={rangeOf("stages")} control={controlOf("stages")} /></div>
