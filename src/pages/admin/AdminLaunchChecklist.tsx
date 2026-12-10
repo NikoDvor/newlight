@@ -37,7 +37,7 @@ export default function AdminLaunchChecklist() {
       const [clients, templates, proposals, automations, calendars, forms] = await Promise.all([
         supabase.from("clients").select("id, status").limit(100),
         supabase.from("workspace_templates" as any).select("id, is_active"),
-        supabase.from("proposals").select("id, status").not("client_id", "in", DEMO_CLIENTS_FILTER),
+        supabase.from("proposals").select("id, status:proposal_status").not("client_id", "in", DEMO_CLIENTS_FILTER),
         supabase.from("automations").select("id, enabled"),
         supabase.from("calendars").select("id"),
         supabase.from("client_forms" as any).select("id"),

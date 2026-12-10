@@ -24,16 +24,16 @@ export default function SystemHealthPanel() {
 
     // T1 — Terminology & Glossary
     try {
+      // Dec 10 2026: real column names (chapter_title; modules have no "track" column).
       const { data: chapters } = await (supabase as any)
         .from("nl_training_chapters")
-        .select("id, title, content, module_id, nl_training_modules!inner(track, module_number)")
-        .eq("nl_training_modules.track", "salesmen")
-        .eq("nl_training_modules.module_number", 1);
+        .select("id, title:chapter_title, content, module_id")
+        .or("chapter_title.ilike.%terminology%,chapter_title.ilike.%glossary%");
       const term = (chapters || []).find((c: any) =>
         /terminology|glossary/i.test(c.title || "")
       );
       if (!term) {
-        out.push({ name: "Terminology & Glossary Chapter", status: "fail", summary: "✗ Chapter missing in Module 1", details: [] });
+        out.push({ name: "Terminology & Glossary Chapter", status: "fail", summary: "✗ No terminology / glossary chapter found", details: [] });
       } else {
         const len = (term.content || "").length;
         const { count: qCount } = await (supabase as any)
@@ -79,7 +79,7 @@ export default function SystemHealthPanel() {
     // T3 — Outcome Pipeline Movement
     try {
       const { data: leads } = await (supabase as any)
-        .from("nl_bdr_leads").select("id, business_name, status, deal_id").eq("status", "appointment_booked");
+        .from("nl_bdr_leads").select("id, business_name, status, deal_id:crm_deal_id").eq("status", "appointment_booked");
       if (!leads || leads.length === 0) {
         out.push({ name: "Outcome Pipeline Movement", status: "warn", summary: "⚠ No appointment_booked leads to verify", details: [] });
       } else {
@@ -135,7 +135,7 @@ export default function SystemHealthPanel() {
 
     // T5 — Motivation Carousel
     try {
-      const { data: refl } = await (supabase as any).from("nl_user_reflections").select("user_id, field_key, value");
+      const { data: refl } = await (supabase as any).from("nl_user_reflections").select("user_id, field_key, field_value");
       const users = new Set((refl || []).map((r: any) => r.user_id));
       const keys = [...new Set((refl || []).map((r: any) => r.field_key))];
       out.push({
@@ -152,8 +152,8 @@ export default function SystemHealthPanel() {
 
     // T6 — BDR Performance Page Data
     try {
-      const { data: leads } = await (supabase as any).from("nl_bdr_leads").select("user_id, status");
-      const total = (leads || []).length;
+      const { data: leads, count } = await (supabase as any).from("nl_bdr_leads").select("user_id, status", { count: "exact" }).range(0, 4999);
+      const total = count ?? (leads || []).length;
       const bdrs = new Set((leads || []).map((l: any) => l.user_id));
       const dist: Record<string, number> = {};
       (leads || []).forEach((l: any) => { dist[l.status] = (dist[l.status] || 0) + 1; });
@@ -216,7 +216,7 @@ export default function SystemHealthPanel() {
       let stuck = 0;
       if (newLeadIds.length) {
         const { data: linked } = await (supabase as any)
-          .from("nl_bdr_leads").select("deal_id, status").in("deal_id", newLeadIds);
+          .from("nl_bdr_leads").select("deal_id:crm_deal_id, status").in("crm_deal_id", newLeadIds.slice(0, 200));
         stuck = (linked || []).filter((l: any) => l.status && l.status !== "new_lead" && l.status !== "contacted").length;
       }
       out.push({

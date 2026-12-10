@@ -56,7 +56,7 @@ export default function AdminEmployeePerformance() {
       supabase.from("time_entries").select("worker_id, total_minutes").gte("entry_date", periodStartStr.split("T")[0]),
       supabase.from("appointments").select("assigned_user_id, status").gte("created_at", periodStartStr),
       supabase.from("crm_deals").select("assigned_user, pipeline_stage").gte("created_at", periodStartStr),
-      supabase.from("crm_tasks").select("assigned_worker_id, status").gte("created_at", periodStartStr),
+      supabase.from("crm_tasks").select("assigned_worker_id:assigned_user, status").gte("created_at", periodStartStr),
       supabase.from("sales_meetings").select("assigned_salesman_user_id, status").gte("created_at", periodStartStr),
       supabase.from("payroll_line_items").select("worker_id, net_pay").gte("created_at", periodStartStr),
     ]);

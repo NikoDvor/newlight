@@ -60,7 +60,7 @@ export default function AdminReports() {
     Promise.all([
       supabase.from("crm_contacts").select("id, lead_source", { count: "exact" }).not("client_id", "in", DEMO_CLIENTS_FILTER),
       supabase.from("crm_deals").select("deal_value, pipeline_stage, status, assigned_user_id").not("client_id", "in", DEMO_CLIENTS_FILTER),
-      supabase.from("proposals").select("id, status").not("client_id", "in", DEMO_CLIENTS_FILTER),
+      supabase.from("proposals").select("id, status:proposal_status").not("client_id", "in", DEMO_CLIENTS_FILTER),
       supabase.from("calendar_events").select("id, calendar_status, calendar_id"),
     ]).then(([contacts, deals, proposals, events]) => {
       const d = deals.data || [];

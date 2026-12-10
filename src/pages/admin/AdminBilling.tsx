@@ -49,7 +49,7 @@ export default function AdminBilling() {
   const [metrics, setMetrics] = useState({ mrr: 0, setupCollected: 0, activeSubs: 0, pastDue: 0, totalInvoiced: 0, totalPaid: 0 });
 
   const loadInvoices = useCallback(async () => {
-    const r0 = await supabase.from("invoices").select("*, clients(business_name, status)").not("client_id", "in", DEMO_CLIENTS_FILTER).order("created_at", { ascending: false });
+    const r0 = await supabase.from("invoices").select("*, clients!invoices_client_id_fkey(business_name, status)").not("client_id", "in", DEMO_CLIENTS_FILTER).order("created_at", { ascending: false });
     const data = liveRows(r0.data);
     setInvoices(data);
     const totalInvoiced = data.reduce((s: number, i: any) => s + Number(i.total_amount || 0), 0);

@@ -45,6 +45,8 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
     onLogged();
   };
 
+  // US numbers stored as bare digits read as (714) 343-2902.
+  const prettyPhone = (v: string) => { const d = v.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : v; };
   const phones: [string, string][] = [];
   if (lead.owner_direct_phone) phones.push(["Owner direct", lead.owner_direct_phone]);
   if (lead.phone && lead.phone !== lead.owner_direct_phone) phones.push(["Main", lead.phone]);
@@ -79,7 +81,7 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
             <div className="space-y-2">
               {phones.map(([label, p]) => (
                 <div key={label} className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="min-w-0"><p className="text-[10.5px] text-white/45">{label}</p><p className="text-[14px] font-semibold tabular-nums">{p}</p></div>
+                  <div className="min-w-0"><p className="text-[10.5px] text-white/45">{label}</p><p className="text-[14px] font-semibold tabular-nums">{prettyPhone(p)}</p></div>
                   <div className="flex gap-1.5">
                     <a href={telHref(p)} onClick={() => setPending({ channel: "call", to: p })} className={action}><Phone className="h-3.5 w-3.5" /> Call</a>
                     <a href={smsHref(p)} onClick={() => setPending({ channel: "text", to: p })} className={action}><MessageSquare className="h-3.5 w-3.5" /> Text</a>

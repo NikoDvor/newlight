@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { fetchRows, isoDay, loadSalesmen, WORKED, type Salesman } from "@/lib/salesBoard";
 import { periodAt, type Period } from "@/lib/periods";
 import { computeCloseRates, loadCloseRateData, type CRData } from "@/lib/closeRates";
+import SystemHealthPanel from "@/components/training/SystemHealthPanel";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /**
@@ -224,6 +225,9 @@ export default function AdminSalesPerformance() {
             </div>
           );
         })}
+
+      {/* Moved here with Dialer Activity (Dec 10 2026): training + dialer data checks, run on demand. */}
+      <SystemHealthPanel />
 
       {open && (
         <SalesmanProfileDialog man={open} initial={period} photo={open.avatar_url ? urls[open.avatar_url] : null}

@@ -58,6 +58,8 @@ export async function loadSalesmen(includeHidden = false): Promise<Salesman[]> {
   const { data } = await db.from("employee_profiles")
     .select("user_id, full_name, job_title, daily_call_target, avatar_url, show_on_sales_board, commission_eligible").in("user_id", ids);
   return ((data || []) as Salesman[])
+    // "Salesmen" is the position name; show one person as "Salesman".
+    .map((p) => (p.job_title === "Salesmen" ? { ...p, job_title: "Salesman" } : p))
     .filter((p) => p.full_name && (includeHidden || p.show_on_sales_board !== false))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
 }

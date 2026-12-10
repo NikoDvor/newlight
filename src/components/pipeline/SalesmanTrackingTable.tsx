@@ -235,7 +235,7 @@ export function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial 
               {tile("Objections logged", String(stats.objections))}
               {tile("Outcomes overdue", String(stats.overdue.length), stats.overdue.length ? "bad" : undefined)}
             </div>
-            <p className="text-[11px] text-white/45">{stats.daysWorked} day{stats.daysWorked === 1 ? "" : "s"} worked (logged, or with calls) — the call quota counts only those.</p>
+            <p className="text-[11px] text-white/45">{stats.daysWorked} day{stats.daysWorked === 1 ? "" : "s"} worked (a day with a dial) — the call quota counts only those.</p>
 
             {stats.workedDays.length > 0 && (
               <section>

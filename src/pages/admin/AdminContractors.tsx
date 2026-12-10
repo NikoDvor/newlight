@@ -64,7 +64,11 @@ export default function AdminContractors() {
     if (err) toast.error(err.message);
     setHires(h.data ?? []); setSigs(g.data ?? []); setStates(s.data ?? []); setDocs(d.data ?? []);
     const u = await db.rpc("nl_unlinked_salesmen");
-    setUnlinked(u.data ?? []);
+    // Salesmen who don't earn commission (Niko) need no contractor record — leave them out of the warning.
+    const ids = (u.data ?? []).map((x: any) => x.user_id);
+    const { data: noComm } = ids.length ? await db.from("employee_profiles").select("user_id").in("user_id", ids).eq("commission_eligible", false) : { data: [] };
+    const skip = new Set((noComm ?? []).map((x: any) => x.user_id));
+    setUnlinked((u.data ?? []).filter((x: any) => !skip.has(x.user_id)));
     setLoading(false);
   }, []);
   useEffect(() => { load(); }, [load]);
