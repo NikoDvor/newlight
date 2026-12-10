@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
-import { AlertTriangle, Camera, EyeOff, PhoneCall, Users } from "lucide-react";
+import { AlertTriangle, Camera, ChevronLeft, ChevronRight, EyeOff, PhoneCall, Users } from "lucide-react";
+import { GRAINS, isCurrent, periodAt, stepPeriod, type Period } from "@/lib/periods";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { useBdrPipelineRevenue } from "@/hooks/useBdrPipelineRevenue";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 import { Avatar, avatarUrls, uploadAvatar } from "@/lib/employeeAvatars";
-import { loadSalesmen, loadToday, loadProfile, setWorked, type Salesman, type TodayRow, type ProfileStats } from "@/lib/salesBoard";
+import { loadSalesmen, loadPeriodRows, loadProfile, setWorked, type PeriodRow, type Salesman, type ProfileStats } from "@/lib/salesBoard";
 
 /**
  * Admin Dashboard: Salesman tracking table (Dec 8 2026). One row per salesman: calls today against their
@@ -18,18 +19,39 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { h
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "numeric", day: "numeric", year: "2-digit" });
 const KIND: Record<string, string> = { discovery: "Discovery", closing: "Closing", onboarding: "Onboarding", check_in: "Check-in" };
 
+/** Day · Week · Month · Quarter · Year · All time, with ‹ › to step to any past period (Pacific time, like Statistics). */
+export function PeriodBar({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
+  const pill = (on: boolean) => `px-2.5 py-1 rounded-md text-[11px] font-semibold ${on ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="inline-flex flex-wrap rounded-lg p-0.5 bg-white/[0.04] border border-white/10">
+        {GRAINS.map((g) => <button key={g.key} type="button" className={pill(value.grain === g.key)} onClick={() => onChange(periodAt(g.key))}>{g.key === "day" ? "Day" : g.label}</button>)}
+      </div>
+      {value.grain !== "all" && (
+        <div className="inline-flex items-center gap-1">
+          <button type="button" aria-label="Previous" onClick={() => onChange(stepPeriod(value, -1))} className="h-7 w-7 grid place-items-center rounded-md bg-white/5 hover:bg-white/10 text-white/70"><ChevronLeft className="h-3.5 w-3.5" /></button>
+          <span className="min-w-[8rem] text-center text-[12px] font-semibold text-white">{value.label}</span>
+          <button type="button" aria-label="Next" disabled={isCurrent(value)} onClick={() => onChange(stepPeriod(value, 1))} className="h-7 w-7 grid place-items-center rounded-md bg-white/5 hover:bg-white/10 text-white/70 disabled:opacity-30"><ChevronRight className="h-3.5 w-3.5" /></button>
+          {!isCurrent(value) && <button type="button" onClick={() => onChange(periodAt(value.grain))} className="text-[11px] text-[hsl(var(--nl-sky))] hover:underline">Back to now</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function SalesmanTrackingTable() {
   const [men, setMen] = useState<Salesman[]>([]);
-  const [today, setToday] = useState<Record<string, TodayRow>>({});
+  const [rows, setRows] = useState<Record<string, PeriodRow>>({});
+  const [period, setPeriod] = useState<Period>(() => periodAt("day"));
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<Salesman | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     const list = await loadSalesmen();
-    const [t, u] = await Promise.all([loadToday(list.map((m) => m.user_id)), avatarUrls(list.map((m) => m.avatar_url))]);
-    setMen(list); setToday(t); setUrls(u); setLoading(false);
-  }, []);
+    const [t, u] = await Promise.all([loadPeriodRows(list.map((m) => m.user_id), period.start, period.end), avatarUrls(list.map((m) => m.avatar_url))]);
+    setMen(list); setRows(t); setUrls(u); setLoading(false);
+  }, [period]);
   useEffect(() => { load(); const i = setInterval(load, 120_000); return () => clearInterval(i); }, [load]);
 
   const toggleWorked = async (m: Salesman, worked: boolean) => {
@@ -41,33 +63,37 @@ export default function SalesmanTrackingTable() {
     <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
       <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
         <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(268,82%,72%)]">
-          <Users className="h-3.5 w-3.5" /> Salesmen today
+          <Users className="h-3.5 w-3.5" /> Salesmen
         </span>
-        <span className="text-[11px] text-white/40 ml-auto">Click a name for their week</span>
+        <div className="ml-auto"><PeriodBar value={period} onChange={(p) => { setLoading(true); setPeriod(p); }} /></div>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead>
             <tr className="text-left text-[10px] uppercase tracking-wider text-white/40">
               <th className="px-4 py-2 font-semibold">Salesman</th>
-              <th className="px-4 py-2 font-semibold min-w-[180px]">Calls today / quota</th>
-              <th className="px-4 py-2 font-semibold text-right">Meetings today</th>
-              <th className="px-4 py-2 font-semibold text-right">Outcomes overdue</th>
-              <th className="px-4 py-2 font-semibold text-right">Follow-ups today</th>
+              <th className="px-4 py-2 font-semibold min-w-[180px]">Calls / quota</th>
+              <th className="px-4 py-2 font-semibold text-right">Days worked</th>
+              <th className="px-4 py-2 font-semibold text-right">Meetings</th>
+              <th className="px-4 py-2 font-semibold text-right">Follow-ups</th>
+              <th className="px-4 py-2 font-semibold text-right" title="Right now, whatever period is picked">Outcomes overdue now</th>
               <th className="px-4 py-2 font-semibold text-right">Working today</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-white/40">Loading…</td></tr>
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-white/40">Loading…</td></tr>
             ) : men.length === 0 ? (
-              <tr><td colSpan={6} className="px-4 py-8 text-center text-white/40">No salesmen yet.</td></tr>
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-white/40">No salesmen yet.</td></tr>
             ) : men.map((m) => {
-              const t = today[m.user_id] || { calls: 0, off: true, logged: false, meetingsToday: 0, overdue: 0, followUpsToday: 0 };
-              const pct = Math.min(100, Math.round((t.calls / (m.daily_call_target || 250)) * 100));
-              const hit = t.calls >= m.daily_call_target;
+              const t = rows[m.user_id] || { calls: 0, daysWorked: 0, meetings: 0, overdue: 0, followUps: 0, loggedToday: false, callsToday: 0 };
+              // Quota for the period = daily quota × days worked (logged or with calls).
+              const quota = (m.daily_call_target || 250) * t.daysWorked;
+              const pct = quota ? Math.min(100, Math.round((t.calls / quota) * 100)) : 0;
+              const hit = quota > 0 && t.calls >= quota;
+              const workingToday = t.loggedToday || t.callsToday > 0;
               return (
-                <tr key={m.user_id} className={`border-t border-white/[0.06] ${t.off ? "opacity-55" : ""}`}>
+                <tr key={m.user_id} className={`border-t border-white/[0.06] ${!quota && !t.calls ? "opacity-70" : ""}`}>
                   <td className="px-4 py-2.5">
                     <button type="button" onClick={() => setOpen(m)} className="flex items-center gap-2.5 text-left group">
                       <Avatar name={m.full_name} url={m.avatar_url ? urls[m.avatar_url] : null} size={30} />
@@ -78,11 +104,11 @@ export default function SalesmanTrackingTable() {
                     </button>
                   </td>
                   <td className="px-4 py-2.5">
-                    {t.off ? <span className="text-white/45">Not logged as working</span> : (
+                    {!quota && !t.calls ? <span className="text-white/45">No days worked</span> : (
                       <div>
                         <div className="flex items-baseline gap-1 tabular-nums">
-                          <span className={`font-semibold ${hit ? "text-emerald-300" : "text-white"}`}>{t.calls}</span>
-                          <span className="text-white/40">/ {m.daily_call_target}</span>
+                          <span className={`font-semibold ${hit ? "text-emerald-300" : "text-white"}`}>{t.calls.toLocaleString()}</span>
+                          <span className="text-white/40">/ {quota.toLocaleString()}</span>
                         </div>
                         <div className="mt-1 h-1 rounded-full bg-white/10 overflow-hidden">
                           <div className="h-full rounded-full" style={{ width: `${pct}%`, background: hit ? "hsl(142,72%,45%)" : "hsl(45,95%,55%)" }} />
@@ -90,10 +116,11 @@ export default function SalesmanTrackingTable() {
                       </div>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.meetingsToday}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.daysWorked}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.meetings}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.followUps}</td>
                   <td className={`px-4 py-2.5 text-right tabular-nums font-semibold ${t.overdue ? "text-red-300" : "text-white/60"}`}>{t.overdue}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-white/80">{t.followUpsToday}</td>
-                  <td className="px-4 py-2.5 text-right"><Switch checked={!t.off} disabled={t.calls > 0 && !t.logged} onCheckedChange={(v) => toggleWorked(m, v)} aria-label={`${m.full_name} working today`} /></td>
+                  <td className="px-4 py-2.5 text-right"><Switch checked={workingToday} disabled={t.callsToday > 0 && !t.loggedToday} onCheckedChange={(v) => toggleWorked(m, v)} aria-label={`${m.full_name} working today`} /></td>
                 </tr>
               );
             })}
@@ -101,15 +128,17 @@ export default function SalesmanTrackingTable() {
         </table>
       </div>
       {open && (
-        <SalesmanProfileDialog man={open} photo={open.avatar_url ? urls[open.avatar_url] : null}
+        <SalesmanProfileDialog man={open} initial={period} photo={open.avatar_url ? urls[open.avatar_url] : null}
           onClose={() => setOpen(null)} onChanged={load} />
       )}
     </div>
   );
 }
 
-function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesman; photo: string | null; onClose: () => void; onChanged: () => void }) {
-  const [span, setSpan] = useState<"today" | "week">("week");
+function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial }: { man: Salesman; photo: string | null; onClose: () => void; onChanged: () => void; initial?: Period }) {
+  const [period, setPeriod] = useState<Period>(() => initial || periodAt("week"));
+  const span = { start: period.start, end: period.end };
+  const label = period.grain === "all" ? "all time" : period.label;
   const [stats, setStats] = useState<ProfileStats | null>(null);
   const [target, setTarget] = useState(String(man.daily_call_target));
   const [img, setImg] = useState<string | null>(photo);
@@ -117,7 +146,7 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesm
   const { model, loading: modelLoading } = useBdrPipelineRevenue(NEWLIGHT_INTERNAL_CLIENT_ID);
   const rep = model?.reps.find((r) => r.userId === man.user_id);
 
-  useEffect(() => { setStats(null); loadProfile(man.user_id, man.daily_call_target, span).then(setStats); }, [man, span]);
+  useEffect(() => { setStats(null); loadProfile(man.user_id, man.daily_call_target, span).then(setStats); }, [man, period]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saveTarget = async () => {
     const n = Math.round(Number(target));
@@ -172,14 +201,7 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesm
           </div>
         </DialogHeader>
 
-        <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10 w-fit">
-          {(["today", "week"] as const).map((s) => (
-            <button key={s} type="button" onClick={() => setSpan(s)}
-              className={`px-3 py-1 rounded-md text-xs font-semibold ${span === s ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}>
-              {s === "today" ? "Today" : "This week"}
-            </button>
-          ))}
-        </div>
+        <PeriodBar value={period} onChange={setPeriod} />
 
         {!stats ? <p className="text-sm text-white/40 py-6 text-center">Loading…</p> : (
           <div className="space-y-4">
@@ -192,7 +214,7 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesm
             <p className="text-[11px] text-white/45">{stats.daysWorked} day{stats.daysWorked === 1 ? "" : "s"} worked (logged, or with calls) — the call quota counts only those.</p>
 
             <section>
-              <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Meetings {span === "today" ? "today" : "this week"}</p>
+              <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Meetings · {label}</p>
               {stats.meetings.length === 0 ? <p className="text-xs text-white/40">None.</p> : (
                 <div className="divide-y divide-white/[0.06] rounded-xl border border-white/10">
                   {stats.meetings.map((m) => (
@@ -208,7 +230,7 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesm
 
             <div className="grid sm:grid-cols-2 gap-4">
               <section>
-                <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Lost {span === "today" ? "today" : "this week"}, by form</p>
+                <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Lost · {label}, by form</p>
                 <div className="grid grid-cols-3 gap-2">
                   {tile("After Form 1", String(stats.lostByForm.form1))}
                   {tile("After Form 2", String(stats.lostByForm.form2))}
@@ -216,7 +238,7 @@ function SalesmanProfileDialog({ man, photo, onClose, onChanged }: { man: Salesm
                 </div>
               </section>
               <section>
-                <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Follow-ups today</p>
+                <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Follow-ups · {label}</p>
                 {stats.followUps.length === 0 ? <p className="text-xs text-white/40">None.</p> : (
                   <div className="space-y-1">
                     {stats.followUps.map((f) => (
