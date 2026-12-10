@@ -4,9 +4,9 @@ import { FileSignature, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 
 /**
- * Contractors can't open the Dialer (lead lists and phone numbers) until their paperwork is signed.
- * The database enforces the same rule on pulling leads and loading numbers; this just explains it.
- * Anyone who isn't a contractor (owner, staff) passes straight through. Training is never gated.
+ * Paperwork never blocks selling (Dec 9 2026, Niko): salesmen can dial and do everything before signing;
+ * paperwork only gates getting PAID (payouts need the countersigned agreement, every document and a W-9).
+ * The only block left: an ended agreement. The database enforces the same rule on leads and numbers.
  */
 export default function SellGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<{ loading: boolean; reason: string | null }>({ loading: true, reason: null });
@@ -24,9 +24,9 @@ export default function SellGate({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto max-w-xl rounded-2xl border border-[hsla(35,92%,62%,.5)] bg-[hsl(30,45%,10%)] p-6 text-center">
       <FileSignature className="mx-auto h-8 w-8 text-[hsl(35,92%,66%)]" />
-      <p className="mt-3 text-lg font-bold text-white">Paperwork first</p>
+      <p className="mt-3 text-lg font-bold text-white">Agreement ended</p>
       <p className="mt-1 text-sm text-white/85">{state.reason}</p>
-      <p className="mt-1 text-xs text-white/70">It's quick, and Training stays open the whole time.</p>
+      <p className="mt-1 text-xs text-white/70">Your pay history stays in My Paperwork &amp; Pay.</p>
       <Link to="/employee/paperwork" className="mt-4 inline-flex h-10 items-center rounded-md bg-[hsl(197,100%,45%)] px-4 text-sm font-semibold text-white">Open My Paperwork &amp; Pay</Link>
     </div>
   );

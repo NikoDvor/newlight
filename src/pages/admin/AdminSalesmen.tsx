@@ -58,7 +58,7 @@ function ListView() {
                   <td className="px-3 text-white/70">{r.roles.join(", ") || r.job_title || "—"}</td>
                   <td className="px-3 text-white/70">{PAPERWORK_LABEL[r.paperwork] || r.paperwork}{["invited", "active"].includes(r.paperwork) && !r.w9 ? <span className="text-amber-300"> · no W-9</span> : null}</td>
                   <td className="px-3 text-right text-white">{r.wins}</td>
-                  <td className="p-3 text-right text-white">{usd(r.owed)}</td>
+                  <td className="p-3 text-right text-white">{r.commission_eligible === false ? <span className="text-white/40">No commission</span> : usd(r.owed)}</td>
                 </tr>
               ))}
             </tbody>
@@ -98,6 +98,14 @@ function FileView({ userId }: { userId: string }) {
     toast.success("Daily call quota saved"); reload();
   };
   const onBoard = p.show_on_sales_board !== false;
+  const earns = p.commission_eligible !== false;
+  const toggleCommission = async () => {
+    setBusy(true);
+    const { error } = await (supabase as any).from("employee_profiles").update({ commission_eligible: !earns }).eq("user_id", userId);
+    setBusy(false);
+    if (error) return toast.error(error.message);
+    toast.success(earns ? "Commission turned off" : "Commission turned on"); reload();
+  };
   const toggleBoard = async () => {
     setBusy(true);
     const { error } = await (supabase as any).from("employee_profiles").update({ show_on_sales_board: !onBoard }).eq("user_id", userId);
@@ -132,6 +140,15 @@ function FileView({ userId }: { userId: string }) {
           <input type="checkbox" checked={onBoard} disabled={busy} onChange={toggleBoard} />
           On the sales team (belt, quota, salesman filters)
         </label>
+        <label className="flex w-full items-center gap-2 text-xs text-white/60 sm:w-auto" title="Off = never credited commission and no paperwork needed (e.g. the owner). On = needs signed paperwork and a W-9 before any payout.">
+          <input type="checkbox" checked={earns} disabled={busy} onChange={toggleCommission} />
+          Earns commission
+        </label>
+        {earns && !hire && (
+          <Link to="/admin/contractors" className="w-full text-xs text-amber-300 hover:underline sm:w-auto">
+            No paperwork yet — set it up in Contractor Paperwork to credit and pay their commission →
+          </Link>
+        )}
       </div>
 
       <div className={card}>

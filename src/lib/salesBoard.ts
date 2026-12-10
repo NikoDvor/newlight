@@ -20,7 +20,7 @@ const db = supabase as any;
 
 export interface Salesman {
   user_id: string; full_name: string; job_title: string | null;
-  daily_call_target: number; avatar_url: string | null; show_on_sales_board: boolean;
+  daily_call_target: number; avatar_url: string | null; show_on_sales_board: boolean; commission_eligible?: boolean;
 }
 
 /** Start of the Pacific day (the team's day, whatever the viewer's clock says). */
@@ -56,7 +56,7 @@ export async function loadSalesmen(includeHidden = false): Promise<Salesman[]> {
   ].filter(Boolean)));
   if (!ids.length) return [];
   const { data } = await db.from("employee_profiles")
-    .select("user_id, full_name, job_title, daily_call_target, avatar_url, show_on_sales_board").in("user_id", ids);
+    .select("user_id, full_name, job_title, daily_call_target, avatar_url, show_on_sales_board, commission_eligible").in("user_id", ids);
   return ((data || []) as Salesman[])
     .filter((p) => p.full_name && (includeHidden || p.show_on_sales_board !== false))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
