@@ -93,7 +93,9 @@ export default function AdminTeam() {
 
   const fetchData = async () => {
     const [clientsRes, rolesRes, wsRes, empRes] = await Promise.all([
-      supabase.from("clients").select("id, business_name, workspace_slug, owner_name, owner_email, owner_phone, sms_consent").order("business_name"),
+      // Dec 9 2026 audit: archived test workspaces stay off Team & Access (the demo account is left as it is).
+      supabase.from("clients").select("id, business_name, workspace_slug, owner_name, owner_email, owner_phone, sms_consent")
+        .or("status.is.null,status.neq.archived").order("business_name"),
       supabase.from("user_roles").select("id, user_id, role, client_id, status"),
       supabase.from("workspace_users").select("user_id, client_id, status, full_name, email, role_preset"),
       supabase.from("employee_profiles").select("user_id, client_id, full_name, email, employee_role, status"),
