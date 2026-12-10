@@ -576,10 +576,10 @@ export default function AdminBdrMeetingAnalytics(props: {
         <div className="flex items-center gap-2">
           {!props.embedded && <>
           <Link
-            to="/admin/bdr-performance"
+            to="/admin/salesmen-performance"
             className="text-xs font-medium text-[hsl(211,96%,60%)] hover:underline whitespace-nowrap"
           >
-            Dialer activity →
+            Salesmen performance →
           </Link>
           <Select value={repFilter} onValueChange={setRepFilter}>
             <SelectTrigger className="w-[180px] h-9 text-xs"><SelectValue /></SelectTrigger>

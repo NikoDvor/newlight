@@ -221,7 +221,7 @@ function FileView({ userId }: { userId: string }) {
 
       <div className="grid gap-3 lg:grid-cols-2">
         <div className={card}>
-          <div className="flex items-baseline justify-between"><p className={h2}>Training</p><Link to="/admin/training-center/team" className={linkCls}>Team progress →</Link></div>
+          <div className="flex items-baseline justify-between"><p className={h2}>Training</p><Link to="/admin/salesmen-performance" className={linkCls}>Performance & training →</Link></div>
           <p className="text-lg font-semibold text-white">{f.training.chaptersDone} / {f.training.chaptersTotal} chapters</p>
           <div className="mt-1 h-1.5 overflow-hidden rounded bg-white/10"><div className="h-full bg-emerald-400/70" style={{ width: `${f.training.chaptersTotal ? Math.round((f.training.chaptersDone / f.training.chaptersTotal) * 100) : 0}%` }} /></div>
           <p className="mt-1 text-xs text-white/45">{f.training.lastAt ? `Last finished a chapter ${when(f.training.lastAt)}` : "No chapters finished yet"}</p>

@@ -1,6 +1,6 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { UserCog, Shield, Play, Sparkles, CheckCircle2, Palette, Bell } from "lucide-react";
+import { UserCog, Shield, Play, Sparkles, CheckCircle2, Palette, DollarSign } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 
@@ -8,8 +8,8 @@ import { useNavigate } from "react-router-dom";
 const settingSections = [
   { title: "My Account", icon: UserCog, desc: "Email, password and recovery methods", to: "/account-security" },
   { title: "Branding", icon: Palette, desc: "NewLight's logo, colors and app name", to: "/admin/branding" },
-  { title: "Notifications", icon: Bell, desc: "NewLight's alerts", to: "/admin/notifications" },
   { title: "Team & Access", icon: Shield, desc: "Positions, roles and invites", to: "/admin/team" },
+  { title: "Packages & Pricing", icon: DollarSign, desc: "Package prices, custom-priced deals, charges and wires", to: "/admin/packages-pricing" },
 ];
 
 export default function AdminSettings() {

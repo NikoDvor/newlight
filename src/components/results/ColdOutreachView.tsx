@@ -30,7 +30,7 @@ export function ColdOutreachView({ data, outcome, setOutcome, byRep, adminLinks 
       <HowItWorks id="cold">
         <p><b className="text-white/80">Everything before a meeting is booked.</b> Every call a salesman logs gets one outcome (didn't answer, gatekeeper, not interested, schedule callback and so on). Texts and LinkedIn messages are counted separately.</p>
         <p>Tap an outcome chip to filter the whole page to just that outcome, and the by-salesman table shows who is getting it most. Tap it again to clear.</p>
-        {adminLinks && <p>To edit message templates or see per-template response rates, open <Link className="underline text-white/80" to="/admin/outreach-stats">Text & LinkedIn</Link>. For the full dialer log, open <Link className="underline text-white/80" to="/admin/bdr-performance">Dialer Activity</Link>.</p>}
+        {adminLinks && <p>To edit message templates or see per-template response rates, open <Link className="underline text-white/80" to="/admin/outreach-stats">Text & LinkedIn</Link>. For dials, hours and quota by salesman, open <Link className="underline text-white/80" to="/admin/salesmen-performance">Salesmen Performance</Link>.</p>}
       </HowItWorks>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
