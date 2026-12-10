@@ -1,3 +1,4 @@
+import { fetchRows } from "@/lib/salesBoard";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,8 +85,9 @@ function Organize() {
       leads.push(...data);
       if (data.length < 1000) break;
     }
-    const [{ data: ev }, { data: prof }, { data: roles }, { data: st }] = await Promise.all([
-      db.from("bdr_calendar_events").select("id,lead_id,user_id,source,attendance,starts_at,meeting_kind"),
+    // Meetings are paged past the 1,000-row read cap (Dec 9 2026 audit).
+    const [ev, { data: prof }, { data: roles }, { data: st }] = await Promise.all([
+      fetchRows(() => db.from("bdr_calendar_events").select("id,lead_id,user_id,source,attendance,starts_at,meeting_kind").order("id"), 100000).catch(() => []),
       db.from("employee_profiles").select("user_id,full_name,email"),
       db.from("user_roles").select("user_id,role"),
       db.rpc("nl_pool_stats"),
@@ -94,9 +96,11 @@ function Organize() {
     const dealIds = Array.from(new Set(leads.map(l => l.crm_deal_id).filter(Boolean)));
     let deals: any[] = [];
     if (dealIds.length) {
-      const { data: d } = await db.from("crm_deals")
-        .select("id,deal_value,initial_fee,recurring_fee,pricing_model,pay_sign_status,pipeline_stage,close_prep_completed_at").in("id", dealIds);
-      deals = d || [];
+      for (let i = 0; i < dealIds.length; i += 200) {
+        const { data: d } = await db.from("crm_deals")
+          .select("id,deal_value,initial_fee,recurring_fee,pricing_model,pay_sign_status,pipeline_stage,close_prep_completed_at").in("id", dealIds.slice(i, i + 200));
+        deals.push(...(d || []));
+      }
     }
     const byLead = new Map<string, any[]>();
     live.forEach(e => { if (e.lead_id) byLead.set(e.lead_id, [...(byLead.get(e.lead_id) || []), e]); });
