@@ -141,6 +141,13 @@
       "when": 1796927489006,
       "tag": "0019_client_vault_items",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1796929199623,
+      "tag": "0020_client_vault_calendar_owner_contributions",
+      "breakpoints": true
     }
   ]
 }
