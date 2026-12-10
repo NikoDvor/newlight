@@ -5786,6 +5786,7 @@ export type Database = {
           proposal_id: string | null
           related_id: string | null
           related_type: string | null
+          start_date: string | null
           status: string
           task_category: string | null
           title: string
@@ -5808,6 +5809,7 @@ export type Database = {
           proposal_id?: string | null
           related_id?: string | null
           related_type?: string | null
+          start_date?: string | null
           status?: string
           task_category?: string | null
           title: string
@@ -5829,6 +5831,7 @@ export type Database = {
           proposal_id?: string | null
           related_id?: string | null
           related_type?: string | null
+          start_date?: string | null
           status?: string
           task_category?: string | null
           title?: string
