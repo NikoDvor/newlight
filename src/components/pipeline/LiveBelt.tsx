@@ -31,7 +31,8 @@ export const TARGET: Record<string, string> = {
 export default function LiveBelt({ repUserId, mine = false }: { repUserId?: string; mine?: boolean }) {
   const [data, setData] = useState<BeltData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [more, setMore] = useState(true);
+  const [more, setMore] = useState(false);
+  const scroller = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   // Only the latest request for the current salesman filter may update the belt.
   const seq = useRef(0);
@@ -60,6 +61,9 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const toggleGroup = (k: string) => setExpanded((x) => { const n = new Set(x); n.has(k) ? n.delete(k) : n.add(k); return n; });
   const allOpen = expanded.size === groups.length;
+  // The "more to the right" hint only shows when steps are really cut off.
+  const measure = useCallback(() => { const t = scroller.current; if (t) setMore(t.scrollLeft + t.clientWidth < t.scrollWidth - 8); }, []);
+  useEffect(() => { measure(); window.addEventListener("resize", measure); return () => window.removeEventListener("resize", measure); }, [measure, expanded, data]);
   const lateTotal = data ? Object.values(data).reduce((t, c) => t + (c.late || 0), 0) : 0;
   const numOf = (id: string) => stops.findIndex((x) => x.id === id) + 1;
 
@@ -135,7 +139,7 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
         </p>
       </div>
       <div className="relative">
-      <div className="overflow-x-auto [scrollbar-width:thin] [&::-webkit-scrollbar-button]:hidden" onScroll={(ev) => { const t = ev.currentTarget; setMore(t.scrollLeft + t.clientWidth < t.scrollWidth - 8); }}>
+      <div ref={scroller} className="overflow-x-auto [scrollbar-width:thin] [&::-webkit-scrollbar-button]:hidden" onScroll={measure}>
         <div className="flex min-w-full items-start px-4 pb-5 pt-3">
           {groups.map((g) => expanded.has(g.key) ? (
             <div key={g.key} className="relative flex rounded-xl ring-1 ring-white/10" style={{ flex: `${g.ids.length} 1 0%` }}>
@@ -147,9 +151,9 @@ export default function LiveBelt({ repUserId, mine = false }: { repUserId?: stri
           ) : <Group key={g.key} g={g} />)}
         </div>
       </div>
-      {more && expanded.size > 0 && (
-        <div className="pointer-events-none absolute inset-y-0 right-0 flex w-14 items-center justify-end rounded-r-2xl pr-1"
-          style={{ background: "linear-gradient(90deg, transparent, hsla(222,44%,6%,.95))" }}>
+      {more && (
+        <div className="pointer-events-none flex w-14 items-center justify-end rounded-r-2xl pr-1"
+          style={{ position: "absolute", top: 0, bottom: 0, right: 0, background: "linear-gradient(90deg, transparent, hsla(222,44%,6%,.95))" }}>
           <ChevronRight className="h-5 w-5 text-white/60" />
         </div>
       )}
