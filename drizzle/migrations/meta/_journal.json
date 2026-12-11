@@ -183,6 +183,13 @@
       "when": 1796945953422,
       "tag": "0025_territory_sync_pool_variable_names",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796948111715,
+      "tag": "0026_salesman_zoom_connections",
+      "breakpoints": true
     }
   ]
 }

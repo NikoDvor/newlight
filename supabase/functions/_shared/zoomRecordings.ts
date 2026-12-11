@@ -8,7 +8,7 @@
 //   transcript — VTT text (audio_transcript), stored on the row as text
 // If a copy fails, the Zoom share link + passcode are still saved so the meeting stays watchable.
 
-import { getAccessToken } from "./zoom.ts";
+import { getAccessTokenForHost } from "./zoom.ts";
 
 const NEWLIGHT_CLIENT_ID = "00000000-0000-0000-0000-0000000000ff";
 const BUCKET = "meeting-recordings";
@@ -47,7 +47,6 @@ export async function saveZoomRecording(sb: any, payload: any): Promise<string> 
   const zoomId = obj.id ? String(obj.id) : null;
   const zoomUuid = obj.uuid ? String(obj.uuid) : null;
   const files: ZoomFile[] = obj.recording_files ?? [];
-  const token: string = payload?.download_token || (await getAccessToken());
 
   // Match the meeting in our calendar (NewLight salesmen meetings).
   let ev: any = null;
@@ -57,6 +56,9 @@ export async function saveZoomRecording(sb: any, payload: any): Promise<string> 
       .eq("zoom_meeting_id", zoomId).order("starts_at", { ascending: false }).limit(1).maybeSingle();
     ev = data;
   }
+  // Zoom's own download token when the event carries one; otherwise the host's token (the salesman's own
+  // Zoom when the meeting was created there, else the company Zoom).
+  const token: string = payload?.download_token || (await getAccessTokenForHost(ev?.user_id ?? null));
   let leadName: string | null = null;
   if (ev?.lead_id) {
     const { data } = await sb.from("nl_bdr_leads").select("business_name").eq("id", ev.lead_id).maybeSingle();

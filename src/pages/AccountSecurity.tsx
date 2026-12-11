@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { AccountPanel } from "@/components/auth/AccountPanel";
 import { MyPhotoCard } from "@/components/employee/MyPhotoCard";
+import { ZoomConnectCard } from "@/components/employee/ZoomConnect";
 
 export default function AccountSecurity() {
   const { user, isSessionLoading } = useWorkspace();
@@ -24,6 +25,7 @@ export function MyProfilePage() {
     <div className="space-y-5 p-1">
       <h1 className="text-2xl font-bold text-foreground">My Profile</h1>
       <MyPhotoCard />
+      <ZoomConnectCard />
       <AccountPanel />
     </div>
   );

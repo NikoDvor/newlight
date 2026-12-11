@@ -4,7 +4,7 @@
 // - Creates a closing_meeting bdr_calendar_events row on the rep's own calendar.
 // - Fires universal + rep-focused notifications (SMS + email).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { createZoomMeeting } from "../_shared/zoom.ts";
+import { createMeetingForHost } from "../_shared/zoom.ts";
 import { attendeeEmail, type MeetingAttendee } from "../_shared/meetingAttendees.ts";
 import { esc, fmtMoney, buildServiceAgreementHtml, applyPlanTerms, AGREEMENT_VERSION } from "../_shared/service-agreement-html.ts";
 import { mergeDefaults, defaultPrices, buildPlan, pacificDate, type PackageKey } from "../_shared/packages.ts";
@@ -360,7 +360,7 @@ Deno.serve(async (req) => {
     let zoomJoinUrl: string | null = null;
     let zoomStartUrl: string | null = null;
     if (!isAway) try {
-      const zoom = await createZoomMeeting({
+      const zoom = await createMeetingForHost(userId, { // the closing-meeting owner's own Zoom when connected
         topic: `NewLight Closing Meeting — ${lead.business_name}`,
         startTime: start.toISOString(),
         durationMinutes: dur,

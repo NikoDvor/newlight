@@ -8,7 +8,7 @@
 // so the client, the rep's calendar and the reminders all share one current link.
 // (The booking-confirmation DB trigger no longer fires for rescheduled copies.)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { createZoomMeeting } from "../_shared/zoom.ts";
+import { createMeetingForHost } from "../_shared/zoom.ts";
 import { attendeeEmail, loadAttendees } from "../_shared/meetingAttendees.ts";
 
 type Mode = "moved" | "scheduled" | "attendees";
@@ -152,7 +152,7 @@ Deno.serve(async (req) => {
         const durationMinutes = evt.ends_at
           ? Math.max(15, Math.round((new Date(evt.ends_at).getTime() - new Date(evt.starts_at).getTime()) / 60000))
           : 60;
-        const z = await createZoomMeeting({
+        const z = await createMeetingForHost(evt.user_id, { // the calendar owner's own Zoom when connected
           topic: `NewLight ${meetingName} — ${lead?.business_name || name || "Client"}`,
           startTime: new Date(evt.starts_at).toISOString(),
           durationMinutes,

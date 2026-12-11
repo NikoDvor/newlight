@@ -3,7 +3,7 @@
 // No JWT required — the share_token itself is the capability.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
 import { notifyPaidSignedIfTransition } from "../_shared/paid-signed-notify.ts";
-import { createZoomMeeting } from "../_shared/zoom.ts";
+import { createMeetingForHost } from "../_shared/zoom.ts";
 import { sendPaymentConfirmation, sendWelcomeDocument, sendOnboardingRescheduleNotice } from "../_shared/pay-sign-notify.ts";
 import { getStripe, ensureStripeCustomer } from "../_shared/stripe-billing.ts";
 import { markRowPaid, materializeSigning, planForDeal, wireInstructions } from "../_shared/nlBilling.ts";
@@ -279,9 +279,9 @@ Deno.serve(async (req) => {
   }
 
   // Zoom for onboarding events — failure never blocks the booking.
-  async function attachZoom(eventId: string, startIso: string, topic: string): Promise<string | null> {
+  async function attachZoom(eventId: string, startIso: string, topic: string, hostUserId: string | null): Promise<string | null> {
     try {
-      const zoom = await createZoomMeeting({ topic, startTime: startIso, durationMinutes: 60 });
+      const zoom = await createMeetingForHost(hostUserId, { topic, startTime: startIso, durationMinutes: 60 });
       const { error } = await supabase.from("bdr_calendar_events")
         .update({ zoom_meeting_id: String(zoom.id), zoom_join_url: zoom.join_url, zoom_start_url: zoom.start_url })
         .eq("id", eventId);
@@ -340,7 +340,7 @@ Deno.serve(async (req) => {
     if (evErr) return json({ error: evErr.message }, 500);
 
     await supabase.from("crm_deals").update({ onboarding_meeting_id: ev.id }).eq("id", deal.id);
-    const zoomJoinUrl = await attachZoom(ev.id, ev.starts_at, `NewLight Onboarding — ${client?.name || deal.deal_name || "Client"}`);
+    const zoomJoinUrl = await attachZoom(ev.id, ev.starts_at, `NewLight Onboarding — ${client?.name || deal.deal_name || "Client"}`, targetUserId);
 
     const origin = req.headers.get("origin") || req.headers.get("referer") || "";
     let originBase = ""; try { originBase = origin ? new URL(origin).origin : ""; } catch { originBase = ""; }
@@ -431,7 +431,7 @@ Deno.serve(async (req) => {
       .eq("id", oldEvent.id);
 
     await supabase.from("crm_deals").update({ onboarding_meeting_id: newEvent.id }).eq("id", deal.id);
-    const zoomJoinUrl = await attachZoom(newEvent.id, newEvent.starts_at, `NewLight Onboarding — ${client?.name || deal.deal_name || "Client"}`);
+    const zoomJoinUrl = await attachZoom(newEvent.id, newEvent.starts_at, `NewLight Onboarding — ${client?.name || deal.deal_name || "Client"}`, newEvent.user_id ?? null);
 
     const origin = req.headers.get("origin") || req.headers.get("referer") || "";
     let originBase = ""; try { originBase = origin ? new URL(origin).origin : ""; } catch { originBase = ""; }

@@ -11,7 +11,7 @@
 //   2. To the BDR who owns the calendar — new booking notification.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { createZoomMeeting } from "../_shared/zoom.ts";
+import { createMeetingForHost } from "../_shared/zoom.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -376,7 +376,8 @@ async function runNotifications(
         ? Math.max(15, Math.round((new Date(endsAtStr).getTime() - startsAtDate.getTime()) / 60000))
         : 30;
       const topicLabel = clientBusinessName || clientName || "NewLight Strategy Session";
-      const zoom = await createZoomMeeting({
+      // Hosted on the salesman's own Zoom when connected, else the company Zoom.
+      const zoom = await createMeetingForHost(bdrUserId, {
         topic: `NewLight × ${topicLabel}`,
         startTime: startsAtDate.toISOString(),
         durationMinutes,

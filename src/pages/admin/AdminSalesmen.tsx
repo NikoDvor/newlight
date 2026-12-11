@@ -8,6 +8,7 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { Button } from "@/components/ui/button";
 import { PAPERWORK_LABEL, loadSalesmanFile, loadSalesmanList, type SalesmanFile, type SalesmanRow } from "@/lib/salesmanFile";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
+import { useAdminZoomConnections } from "@/lib/zoomConnection";
 
 /**
  * Team → Salesmen (Dec 9 2026): every salesman and one file each — role, contact, quota, today and this week,
@@ -33,6 +34,7 @@ function ListView() {
   const [rows, setRows] = useState<SalesmanRow[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
+  const zoom = useAdminZoomConnections();
   useEffect(() => { loadSalesmanList().then(setRows).catch(() => { setFailed(true); setRows([]); }); }, []);
   useLiveRefresh(() => { loadSalesmanList().then(setRows).catch(() => {}); }, ["crm_deals", "nl_commission_entries", "nl_contractor_hires"]);
   // Only people on the sales board are salesmen; everyone else (owner, service staff, past reps) is one click away.
@@ -51,7 +53,7 @@ function ListView() {
           <table className="w-full text-sm">
             <thead className="text-xs text-white/40"><tr>
               <th className="p-3 text-left font-medium">Salesman</th><th className="px-3 text-left font-medium">Role</th>
-              <th className="px-3 text-left font-medium">Paperwork</th><th className="px-3 text-right font-medium">Won</th>
+              <th className="px-3 text-left font-medium">Paperwork</th><th className="px-3 text-left font-medium">Zoom</th><th className="px-3 text-right font-medium">Won</th>
               <th className="p-3 text-right font-medium">Commission owed</th></tr></thead>
             <tbody>
               {shown.map((r) => (
@@ -60,6 +62,7 @@ function ListView() {
                     <p className="text-xs text-white/40">{r.email || ""}{r.show_on_sales_board === false ? " · not on the sales team" : ""}</p></td>
                   <td className="px-3 text-white/70">{r.roles.join(", ") || r.job_title || "—"}</td>
                   <td className="px-3 text-white/70">{PAPERWORK_LABEL[r.paperwork] || r.paperwork}{["invited", "active"].includes(r.paperwork) && !r.w9 ? <span className="text-amber-300"> · no W-9</span> : null}</td>
+                  <td className="px-3 text-white/70">{zoom[r.user_id] ? <span className="text-emerald-300">Connected{zoom[r.user_id].zoom_email ? ` (${zoom[r.user_id].zoom_email})` : ""}</span> : "Company Zoom"}</td>
                   <td className="px-3 text-right text-white">{r.wins}</td>
                   <td className="p-3 text-right text-white">{r.commission_eligible === false ? <span className="text-white/40">No commission</span> : usd(r.owed)}</td>
                 </tr>
@@ -85,6 +88,7 @@ function FileView({ userId }: { userId: string }) {
   const [f, setF] = useState<SalesmanFile | null>(null);
   const [quota, setQuota] = useState("");
   const [busy, setBusy] = useState(false);
+  const zoom = useAdminZoomConnections()[userId];
   const reload = () => loadSalesmanFile(userId).then((x) => { setF(x); setQuota(String(x.profile?.daily_call_target ?? "")); }).catch(() => toast.error("Couldn't load this salesman"));
   useEffect(() => { setF(null); reload(); }, [userId]); // eslint-disable-line
   useLiveRefresh(reload, ["nl_bdr_dial_log", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "nl_commission_entries", "nl_contractor_hires", "sales_rep_days_off"]);
@@ -131,6 +135,7 @@ function FileView({ userId }: { userId: string }) {
           <div className="mt-1 flex flex-wrap gap-3 text-xs text-white/60">
             {p.email && <a href={`mailto:${p.email}`} className="inline-flex items-center gap-1 hover:text-white"><Mail className="h-3 w-3" />{p.email}</a>}
             {hire?.phone && <a href={`tel:${hire.phone}`} className="inline-flex items-center gap-1 hover:text-white"><Phone className="h-3 w-3" />{hire.phone}</a>}
+            <span title="Whose Zoom hosts this salesman's meetings">Zoom: {zoom ? <span className="text-emerald-300">Connected{zoom.zoom_email ? ` (${zoom.zoom_email})` : ""}</span> : "Company Zoom"}</span>
           </div>
         </div>
         <div className="flex items-end gap-2">

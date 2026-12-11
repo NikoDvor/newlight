@@ -4,10 +4,13 @@
 // bdr_calendar_events row (matched by zoom_meeting_id).
 //
 // Public webhook — verify_jwt must be false (see config.toml).
-// Auth: Zoom sends x-zm-signature = "v0=" + HMAC_SHA256(ZOOM_WEBHOOK_SECRET_TOKEN, "v0:" + x-zm-request-timestamp + ":" + rawBody).
+// Auth: Zoom sends x-zm-signature = "v0=" + HMAC_SHA256(<app secret token>, "v0:" + x-zm-request-timestamp + ":" + rawBody).
+// Two Zoom apps post here: the company server-to-server app (ZOOM_WEBHOOK_SECRET_TOKEN) and the salesman
+// "General app" (ZOOM_OAUTH_WEBHOOK_SECRET_TOKEN). An event signed with either one is accepted.
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
-import { fetchMeetingTranscript } from "../_shared/zoom.ts";
+import { deleteZoomConnectionByZoomUser, fetchMeetingTranscript } from "../_shared/zoom.ts";
+import { hmacHex, matchWebhookSecret } from "../_shared/zoomHostLogic.ts";
 import { saveZoomRecording } from "../_shared/zoomRecordings.ts";
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
@@ -17,25 +20,11 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-zm-signature, x-zm-request-timestamp",
 };
 
-async function hmacSha256Hex(secret: string, message: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(message));
-  return Array.from(new Uint8Array(sig))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
-  const secret = Deno.env.get("ZOOM_WEBHOOK_SECRET_TOKEN");
-  if (!secret) {
+  const secrets = [Deno.env.get("ZOOM_WEBHOOK_SECRET_TOKEN"), Deno.env.get("ZOOM_OAUTH_WEBHOOK_SECRET_TOKEN")].filter(Boolean) as string[];
+  if (secrets.length === 0) {
     return new Response(JSON.stringify({ error: "Missing ZOOM_WEBHOOK_SECRET_TOKEN" }), {
       status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
@@ -47,21 +36,30 @@ Deno.serve(async (req) => {
     return new Response("Invalid JSON", { status: 400, headers: corsHeaders });
   }
 
-  // 1. URL validation handshake — respond with plainToken + HMAC(plainToken).
+  // Which of our Zoom apps signed this request?
+  const timestamp = req.headers.get("x-zm-request-timestamp") ?? "";
+  const signature = req.headers.get("x-zm-signature") ?? "";
+  const signedWith = await matchWebhookSecret(secrets, timestamp, rawBody, signature);
+
+  // 1. URL validation handshake — respond with plainToken + HMAC(plainToken), using the secret of the app
+  //    that asked. With only one secret configured there is nothing to choose.
   if (payload?.event === "endpoint.url_validation") {
+    const secret = signedWith ?? (secrets.length === 1 ? secrets[0] : null);
+    if (!secret) {
+      console.warn("[zoom-webhook] url_validation signature matched no configured secret");
+      return new Response(JSON.stringify({ error: "Invalid signature" }), {
+        status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     const plainToken = payload?.payload?.plainToken ?? "";
-    const encryptedToken = await hmacSha256Hex(secret, plainToken);
+    const encryptedToken = await hmacHex(secret, plainToken);
     return new Response(JSON.stringify({ plainToken, encryptedToken }), {
       status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
 
-  // 2. Verify event signature for real events.
-  const timestamp = req.headers.get("x-zm-request-timestamp") ?? "";
-  const signature = req.headers.get("x-zm-signature") ?? "";
-  const message = `v0:${timestamp}:${rawBody}`;
-  const expected = `v0=${await hmacSha256Hex(secret, message)}`;
-  if (!signature || signature !== expected) {
+  // 2. Real events must be signed by one of our apps.
+  if (!signedWith) {
     console.warn("[zoom-webhook] signature mismatch");
     return new Response(JSON.stringify({ error: "Invalid signature" }), {
       status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -85,6 +83,15 @@ Deno.serve(async (req) => {
 
   console.log(`[zoom-webhook] event=${eventType} meeting=${zoomMeetingId} logged=${logRow?.id}`);
 
+  // The salesman removed our app from inside Zoom: forget their connection (meetings go back to company Zoom).
+  if (eventType === "app_deauthorized") {
+    const zoomUserId = payload?.payload?.user_id ? String(payload.payload.user_id) : "";
+    if (zoomUserId) {
+      try { await deleteZoomConnectionByZoomUser(zoomUserId); console.log(`[zoom-webhook] connection removed for zoom user ${zoomUserId}`); }
+      catch (e) { console.error("[zoom-webhook] deauthorize cleanup failed:", (e as Error).message); }
+    }
+  }
+
   // 3. Recording finished → copy video, audio and transcript into the app (background, so Zoom gets 200 fast).
   if (eventType === "recording.completed") {
     const job = saveZoomRecording(supabase, payload)
@@ -103,7 +110,10 @@ Deno.serve(async (req) => {
   // 3. On transcript completed, fetch and store transcript text.
   if (eventType === "recording.transcript_completed" && zoomMeetingId) {
     try {
-      const transcript = await fetchMeetingTranscript(zoomMeetingId);
+      // The meeting may live on the salesman's own Zoom: read it with the calendar owner's connection.
+      const { data: ownerEv } = await supabase.from("bdr_calendar_events")
+        .select("user_id").eq("zoom_meeting_id", zoomMeetingId).order("starts_at", { ascending: false }).limit(1).maybeSingle();
+      const transcript = await fetchMeetingTranscript(zoomMeetingId, ownerEv?.user_id ?? null);
       if (transcript) {
         const { error: updErr } = await supabase
           .from("bdr_calendar_events")

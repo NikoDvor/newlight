@@ -12887,6 +12887,43 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_zoom_connections: {
+        Row: {
+          access_token: string
+          connected_at: string
+          expires_at: string
+          refresh_token: string
+          scopes: string | null
+          updated_at: string
+          user_id: string
+          zoom_email: string | null
+          zoom_user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_token: string
+          connected_at?: string
+          expires_at: string
+          refresh_token: string
+          scopes?: string | null
+          updated_at?: string
+          user_id: string
+          zoom_email?: string | null
+          zoom_user_id: string
+        }
+        Update: {
+          access_token?: string
+          connected_at?: string
+          expires_at?: string
+          refresh_token?: string
+          scopes?: string | null
+          updated_at?: string
+          user_id?: string
+          zoom_email?: string | null
+          zoom_user_id?: string
+        }
+        Relationships: []
+      }
       notification_send_log: {
         Row: {
           action_type: string
@@ -18821,6 +18858,14 @@ export type Database = {
         Args: { _lead_ids: string[]; _stage: string }
         Returns: number
       }
+      admin_zoom_connections: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          connected_at: string
+          user_id: string
+          zoom_email: string
+        }[]
+      }
       bdr_event_meeting_kind_from_source: {
         Args: { _source: string }
         Returns: string
@@ -18959,6 +19004,7 @@ export type Database = {
         }
         Returns: number
       }
+      my_zoom_connection: { Args: Record<PropertyKey, never>; Returns: Json }
       nl_add_business_days: {
         Args: { p_from: string; p_n: number }
         Returns: string
@@ -19500,6 +19546,14 @@ export type Database = {
         Returns: number
       }
       nl_youtube_from_html: { Args: { _html: string }; Returns: string }
+      nl_zoom_setup_skip: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      nl_zoom_setup_skipped: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       normalize_business_name: { Args: { _n: string }; Returns: string }
       normalize_city_name: { Args: { _c: string }; Returns: string }
       normalize_phone_last10: { Args: { _p: string }; Returns: string }

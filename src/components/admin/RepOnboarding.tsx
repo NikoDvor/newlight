@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 
-type Item = { key: string; label: string; auto: boolean; manual: boolean; done: boolean; can_tick: boolean };
+type Item = { key: string; label: string; auto: boolean; manual: boolean; done: boolean; can_tick: boolean; optional?: boolean };
 type State = { items: Item[]; completed_at: string | null };
 const db = supabase as any;
 
@@ -21,8 +21,10 @@ export default function RepOnboarding({ userId, name }: { userId: string; name: 
   }, [userId]);
   useEffect(() => { load(); }, [load]);
 
-  const done = s?.items.filter((i) => i.done).length ?? 0;
-  const total = s?.items.length ?? 0;
+  // Optional steps (own Zoom) are shown but never counted: they can't hold up "Completed".
+  const required = s?.items.filter((i) => !i.optional) ?? [];
+  const done = required.filter((i) => i.done).length;
+  const total = required.length;
   const all = !!s && done === total;
 
   const tick = async (i: Item) => {
@@ -57,7 +59,9 @@ export default function RepOnboarding({ userId, name }: { userId: string; name: 
                 <div key={i.key} className="flex items-center gap-2.5 rounded-lg bg-white/[0.04] px-3 py-2 text-sm">
                   {i.done ? <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" /> : <Circle className="h-4 w-4 shrink-0 text-white/30" />}
                   <span className={`flex-1 ${i.done ? "text-white/90" : "text-white/70"}`}>{i.label}</span>
-                  {i.auto
+                  {i.optional
+                    ? <span className="text-[10px] uppercase tracking-wider text-white/45">{i.auto ? "Connected" : i.manual ? "Skipped" : "Optional"}</span>
+                    : i.auto
                     ? <span className="text-[10px] uppercase tracking-wider text-emerald-300/80">Automatic</span>
                     : i.can_tick && <button disabled={busy} onClick={() => tick(i)} className="text-xs font-semibold text-[hsl(var(--nl-electric))] disabled:opacity-50">{i.manual ? "Undo" : "Mark done"}</button>}
                 </div>
