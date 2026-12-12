@@ -25,7 +25,7 @@ export function OutreachDashboardCard() {
       const [s, st, l] = await Promise.all([
         db.from("nl_text_sends").select("channel, sent_at").eq("rep_user_id", uid).gte("sent_at", since).limit(3000),
         db.from("nl_text_settings").select("phone_type").eq("user_id", uid).maybeSingle(),
-        db.from("nl_text_leads").select("id", { count: "exact", head: true }).eq("rep_user_id", uid),
+        db.from("nl_text_leads").select("id", { count: "exact", head: true }).eq("rep_user_id", uid).is("released_at", null),
       ]);
       setData({ sends: s.data || [], phone: (st.data?.phone_type as PhoneType) || "iphone_ios18", ready: (l.count || 0) > 0 });
     })();

@@ -11,7 +11,7 @@ export const FIRM_TYPES = [
   { v: "hybrid", l: "Hybrid" }, { v: "independent_advisor", l: "Independent Advisor" },
 ];
 
-export function PullLeadsCard() {
+export function PullLeadsCard({ onPulled }: { onPulled?: () => void } = {}) {
   const [terrs, setTerrs] = useState<any[] | null>(null);
   const [sel, setSel] = useState("");
   const [firm, setFirm] = useState("any");
@@ -50,7 +50,7 @@ export function PullLeadsCard() {
     });
     setBusy(false);
     if (error) toast({ title: error.message, variant: "destructive" });
-    else { toast({ title: `Pulled ${data ?? 0} leads into My Leads` }); fetchAvail(); }
+    else { toast({ title: `Pulled ${data ?? 0} leads into My Leads` }); fetchAvail(); onPulled?.(); }
   };
 
   // Cities with leads first (most available on top), empty ones at the bottom, A–Z within each group.

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarClock, Check, Copy, ExternalLink, HelpCircle, Linkedin, Loader2, MessageSquare, PhoneOff, Undo2, Upload } from "lucide-react";
+import { PullLeadsCard } from "@/components/employee/PullLeadsCard";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { OutreachGuide, GUIDE } from "@/components/employee/OutreachGuide";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,8 +13,10 @@ import {
 } from "@/lib/outreach";
 
 /**
- * Text + LinkedIn outreach — /employee/outreach. Each rep pulls leads from the shared pool (a lead belongs to one rep once pulled),
- * copies the filled-in template, sends it by hand from their own phone / LinkedIn, then logs the reply outcome.
+ * Text + LinkedIn outreach — /employee/outreach. There is no separate pull here: every pool firm that becomes the rep's
+ * Dialer lead (nightly pull, manual pull, admin assign) gets its Text/LinkedIn row from the database (nl_text_sync_lead).
+ * Text tab = leads with a textable mobile; LinkedIn tab = leads with a LinkedIn link.
+ * The rep copies the filled-in template, sends it by hand from their own phone / LinkedIn, then logs the reply outcome.
  * Nothing is ever sent by the app.
  */
 
@@ -77,11 +80,6 @@ export default function BDROutreach() {
   const [channel, setChannel] = useState<Channel>("text");
   const [tab, setTab] = useState("todo");
   const [busy, setBusy] = useState<string | null>(null);
-  const [pullN, setPullN] = useState(40);
-  const [pullState, setPullState] = useState("");
-  const [pulling, setPulling] = useState(false);
-  const [pullSource, setPullSource] = useState<"pool" | "dialer">("pool");
-  const [pullBoth, setPullBoth] = useState(false);
   const [guideAt, setGuideAt] = useState<number | null>(null);
   useEffect(() => { if (new URLSearchParams(window.location.search).get("guide") === "home") setGuideAt(GUIDE.home); }, []);
   const [importOpen, setImportOpen] = useState(false);
@@ -92,7 +90,7 @@ export default function BDROutreach() {
     const db = supabase as any;
     const since = new Date(Date.now() - 3 * 86400000).toISOString();
     const [l, s, t, st, rates] = await Promise.all([
-      db.from("nl_text_leads").select("*").eq("rep_user_id", uid).order("seq").limit(3000),
+      db.from("nl_text_leads").select("*").eq("rep_user_id", uid).is("released_at", null).order("seq").limit(3000),
       db.from("nl_text_sends").select("channel, sent_at").eq("rep_user_id", uid).gte("sent_at", since).limit(3000),
       db.from("nl_text_templates").select("id, channel, name, body, position").eq("active", true).order("position"),
       db.from("nl_text_settings").select("phone_type").eq("user_id", uid).maybeSingle(),
@@ -130,28 +128,6 @@ export default function BDROutreach() {
     return c;
   }, [sends, now, todayLA]);
   const textCap = capForPhone(phoneType) === 25 ? 25 : DEFAULT_CAPS.text;
-
-  const pull = async () => {
-    setPulling(true);
-    const ch = pullBoth ? "both" : channel === "linkedin" ? "linkedin" : "text";
-    const { data, error } = await (supabase as any).rpc("nl_text_pull", { _count: pullN, _state: pullState.trim() || null, _channel: ch, _source: pullSource });
-    setPulling(false);
-    if (error) { toast({ title: "Couldn't pull leads", description: error.message, variant: "destructive" }); return; }
-    const short = Number(data) < pullN;
-    toast({
-      title: `Pulled ${data} new lead${data === 1 ? "" : "s"}`,
-      description: data === 0 ? `Nothing left that fits${pullBoth ? " with both a phone and LinkedIn" : ""}. Try ${pullSource === "dialer" ? "the pool" : "a different state"}.`
-        : short ? `You asked for ${pullN}, but only ${data} ${pullBoth ? "had both a phone and LinkedIn" : "fit"} and weren't already pulled.` : undefined,
-    });
-    load();
-  };
-  const giveBack = async (ids?: string[]) => {
-    const { data, error } = await (supabase as any).rpc("nl_text_return", { _ids: ids ?? null });
-    if (error) { toast({ title: "Couldn't return", description: error.message, variant: "destructive" }); return; }
-    toast({ title: `Returned ${data} lead${data === 1 ? "" : "s"} to the pool`, description: Number(data) === 0 ? "Only untouched leads can go back." : undefined });
-    load();
-  };
-  const untouched = (l: OLead) => !!(l as any).contact_id && l.text_status === "new" && (l as any).li_status === "new" && !l.result && !(l as any).outcome;
 
   const send = async (l: OLead, ch: "text" | "li_connect" | "li_message", tpl: Tpl | undefined, body: string, when?: Date) => {
     if (!when && !inWindow(new Date(), l.state)) {
@@ -298,23 +274,8 @@ export default function BDROutreach() {
         <details key={String(!loading && leads.filter(mine).length === 0)} open={!loading && leads.filter(mine).length === 0} className="rounded-xl border border-white/[0.16] bg-[hsl(220,40%,12%)] open:pb-3">
           <summary className="flex min-h-[40px] cursor-pointer list-none items-center justify-between px-3 text-[13.5px] font-semibold">Get more leads &amp; settings<span className="text-white/60">▾</span></summary>
           <div className="grid gap-3 px-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <input type="number" min={1} max={150} value={pullN} onChange={(e) => setPullN(Math.max(1, Math.min(150, Number(e.target.value) || 1)))}
-                className="w-20 rounded-lg border border-white/30 bg-[hsl(220,40%,13%)] px-2 py-1.5 text-[13px] text-white" aria-label="How many leads to pull" />
-              <input value={pullState} onChange={(e) => setPullState(e.target.value.toUpperCase().slice(0, 2))} placeholder="State"
-                className="w-16 rounded-lg border border-white/30 bg-[hsl(220,40%,13%)] px-2 py-1.5 text-[13px] text-white placeholder:text-white/70" aria-label="State (optional)" />
-              <select value={pullSource} onChange={(e) => setPullSource(e.target.value as "pool" | "dialer")} aria-label="Where to pull from"
-                className="rounded-lg border border-white/30 bg-[hsl(220,40%,13%)] px-2 py-1.5 text-[13px] text-white">
-                <option value="pool">From the pool</option>
-                <option value="dialer">From my Dialer list</option>
-              </select>
-              <label className="flex items-center gap-1.5 text-[13px] text-white/85">
-                <input type="checkbox" checked={pullBoth} onChange={(e) => setPullBoth(e.target.checked)} />Both Text + LinkedIn
-              </label>
-              <button type="button" onClick={pull} disabled={pulling} className={btn + " " + accent}>{pulling && <Loader2 className="h-4 w-4 animate-spin" />}Pull leads</button>
-              <InfoBtn onClick={() => setGuideAt(GUIDE.pull)} label="About pulling leads" />
-            </div>
-            {leads.some(untouched) && <button type="button" onClick={() => { if (window.confirm("Send every untouched lead back to the pool?")) giveBack(); }} className={btn + " " + quiet + " justify-self-start"}>Return all untouched to pool ({leads.filter(untouched).length})</button>}
+            <p className="text-[13px] text-white/80">Your Dialer leads show up here by themselves: the nightly pull and every pull below land in the Dialer, Text and LinkedIn at once. Landline-only leads stay in the Dialer.</p>
+            <PullLeadsCard onPulled={load} />
             {!isText && <button type="button" onClick={() => setImportOpen(true)} className={btn + " " + quiet + " justify-self-start"}><Upload className="h-4 w-4" />Import LinkedIn leads</button>}
             <div className="flex flex-wrap items-center gap-2">
               <label className="text-[13px] text-white/70" htmlFor="phoneType">My phone</label>
@@ -331,7 +292,7 @@ export default function BDROutreach() {
       {loading ? <div className="py-10 text-center text-white/60"><Loader2 className="mx-auto h-5 w-5 animate-spin" /></div>
         : rows.length === 0 ? (
           <div className={surface + " px-5 py-8 text-center text-[14px] text-white/75"}>
-            {leads.filter(mine).length === 0 ? <>No leads yet. Open <b>Get more leads</b> above and tap <b>Pull leads</b>.</> : <>Nothing here{cur.k === "todo" && todoCount === 0 ? ". Pull more leads to keep going" : ""}.</>}
+            {leads.filter(mine).length === 0 ? <>No leads yet. Leads you pull for the Dialer show up here too. Open <b>Get more leads</b> above and tap <b>Pull leads</b>.</> : <>Nothing here{cur.k === "todo" && todoCount === 0 ? ". Pull more leads to keep going" : ""}.</>}
           </div>
         ) : (
           <div className="grid gap-3">
@@ -345,7 +306,6 @@ export default function BDROutreach() {
               )}
               <LeadCard l={l} tab={cur.k} channel={channel} rep={rep} tpls={tpls} phoneType={phoneType} busy={busy === l.id}
                 lastText={counts.lastText} onSend={send} onUnsend={unsend} onOutcome={outcome} onBook={book} onUrl={setUrl} onLandline={landline} onAccept={accept} info={setGuideAt} sentAt={sentAt(l)} />
-              {untouched(l) && <button type="button" onClick={() => giveBack([l.id])} className="justify-self-end px-2 text-[12px] font-semibold text-white/70 underline">Back to pool</button>}
               </div>
             ))}
             {rows.length > shown && <button type="button" className={btn + " " + quiet} onClick={() => setShown((n) => n + 25)}>Show more ({rows.length - shown} left)</button>}

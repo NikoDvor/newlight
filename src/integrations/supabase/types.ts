@@ -12024,6 +12024,7 @@ export type Database = {
           outcome_channel: string | null
           phone: string | null
           pool_firm_id: string | null
+          released_at: string | null
           rep_user_id: string
           result: string | null
           seq: number
@@ -12033,8 +12034,9 @@ export type Database = {
           text_sent_at: string | null
           text_status: string
           text_template_id: string | null
+          nl_text_lead_untouched: boolean | null
         }
-        ComputedFields: never
+        ComputedFields: "nl_text_lead_untouched"
         Insert: {
           aum?: number | null
           city?: string | null
@@ -12054,6 +12056,7 @@ export type Database = {
           outcome_channel?: string | null
           phone?: string | null
           pool_firm_id?: string | null
+          released_at?: string | null
           rep_user_id: string
           result?: string | null
           seq?: number
@@ -12083,6 +12086,7 @@ export type Database = {
           outcome_channel?: string | null
           phone?: string | null
           pool_firm_id?: string | null
+          released_at?: string | null
           rep_user_id?: string
           result?: string | null
           seq?: number
@@ -19072,6 +19076,15 @@ export type Database = {
         Args: { _owner: boolean; _title: string }
         Returns: number
       }
+      nl_contact_text_phone: {
+        Args: {
+          _landline: string
+          _main: string
+          _mobile: string
+          _phone: string
+        }
+        Returns: string
+      }
       nl_contractor_admin_packet: { Args: { p_user: string }; Returns: Json }
       nl_contractor_alerts: { Args: Record<PropertyKey, never>; Returns: Json }
       nl_contractor_alerts_notify: {
@@ -19485,6 +19498,15 @@ export type Database = {
       nl_text_flags: { Args: { _firm_ids: string[] }; Returns: Json }
       nl_text_import: { Args: { _rows: Json }; Returns: Json }
       nl_text_landline: { Args: { _id: string }; Returns: undefined }
+      nl_text_lead_untouched: {
+        Args: {
+          t: Omit<
+            Database["public"]["Tables"]["nl_text_leads"]["Row"],
+            Database["public"]["Tables"]["nl_text_leads"]["ComputedFields"]
+          >
+        }
+        Returns: boolean
+      }
       nl_text_li_accept: {
         Args: { _id: string; _undo?: boolean }
         Returns: undefined
@@ -19520,6 +19542,10 @@ export type Database = {
         Returns: undefined
       }
       nl_text_stats: { Args: { _since?: string }; Returns: Json }
+      nl_text_sync_lead: {
+        Args: { _lead_id: string; _retire_others?: boolean }
+        Returns: string
+      }
       nl_text_template_delete: { Args: { _id: string }; Returns: undefined }
       nl_text_template_save: {
         Args: { _active: boolean; _body: string; _id: string; _name: string }
