@@ -1252,6 +1252,7 @@ export type Database = {
           reminder_15m_sent_at: string | null
           reminder_24h_sent_at: string | null
           reminder_3h_sent_at: string | null
+          rep_alert_15m_sent_at: string | null
           reschedule_count: number
           source: string
           stage: string | null
@@ -1293,6 +1294,7 @@ export type Database = {
           reminder_15m_sent_at?: string | null
           reminder_24h_sent_at?: string | null
           reminder_3h_sent_at?: string | null
+          rep_alert_15m_sent_at?: string | null
           reschedule_count?: number
           source?: string
           stage?: string | null
@@ -1333,6 +1335,7 @@ export type Database = {
           reminder_15m_sent_at?: string | null
           reminder_24h_sent_at?: string | null
           reminder_3h_sent_at?: string | null
+          rep_alert_15m_sent_at?: string | null
           reschedule_count?: number
           source?: string
           stage?: string | null
@@ -11442,6 +11445,43 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      nl_meeting_sync_queue: {
+        Row: {
+          action: string
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          event_id: string
+          id: string
+          processed_at: string | null
+          result: Json | null
+          snapshot: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          event_id: string
+          id?: string
+          processed_at?: string | null
+          result?: Json | null
+          snapshot?: NonNullable<Json>
+        }
+        Update: {
+          action?: string
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          event_id?: string
+          id?: string
+          processed_at?: string | null
+          result?: Json | null
+          snapshot?: NonNullable<Json>
+        }
+        Relationships: []
       }
       nl_module_completion: {
         Row: {

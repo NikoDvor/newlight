@@ -197,6 +197,20 @@
       "when": 1797041420016,
       "tag": "0027_one_pull_feeds_text_linkedin",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797093540197,
+      "tag": "0028_manual_meeting_zoom_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797093843369,
+      "tag": "0029_manual_meeting_sync_skip_reschedule_copies",
+      "breakpoints": true
     }
   ]
 }

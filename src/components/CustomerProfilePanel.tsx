@@ -11,6 +11,7 @@ import { Calendar, Clock, Mail, Phone, Building2, User, CheckCircle2, XCircle, R
 import { getLeadPhones } from "@/lib/leadFlags";
 import LeadMeetingJourney from "@/components/employee/LeadMeetingJourney";
 import MeetingSetupPanel from "@/components/employee/MeetingSetupPanel";
+import ClientInviteCheckbox from "@/components/employee/ClientInviteCheckbox";
 import DiscoveryNumbersDialog from "@/components/pipeline/DiscoveryNumbersDialog";
 import { fetchLeadAttendeeSuggestions, type AttendeeDraft } from "@/lib/meetingAttendees";
 import MeetingOutcomeSheet, { OUTCOME_KINDS, OUTCOME_SELECT, formatOutcomeSummary, kindAttemptLabel, needsOutcome, type OutcomeRow } from "@/components/employee/MeetingOutcomeSheet";
@@ -414,6 +415,7 @@ function ScheduleFollowUp({ lead, onCreated, onCancel }: { lead: LeadLite; onCre
   const [time, setTime] = useState("10:00");
   const [duration, setDuration] = useState(30);
   const [saving, setSaving] = useState(false);
+  const [inviteClient, setInviteClient] = useState(true);
 
   const create = async () => {
     setSaving(true);
@@ -440,6 +442,7 @@ function ScheduleFollowUp({ lead, onCreated, onCancel }: { lead: LeadLite; onCre
         business_name: lead.business_name,
         phone: lead.phone,
         email: lead.email,
+        notify_client: inviteClient,
       },
     });
     setSaving(false);
@@ -463,6 +466,10 @@ function ScheduleFollowUp({ lead, onCreated, onCancel }: { lead: LeadLite; onCre
       <div>
         <Label className="text-[10px] text-white/50">Duration (min)</Label>
         <Input type="number" min={15} step={15} value={duration} onChange={(e) => setDuration(Number(e.target.value) || 30)} className="bg-white/5 border-white/10 text-white h-9" />
+      </div>
+      <div className="text-white">
+        <ClientInviteCheckbox id="followup-zoom-invite" checked={inviteClient} onChange={setInviteClient}
+          hint={!lead.email ? "No client email on file — the Zoom link is emailed to you only." : undefined} />
       </div>
       <div className="flex justify-end gap-2 pt-1">
         <Button size="sm" variant="ghost" onClick={onCancel} className="text-white/70">Cancel</Button>

@@ -35,3 +35,5 @@ project_id = "irvrmkshjcyabjubihmp"
     verify_jwt = false
   [functions.zoom-connect-callback]
     verify_jwt = false
+  [functions.meeting-sync]
+    verify_jwt = false

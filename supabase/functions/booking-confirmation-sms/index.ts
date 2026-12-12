@@ -12,6 +12,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { createMeetingForHost } from "../_shared/zoom.ts";
+import { repInvite } from "../_shared/meetingIcs.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -120,7 +121,7 @@ async function rawSendEmail(
   subject: string,
   html: string,
   text: string,
-  attachments?: Array<{ filename: string; content: string }>,
+  attachments?: Array<{ filename: string; content: string; content_type?: string }>,
 ): Promise<boolean> {
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
   if (!RESEND_API_KEY) {
@@ -355,7 +356,7 @@ async function runNotifications(
     if (++sent > MAX_SENDS_PER_BOOKING) { console.warn("[SMS] per-booking send limit reached"); return Promise.resolve(false); }
     return rawSendSms(to, body);
   };
-  const sendEmail = (to: string, subject: string, html: string, text: string, attachments?: Array<{ filename: string; content: string }>) => {
+  const sendEmail = (to: string, subject: string, html: string, text: string, attachments?: Array<{ filename: string; content: string; content_type?: string }>) => {
     if (++sent > MAX_SENDS_PER_BOOKING) { console.warn("[EMAIL] per-booking send limit reached"); return Promise.resolve(false); }
     return rawSendEmail(to, subject, html, text, attachments);
   };
@@ -453,7 +454,18 @@ async function runNotifications(
     <p style="font-size:13px;color:#6b7280;line-height:1.6;margin:24px 0 0;">Check your calendar in the NewLight app.</p>
   </div>
 </body></html>`;
-      bdrEmailSent = await sendEmail(bdrEmail, subj, html, text);
+      // Calendar invite so the booking lands in the salesman's own Google/Outlook calendar.
+      let invite: Array<{ filename: string; content: string; content_type?: string }> | undefined;
+      try {
+        const endsAtIso = ((record as any)?.ends_at as string | undefined) || new Date(new Date(startsAt).getTime() + 30 * 60000).toISOString();
+        invite = [repInvite({
+          eventId: recordId, meta, title: (record as any)?.title || `Meeting: ${label}`, startsAt, endsAt: endsAtIso,
+          repEmail: bdrEmail, repName: bdrName, joinUrl: zoomJoinUrl, startUrl: zoomStartUrl, sequence: 0,
+          details: [`With: ${[label, clientBusinessName].filter(Boolean).join(" · ")}`, clientPhone && `Phone: ${clientPhone}`,
+            leadId && `Lead: https://newlight-app.com/employee/lead-organization?lead=${leadId}`],
+        }).attachment];
+      } catch (e) { console.error("[ics] rep invite build failed (sending without it):", e); }
+      bdrEmailSent = await sendEmail(bdrEmail, subj, html, text, invite);
       console.log(`[EMAIL→BDR] to=${bdrEmail} subject="${subj}" success=${bdrEmailSent}`);
     } else {
       console.warn("No BDR email available for user", bdrUserId);

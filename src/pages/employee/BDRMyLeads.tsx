@@ -25,6 +25,7 @@ import { rescheduleMeeting } from "@/lib/meetingReschedule";
 import { JourneyCompact } from "@/components/employee/LeadMeetingJourney";
 import { buildLeadJourney, type LeadJourney } from "@/lib/leadJourney";
 import MeetingOutcomeSheet, { OUTCOME_KINDS, OUTCOME_SELECT, formatOutcomeSummary, needsOutcome, type OutcomeRow } from "@/components/employee/MeetingOutcomeSheet";
+import ClientInviteCheckbox from "@/components/employee/ClientInviteCheckbox";
 import ScheduleExtraMeetingDialog from "@/components/employee/ScheduleExtraMeetingDialog";
 import LogExternalMeetingDialog from "@/components/employee/LogExternalMeetingDialog";
 import DiscoveryNumbersDialog from "@/components/pipeline/DiscoveryNumbersDialog";
@@ -412,7 +413,7 @@ export default function BDRMyLeads() {
       ? { ...l, unattended_since: null, unattended_return_stage: null, unattended_warned_at: null } : l));
   }, [user?.id]);
 
-  const handleReschedule = useCallback(async (lead: BdrLead, startIso: string) => {
+  const handleReschedule = useCallback(async (lead: BdrLead, startIso: string, inviteClient = true) => {
     const start = new Date(startIso);
     const end = new Date(start.getTime() + 60 * 60_000);
     const existing = latestMeetingByLead[lead.id];
@@ -447,6 +448,8 @@ export default function BDRMyLeads() {
         ends_at: end.toISOString(),
         source: "manual",
         attendance: "pending",
+        // "Email the client a Zoom invite" — off = the Zoom link is still made, only the salesman is emailed.
+        metadata: { notify_client: inviteClient },
       }).select("id").single();
       if (error) { toast({ title: "Could not schedule", description: error.message, variant: "destructive" }); return; }
       setLatestMeetingByLead(prev => ({ ...prev, [lead.id]: { id: data.id, starts_at: start.toISOString(), attendance: "pending", source: null, reschedule_count: 0 } }));
@@ -2536,17 +2539,19 @@ function RescheduleModal({ lead, meeting, onClose, onConfirm, onCancelMeeting }:
   lead: BdrLead | null;
   meeting?: LatestMeeting;
   onClose: () => void;
-  onConfirm: (lead: BdrLead, startIso: string) => Promise<void>;
+  onConfirm: (lead: BdrLead, startIso: string, inviteClient?: boolean) => Promise<void>;
   onCancelMeeting: (lead: BdrLead) => Promise<void>;
 }) {
   const [availability, setAvailability] = useState<any>(null);
   const [calTimezone, setCalTimezone] = useState("America/Los_Angeles");
   const [selectedSlot, setSelectedSlot] = useState("");
   const [busy, setBusy] = useState(false);
+  const [inviteClient, setInviteClient] = useState(true);
 
   useEffect(() => {
     if (!lead) return;
     setSelectedSlot("");
+    setInviteClient(true);
     (async () => {
       const cal = await ensureBdrCalendar();
       setAvailability(cal?.availability || null);
@@ -2621,10 +2626,15 @@ function RescheduleModal({ lead, meeting, onClose, onConfirm, onCancelMeeting }:
             )}
           </div>
 
+          {/* A first, hand-set meeting time (no meeting yet): the Zoom link + invite are created after saving. */}
+          {!meeting && !lead.client_id && (
+            <ClientInviteCheckbox id="myleads-zoom-invite" checked={inviteClient} onChange={setInviteClient} />
+          )}
+
           <Button
             className="w-full bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]"
             disabled={busy || !selectedSlot}
-            onClick={async () => { setBusy(true); await onConfirm(lead, selectedSlot); setBusy(false); }}
+            onClick={async () => { setBusy(true); await onConfirm(lead, selectedSlot, inviteClient); setBusy(false); }}
           >
             Confirm New Time
           </Button>

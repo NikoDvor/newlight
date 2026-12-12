@@ -33,7 +33,12 @@ export async function rescheduleMeeting(args: {
   const nextCount = (old.reschedule_count ?? 0) + 1;
   const { reschedule_count: _rc, starts_at: previousStartsAt, ...copy } = old;
   const { data: created, error: insErr } = await db.from("bdr_calendar_events")
-    .insert({ ...copy, starts_at: start.toISOString(), ends_at: end.toISOString(), attendance: "pending", reschedule_count: nextCount })
+    .insert({
+      ...copy,
+      // Same calendar-invite id as the old meeting, so the salesman's calendar moves the entry instead of adding one.
+      metadata: { ...(old.metadata || {}), ics_uid: old.metadata?.ics_uid || `${eventId}@newlight-app.com` },
+      starts_at: start.toISOString(), ends_at: end.toISOString(), attendance: "pending", reschedule_count: nextCount,
+    })
     .select("id").single();
   if (insErr || !created) throw new Error(insErr?.message || "Could not create new meeting");
 

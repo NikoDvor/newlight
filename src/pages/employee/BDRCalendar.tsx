@@ -12,6 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { ensureBdrCalendar, BdrCalendar } from "@/lib/bdrCalendar";
 import CustomerProfilePanel from "@/components/CustomerProfilePanel";
 import MeetingOutcomeSheet, { OUTCOME_KINDS, type OutcomeLead } from "@/components/employee/MeetingOutcomeSheet";
+import ClientInviteCheckbox from "@/components/employee/ClientInviteCheckbox";
 import MeetingSetupPanel from "@/components/employee/MeetingSetupPanel";
 import DiscoveryNumbersDialog from "@/components/pipeline/DiscoveryNumbersDialog";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -483,9 +484,11 @@ function QuickAddDialog({ open, onOpenChange, prefill, calendar, onCreated }: {
   const [frequency, setFrequency] = useState<"weekly" | "biweekly">("weekly");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
+  const [inviteClient, setInviteClient] = useState(true);
 
   useEffect(() => {
     if (open) {
+      setInviteClient(true);
       const base = prefill || (() => { const d = new Date(); d.setMinutes(0,0,0); d.setHours(d.getHours()+1); return d; })();
       const pad = (n: number) => String(n).padStart(2, "0");
       setDate(`${base.getFullYear()}-${pad(base.getMonth()+1)}-${pad(base.getDate())}`);
@@ -506,7 +509,9 @@ function QuickAddDialog({ open, onOpenChange, prefill, calendar, onCreated }: {
     let endDate = new Date(`${date}T${endTime}`);
     if (endDate <= startDate) endDate = new Date(startDate.getTime() + 30 * 60_000);
 
-    const metadata: Record<string, string> = {};
+    const metadata: Record<string, string | boolean> = {};
+    // Only NewLight's own sales calendar sends Zoom invites for hand-added meetings.
+    if (email.trim() && !recurring && !(calendar as any).client_id) metadata.notify_client = inviteClient;
     if (name.trim()) metadata.customer_name = name.trim();
     if (phone.trim()) metadata.phone = phone.trim();
     if (business.trim()) metadata.business_name = business.trim();
@@ -583,6 +588,14 @@ function QuickAddDialog({ open, onOpenChange, prefill, calendar, onCreated }: {
             <Label className="text-xs text-white/60">Email</Label>
             <Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@company.com" className="bg-white/5 border-white/10 text-white h-11" />
           </div>
+          {!(calendar as any).client_id && (
+            <ClientInviteCheckbox
+              checked={inviteClient}
+              onChange={setInviteClient}
+              disabled={!email.trim() || recurring}
+              hint={recurring ? "Recurring events don't get a Zoom link or invites." : !email.trim() ? "Add the attendee's email above to create a Zoom link and invite them." : undefined}
+            />
+          )}
           <div className="space-y-1.5">
             <Label className="text-xs text-white/60">Date</Label>
             <Input type="date" value={date} onChange={e => setDate(e.target.value)} className="bg-white/5 border-white/10 text-white h-11" />

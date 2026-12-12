@@ -317,3 +317,18 @@ export async function fetchMeetingTranscript(meetingId: string | number, ownerUs
     return null;
   }
 }
+
+/**
+ * A fresh host (start) link for a meeting. Zoom's start links stop working a couple of hours after they are
+ * issued, so emails sent close to the meeting ask for a new one. Null when Zoom can't give one.
+ */
+export async function freshStartUrlForHost(ownerUserId: string | null | undefined, meetingId: string | number): Promise<string | null> {
+  try {
+    const path = `/meetings/${encodeURIComponent(String(meetingId))}`;
+    const op = async (t: string) => ((await (await zoomCall(t, "GET", path)).json()) as { start_url?: string }).start_url ?? null;
+    return (await asHost(ownerUserId, op, op)).value;
+  } catch (e) {
+    console.warn(`[zoom] fresh start link failed: ${(e as Error).message}`);
+    return null;
+  }
+}

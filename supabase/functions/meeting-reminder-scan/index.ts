@@ -9,6 +9,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { cronAuthorized, requireStaff, authJson } from "../_shared/auth.ts";
 // SECURITY: cron-only (x-cron-secret) or admin/operator; anyone else gets 401/403.
 import { attendeeEmail, loadAttendees } from "../_shared/meetingAttendees.ts";
+import { processPending, sendRepAlerts } from "../_shared/meetingSync.ts";
+import { clientEmailsAllowed } from "../_shared/manualMeetingLogic.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -101,6 +103,13 @@ Deno.serve(async (req) => {
     if (!auth.ok) return authJson(auth, corsHeaders);
   }
 
+  // Hand-added meetings: finish any Zoom/invite work the instant wake-up missed, then the salesman's
+  // "starting in 15 min" email (email only — salesmen get no texts from here). Neither can stop the reminders below.
+  let syncResults: unknown[] = [];
+  let repAlerts: unknown[] = [];
+  try { syncResults = await processPending(supabase); } catch (e) { console.error("meeting sync sweep failed", e); }
+  try { repAlerts = await sendRepAlerts(supabase); } catch (e) { console.error("rep alerts failed", e); }
+
   const now = Date.now();
   const horizon = new Date(now + 25 * 60 * 60 * 1000).toISOString();
   const nowIso = new Date(now).toISOString();
@@ -153,7 +162,10 @@ Deno.serve(async (req) => {
     }
 
     const zoomUrl = (evt.zoom_join_url as string) || "";
-    const away = (evt as any).is_external === true;
+    // "away": nothing goes to the client or attendees. True for meetings away from our Zoom, and for a hand-added
+    // meeting whose salesman unticked "Email the client a Zoom invite" (the client was never told about it).
+    const away = (evt as any).is_external === true || !clientEmailsAllowed(meta);
+    const reallyAway = (evt as any).is_external === true;
     const who = businessName ? `${customerName} (${businessName})` : customerName || "your client";
 
     for (const w of WINDOWS) {
@@ -251,7 +263,7 @@ Deno.serve(async (req) => {
       // Sales meetings are admin-owned (client_id null) — the salesman still gets the in-app reminder.
       if (evt.user_id) {
         const title = `Meeting in ${w.label}`;
-        const zoomLine = away ? "\nAway from our Zoom — the client gets no reminders for this one." : zoomUrl ? `\nZoom: ${zoomUrl}` : "";
+        const zoomLine = reallyAway ? "\nAway from our Zoom — the client gets no reminders for this one." : zoomUrl ? `\nZoom: ${zoomUrl}` : "";
         const message = `Upcoming meeting with ${who} at ${new Date(evt.starts_at as string).toLocaleString("en-US", {
           weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone: "America/Los_Angeles",
         })} PT.${zoomLine}`;
@@ -281,7 +293,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  return new Response(JSON.stringify({ ok: true, scanned: events?.length || 0, actions: results }), {
+  return new Response(JSON.stringify({ ok: true, scanned: events?.length || 0, actions: results, meeting_sync: syncResults, rep_alerts: repAlerts }), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });

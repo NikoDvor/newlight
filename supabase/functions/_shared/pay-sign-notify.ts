@@ -4,6 +4,15 @@
 // Both are idempotent via boolean flags on invoices / crm_deals.
 
 import { getSignedAgreementUrlForDeal } from "./agreement-pdf.ts";
+import { type MailAttachment, repInvite, type RepInviteArgs } from "./meetingIcs.ts";
+
+/** What the salesman's calendar invite needs; the recipient is filled in where the email is sent. */
+export type RepInviteInput = Omit<RepInviteArgs, "repEmail" | "repName">;
+function repAttachments(invite: RepInviteInput | null | undefined, email: string, name?: string | null): MailAttachment[] | undefined {
+  if (!invite) return undefined;
+  try { return [repInvite({ ...invite, repEmail: email, repName: name }).attachment]; }
+  catch (e) { console.error("[pay-sign ics] build failed:", e); return undefined; }
+}
 
 const OPS_SMS_TO = "+18058363557";
 const OPS_PHONE_DISPLAY = "(805) 836-3557";
@@ -49,7 +58,7 @@ async function sendSms(to: string, body: string): Promise<{ ok: boolean; detail:
   }
 }
 
-async function sendEmail(to: string, subject: string, html: string, text: string): Promise<{ ok: boolean; detail: string }> {
+async function sendEmail(to: string, subject: string, html: string, text: string, attachments?: MailAttachment[]): Promise<{ ok: boolean; detail: string }> {
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
   if (!RESEND_API_KEY) {
     console.log(`[pay-sign EMAIL QUEUED - no RESEND_API_KEY] to=${to} subject="${subject}"`);
@@ -59,7 +68,7 @@ async function sendEmail(to: string, subject: string, html: string, text: string
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, text, html }),
+      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, text, html, ...(attachments?.length ? { attachments } : {}) }),
     });
     if (!res.ok) {
       const t = await res.text().catch(() => "");
@@ -252,6 +261,8 @@ export async function sendWelcomeDocument(
     onboardingMeetingStartsAt?: string | null;
     paySignUrl?: string;
     zoomJoinUrl?: string | null;
+    /** Calendar invite attached to the salesman's copy. */
+    repInvite?: RepInviteInput | null;
   },
 ) {
   const { data: check } = await supabase
@@ -374,7 +385,7 @@ export async function sendWelcomeDocument(
   const sends: Promise<{ ok: boolean; detail: string }>[] = [];
   if (opts.clientEmail) sends.push(sendEmail(opts.clientEmail, subject, html, text));
   sends.push(sendEmail(OPS_EMAIL_TO, `Onboarding scheduled — ${businessName}`, html, text));
-  if (rep.email && rep.email !== OPS_EMAIL_TO) sends.push(sendEmail(rep.email, `Onboarding scheduled — ${businessName}`, html, text));
+  if (rep.email && rep.email !== OPS_EMAIL_TO) sends.push(sendEmail(rep.email, `Onboarding scheduled — ${businessName}`, html, text, repAttachments(opts.repInvite, rep.email, rep.name)));
 
   const results = await Promise.all(sends);
   return { sent: true, results };
@@ -392,6 +403,8 @@ export async function sendOnboardingRescheduleNotice(opts: {
   newStartsAt: string;
   paySignUrl?: string;
   zoomJoinUrl?: string | null;
+  /** Updated calendar invite (same UID, higher SEQUENCE) attached to the salesman's copy. */
+  repInvite?: RepInviteInput | null;
 }): Promise<{ sent: boolean; results: { ok: boolean; detail: string }[] }> {
   const businessName = opts.clientName || "your business";
   const fmt = (iso: string | null) =>
@@ -444,7 +457,7 @@ export async function sendOnboardingRescheduleNotice(opts: {
   const sends: Promise<{ ok: boolean; detail: string }>[] = [];
   if (opts.clientEmail) sends.push(sendEmail(opts.clientEmail, subject, html, text));
   sends.push(sendEmail(OPS_EMAIL_TO, `Onboarding rescheduled — ${businessName}`, html, text));
-  if (opts.repEmail && opts.repEmail !== OPS_EMAIL_TO) sends.push(sendEmail(opts.repEmail, `Onboarding rescheduled — ${businessName}`, html, text));
+  if (opts.repEmail && opts.repEmail !== OPS_EMAIL_TO) sends.push(sendEmail(opts.repEmail, `Onboarding rescheduled — ${businessName}`, html, text, repAttachments(opts.repInvite, opts.repEmail, opts.repName)));
 
   const results = await Promise.all(sends);
   return { sent: true, results };

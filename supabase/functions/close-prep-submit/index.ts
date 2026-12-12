@@ -5,6 +5,7 @@
 // - Fires universal + rep-focused notifications (SMS + email).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { createMeetingForHost } from "../_shared/zoom.ts";
+import { type MailAttachment, repInvite } from "../_shared/meetingIcs.ts";
 import { attendeeEmail, type MeetingAttendee } from "../_shared/meetingAttendees.ts";
 import { esc, fmtMoney, buildServiceAgreementHtml, applyPlanTerms, AGREEMENT_VERSION } from "../_shared/service-agreement-html.ts";
 import { mergeDefaults, defaultPrices, buildPlan, pacificDate, type PackageKey } from "../_shared/packages.ts";
@@ -75,7 +76,7 @@ async function sendSms(to: string, body: string): Promise<boolean> {
   } catch (e) { console.error("SMS send error:", e); return false; }
 }
 
-async function sendEmail(to: string, subject: string, html: string, text: string): Promise<boolean> {
+async function sendEmail(to: string, subject: string, html: string, text: string, attachments?: MailAttachment[]): Promise<boolean> {
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
   if (!RESEND_API_KEY) {
     console.log(`[EMAIL QUEUED - no RESEND_API_KEY] to=${to} subject="${subject}"`);
@@ -85,7 +86,7 @@ async function sendEmail(to: string, subject: string, html: string, text: string
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, text, html }),
+      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, text, html, ...(attachments?.length ? { attachments } : {}) }),
     });
     if (!res.ok) { console.error("Resend error:", res.status, await res.text().catch(() => "")); return false; }
     return true;
@@ -673,6 +674,8 @@ Deno.serve(async (req) => {
       clientEmail: lead.email || null,
       isAway,
       attendees: attendeeRows,
+      eventId: evt.id,
+      endsAt: new Date(start.getTime() + dur * 60000).toISOString(),
     }).catch((e) => console.error("[close-prep notifications] uncaught:", e));
     // deno-lint-ignore no-explicit-any
     const waitUntil = (globalThis as any)?.EdgeRuntime?.waitUntil?.bind((globalThis as any).EdgeRuntime);
@@ -714,6 +717,9 @@ async function sendClosePrepNotifications(supabase: any, args: {
   zoomStartUrl?: string | null;
   credentials?: { tempPassword?: string | null; magicLink?: string | null } | null;
   clientEmail?: string | null;
+  /** The closing meeting, for the salesman's calendar invite. */
+  eventId?: string | null;
+  endsAt?: string | null;
   isAway?: boolean;
   attendees?: MeetingAttendee[];
 }) {
@@ -787,7 +793,19 @@ async function sendClosePrepNotifications(supabase: any, args: {
       `— NewLight`,
     ].filter(Boolean).join("\n");
     const html = closePrepHtml({ heading: `Closing meeting prep — ${lead.business_name}`, repName, who, whenLbl, priceLine, closing_notes, lead, paySignUrl, zoomJoinUrl, zoomStartUrl, away: isAway });
-    await sendEmail(repEmail, subj, html, text);
+    // Calendar invite so the closing meeting lands in the salesman's own calendar.
+    let invite: MailAttachment[] | undefined;
+    if (args.eventId && args.endsAt) {
+      try {
+        invite = [repInvite({
+          eventId: args.eventId, meta: null, title: `Closing meeting: ${lead.business_name}`, startsAt: when, endsAt: args.endsAt,
+          repEmail, repName, joinUrl: zoomJoinUrl, startUrl: zoomStartUrl, sequence: 0,
+          details: [`With: ${who}`, lead.phone && `Phone: ${lead.phone}`, `Pay & Sign link: ${paySignUrl}`,
+            `Lead: https://newlight-app.com/employee/lead-organization?lead=${lead.id}`],
+        }).attachment];
+      } catch (e) { console.error("[close-prep ics] build failed:", e); }
+    }
+    await sendEmail(repEmail, subj, html, text, invite);
   }
 
   // Away from our Zoom: no meeting confirmation. If the client's account was just

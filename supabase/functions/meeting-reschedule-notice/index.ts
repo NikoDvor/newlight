@@ -10,6 +10,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { createMeetingForHost } from "../_shared/zoom.ts";
 import { attendeeEmail, loadAttendees } from "../_shared/meetingAttendees.ts";
+import { icsSeq, type MailAttachment, repInvite } from "../_shared/meetingIcs.ts";
 
 type Mode = "moved" | "scheduled" | "attendees";
 
@@ -51,14 +52,14 @@ async function sendSms(to: string, body: string): Promise<boolean> {
   } catch (e) { console.error("SMS send error", e); return false; }
 }
 
-async function sendEmail(to: string, subject: string, html: string, text: string): Promise<boolean> {
+async function sendEmail(to: string, subject: string, html: string, text: string, attachments?: MailAttachment[]): Promise<boolean> {
   const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
   if (!RESEND_API_KEY) { console.log(`[EMAIL QUEUED - no RESEND_API_KEY] to=${to}`); return false; }
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, html, text }),
+      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, html, text, ...(attachments?.length ? { attachments } : {}) }),
     });
     if (!res.ok) { console.error("Resend error", res.status, await res.text().catch(() => "")); return false; }
     return true;
@@ -87,7 +88,7 @@ Deno.serve(async (req) => {
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: evt } = await admin.from("bdr_calendar_events")
-      .select("id, user_id, lead_id, source, meeting_kind, starts_at, ends_at, metadata, zoom_join_url, is_extra, extra_type, is_external")
+      .select("id, user_id, lead_id, title, source, meeting_kind, starts_at, ends_at, metadata, zoom_join_url, zoom_start_url, is_extra, extra_type, is_external")
       .eq("id", eventId).maybeSingle();
     if (!evt) return json({ error: "Meeting not found" }, 404);
 
@@ -121,6 +122,25 @@ Deno.serve(async (req) => {
 
     const result: Record<string, unknown> = { ok: true, mode, away };
 
+    // The salesman's calendar invite. A moved meeting keeps its UID (carried in metadata from the old row) with a
+    // higher SEQUENCE, so their calendar moves the entry instead of adding a second one.
+    const inviteSeq = mode === "moved" ? icsSeq(meta) + 1 : 0;
+    const repInviteFor = async (repEmail: string, joinUrl: string | null, startUrl: string | null): Promise<MailAttachment[] | undefined> => {
+      try {
+        const endsAt = evt.ends_at || new Date(new Date(evt.starts_at).getTime() + 60 * 60000).toISOString();
+        const inv = repInvite({
+          eventId: evt.id, meta, title: evt.title || `${meetingName}: ${bizName}`, startsAt: evt.starts_at, endsAt,
+          repEmail, joinUrl, startUrl, sequence: inviteSeq,
+          details: [`With: ${[name, lead?.business_name].filter(Boolean).join(" · ") || bizName}`, phone && `Phone: ${phone}`,
+            `Lead: https://newlight-app.com/employee/lead-organization?lead=${evt.lead_id}`],
+        });
+        const { error: mErr } = await admin.from("bdr_calendar_events")
+          .update({ metadata: { ...meta, ics_uid: inv.uid, ics_seq: inv.sequence } }).eq("id", evt.id);
+        if (mErr) console.error("[meeting-reschedule-notice] invite marker save failed:", mErr.message);
+        return [inv.attachment];
+      } catch (e) { console.error("[meeting-reschedule-notice] invite build failed:", e); return undefined; }
+    };
+
     // Away from our Zoom: no Zoom link and nothing goes to the client or attendees.
     // The salesman still gets their own notice (except for attendee-only sends).
     if (away) {
@@ -130,7 +150,7 @@ Deno.serve(async (req) => {
         if (repEmail) {
           const verbRep = mode === "scheduled" ? "is scheduled for" : "has moved to";
           const line = `${bizName} — ${meetingName} ${verbRep} ${when}. Away from our Zoom: no link, and the client was not notified.`;
-          result.rep_email = await sendEmail(repEmail, mode === "scheduled" ? "Meeting scheduled" : "Meeting rescheduled", `<p>${esc(line)}</p>`, line);
+          result.rep_email = await sendEmail(repEmail, mode === "scheduled" ? "Meeting scheduled" : "Meeting rescheduled", `<p>${esc(line)}</p>`, line, await repInviteFor(repEmail, null, null));
         }
       }
       result.client = "skipped_away";
@@ -147,6 +167,7 @@ Deno.serve(async (req) => {
     // Zoom: "moved"/"scheduled" always get a fresh link for the (new) time.
     // "attendees" reuses the current link (creates one only if there is none).
     let zoom: string = evt.zoom_join_url || "";
+    let zoomStart: string = evt.zoom_start_url || "";
     if (mode !== "attendees" || !zoom) {
       try {
         const durationMinutes = evt.ends_at
@@ -158,6 +179,7 @@ Deno.serve(async (req) => {
           durationMinutes,
         });
         zoom = z.join_url;
+        zoomStart = z.start_url;
         const { error: zErr } = await admin.from("bdr_calendar_events")
           .update({ zoom_meeting_id: String(z.id), zoom_join_url: z.join_url, zoom_start_url: z.start_url })
           .eq("id", evt.id);
@@ -209,7 +231,10 @@ ${zoom ? `<p>Join on Zoom: <a href="${esc(zoom)}">${esc(zoom)}</a></p>` : ""}
       if (repEmail) {
         const extra = attendees.length ? ` ${attendees.length} extra attendee${attendees.length === 1 ? "" : "s"} notified.` : "";
         const line = `${bizName} — ${meetingName} ${verb} ${when}.${zoom ? ` Zoom: ${zoom}` : ""}${extra}`;
-        result.rep_email = await sendEmail(repEmail, mode === "scheduled" ? "Meeting scheduled" : "Meeting rescheduled", `<p>${esc(line)}</p>`, line);
+        const hostLine = zoomStart ? `Start the meeting (host link): ${zoomStart}` : "";
+        result.rep_email = await sendEmail(repEmail, mode === "scheduled" ? "Meeting scheduled" : "Meeting rescheduled",
+          `<p>${esc(line)}</p>${zoomStart ? `<p><a href="${esc(zoomStart)}">Start the meeting (host link)</a></p>` : ""}`,
+          [line, hostLine].filter(Boolean).join("\n"), await repInviteFor(repEmail, zoom || null, zoomStart || null));
       }
     }
 
