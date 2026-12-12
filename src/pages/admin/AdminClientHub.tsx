@@ -12,6 +12,7 @@ import { OPEN_EXCLUDE, dueAt, loadClientFile, loadClientList, localDay, type Cli
 import { loadClientHistory, type ClientHistory } from "@/lib/clientHistory";
 import { ClientForms, ClientInteractions, ClientJourney, ClientMeetings } from "@/components/clients/ClientHistoryView";
 import { ClientVault } from "@/components/clients/ClientVault";
+import SalesmanCommissionCard from "@/components/admin/SalesmanCommissionCard";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 const AdminCombinedDashboard = lazy(() => import("@/pages/admin/AdminCombinedDashboard"));
@@ -260,6 +261,8 @@ function ClientFileView({ clientId }: { clientId: string }) {
           </div>
         </div>
       </div>
+
+      <SalesmanCommissionCard deal={d} clientStatus={{ former: !!c.former_client_at, paused: !!c.billing_paused_at }} />
 
       <div className={card}>
         <p className={h2}>Payments</p>

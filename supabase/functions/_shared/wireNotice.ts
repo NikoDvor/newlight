@@ -77,3 +77,31 @@ export async function wireChosen(sb: SB, a: {
     return "nothing";
   }
 }
+
+/**
+ * Wire details were just saved (or the daily run): email the instructions to every client still waiting on a first
+ * wire who never got them. wireChosen keeps it to once per deal.
+ */
+export async function sendPendingWireInstructions(sb: SB): Promise<number> {
+  let sent = 0;
+  try {
+    const { data: wire } = await sb.from("nl_wire_settings").select("account_name, bank_name, routing_number, account_number, swift_code, bank_address, note").eq("id", true).maybeSingle();
+    if (wireChoiceAction(wire) !== "email_client") return 0;
+    const { data: rows } = await sb.from("nl_billing_schedule").select("deal_id, amount")
+      .in("kind", ["setup", "setup_installment_1", "annual"]).eq("method", "wire").eq("status", "scheduled").limit(500);
+    for (const row of rows || []) {
+      const { data: already } = await sb.from("nl_billing_events").select("id").eq("dedupe_key", `wire_instructions:${row.deal_id}`).maybeSingle();
+      if (already) continue;
+      const { data: env } = await sb.from("document_envelopes").select("recipient_name, recipient_email, status")
+        .eq("related_type", "crm_deal").eq("related_id", row.deal_id).not("recipient_email", "is", null).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!env?.recipient_email || ["declined", "expired", "cancelled", "voided"].includes(String(env.status))) continue;
+      const { data: deal } = await sb.from("crm_deals").select("deal_name").eq("id", row.deal_id).maybeSingle();
+      const r = await wireChosen(sb, {
+        dealId: row.deal_id, clientName: env.recipient_name || deal?.deal_name || "Client", clientEmail: env.recipient_email,
+        amount: Number(row.amount), reference: `NL-${String(row.deal_id).slice(0, 8).toUpperCase()}`, wire,
+      });
+      if (r === "emailed_client") sent++;
+    }
+  } catch (e) { console.error("[sendPendingWireInstructions]", (e as Error).message); }
+  return sent;
+}

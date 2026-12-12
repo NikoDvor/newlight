@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import SalesmanCommissionCard from "@/components/admin/SalesmanCommissionCard";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { computeWorkspaceReadiness, type WorkspaceReadinessResult } from "@/lib/workspaceProvisioner";
 import { buildAppDownloadUrl } from "@/lib/appDownloadLink";
@@ -349,6 +350,7 @@ export default function AdminClientProfile() {
 
         {/* AGREEMENT & BILLING */}
         <TabsContent value="billing" className="mt-4 space-y-4">
+          <SalesmanCommissionCard deal={deal} clientStatus={{ former: !!client?.former_client_at, paused: !!client?.billing_paused_at }} />
           <div className="rounded-xl p-5" style={cardStyle}>
             <p className="text-sm font-semibold text-white mb-3">Signed Agreement</p>
             {deal?.service_agreement_envelope_id ? (

@@ -239,6 +239,20 @@
       "when": 1797099004681,
       "tag": "0033_remove_zze2e_test_signed_agreement",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797100038041,
+      "tag": "0034_closer_commission_manual",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797100119455,
+      "tag": "0035_closer_commission_client_name_fix",
+      "breakpoints": true
     }
   ]
 }

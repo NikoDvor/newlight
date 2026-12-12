@@ -5307,6 +5307,8 @@ export type Database = {
           close_prep_completed_at: string | null
           close_prep_meeting_id: string | null
           close_probability: number | null
+          closer_name: string | null
+          closer_user_id: string | null
           closing_notes: string | null
           commission_rate: number | null
           commission_rate_ongoing: number | null
@@ -5388,6 +5390,8 @@ export type Database = {
           close_prep_completed_at?: string | null
           close_prep_meeting_id?: string | null
           close_probability?: number | null
+          closer_name?: string | null
+          closer_user_id?: string | null
           closing_notes?: string | null
           commission_rate?: number | null
           commission_rate_ongoing?: number | null
@@ -5468,6 +5472,8 @@ export type Database = {
           close_prep_completed_at?: string | null
           close_prep_meeting_id?: string | null
           close_probability?: number | null
+          closer_name?: string | null
+          closer_user_id?: string | null
           closing_notes?: string | null
           commission_rate?: number | null
           commission_rate_ongoing?: number | null
@@ -9769,6 +9775,115 @@ export type Database = {
           weak_modules?: Json | null
         }
         Relationships: []
+      }
+      nl_closer_commission_owed: {
+        Row: {
+          amount: number | null
+          client_name: string | null
+          created_at: string
+          deal_id: string
+          id: string
+          kind: string
+          notified_at: string | null
+          paid_by: string | null
+          paid_note: string | null
+          paid_on: string | null
+          payment_amount: number | null
+          payment_label: string | null
+          payment_received_on: string | null
+          salesman_name: string | null
+          salesman_user_id: string | null
+          schedule_id: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount?: number | null
+          client_name?: string | null
+          created_at?: string
+          deal_id: string
+          id?: string
+          kind: string
+          notified_at?: string | null
+          paid_by?: string | null
+          paid_note?: string | null
+          paid_on?: string | null
+          payment_amount?: number | null
+          payment_label?: string | null
+          payment_received_on?: string | null
+          salesman_name?: string | null
+          salesman_user_id?: string | null
+          schedule_id?: string | null
+          status?: string
+        }
+        Update: {
+          amount?: number | null
+          client_name?: string | null
+          created_at?: string
+          deal_id?: string
+          id?: string
+          kind?: string
+          notified_at?: string | null
+          paid_by?: string | null
+          paid_note?: string | null
+          paid_on?: string | null
+          payment_amount?: number | null
+          payment_label?: string | null
+          payment_received_on?: string | null
+          salesman_name?: string | null
+          salesman_user_id?: string | null
+          schedule_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nl_closer_commission_owed_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "crm_deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nl_closer_commission_owed_schedule_id_fkey"
+            columns: ["schedule_id"]
+            isOneToOne: true
+            referencedRelation: "nl_billing_schedule"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nl_closer_commission_terms: {
+        Row: {
+          deal_id: string
+          monthly_amount: number | null
+          setup_amount: number | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          deal_id: string
+          monthly_amount?: number | null
+          setup_amount?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          deal_id?: string
+          monthly_amount?: number | null
+          setup_amount?: number | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nl_closer_commission_terms_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: true
+            referencedRelation: "crm_deals"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       nl_coaching_notes: {
         Row: {

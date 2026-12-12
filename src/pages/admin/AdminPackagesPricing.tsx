@@ -276,7 +276,15 @@ function WireSettings() {
     const { error } = await (supabase as any).from("nl_wire_settings").upsert(row);
     setSaving(false);
     if (error) { toast({ title: "Couldn't save", description: error.message, variant: "destructive" }); return; }
-    setSavedReady(!!(row.routing_number && row.account_number));
+    const ready = !!(row.routing_number && row.account_number);
+    setSavedReady(ready);
+    // Clients already waiting on a wire get the instructions by email now (once each).
+    let emailed = 0;
+    if (ready) {
+      const { data } = await supabase.functions.invoke("nl-billing", { body: { action: "wire_settings_saved" } });
+      emailed = Number((data as any)?.emailed || 0);
+    }
+    if (emailed > 0) { toast({ title: "Wire details saved", description: `Wire instructions were emailed to ${emailed} client${emailed === 1 ? "" : "s"} who were waiting.` }); return; }
     toast({ title: "Wire details saved", description: "Clients see these on Pay & Sign and their billing page when a wire is due." });
   };
   if (!loaded) return <Loader2 className="h-5 w-5 animate-spin text-white/40" />;

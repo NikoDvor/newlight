@@ -19,6 +19,7 @@ type Hire = { id: string; full_name: string; email: string; state_code: string; 
 type Payout = { id: string; hire_id: string | null; payee_name: string | null; total: number; method: string; sent_on: string; bank_reference: string; note: string | null; reconciled_at: string | null };
 type StateRow = { state_code: string; state_name: string; tax_note: string | null };
 
+import { CommissionOwedTable, type OwedRow } from "@/components/admin/SalesmanCommissionCard";
 const db = supabase as any;
 const METHOD: Record<string, string> = { wire: "Wire", ach: "ACH", check: "Check", zelle: "Zelle", cash: "Cash", other: "Other" };
 const selectCls = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground";
@@ -27,6 +28,8 @@ export default function AdminCommissions() {
   const { isAdmin, user } = useWorkspace();
   const [d, setD] = useState<{ hires: Hire[]; payouts: Payout[]; states: StateRow[]; entries: any[] } | null>(null);
   const [adding, setAdding] = useState(false);
+  // Hand-entered commission owed per client payment (amounts typed on the client profile).
+  const [clientOwed, setClientOwed] = useState<OwedRow[]>([]);
 
   const load = useCallback(async () => {
     const q = await Promise.all([
@@ -38,6 +41,8 @@ export default function AdminCommissions() {
     ]);
     const err = q.find((r: any) => r.error)?.error;
     if (err) toast.error(err.message);
+    const co = await db.from("nl_closer_commission_owed").select("*").eq("status", "owed").order("created_at");
+    setClientOwed(co.data ?? []);
     setD({ hires: q[0].data ?? [], payouts: q[1].data ?? [], states: q[2].data ?? [], entries: q[3].data ?? [] });
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -76,12 +81,19 @@ export default function AdminCommissions() {
         <Stat label="Not matched to bank yet" value={String(unmatched)} color={unmatched ? "hsl(35 92% 66%)" : "hsl(215 15% 70%)"} />
       </div>
 
-      <Tabs defaultValue="owed">
+      <Tabs defaultValue="by-client">
         <TabsList>
+          <TabsTrigger value="by-client">Owed by client{clientOwed.length ? ` (${clientOwed.length})` : ""}</TabsTrigger>
           <TabsTrigger value="owed">Owed</TabsTrigger>
           <TabsTrigger value="payouts">Payments &amp; bank match</TabsTrigger>
           <TabsTrigger value="year">Year-end 1099s</TabsTrigger>
         </TabsList>
+        <TabsContent value="by-client" className="mt-4 space-y-2">
+          <p className="text-xs text-white/50">One line per client payment received. Amounts are typed on the client's profile (Agreement &amp; Billing → Salesman commission) or here when you mark it paid.</p>
+          {clientOwed.length === 0
+            ? <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">Nothing owed. A line appears here when a client's setup or monthly retainer payment is received.</div>
+            : <CommissionOwedTable rows={clientOwed} showClient onChanged={load} />}
+        </TabsContent>
         <TabsContent value="owed" className="mt-4">
           {owedRows.length === 0 ? (
             <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4"><ExampleRows note="No commission owed. It shows here as soon as a salesman with signed paperwork closes a paying client:" rows={[{ primary: "Alex Rivera", secondary: "W-9 on file · next due Jan 15", meta: "$2,500 owed now · $1,250 not due" }]} /></div>

@@ -68,6 +68,16 @@ export default function ClosePrep() {
   const [discoveryAvg, setDiscoveryAvg] = useState<number | null>(null);
   const [kpiTarget, setKpiTarget] = useState("");
   const [notes, setNotes] = useState("");
+  // Commission section: the salesman confirms the name he is recorded under as the closer (no amounts shown to him).
+  const [closerName, setCloserName] = useState("");
+  useEffect(() => {
+    (async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return;
+      const { data: ep } = await (supabase as any).from("employee_profiles").select("full_name").eq("user_id", u.user.id).maybeSingle();
+      setCloserName((cur) => cur || ep?.full_name || (u.user!.user_metadata as any)?.full_name || "");
+    })();
+  }, []);
   const [selectedSlot, setSelectedSlot] = useState("");
   // Away from our Zoom: any date/time (not limited to your availability), no Zoom, no client messages.
   const [away, setAway] = useState(false);
@@ -134,13 +144,14 @@ export default function ClosePrep() {
       if (ld?.crm_deal_id) {
         const { data: d } = await (supabase as any)
           .from("crm_deals")
-          .select("package, avg_client_value, billing_cadence, payment_plan, initial_fee, recurring_fee, pricing_model, commission_rate, commission_rate_ongoing, retainer_kpi, closing_notes, close_prep_completed_at, close_prep_meeting_id, pay_sign_status")
+          .select("package, avg_client_value, billing_cadence, payment_plan, initial_fee, recurring_fee, pricing_model, commission_rate, commission_rate_ongoing, retainer_kpi, closing_notes, closer_name, close_prep_completed_at, close_prep_meeting_id, pay_sign_status")
           .eq("id", ld.crm_deal_id)
           .maybeSingle();
         if (d?.close_prep_completed_at) {
           setSaved(d as SavedDeal);
           setKpiTarget(d.retainer_kpi || "");
           setNotes(d.closing_notes || "");
+          if (d.closer_name) setCloserName(d.closer_name);
           if (d.close_prep_meeting_id) {
             const { data: m } = await (supabase as any)
               .from("bdr_calendar_events").select("starts_at, is_external").eq("id", d.close_prep_meeting_id).maybeSingle();
@@ -246,6 +257,7 @@ export default function ClosePrep() {
         commission_rate_ongoing: isCommission ? plan!.commissionRateOngoing : null,
         retainer_kpi: kpiTarget || null,
         closing_notes: notes || null,
+        closer_name: closerName.trim() || null,
         meeting_starts_at: meetingStart,
         duration_minutes: 60,
         away,
@@ -475,6 +487,21 @@ export default function ClosePrep() {
             className="bg-white/5 border-white/10 text-white mt-1"
           />
         </div>
+      </section>
+
+      <section className="space-y-3 p-4 rounded-xl border border-white/10 bg-white/[0.03]" data-testid="commission-section">
+        <div>
+          <h2 className="text-sm font-semibold text-white">Commission</h2>
+          <p className="text-[11px] text-white/45 mt-0.5">Confirm the name you should be recorded under as the closer of this deal.</p>
+        </div>
+        <div>
+          <Label htmlFor="closer-name" className="text-xs text-white/60">Salesman name</Label>
+          <Input id="closer-name" value={closerName} onChange={(e) => setCloserName(e.target.value)} maxLength={120} placeholder="Your full name" className="bg-white/5 border-white/10 text-white mt-1" />
+        </div>
+        <p className="text-xs text-white/70 flex items-start gap-2">
+          <Check className="h-3.5 w-3.5 mt-0.5 text-emerald-400 shrink-0" />
+          <span>You're recorded as the closer on this deal{closerName.trim() ? ` as ${closerName.trim()}` : ""}. Commission is handled by the NewLight office.</span>
+        </p>
       </section>
 
       <section className="space-y-3 p-4 rounded-xl border border-white/10 bg-white/[0.03]">

@@ -9,6 +9,7 @@
 // POST { action: "approve_price" | "reject_price", deal_id }    admin
 // POST { action: "client_plan", client_id }                    client user with access to that workspace (or admin)
 // POST { action: "client_add_revenue", client_id, new_client_label, client_started_on, month, revenue }   client user
+// POST { action: "wire_settings_saved" }                       admin: email wire instructions to clients still waiting
 // POST { action: "ping" }
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
@@ -17,6 +18,8 @@ import {
   notifyAll, once, pauseWork, setClientPaused, stripeClient, APP_BASE_URL, OPS_EMAIL, sendEmail, emailHtml, wireInstructions,
 } from "../_shared/nlBilling.ts";
 import { pacificDate, ymd, parseYmd, addDaysUTC, money } from "../_shared/packages.ts";
+import { commissionOwedDigest, notifyNewCommissionOwed } from "../_shared/closerCommission.ts";
+import { sendPendingWireInstructions } from "../_shared/wireNotice.ts";
 
 const VERSION = "2026-11-02-packages";
 const cors = {
@@ -81,6 +84,8 @@ Deno.serve(async (req) => {
       await afterFirstPayment(sb, deal, row);
       return json({ ok: true });
     }
+    // Admin saved the wire details: clients already waiting on a wire get the instructions now (once each).
+    if (action === "wire_settings_saved") return json({ ok: true, emailed: await sendPendingWireInstructions(sb) });
     if (action === "confirm_made_back") {
       const deal = await getDeal(body.deal_id);
       if (!deal) return json({ error: "Deal not found" }, 404);
@@ -268,5 +273,9 @@ async function runDaily(sb: any) {
       }
     }
   }
-  return { ok: true, version: VERSION, date: todayS, ...out };
+  // Salesman commission (paid by hand): anything not announced yet, then one daily list while rows stay Owed.
+  const commission_new = await notifyNewCommissionOwed(sb);
+  const commission_owed = await commissionOwedDigest(sb, todayS);
+  const wire_instructions = await sendPendingWireInstructions(sb);
+  return { ok: true, version: VERSION, date: todayS, ...out, commission_new, commission_owed, wire_instructions };
 }

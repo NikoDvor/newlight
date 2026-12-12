@@ -302,6 +302,9 @@ export async function markRowPaid(sb: SB, row: any, deal: any, opts: { via: "str
   const { data: claimed } = await sb.from("nl_billing_schedule").update({ status: "paid", paid_at: now, paid_marked_by: opts.by ?? null, wire_reference: opts.reference ?? row.wire_reference ?? null, failure_reason: null, next_retry_at: null, updated_at: now })
     .eq("id", row.id).neq("status", "paid").select("id");
   if (!claimed || claimed.length === 0) return;
+  // The database just added the salesman's commission line for this payment (if any): tell admins once.
+  try { const { notifyNewCommissionOwed } = await import("./closerCommission.ts"); await notifyNewCommissionOwed(sb); }
+  catch (e) { console.error("[commission owed]", (e as Error).message); }
   const isFirst = ["setup", "setup_installment_1", "annual"].includes(row.kind);
   if (isFirst && deal.package === "growth" && !deal.guarantee_started_at) {
     const g = new Date(Date.now() + 90 * 86400_000);

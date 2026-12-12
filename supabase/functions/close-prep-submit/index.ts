@@ -91,6 +91,7 @@ Deno.serve(async (req) => {
       pricing_model: pricing_model_in,
       retainer_kpi,
       closing_notes,
+      closer_name: closerNameIn,
       meeting_starts_at,
       duration_minutes,
       client_details,
@@ -493,6 +494,16 @@ Deno.serve(async (req) => {
       service_agreement_envelope_id: envelopeId,
       pay_sign_status: "pending",
     };
+    // Who closed it (Form 2 "Commission" section): the signed-in salesman, under the name they confirmed. No amounts here.
+    {
+      let closerName = typeof closerNameIn === "string" ? closerNameIn.trim().slice(0, 120) : "";
+      if (!closerName) {
+        const { data: ep } = await supabase.from("employee_profiles").select("full_name").eq("user_id", userId).maybeSingle();
+        closerName = ep?.full_name || "";
+      }
+      dealPatch.closer_user_id = userId;
+      if (closerName) dealPatch.closer_name = closerName;
+    }
     if (planInfo) Object.assign(dealPatch, {
       package: pkgKey, avg_client_value: avg_client_value != null ? Number(avg_client_value) : null,
       billing_cadence: cadence, payment_plan: paymentPlan, payment_plan_total: planInfo.preview.paymentPlanTotal,
