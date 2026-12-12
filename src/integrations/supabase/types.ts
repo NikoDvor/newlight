@@ -9665,6 +9665,10 @@ export type Database = {
           stripe_checkout_session_id: string | null
           stripe_payment_intent_id: string | null
           updated_at: string
+          wire_amount_received: number | null
+          wire_confirmation: string | null
+          wire_note: string | null
+          wire_received_on: string | null
           wire_reference: string | null
         }
         ComputedFields: never
@@ -9693,6 +9697,10 @@ export type Database = {
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
           updated_at?: string
+          wire_amount_received?: number | null
+          wire_confirmation?: string | null
+          wire_note?: string | null
+          wire_received_on?: string | null
           wire_reference?: string | null
         }
         Update: {
@@ -9720,6 +9728,10 @@ export type Database = {
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
           updated_at?: string
+          wire_amount_received?: number | null
+          wire_confirmation?: string | null
+          wire_note?: string | null
+          wire_received_on?: string | null
           wire_reference?: string | null
         }
         Relationships: [

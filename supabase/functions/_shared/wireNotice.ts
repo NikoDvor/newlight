@@ -2,7 +2,7 @@
 // bank details saved → email the client the step-by-step instructions; not saved → alert admins to fill them in.
 import { deliverEmail } from "./sendLog.ts";
 import { APP_BASE_URL, OPS_EMAIL, once } from "./nlBilling.ts";
-import { type WireDetails, WIRE_HELP_EMAIL, WIRE_HELP_PHONE, wireChoiceAction, wireFields } from "./wireRules.ts";
+import { type WireDetails, WIRE_HELP_EMAIL, WIRE_HELP_PHONE, wireChoiceAction, wireFields, wireOverdueTitle } from "./wireRules.ts";
 
 // deno-lint-ignore no-explicit-any
 type SB = any;
@@ -104,4 +104,32 @@ export async function sendPendingWireInstructions(sb: SB): Promise<number> {
     }
   } catch (e) { console.error("[sendPendingWireInstructions]", (e as Error).message); }
   return sent;
+}
+
+/** Once per charge: tell admins a wire is still not in 3 days after its due date. Never throws. */
+export async function wireOverdueAlert(sb: SB, row: { id: string; deal_id: string; amount: unknown; due_date: string; label?: string | null }, deal: { id: string; deal_name?: string | null; provisioned_client_id?: string | null } | null): Promise<boolean> {
+  try {
+    if (!(await once(sb, `wire-overdue-admin:${row.id}`, "wire_overdue_admin", row.deal_id, row.id))) return false;
+    let client = deal?.deal_name || "a client";
+    if (deal?.provisioned_client_id) {
+      const { data: c } = await sb.from("clients").select("business_name").eq("id", deal.provisioned_client_id).maybeSingle();
+      if (c?.business_name) client = c.business_name;
+    }
+    const reference = `NL-${String(row.deal_id).slice(0, 8).toUpperCase()}`;
+    const title = wireOverdueTitle(client, usd(row.amount), reference);
+    const message = `${row.label || "Wire payment"} was due ${row.due_date} and has not been marked received. If it arrived, mark it "Wire received" on the client's plan.`;
+    await sb.from("notifications").insert({
+      client_id: null, recipient_user_id: null, type: "warning", title, message, linked_type: "deal", linked_id: row.deal_id, is_read: false,
+    });
+    await deliverEmail({
+      to: OPS_EMAIL, subject: title, template: "wire-overdue", meta: { deal_id: row.deal_id, schedule_id: row.id, reference },
+      text: `${title}\n${message}\n${APP_BASE_URL}/admin/client-records`,
+      html: shell(title, `<p style="font-size:14px;line-height:1.6;margin:0 0 10px;">${esc(message)}</p>
+<p style="margin:20px 0 0;"><a href="${APP_BASE_URL}/admin/client-records" style="background:#00B4FF;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:14px;">Open Client Records</a></p>`),
+    });
+    return true;
+  } catch (e) {
+    console.error("[wireOverdueAlert]", (e as Error).message);
+    return false;
+  }
 }

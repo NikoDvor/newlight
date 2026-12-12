@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { money, parseYmd } from "@/lib/packages";
 
 /**
@@ -100,7 +102,16 @@ function ScheduleTable({ rows, dark, onAction, busy }: { rows: any[]; dark: bool
                 <td className="py-1.5 pr-3"><div className="font-medium">{r.label}</div>{r.covers && <div className={dark ? "text-white/40" : "text-muted-foreground"}>{r.covers}</div>}{r.failure_reason && r.status === "failed" && <div className="text-red-400">{r.failure_reason}</div>}</td>
                 <td className="py-1.5 pr-3 whitespace-nowrap">{r.method === "wire" ? <span className="inline-flex items-center gap-1 text-amber-400"><Landmark className="h-3 w-3" />Wire</span> : <span className="inline-flex items-center gap-1 text-sky-400"><CreditCard className="h-3 w-3" />Automatic</span>}</td>
                 <td className="py-1.5 pr-3 whitespace-nowrap tabular-nums font-semibold">{r.amount != null ? money(r.amount, true) : "Calculated monthly"}</td>
-                <td className="py-1.5 pr-3 whitespace-nowrap"><span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${late ? "text-amber-300 bg-amber-400/10" : st.cls}`}>{late ? "Overdue" : st.label}</span></td>
+                <td className="py-1.5 pr-3 whitespace-nowrap"><span className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${late ? "text-amber-300 bg-amber-400/10" : st.cls}`}>{late ? "Overdue" : st.label}</span>
+                  {r.wire_received_on && (
+                    <div className={`mt-0.5 text-[10px] ${dark ? "text-white/45" : "text-muted-foreground"}`}
+                      title={onAction ? [r.wire_confirmation && `Confirmation: ${r.wire_confirmation}`, r.wire_note && `Note: ${r.wire_note}`].filter(Boolean).join("\n") || undefined : undefined}>
+                      Wire received {fmtD(r.wire_received_on)}
+                      {onAction && r.wire_amount_received != null && Number(r.wire_amount_received) !== Number(r.amount) && <span className="text-amber-300"> · {money(r.wire_amount_received, true)} received</span>}
+                      {onAction && r.wire_confirmation && <span> · #{r.wire_confirmation}</span>}
+                      {onAction && r.wire_note && <div className="whitespace-normal max-w-[220px]">{r.wire_note}</div>}
+                    </div>
+                  )}</td>
                 {onAction && (
                   <td className="py-1.5 whitespace-nowrap">
                     <div className="flex gap-1">
@@ -188,9 +199,64 @@ function PlanSummary({ deal, dark }: { deal: any; dark: boolean }) {
 
 /* ---------- admin ---------- */
 
+const todayPacific = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+
+function WireReceivedDialog({ row, busy, onClose, onConfirm }: { row: any | null; busy: boolean; onClose: () => void; onConfirm: (v: { received_on: string; amount_received: number; confirmation: string; note: string }) => void }) {
+  const [v, setV] = useState({ received_on: "", amount: "", confirmation: "", note: "" });
+  useEffect(() => {
+    if (row) setV({ received_on: todayPacific(), amount: row.amount != null ? String(Number(row.amount)) : "", confirmation: "", note: "" });
+  }, [row]);
+  if (!row) return null;
+  const amount = Number(v.amount);
+  const mismatch = row.amount != null && v.amount !== "" && Math.abs(amount - Number(row.amount)) >= 0.005;
+  const future = !!v.received_on && v.received_on > todayPacific();
+  const ok = !!v.received_on && !future && amount > 0 && (!mismatch || v.note.trim().length > 0);
+  const field = "bg-white/5 border-white/10 text-white h-9 text-sm";
+  const lbl = "block text-[11px] text-white/55 space-y-1";
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o && !busy) onClose(); }}>
+      <DialogContent className="sm:max-w-md bg-[hsl(218,45%,10%)] border-white/10 text-white">
+        <DialogHeader>
+          <DialogTitle>Wire received</DialogTitle>
+          <DialogDescription className="text-white/55">{row.label} · {row.amount != null ? money(row.amount, true) : "amount not set"} · due {fmtD(row.due_date)}</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <label className={lbl}>Date received
+            <Input type="date" className={field} max={todayPacific()} value={v.received_on} onChange={(e) => setV({ ...v, received_on: e.target.value })} />
+          </label>
+          <label className={lbl}>Amount received ($)
+            <Input type="number" min={0} step="0.01" className={field} value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} />
+          </label>
+          <label className={`${lbl} col-span-2`}>Bank confirmation / reference # (optional)
+            <Input className={field} value={v.confirmation} onChange={(e) => setV({ ...v, confirmation: e.target.value })} />
+          </label>
+          <label className={`${lbl} col-span-2`}>Note{mismatch ? " (required)" : ""}
+            <Textarea rows={2} className="bg-white/5 border-white/10 text-white text-sm" value={v.note} onChange={(e) => setV({ ...v, note: e.target.value })} />
+          </label>
+        </div>
+        {future && <p className="text-xs text-red-300">The date received can't be in the future.</p>}
+        {mismatch && (
+          <div role="alert" className="flex items-start gap-2 rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>Amount received ({money(amount, true)}) is different from the charge ({money(row.amount, true)}). Add a note explaining why. The charge is still marked fully paid.</span>
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="ghost" className="text-white/60" disabled={busy} onClick={onClose}>Cancel</Button>
+          <Button className="bg-emerald-600 hover:bg-emerald-700" disabled={!ok || busy}
+            onClick={() => onConfirm({ received_on: v.received_on, amount_received: amount, confirmation: v.confirmation.trim(), note: v.note.trim() })}>
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Mark wire received"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function AdminDealPlan({ dealId }: { dealId: string }) {
   const [data, setData] = useState<PlanData | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [wireRow, setWireRow] = useState<any | null>(null);
   const load = useCallback(async () => {
     const db = supabase as any;
     const [{ data: deal }, { data: schedule }, { data: revenue }] = await Promise.all([
@@ -205,8 +271,8 @@ export function AdminDealPlan({ dealId }: { dealId: string }) {
 
   const act = async (action: string, extra: any, key: string, ok: string) => {
     setBusy(key);
-    try { await invokeBilling({ action, ...extra }); toast({ title: ok }); await load(); }
-    catch (e) { toast({ title: "Couldn't do that", description: (e as Error).message, variant: "destructive" }); }
+    try { await invokeBilling({ action, ...extra }); toast({ title: ok }); await load(); return true; }
+    catch (e) { toast({ title: "Couldn't do that", description: (e as Error).message, variant: "destructive" }); return false; }
     finally { setBusy(null); }
   };
 
@@ -252,10 +318,13 @@ export function AdminDealPlan({ dealId }: { dealId: string }) {
         <div className="text-xs font-semibold text-white mb-2">Charges</div>
         <ScheduleTable rows={data.schedule} dark busy={busy}
           onAction={(a, r) => {
+            if (a === "wire_received") { setWireRow(r); return; }
             if (a === "waive" && !confirm(`Waive "${r.label}" (${money(r.amount, true)})? It won't be charged.`)) return;
-            act(a, { schedule_id: r.id }, r.id, a === "wire_received" ? "Wire marked received" : a === "retry_now" ? "Retry sent" : "Charge waived");
+            act(a, { schedule_id: r.id }, r.id, a === "retry_now" ? "Retry sent" : "Charge waived");
           }} />
       </div>
+      <WireReceivedDialog row={wireRow} busy={!!wireRow && busy === wireRow.id} onClose={() => setWireRow(null)}
+        onConfirm={async (v) => { if (await act("wire_received", { schedule_id: wireRow.id, ...v }, wireRow.id, "Wire marked received")) setWireRow(null); }} />
     </div>
   );
 }

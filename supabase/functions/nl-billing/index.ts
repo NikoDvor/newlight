@@ -1,7 +1,7 @@
 // nl-billing — NewLight package billing runner + admin actions (Nov 2026).
 //
 // POST { action: "run" }                      daily cron (x-cron-secret) or admin: charges, retries, reminders, guarantee nudges
-// POST { action: "wire_received", schedule_id, reference? }     admin
+// POST { action: "wire_received", schedule_id, received_on?, amount_received?, confirmation?, note? }     admin
 // POST { action: "confirm_made_back", deal_id }                 admin
 // POST { action: "retry_now", schedule_id }                     admin
 // POST { action: "waive", schedule_id }                         admin
@@ -19,7 +19,8 @@ import {
 } from "../_shared/nlBilling.ts";
 import { pacificDate, ymd, parseYmd, addDaysUTC, money } from "../_shared/packages.ts";
 import { commissionOwedDigest, notifyNewCommissionOwed } from "../_shared/closerCommission.ts";
-import { sendPendingWireInstructions } from "../_shared/wireNotice.ts";
+import { sendPendingWireInstructions, wireOverdueAlert } from "../_shared/wireNotice.ts";
+import { wireIsOverdue, wireReceipt } from "../_shared/wireRules.ts";
 
 const VERSION = "2026-11-02-packages";
 const cors = {
@@ -79,8 +80,10 @@ Deno.serve(async (req) => {
       const row = await getRow(body.schedule_id);
       if (!row) return json({ error: "Charge not found" }, 404);
       if (row.status === "paid") return json({ ok: true, already: true });
+      const chk = wireReceipt(body, row.amount == null ? null : Number(row.amount), ymd(pacificDate()), new Date().toISOString());
+      if (!chk.ok) return json({ error: chk.error }, 400);
       const deal = await getDeal(row.deal_id);
-      await markRowPaid(sb, row, deal, { via: "wire", by: userId, reference: body.reference || null });
+      await markRowPaid(sb, row, deal, { via: "wire", by: userId, reference: body.reference || null, receipt: chk.receipt });
       await afterFirstPayment(sb, deal, row);
       return json({ ok: true });
     }
@@ -161,7 +164,7 @@ async function clientAction(sb: any, action: string, body: any, userId: string) 
     return { ok: true };
   }
   const [{ data: schedule }, { data: revenue }] = await Promise.all([
-    sb.from("nl_billing_schedule").select("id, kind, method, amount, label, covers, due_date, status, paid_at, failure_reason").eq("deal_id", deal.id).neq("status", "cancelled").order("due_date"),
+    sb.from("nl_billing_schedule").select("id, kind, method, amount, label, covers, due_date, status, paid_at, failure_reason, wire_received_on").eq("deal_id", deal.id).neq("status", "cancelled").order("due_date"),
     sb.from("nl_attributed_revenue").select("id, new_client_label, client_started_on, month, revenue, entry_kind").eq("deal_id", deal.id).order("month", { ascending: false }),
   ]);
   const wireDue = (schedule || []).some((r: any) => r.method === "wire" && r.status === "scheduled");
@@ -176,7 +179,7 @@ async function clientAction(sb: any, action: string, body: any, userId: string) 
 async function runDaily(sb: any) {
   const today = pacificDate();
   const todayS = ymd(today);
-  const out = { charged: 0, retried: 0, wire_reminders: 0, late_wires: 0, guarantee: 0, commission: 0, monthly_rows: 0 };
+  const out = { charged: 0, retried: 0, wire_reminders: 0, late_wires: 0, overdue_wire_alerts: 0, guarantee: 0, commission: 0, monthly_rows: 0 };
   const stripe = await stripeClient();
 
   const { data: deals } = await sb.from("crm_deals").select("*").not("package", "is", null).not("paid_signed_at", "is", null);
@@ -244,6 +247,8 @@ async function runDaily(sb: any) {
   const { data: wires } = await sb.from("nl_billing_schedule").select("*").eq("method", "wire").eq("status", "scheduled");
   for (const row of wires || []) {
     const deal = (await sb.from("crm_deals").select("*").eq("id", row.deal_id).maybeSingle()).data;
+    // Any wire (first payment included) still not in 3 days after its due date: admins are told once.
+    if (wireIsOverdue(row.due_date, todayS) && await wireOverdueAlert(sb, row, deal)) out.overdue_wire_alerts++;
     if (!deal?.paid_signed_at && row.kind !== "annual_renewal") continue; // signing-time wires are handled on Pay & Sign
     const dueD = parseYmd(row.due_date);
     const daysTo = Math.round((dueD.getTime() - today.getTime()) / 86400_000);

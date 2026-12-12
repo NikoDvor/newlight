@@ -2,6 +2,7 @@
 // Used by: nl-billing (daily runner + admin actions), pay-sign-context (Pay & Sign), stripe-webhook.
 // Prices/schedules come from ./packages.ts (identical copy of src/lib/packages.ts).
 
+import type { WireReceipt } from "./wireRules.ts";
 import {
   buildPlan, mergeDefaults, parseYmd, pacificDate, ymd, addMonthsUTC, addYearsUTC, firstMonthlyCharge,
   firstOfNextMonth, round2, money, type PackageKey, type PackageDefaults,
@@ -296,12 +297,16 @@ export async function maybeResume(sb: SB, deal: any) {
 }
 
 /** Marks a row paid and runs follow-ups (guarantee start, annual renewal row, resume, receipts). */
-export async function markRowPaid(sb: SB, row: any, deal: any, opts: { via: "stripe" | "wire"; by?: string | null; reference?: string | null }) {
+export async function markRowPaid(sb: SB, row: any, deal: any, opts: { via: "stripe" | "wire"; by?: string | null; reference?: string | null; receipt?: WireReceipt | null }) {
   const now = new Date().toISOString();
+  // A wire marked received for an earlier day is paid on that day (invoice, receipt, statistics).
+  const paidAt = opts.receipt?.paid_at ?? now;
+  const wire = opts.receipt ? { wire_received_on: opts.receipt.received_on, wire_amount_received: opts.receipt.amount_received, wire_confirmation: opts.receipt.confirmation, wire_note: opts.receipt.note } : {};
   // Atomic claim: only the first caller (webhook, browser return, or admin) runs the follow-ups.
-  const { data: claimed } = await sb.from("nl_billing_schedule").update({ status: "paid", paid_at: now, paid_marked_by: opts.by ?? null, wire_reference: opts.reference ?? row.wire_reference ?? null, failure_reason: null, next_retry_at: null, updated_at: now })
+  const { data: claimed } = await sb.from("nl_billing_schedule").update({ status: "paid", paid_at: paidAt, ...wire, paid_marked_by: opts.by ?? null, wire_reference: opts.reference ?? row.wire_reference ?? null, failure_reason: null, next_retry_at: null, updated_at: now })
     .eq("id", row.id).neq("status", "paid").select("id");
   if (!claimed || claimed.length === 0) return;
+  row = { ...row, paid_at: paidAt };
   // The database just added the salesman's commission line for this payment (if any): tell admins once.
   try { const { notifyNewCommissionOwed } = await import("./closerCommission.ts"); await notifyNewCommissionOwed(sb); }
   catch (e) { console.error("[commission owed]", (e as Error).message); }
@@ -326,7 +331,7 @@ export async function markRowPaid(sb: SB, row: any, deal: any, opts: { via: "str
   const c = await dealContacts(sb, deal);
   await sendEmail(c.clientEmails, `Payment received — ${money(row.amount, true)}`, emailHtml("Payment received — thank you", [
     `We received ${money(row.amount, true)} for ${row.label}${row.covers ? ` (${row.covers})` : ""}.`,
-    `Paid by ${opts.via === "wire" ? "bank wire" : "automatic payment"} on ${new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" })}.`,
+    `Paid by ${opts.via === "wire" ? "bank wire" : "automatic payment"} on ${new Date(paidAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" })}.`,
   ]));
 }
 
@@ -378,7 +383,7 @@ async function firstPaymentFollowUps(sb: SB, deal: any, row: any) {
       }
     }
     if (invId) {
-      await sb.from("invoices").update({ invoice_status: "paid", amount_paid: row.amount, paid_at: new Date().toISOString(), payment_method: row.method }).eq("id", invId);
+      await sb.from("invoices").update({ invoice_status: "paid", amount_paid: row.amount, paid_at: row.paid_at || new Date().toISOString(), payment_method: row.method }).eq("id", invId);
       await sb.from("nl_billing_schedule").update({ invoice_id: invId }).eq("id", row.id);
     }
     let paySignUrl: string | undefined; let envStatus: string | null = null;
