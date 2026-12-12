@@ -67,7 +67,7 @@ function LeadPicker({ base, admin }: { base: string; admin: boolean }) {
       const { data: u } = await supabase.auth.getUser();
       // Booked leads first (Won → Hot → Warm), every one of them; then the 40 most recent cold leads.
       const build = () => {
-        let query = db.from("nl_bdr_leads").select("id, business_name, owner_name, city, pipeline_stage").order("updated_at", { ascending: false });
+        let query = db.from("nl_bdr_leads").select("id, business_name, owner_name, city, pipeline_stage").is("released_at", null).order("updated_at", { ascending: false });
         if (!admin && u.user) query = query.eq("user_id", u.user.id);
         if (q.trim()) query = query.or(`business_name.ilike.%${q.trim().replace(/[%,()]/g, "")}%,owner_name.ilike.%${q.trim().replace(/[%,()]/g, "")}%`);
         return query;

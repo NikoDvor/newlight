@@ -103,7 +103,7 @@ export default function SalesTeamPipeline() {
       const { data: leadRows } = await (supabase as any)
         .from("nl_bdr_leads")
         .select("id,user_id,client_id,business_name,owner_name,phone,website,city,status,pipeline_stage,outcome_history,list_name,created_at")
-        .eq("client_id", activeClientId)
+        .eq("client_id", activeClientId).is("released_at", null)
         .order("created_at", { ascending: false });
       const leadList: RawLead[] = leadRows || [];
       setLeads(leadList);

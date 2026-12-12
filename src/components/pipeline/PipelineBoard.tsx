@@ -69,7 +69,7 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
         // Cold: count only, unless searching.
         const coldCountOnly = st === "cold" && !query;
         let q = db.from("nl_bdr_leads")
-          .select("id, user_id, business_name, owner_name, pipeline_stage, updated_at, unattended_since, crm_deal_id", { count: "exact", head: coldCountOnly })
+          .select("id, user_id, business_name, owner_name, pipeline_stage, updated_at, unattended_since, crm_deal_id", { count: "exact", head: coldCountOnly }).is("released_at", null)
           .order("updated_at", { ascending: false }).limit(st === "cold" ? 40 : PER_COLUMN);
         q = st === "cold" ? q.or("pipeline_stage.is.null,pipeline_stage.eq.cold") : q.eq("pipeline_stage", st);
         if (uid) q = q.eq("user_id", uid);

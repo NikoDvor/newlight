@@ -95,6 +95,12 @@ export default function AdminSettings() {
           </CardContent>
         </Card>
       </motion.div>
+
+      <p className="text-xs text-white/40">
+        Records:{" "}
+        <button type="button" onClick={() => navigate("/admin/meeting-vault?tab=archive")} className="underline underline-offset-2 hover:text-white/70" data-testid="settings-lead-archive">Lead archive</button>
+        {" "}— released leads and their full history.
+      </p>
     </div>
   );
 }

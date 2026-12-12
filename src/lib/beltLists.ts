@@ -83,7 +83,7 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
 
   // ── Callbacks ──
   if (stop === "callback") {
-    const rows = ok(await by(db.from("nl_bdr_leads").select("id, business_name, owner_name, phone, owner_direct_phone, user_id, callback_at")
+    const rows = ok(await by(db.from("nl_bdr_leads").select("id, business_name, owner_name, phone, owner_direct_phone, user_id, callback_at").is("released_at", null)
       .gte("callback_at", iso(new Date(now.getTime() - 7 * 86400_000))).lt("callback_at", E)
       .or("pipeline_stage.is.null,pipeline_stage.not.in.(won,closed_won)").order("callback_at", { ascending: false }).limit(300), "user_id")).data as any[];
     const nm = await names(rows.map((r) => r.user_id));
@@ -164,7 +164,7 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
   if (stop === "form2") {
     const [{ data: done }, { data: exp }] = await Promise.all([
       by(db.from("crm_deals").select("id, deal_name, assigned_user, close_prep_completed_at, package").gte("close_prep_completed_at", S).lt("close_prep_completed_at", E), "assigned_user").then(ok),
-      by(db.from("nl_bdr_leads").select("id, business_name, owner_name, phone, owner_direct_phone, user_id, updated_at").eq("pipeline_stage", "expired_no_close_prep").order("updated_at", { ascending: false }).limit(200), "user_id").then(ok),
+      by(db.from("nl_bdr_leads").select("id, business_name, owner_name, phone, owner_direct_phone, user_id, updated_at").is("released_at", null).eq("pipeline_stage", "expired_no_close_prep").order("updated_at", { ascending: false }).limit(200), "user_id").then(ok),
     ]);
     const dealLeads = (done || []).length ? ok(await db.from("nl_bdr_leads").select("id, crm_deal_id").in("crm_deal_id", (done as any[]).map((d) => d.id))).data as any[] : [];
     const nm = await names([...(done || []).map((d: any) => d.assigned_user), ...(exp || []).map((l: any) => l.user_id)]);

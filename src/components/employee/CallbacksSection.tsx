@@ -24,7 +24,7 @@ export function CallbacksSection() {
     if (!userId) return;
     const { data } = await (supabase as any).from("nl_bdr_leads")
       .select("id, business_name, owner_name, state, city, callback_at, pool_firm_id, phone, owner_direct_phone, front_desk_phone, pipeline_stage")
-      .eq("user_id", userId).not("callback_at", "is", null).neq("pipeline_stage", "won")
+      .eq("user_id", userId).is("released_at", null).not("callback_at", "is", null).neq("pipeline_stage", "won")
       .order("callback_at", { ascending: true }).limit(200);
     setRows((data || []) as CB[]);
   }, [userId]);

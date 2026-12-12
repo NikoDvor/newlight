@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
-import { isVaultMeeting, vaultType, vaultOutcome, filterVault, vaultCsv, type VaultRow } from "@/lib/meetingVault";
+import { isVaultMeeting, vaultType, vaultOutcome, filterVault, vaultCsv, isArchivedLead, filterArchive, archiveCsv, type VaultRow, type ArchiveRow } from "@/lib/meetingVault";
 
 const NOW = Date.parse("2026-12-12T12:00:00Z");
 const row = (p: Partial<VaultRow>): VaultRow => ({
@@ -77,5 +77,44 @@ describe("Meeting Vault: CSV", () => {
     expect(lines[1]).toContain('"Say ""Hi"", LLC"');
     expect(lines[1]).toContain(`"'=cmd()"`);
     expect(lines[1]).toContain('"Released (history kept)"');
+  });
+});
+
+describe("Lead archive", () => {
+  const arow = (p: Partial<ArchiveRow>): ArchiveRow => ({
+    id: "l1", firm: "ZZE2E Capital", person: "Pat Doe", email: "pat@example.com", phone: "(805) 555-0142", state: "CA", rep_id: "r1", rep: "Sam",
+    pulled_at: "2026-10-01T18:00:00Z", released_at: "2026-12-01T18:00:00Z", reason: "Released to the pool", stage: "cold",
+    calls: 4, texts: 1, linkedin: 0, emails: 0, meetings: 1, last_meeting: "no_show", last_meeting_at: "2026-11-10T18:00:00Z", deal_status: null, amount: null, ...p,
+  });
+  const rows = [arow({}), arow({ id: "l2", firm: "Other Wealth", person: "Lee", email: "lee@other.com", phone: "3105550199", state: "NV", rep_id: "r2",
+    released_at: "2026-12-10T18:00:00Z", meetings: 0, last_meeting: null, last_meeting_at: null })];
+  it("a lead is archived only once it was released; a lost lead its salesman still holds is not", () => {
+    expect(isArchivedLead({ released_at: "2026-12-01T18:00:00Z" })).toBe(true);
+    expect(isArchivedLead({ released_at: null })).toBe(false);
+    expect(isArchivedLead({})).toBe(false);
+    expect(isArchivedLead(null)).toBe(false);
+  });
+  it("searches firm, person, email and phone", () => {
+    expect(filterArchive(rows, { q: "zze2e" }).map((r) => r.id)).toEqual(["l1"]);
+    expect(filterArchive(rows, { q: "lee@other" }).map((r) => r.id)).toEqual(["l2"]);
+    expect(filterArchive(rows, { q: "805-555-0142" }).map((r) => r.id)).toEqual(["l1"]);
+  });
+  it("filters by release date, last salesman, state and whether a meeting happened", () => {
+    expect(filterArchive(rows, { from: "2026-12-05" }).map((r) => r.id)).toEqual(["l2"]);
+    expect(filterArchive(rows, { to: "2026-12-05" }).map((r) => r.id)).toEqual(["l1"]);
+    expect(filterArchive(rows, { rep: "r2" }).map((r) => r.id)).toEqual(["l2"]);
+    expect(filterArchive(rows, { state: "ca" }).map((r) => r.id)).toEqual(["l1"]);
+    expect(filterArchive(rows, { met: "yes" }).map((r) => r.id)).toEqual(["l1"]);
+    expect(filterArchive(rows, { met: "no" }).map((r) => r.id)).toEqual(["l2"]);
+    expect(filterArchive(rows, {}).length).toBe(2);
+  });
+  it("exports one line per lead with the work done and the last meeting result", () => {
+    const lines = archiveCsv(rows).split("\r\n");
+    expect(lines.length).toBe(3);
+    expect(lines[0]).toContain('"Why it ended"');
+    expect(lines[1]).toContain('"ZZE2E Capital"');
+    expect(lines[1]).toContain('"No-show"');
+    expect(lines[1]).toContain('"4"');
+    expect(archiveCsv([arow({ firm: "=HYPERLINK(1)" })])).toContain(`"'=HYPERLINK(1)"`);
   });
 });

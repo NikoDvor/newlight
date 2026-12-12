@@ -87,7 +87,7 @@ export default function StageWidgets({ repUserId, repNames, range, control, tick
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, []);
 
   const leadsQ = useCallback((sel: string, opts?: any) => {
-    let x = db.from("nl_bdr_leads").select(sel, opts);
+    let x = db.from("nl_bdr_leads").select(sel, opts).is("released_at", null);
     if (repUserId) x = x.eq("user_id", repUserId);
     return x;
   }, [repUserId]);

@@ -209,7 +209,7 @@ function UploadSheet({ clientId, leadId, onClose, onDone }: { clientId: string; 
   useEffect(() => {
     if (leadId || leadQ.trim().length < 2) { setLeadHits([]); return; }
     const t = setTimeout(async () => {
-      const { data } = await db.from("nl_bdr_leads").select("id, business_name").ilike("business_name", `%${leadQ.trim()}%`).limit(8);
+      const { data } = await db.from("nl_bdr_leads").select("id, business_name").is("released_at", null).ilike("business_name", `%${leadQ.trim()}%`).limit(8);
       setLeadHits(data || []);
     }, 250);
     return () => clearTimeout(t);

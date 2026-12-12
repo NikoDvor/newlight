@@ -174,7 +174,7 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
         { data: unlockRows },
         { data: repDeals },
       ] = await Promise.all([
-        (supabase as any).from("nl_bdr_leads").select("id, business_name, owner_name, callback_at, status, crm_deal_id, estimated_annual_value").eq("user_id", userId).or("callback_at.not.is.null,and(crm_deal_id.is.null,estimated_annual_value.not.is.null)"),
+        (supabase as any).from("nl_bdr_leads").select("id, business_name, owner_name, callback_at, status, crm_deal_id, estimated_annual_value").eq("user_id", userId).is("released_at", null).or("callback_at.not.is.null,and(crm_deal_id.is.null,estimated_annual_value.not.is.null)"),
         (supabase as any).from("bdr_calendar_events").select("id, title, starts_at, stage, outcome, source, lead_id").eq("user_id", userId).gte("starts_at", eventsSince),
         (supabase as any).from("proposals").select("id, accepted_at, proposal_status, created_at").eq("assigned_salesman_user_id", userId).gte("created_at", monthStart),
         (supabase as any).from("nl_bdr_objections").select("objection_category, created_at").eq("user_id", userId),
@@ -190,7 +190,7 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
       const refLeadIds = Array.from(new Set(upcomingRaw.map((e: any) => e.lead_id).filter(Boolean))) as string[];
       let liveLeadIds = new Set<string>();
       if (refLeadIds.length) {
-        const { data: live } = await (supabase as any).from("nl_bdr_leads").select("id").in("id", refLeadIds);
+        const { data: live } = await (supabase as any).from("nl_bdr_leads").select("id").is("released_at", null).in("id", refLeadIds);
         liveLeadIds = new Set((live || []).map((l: any) => l.id));
       }
       const events = upcomingRaw.filter((e: any) => !e.lead_id || liveLeadIds.has(e.lead_id));

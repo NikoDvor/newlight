@@ -49,7 +49,7 @@ export default function NoShowsFollowUpsWidget({ repUserId, repNames, range, con
     (async () => {
       if (tab === "followup") {
         setFollows(null);
-        let q = db.from("nl_bdr_leads").select("id, business_name, user_id, callback_at").not("callback_at", "is", null)
+        let q = db.from("nl_bdr_leads").select("id, business_name, user_id, callback_at").is("released_at", null).not("callback_at", "is", null)
           .neq("pipeline_stage", "won").gte("callback_at", since).lt("callback_at", until).order("callback_at").limit(1000);
         if (repUserId) q = q.eq("user_id", repUserId);
         const { data } = await q;

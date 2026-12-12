@@ -23,7 +23,7 @@ export async function fetchEligible(userId: string, kind: Kind): Promise<LeadRow
   let q = (supabase as any)
     .from("nl_bdr_leads")
     .select("id,business_name,owner_name,pipeline_stage,status,crm_deal_id")
-    .eq("user_id", userId)
+    .eq("user_id", userId).is("released_at", null)
     .order("updated_at", { ascending: false });
   if (kind === "close-prep") {
     // Any lead can go to Form 2 (Cold leads skip Form 1); most recently active first.

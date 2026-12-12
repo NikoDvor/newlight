@@ -121,7 +121,7 @@ function useOrgData(admin = false) {
     const pageLeads = async () => {
       const out: Lead[] = [];
       for (let from = 0; from < 50000; from += 1000) {
-        const { data } = await mine(db.from("nl_bdr_leads").select(leadCols), "user_id").order("updated_at", { ascending: false }).range(from, from + 999);
+        const { data } = await mine(db.from("nl_bdr_leads").select(leadCols).is("released_at", null), "user_id").order("updated_at", { ascending: false }).range(from, from + 999);
         out.push(...(data || []));
         if (!data || data.length < 1000) break;
       }

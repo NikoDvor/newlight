@@ -280,7 +280,7 @@ export default function BDRMyLeads() {
     };
     // Page past Supabase's 1000-row cap (salesmen get 150 new leads every work day).
     const leadsP = pageAll((from) => (supabase as any).from("nl_bdr_leads")
-      .select("*").eq("user_id", user.id).order("created_at", { ascending: false }).order("id").range(from, from + 999), 50000);
+      .select("*").eq("user_id", user.id).is("released_at", null).order("created_at", { ascending: false }).order("id").range(from, from + 999), 50000);
     const callsP = pageAll((from) => (supabase as any).from("bdr_call_outcomes")
       .select("lead_id").eq("bdr_user_id", user.id).order("id").range(from, from + 999), 100000);
 
@@ -341,7 +341,7 @@ export default function BDRMyLeads() {
     if (!user?.id || !leadId) return;
     const db = supabase as any;
     const [{ data: row }, { data: calls }, { data: evts }, { data: outs }] = await Promise.all([
-      db.from("nl_bdr_leads").select("*").eq("id", leadId).eq("user_id", user.id).maybeSingle(),
+      db.from("nl_bdr_leads").select("*").eq("id", leadId).eq("user_id", user.id).is("released_at", null).maybeSingle(),
       db.from("bdr_call_outcomes").select("lead_id").eq("bdr_user_id", user.id).eq("lead_id", leadId).limit(1),
       db.from("bdr_calendar_events")
         .select("id, lead_id, starts_at, attendance, source, reschedule_count, meeting_kind, attempt_number, meeting_sequence, created_at, user_id")

@@ -81,7 +81,7 @@ function Organize() {
     for (let from = 0; ; from += 1000) {
       const { data } = await db.from("nl_bdr_leads")
         .select("id,user_id,business_name,city,state,list_name,called,closed_out_at,pipeline_stage,status,meeting_booked,crm_deal_id,created_at,updated_at,objection_category,estimated_annual_value")
-        .order("created_at", { ascending: false }).range(from, from + 999);
+        .is("released_at", null).order("created_at", { ascending: false }).range(from, from + 999);
       if (!data) break;
       leads.push(...data);
       if (data.length < 1000) break;

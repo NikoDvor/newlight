@@ -57,9 +57,9 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
     by(db.from("nl_lead_auto_pull_log").select("rep_user_id, pulled, run_at").gte("run_at", iso(new Date(now.getTime() - 30 * H))), "rep_user_id").then(ok),
     by(db.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).gte("dialed_at", S).lt("dialed_at", E), "bdr_user_id").then(ok),
     db.from("sales_rep_days_off").select("user_id").eq("day", ymd(now)).eq("reason", WORKED).then(ok),
-    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", NOW).lt("callback_at", E)
+    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).is("released_at", null).gte("callback_at", NOW).lt("callback_at", E)
       .or("pipeline_stage.is.null,pipeline_stage.not.in.(won,closed_won)"), "user_id").then(ok),
-    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", iso(new Date(now.getTime() - 7 * 86400_000))).lt("callback_at", NOW)
+    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).is("released_at", null).gte("callback_at", iso(new Date(now.getTime() - 7 * 86400_000))).lt("callback_at", NOW)
       .or("pipeline_stage.is.null,pipeline_stage.not.in.(won,closed_won)"), "user_id").then(ok),
     // Tracked meetings: 60 days back (outcomes overdue) to the end of tomorrow; read past the 1,000-row cap.
     fetchRows(() => by(db.from("bdr_calendar_events")
@@ -73,7 +73,7 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
     by(db.from("bdr_meeting_outcomes").select("lead_id, logged_at").eq("attendance", "no_show").in("meeting_kind", SALES_KINDS)
       .gte("logged_at", iso(new Date(now.getTime() - 72 * H))).limit(1000), "rep_user_id").then(ok),
     by(db.from("crm_deals").select("id", { count: "exact", head: true }).gte("close_prep_completed_at", S).lt("close_prep_completed_at", E), "assigned_user").then(ok),
-    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).eq("pipeline_stage", "expired_no_close_prep"), "user_id").then(ok),
+    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).is("released_at", null).eq("pipeline_stage", "expired_no_close_prep"), "user_id").then(ok),
     by(db.from("crm_deals").select("id, pay_sign_sent_at").not("pay_sign_sent_at", "is", null).is("paid_signed_at", null).is("lost_at", null)
       .or("pay_sign_status.is.null,pay_sign_status.neq.paid_signed").limit(1000), "assigned_user").then(ok),
     by(db.from("crm_deals").select("id", { count: "exact", head: true }).gte("paid_signed_at", S).lt("paid_signed_at", E), "assigned_user").then(ok),
@@ -164,7 +164,7 @@ export async function loadBeltRange(repUserId: string | undefined, start: Date, 
     fetchRows(() => by(db.from("nl_lead_auto_pull_log").select("pulled, run_at").gte("run_at", S).lt("run_at", E), "rep_user_id").order("run_at")).catch(() => []),
     fetchRows(() => by(db.from("nl_bdr_dial_log").select("bdr_user_id, dialed_at").gte("dialed_at", S).lt("dialed_at", E), "bdr_user_id").order("dialed_at"), 200000),
     fetchRows(() => by(db.from("sales_rep_days_off").select("user_id, day").eq("reason", WORKED).gte("day", ymd(start)).lt("day", ymd(end)), "user_id").order("day")),
-    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", S).lt("callback_at", E), "user_id").then(ok),
+    by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).is("released_at", null).gte("callback_at", S).lt("callback_at", E), "user_id").then(ok),
     fetchRows(() => by(db.from("bdr_calendar_events").select("meeting_kind, is_extra, starts_at")
       .in("meeting_kind", TRACKED).not("lead_id", "is", null).gte("starts_at", S).lt("starts_at", E)
       .or("attendance.is.null,attendance.not.in.(rescheduled,cancelled)"), "user_id").order("starts_at"), 100000),

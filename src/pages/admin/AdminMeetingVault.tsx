@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import MeetingMessagesList from "@/components/employee/MeetingMessagesList";
+import LeadArchive, { Block, Pairs, Timeline } from "@/components/admin/LeadArchive";
 import {
   VAULT_OUTCOMES, VAULT_TYPES, filterVault, loadVault, loadVaultDetail, outcomeLabel, vaultCsv, type VaultOutcome, type VaultRow,
 } from "@/lib/meetingVault";
@@ -40,6 +41,9 @@ export default function AdminMeetingVault() {
   const states = useMemo(() => Array.from(new Set(rows.map((r) => r.state.toUpperCase()).filter(Boolean))).sort(), [rows]);
   const hasFilter = Object.values(filter).some(Boolean);
   const openId = get("m");
+  // A link to one meeting (?m=) always lands on the Meetings tab.
+  const tab = get("tab") === "archive" && !openId ? "archive" : "meetings";
+  const goTab = (t: string) => setSp(t === "archive" ? { tab: "archive" } : {}, { replace: true });
 
   const exportCsv = () => {
     const url = URL.createObjectURL(new Blob(["\ufeff" + vaultCsv(list)], { type: "text/csv;charset=utf-8" }));
@@ -58,8 +62,17 @@ export default function AdminMeetingVault() {
           <h1 className="flex items-center gap-2 text-2xl font-bold text-white"><ShieldCheck className="h-6 w-6 text-[hsl(var(--nl-sky))]" />Meeting Vault</h1>
           <p className="mt-1 text-sm text-white/65">Every sales meeting ever — cancelled, moved and no-shows too, removed salesmen and released leads included. Nothing here is ever erased.</p>
         </div>
-        <Button variant="outline" onClick={exportCsv} disabled={!list.length} data-testid="vault-export"><Download className="mr-1.5 h-4 w-4" />Export CSV ({list.length})</Button>
+        {tab === "meetings" && <Button variant="outline" onClick={exportCsv} disabled={!list.length} data-testid="vault-export"><Download className="mr-1.5 h-4 w-4" />Export CSV ({list.length})</Button>}
       </div>
+
+      <div role="tablist" aria-label="Vault sections" className="flex gap-1 border-b border-white/10">
+        {([["meetings", "Meetings"], ["archive", "Lead archive"]] as const).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={tab === k} onClick={() => goTab(k)} data-testid={`vault-tab-${k}`}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium ${tab === k ? "border-[hsl(var(--nl-sky))] text-white" : "border-transparent text-white/55 hover:text-white"}`}>{label}</button>
+        ))}
+      </div>
+
+      {tab === "archive" ? <LeadArchive enabled={allowed} /> : (<>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-white/12 bg-[hsl(222,40%,8%)] p-3">
         <div className="relative min-w-0 flex-1 basis-64">
@@ -131,6 +144,8 @@ export default function AdminMeetingVault() {
           </div>
         )}
 
+      </>)}
+
       <Sheet open={!!openId} onOpenChange={(o) => { if (!o) set("m", ""); }}>
         <SheetContent side="right" className="w-full overflow-y-auto border-white/10 bg-[hsl(222,45%,7%)] text-white sm:max-w-2xl">
           <SheetHeader><SheetTitle className="text-white">Meeting record</SheetTitle></SheetHeader>
@@ -141,23 +156,6 @@ export default function AdminMeetingVault() {
   );
 }
 
-function Block({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
-      <h3 className="mb-2 text-xs font-semibold text-white">{title}</h3>
-      {children}
-    </section>
-  );
-}
-function Pairs({ rows, empty }: { rows: { q: string; a: React.ReactNode }[]; empty: string }) {
-  const use = rows.filter((r) => r.a != null && r.a !== "");
-  if (!use.length) return <p className="text-xs text-white/45">{empty}</p>;
-  return (
-    <dl className="grid grid-cols-[minmax(110px,160px)_1fr] gap-x-3 gap-y-1 text-xs">
-      {use.map((r, i) => (<div key={i} className="contents"><dt className="text-white/50">{r.q}</dt><dd className="break-words text-white/90">{r.a}</dd></div>))}
-    </dl>
-  );
-}
 const ext = (href: string, label: string) => <a href={href} target="_blank" rel="noreferrer" className="break-all text-sky-300 underline underline-offset-2">{label}</a>;
 const pretty = (k: string) => String(k || "").replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 const usd = (n: any) => (n == null || n === "" || !Number(n) ? null : `$${Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 })}`);
@@ -173,7 +171,8 @@ function VaultDetailView({ id, row }: { id: string; row: VaultRow | null }) {
       <div>
         <p className="text-lg font-bold text-white">{l?.business_name || m.business_name || e.title || "Meeting"}</p>
         <p className="text-xs text-white/60">{when(e.starts_at)} · {pretty(e.meeting_kind || "manual")}{row ? ` · ${outcomeLabel(row.outcome)}` : ""}</p>
-        {l?.released_at && <p className="mt-1 inline-block rounded bg-purple-400/10 px-2 py-0.5 text-[11px] font-semibold text-purple-200">Lead released {new Date(l.released_at).toLocaleDateString()} — history kept</p>}
+        {l?.released_at && <p className="mt-1 inline-block rounded bg-purple-400/10 px-2 py-0.5 text-[11px] font-semibold text-purple-200">Lead released {new Date(l.released_at).toLocaleDateString()} — history kept ·{" "}
+          <Link to={`/admin/meeting-vault?tab=archive&lead=${l.id}`} className="underline underline-offset-2">Open in lead archive</Link></p>}
       </div>
 
       <Block title="Firm & contact">
@@ -236,19 +235,7 @@ function VaultDetailView({ id, row }: { id: string; row: VaultRow | null }) {
       <MeetingMessagesList eventId={e.id} />
 
       <Block title="Lead timeline">
-        {!d.timeline.length ? <p className="text-xs text-white/45">Nothing else is recorded for this lead.</p> : (
-          <ul className="max-h-96 space-y-1.5 overflow-y-auto pr-1" data-testid="vault-timeline">
-            {d.timeline.map((t, i) => (
-              <li key={i} className="border-t border-white/5 pt-1.5 text-xs">
-                <div className="flex items-baseline gap-2">
-                  <span className="font-medium text-white/90">{t.title}</span>
-                  <span className="ml-auto whitespace-nowrap text-[10px] text-white/45">{when(t.at)}</span>
-                </div>
-                {(t.detail || t.who) && <div className="text-[11px] text-white/55 break-words">{[t.who, t.detail].filter(Boolean).join(" · ")}</div>}
-              </li>
-            ))}
-          </ul>
-        )}
+        <Timeline items={d.timeline} />
       </Block>
     </div>
   );

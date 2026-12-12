@@ -340,7 +340,7 @@ export default function AdminSalesPipeline() {
       supabase.from("clients").select("id, business_name, business_type, proposal_status, payment_status, implementation_status, agreement_status, portal_access_enabled, created_at").not("id", "in", DEMO_CLIENTS_FILTER).neq("id", NEWLIGHT_INTERNAL_CLIENT_ID).or("status.is.null,status.neq.archived").order("created_at", { ascending: false }).limit(200),
       // Pre-Close-Prep leads carry only an estimated value until a deal exists.
       // Paged past the 1,000-row cap (Dec 9 2026 audit) so the estimate covers every lead.
-      fetchRows(() => (supabase as any).from("nl_bdr_leads").select("id, estimated_annual_value").is("crm_deal_id", null).not("estimated_annual_value", "is", null).order("id"), 100000)
+      fetchRows(() => (supabase as any).from("nl_bdr_leads").select("id, estimated_annual_value").is("released_at", null).is("crm_deal_id", null).not("estimated_annual_value", "is", null).order("id"), 100000)
         .then((data) => ({ data })).catch(() => ({ data: [] as any[] })),
     ]);
     const dealRows: any[] = dealsRes.data || [];
