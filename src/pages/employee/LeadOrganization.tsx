@@ -31,6 +31,7 @@ interface Lead {
 interface Ev {
   id: string; user_id?: string; lead_id: string | null; title: string | null; starts_at: string; ends_at: string | null; meeting_kind: string | null;
   attendance: string | null; source: string | null; zoom_join_url: string | null; zoom_start_url: string | null; is_external: boolean | null;
+  reschedule_count?: number | null;
 }
 interface Deal { id: string; pay_sign_status: string | null; close_prep_completed_at: string | null; initial_fee: number | null; recurring_fee: number | null; billing_cadence: string | null }
 interface Task { id: string; title: string; due_date: string | null; related_id: string | null; priority: string | null; assigned_user?: string | null }
@@ -135,7 +136,7 @@ function useOrgData(admin = false) {
     // Every source of a touch, read at the same time (see components/leadorg/touches.ts).
     const [leads, events, { data: tasks }, callOuts, dials, dialerTexts, outreach, manual] = await Promise.all([
       pageLeads(),
-      all((f) => mine(db.from("bdr_calendar_events").select("id,user_id,lead_id,title,starts_at,ends_at,meeting_kind,attendance,source,zoom_join_url,zoom_start_url,is_external"), "user_id")
+      all((f) => mine(db.from("bdr_calendar_events").select("id,user_id,lead_id,title,starts_at,ends_at,meeting_kind,attendance,source,zoom_join_url,zoom_start_url,is_external,reschedule_count"), "user_id")
         .or("source.is.null,source.neq.dialer").gte("starts_at", since).order("starts_at", { ascending: true }).range(f, f + 999)),
       // Sales tasks only: on a lead, or NewLight's own (no client workspace) — never the training demo's or a client's tasks.
       mine(db.from("crm_tasks").select("id,title,due_date,related_id,priority,assigned_user"), "assigned_user").eq("status", "open")
@@ -441,8 +442,28 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
     </section>
   );
 
+  // Soonest deadline across every lead (Form 2 expiry, no-show drop, callback, next meeting).
+  const nextDl = useMemo(() => {
+    const all: Deadline[] = [];
+    for (const l of data.leads) {
+      all.push(...leadDeadlines(l, facts[l.id], now));
+      const nx = facts[l.id]?.next; if (nx) all.push({ leadId: l.id, label: `${KIND[nx.meeting_kind || ""] || "Meeting"} starts`, due: nx.starts_at, overdueLabel: "started" });
+    }
+    return all.filter((d) => new Date(d.due).getTime() > now - 3600_000).sort((a, b) => a.due.localeCompare(b.due))[0];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.leads, facts, Math.floor(now / 30_000)]);
+
   return (
     <div className="space-y-4">
+      {nextDl && (
+        <button onClick={() => openLead(nextDl.leadId)} className={`${box} flex w-full flex-wrap items-center justify-between gap-3 p-3 text-left transition hover:border-[hsla(197,100%,60%,.45)]`}>
+          <span className="min-w-0">
+            <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">Next deadline</span>
+            <span className="block truncate text-sm font-semibold text-white">{nextDl.label} · {leadById[nextDl.leadId]?.business_name || "Lead"}</span>
+          </span>
+          <Countdown to={nextDl.due} now={now} size="md" overdueLabel={nextDl.overdueLabel} />
+        </button>
+      )}
       <GamePlan data={data} facts={facts} now={now} openLead={openLead} />
       <div className="grid gap-4 md:grid-cols-2">
         <Bucket title="Accounts at risk now" n={riskN} tone="hsl(0,85%,65%)" groups={atRisk} note="Act on these today or they slip" />
@@ -588,12 +609,30 @@ function Pipeline({ data, facts, now, openLead, initialStage }: { data: Data; fa
   );
 }
 
+/** Every hard deadline on a lead (Dec 12 2026): Form 2 expiry, no-show drop to Cold, callback. Soonest first. */
+type Deadline = { leadId: string; label: string; due: string; overdueLabel: string };
+function leadDeadlines(l: Lead, f: Facts[string] | undefined, now: number): Deadline[] {
+  const out: Deadline[] = [];
+  const st = stageOf(l);
+  if (st === "warm" && f?.last && !f.next && f.last.meeting_kind === "discovery") {
+    const exp = new Date(f.last.starts_at).getTime() + 24 * 3600_000;
+    if (exp > now - 3600_000) out.push({ leadId: l.id, label: "Form 2 expires", due: new Date(exp).toISOString(), overdueLabel: "expired" });
+  }
+  if (l.unattended_since) out.push({ leadId: l.id, label: "No-show drops to Cold", due: new Date(new Date(l.unattended_since).getTime() + 72 * 3600_000).toISOString(), overdueLabel: "dropped" });
+  if (l.callback_at) out.push({ leadId: l.id, label: "Callback", due: l.callback_at, overdueLabel: "late" });
+  return out.sort((a, b) => a.due.localeCompare(b.due));
+}
+
 function LeadCard({ l, f, sum, now, deal, onOpen }: { l: Lead; f?: Facts[string]; sum?: TouchSummary; now: number; deal?: Deal; onOpen: () => void }) {
   const lo = lastOutcome(l);
   const idleH = sum?.lastOutbound ? (now - new Date(sum.lastOutbound.at).getTime()) / 3600_000 : null;
   const st = stageOf(l);
   const idleLimit = st === "hot" ? 12 : st === "warm" ? 24 : null;
   const idle = idleLimit != null && !f?.next && (idleH == null || idleH > idleLimit);
+  // Pulled but never touched for 48h (Cold).
+  const untouched = st === "cold" && !f?.next && !l.callback_at && (!sum || sum.total === 0) && now - new Date(l.created_at).getTime() > 48 * 3600_000;
+  const dl = leadDeadlines(l, f, now).filter((d) => d.label !== "Callback")[0];
+  const pushes = f?.next?.reschedule_count || 0;
   return (
     <div className="rounded-lg border border-white/10 bg-white/[0.035] p-2.5 transition hover:border-[hsla(197,100%,60%,.45)]">
       <div className="flex items-start justify-between gap-2">
@@ -604,6 +643,8 @@ function LeadCard({ l, f, sum, now, deal, onOpen }: { l: Lead; f?: Facts[string]
         <FormsMenu lead={formsLead(l)} />
       </div>
       {f?.next && <div className="mt-2"><p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-white/45">{KIND[f.next.meeting_kind || ""] || "Meeting"} in</p><Countdown to={f.next.starts_at} now={now} size="sm" /></div>}
+      {dl && <div className="mt-2"><p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-white/45">{dl.label} in</p><Countdown to={dl.due} now={now} size="sm" overdueLabel={dl.overdueLabel} /></div>}
+      {pushes >= 2 && <p className="mt-2 rounded-md bg-[hsla(0,85%,60%,.12)] px-2 py-1 text-[11px] font-semibold text-[hsl(0,85%,72%)]">Rescheduled {pushes}× — at risk, confirm it</p>}
       {f && f.open.length > 0 && <p className="mt-2 rounded-md bg-[hsla(0,85%,60%,.12)] px-2 py-1 text-[11px] font-semibold text-[hsl(0,85%,72%)]">Log outcome · {KIND[f.open[0].meeting_kind || ""] || "meeting"} {fmtDay(f.open[0].starts_at)}</p>}
       {l.callback_at && <p className="mt-2 flex items-center gap-1 text-[11px] text-[hsl(38,95%,65%)]"><AlarmClock className="h-3.5 w-3.5" /> Callback {fmtWhen(l.callback_at)}</p>}
       {deal && stageOf(l) === "hot" && <p className="mt-2 text-[11px] text-white/55">Pay &amp; Sign: <b className="text-white/80">{(deal.pay_sign_status || "not sent").replace(/_/g, " ")}</b> · {money(dealValue(deal))}</p>}
@@ -615,6 +656,7 @@ function LeadCard({ l, f, sum, now, deal, onOpen }: { l: Lead; f?: Facts[string]
           {sum.reached && <span className="text-[hsl(142,72%,60%)]">Reached</span>}
         </p>
       )}
+      {untouched && <p className="mt-1.5 rounded-md bg-[hsla(38,95%,55%,.14)] px-2 py-1 text-[11px] font-semibold text-[hsl(38,95%,68%)]">Untouched 48h+ since pulled</p>}
       {idle && <p className="mt-1.5 rounded-md bg-[hsla(38,95%,55%,.14)] px-2 py-1 text-[11px] font-semibold text-[hsl(38,95%,68%)]">Idle — no touch in {idleLimit}h and nothing booked</p>}
       {lo && <p className="mt-1.5 truncate text-[10.5px] text-white/40">Last: {lo.label} · {fmtDay(lo.timestamp)}</p>}
     </div>
