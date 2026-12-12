@@ -1,3 +1,4 @@
+import { useIsContractor } from "@/hooks/useIsContractor";
 import { memo, useEffect, useMemo, useState } from "react";
 import { NEWLIGHT_SCOPE_FILTER } from "@/lib/newlightInternal";
 import { Card } from "@/components/ui/card";
@@ -139,6 +140,8 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
   // Per-salesman daily call quota (set by admin, default 250). Dec 9 2026: a day is worked when he dials —
   // the first dial logs it automatically (with the time and his time zone).
   const [dialGoal, setDialGoal] = useState<number>(DAILY_DIAL_GOAL);
+  const contractor = useIsContractor();
+  const goalWord = contractor ? "suggested pace" : "daily quota";
   const [workingToday, setWorkingToday] = useState(false);
   useEffect(() => {
     if (!user?.id) return;
@@ -366,12 +369,14 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
                     <span className={`text-2xl font-bold tabular-nums ${tone.text}`}>
                       <PulseNumber value={dialCounts.today} />
                     </span>
-                    <span className="text-xs text-muted-foreground">/ {dialGoal} daily quota</span>
+                    <span className="text-xs text-muted-foreground">/ {dialGoal} {goalWord}</span>
                   </div>
                 </div>
               </div>
               <div className={`text-sm font-semibold ${tone.text}`}>
-                {!workingToday && dialCounts.today === 0 ? "Your quota starts with your first dial today" : hit ? `✓ Quota reached — ${dialCounts.today - dialGoal} over` : `${remaining} to your daily quota`}
+                {contractor
+                  ? (!workingToday && dialCounts.today === 0 ? "Suggested pace only — you set your own hours and schedule" : hit ? `✓ Pace reached — ${dialCounts.today - dialGoal} over` : `${remaining} to the suggested pace`)
+                  : (!workingToday && dialCounts.today === 0 ? "Your quota starts with your first dial today" : hit ? `✓ Quota reached — ${dialCounts.today - dialGoal} over` : `${remaining} to your daily quota`)}
               </div>
               <p className="text-xs text-muted-foreground" title="Your first dial of the day logs it as a worked day automatically. The call quota counts only on days you dial.">
                 {workingToday || dialCounts.today > 0 ? "✓ Working today — logged with your first dial" : "Not dialing yet today"}

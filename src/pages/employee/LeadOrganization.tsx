@@ -1,4 +1,5 @@
 import { ExampleRows } from "@/components/ui/ExampleRows";
+import { useIsContractor } from "@/hooks/useIsContractor";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ptMidnight } from "@/lib/pacific";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -403,6 +404,7 @@ const TARGETS: { ch: "call" | "text" | "linkedin" | "email"; label: string; targ
 ];
 const FIRST_CLIENT_BY = "2027-02-01T08:00:00Z";
 function Scoreboard({ data, counts, now }: { data: Data; counts: Record<Stage, number>; now: number }) {
+  const contractor = useIsContractor();
   const d0 = ptMidnight(new Date(now)).getTime();
   const today = useMemo(() => {
     const c: Record<string, number> = { call: 0, text: 0, linkedin: 0, email: 0, held: 0 };
@@ -419,7 +421,7 @@ function Scoreboard({ data, counts, now }: { data: Data; counts: Record<Stage, n
   return (
     <section className={`${box} grid gap-3 p-4 md:grid-cols-[1fr_auto]`}>
       <div>
-        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">Today</p>
+        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">Today{contractor ? <span className="normal-case tracking-normal font-normal text-white/40"> · numbers after a slash are a suggested pace, not a requirement</span> : null}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {TARGETS.map(({ ch, label, target }) => {
             const v = today[ch]; const pct = target ? Math.min(100, Math.round((v / target) * 100)) : null;
