@@ -92,7 +92,7 @@ export default function AdminContractors() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" asChild><Link to={(pathname.startsWith("/admin") ? "/admin" : "") + "/commissions"}>Commissions &amp; payouts</Link></Button>
-          <Button onClick={() => { setPrefill(null); setAdding(true); }}><Plus className="mr-1.5 h-4 w-4" /> Add contractor</Button>
+          <Button onClick={() => { setPrefill(null); setAdding(true); }}><Plus className="mr-1.5 h-4 w-4" /> Add salesman</Button>
         </div>
       </div>
 
@@ -173,7 +173,7 @@ export default function AdminContractors() {
   );
 }
 
-function AddDialog({ states, userId, existing, prefill, onClose, onSaved }: { states: StateRow[]; userId?: string; existing: Hire[]; prefill?: { name: string; email: string } | null; onClose: () => void; onSaved: () => void }) {
+export function AddDialog({ states, userId, existing, prefill, onClose, onSaved }: { states: StateRow[]; userId?: string; existing: Hire[]; prefill?: { name: string; email: string } | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(prefill?.name ?? "");
   const [email, setEmail] = useState(prefill?.email ?? "");
   const [biz, setBiz] = useState("");
@@ -181,6 +181,7 @@ function AddDialog({ states, userId, existing, prefill, onClose, onSaved }: { st
   const [rate, setRate] = useState(35);
   const [terms, setTerms] = useState(defaultCommissionTerms(35));
   const [busy, setBusy] = useState(false);
+  const [editTerms, setEditTerms] = useState(false);
   const st = states.find((s) => s.state_code === state);
   const dup = existing.some((h) => h.status !== "ended" && h.email.toLowerCase() === email.trim().toLowerCase());
   const ok = name.trim().length > 2 && /.+@.+\..+/.test(email) && !!st && st.allowed && terms.trim().length > 10 && !dup;
@@ -221,7 +222,7 @@ function AddDialog({ states, userId, existing, prefill, onClose, onSaved }: { st
     return (
       <Dialog open onOpenChange={(o) => { if (!o) onSaved(); }}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Contractor added</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Salesman added</DialogTitle></DialogHeader>
           <p className="text-sm text-white/85">{result.msg}</p>
           {result.link && <Input readOnly value={result.link} onFocus={(e) => e.currentTarget.select()} />}
           <Button onClick={onSaved}>Done</Button>
@@ -233,7 +234,7 @@ function AddDialog({ states, userId, existing, prefill, onClose, onSaved }: { st
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
-        <DialogHeader><DialogTitle>Add a commission-only contractor</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>Add a salesman</DialogTitle></DialogHeader>
         <div className="space-y-3 text-sm">
           <Field label="Full legal name"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="Email they log in with"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -257,11 +258,17 @@ function AddDialog({ states, userId, existing, prefill, onClose, onSaved }: { st
                   style={rate === x.r ? { borderColor: "hsl(197,100%,60%)", background: "hsla(197,100%,55%,.14)", color: "white" } : { borderColor: "rgba(255,255,255,.15)", color: "rgba(255,255,255,.85)" }}>{x.l}</button>
               ))}
             </div>
-            <Textarea value={terms} onChange={(e) => setTerms(e.target.value)} rows={8} className="mt-2 font-mono text-xs" />
-            <p className="mt-1 text-xs text-white/70">This becomes Exhibit A of their agreement. You can change the wording before you save; it's locked once they sign.</p>
+            {editTerms ? (
+              <>
+                <Textarea value={terms} onChange={(e) => setTerms(e.target.value)} rows={8} className="mt-2 font-mono text-xs" />
+                <p className="mt-1 text-xs text-white/70">This becomes Exhibit A of their agreement. You can change the wording before you save; it's locked once they sign.</p>
+              </>
+            ) : (
+              <button type="button" onClick={() => setEditTerms(true)} className="mt-2 text-xs text-sky-300 hover:underline">Edit the commission wording (optional)</button>
+            )}
           </Field>
           <p className="rounded-lg border border-white/12 bg-white/[0.04] p-2.5 text-xs text-white/80">If they don't have an app account yet, saving sends them an invite to set one up as a salesman. Use their personal email.</p>
-          <Button onClick={save} disabled={!ok || busy} className="w-full">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add contractor</Button>
+          <Button onClick={save} disabled={!ok || busy} className="w-full">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add salesman</Button>
         </div>
       </DialogContent>
     </Dialog>

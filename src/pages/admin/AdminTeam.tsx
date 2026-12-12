@@ -62,7 +62,7 @@ export default function AdminTeam() {
   const [manualEmail, setManualEmail] = useState("");
   const [manualPhone, setManualPhone] = useState("");
   const [manualPassword, setManualPassword] = useState("");
-  const [manualRolePreset, setManualRolePreset] = useState("marketing_staff");
+  const [manualRolePreset, setManualRolePreset] = useState("admin");
   const [manualDepartment, setManualDepartment] = useState("");
   const [manualJobTitle, setManualJobTitle] = useState("");
   const [manualClientId, setManualClientId] = useState("");
@@ -89,7 +89,6 @@ export default function AdminTeam() {
 
   const manualRoleOptions = [
     { value: "admin", label: "Admin" },
-    { value: "marketing_staff", label: "Salesmen" },
   ];
 
   const fetchData = async () => {
@@ -407,7 +406,7 @@ export default function AdminTeam() {
 
   const resetManualForm = () => {
     setManualFullName(""); setManualEmail(""); setManualPhone(""); setManualPassword("");
-    setManualRolePreset("marketing_staff"); setManualDepartment(""); setManualJobTitle("");
+    setManualRolePreset("admin"); setManualDepartment(""); setManualJobTitle("");
     setManualClientId(""); setShowManualPassword(false);
   };
 
@@ -540,13 +539,13 @@ export default function AdminTeam() {
                   <Input value={inviteEmail} onChange={e => setInviteEmail(e.target.value)} placeholder="user@example.com"
                     className="bg-white/[0.06] border-white/10 text-white placeholder:text-white/30" />
                 </div>
+                <p className="text-xs text-white/60">Adding a salesman? Use <a href="/admin/salesmen" className="text-sky-300 hover:underline">Salesmen → Add salesman</a> — it sends their login and paperwork together.</p>
                 <div>
                   <label className="text-xs text-white/50 mb-1 block">Role</label>
                   <select value={inviteRole} onChange={e => setInviteRole(e.target.value)}
                     className="w-full h-10 rounded-md bg-white/[0.06] border border-white/10 text-white text-sm px-3">
                     <option value="admin">Admin</option>
                     <option value="service">Service employee (admin access + service calendar)</option>
-                    <option value="marketing_staff">Salesmen</option>
                     <option value="client_owner">Client Owner</option>
                   </select>
                 </div>
@@ -601,6 +600,7 @@ export default function AdminTeam() {
                     </button>
                   </div>
                 </div>
+                <p className="text-xs text-white/60">Adding a salesman? Use <a href="/admin/salesmen" className="text-sky-300 hover:underline">Salesmen → Add salesman</a> — it sends their login and paperwork together.</p>
                 <div>
                   <label className="text-xs text-white/50 mb-1 block">Role preset</label>
                   <select value={manualRolePreset} onChange={e => { const v = e.target.value; setManualRolePreset(v); if (v === "admin") setManualClientId(""); }} className="w-full h-10 rounded-md bg-white/[0.06] border border-white/10 text-white text-sm px-3">

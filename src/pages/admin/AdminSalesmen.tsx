@@ -1,7 +1,7 @@
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Loader2, Mail, Phone } from "lucide-react";
+import { ArrowLeft, Loader2, Mail, Phone, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { NewLightHero } from "@/components/admin/NewLightHero";
@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { PAPERWORK_LABEL, loadSalesmanFile, loadSalesmanList, type SalesmanFile, type SalesmanRow } from "@/lib/salesmanFile";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 import { useAdminZoomConnections } from "@/lib/zoomConnection";
+import { AddDialog } from "@/pages/admin/AdminContractors";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 /**
  * Team → Salesmen (Dec 9 2026): every salesman and one file each — role, contact, quota, today and this week,
@@ -35,6 +37,20 @@ function ListView() {
   const [failed, setFailed] = useState(false);
   const [showHidden, setShowHidden] = useState(false);
   const zoom = useAdminZoomConnections();
+  const { user } = useWorkspace();
+  // The one place a salesman is added: login invite + contractor paperwork + commission terms together.
+  const [adding, setAdding] = useState(false);
+  const [addCtx, setAddCtx] = useState<{ states: any[]; hires: any[] } | null>(null);
+  const openAdd = async () => {
+    const db = supabase as any;
+    const [s, h] = await Promise.all([
+      db.from("nl_contractor_states").select("*").order("state_name"),
+      db.from("nl_contractor_hires").select("*").order("created_at", { ascending: false }),
+    ]);
+    if (s.error || h.error) { toast.error((s.error || h.error).message); return; }
+    setAddCtx({ states: s.data ?? [], hires: h.data ?? [] });
+    setAdding(true);
+  };
   useEffect(() => { loadSalesmanList().then(setRows).catch(() => { setFailed(true); setRows([]); }); }, []);
   useLiveRefresh(() => { loadSalesmanList().then(setRows).catch(() => {}); }, ["crm_deals", "nl_commission_entries", "nl_contractor_hires"]);
   // Only people on the sales board are salesmen; everyone else (owner, service staff, past reps) is one click away.
@@ -43,6 +59,15 @@ function ListView() {
   return (
     <div className="space-y-5">
       <NewLightHero title="Salesmen" subtitle="One file per salesman: pay, paperwork, recordings, numbers and training" />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-white/50">Adding a salesman sends their login invite and their paperwork in one step.</p>
+        <Button onClick={openAdd}><Plus className="mr-1.5 h-4 w-4" /> Add salesman</Button>
+      </div>
+      {adding && addCtx && (
+        <AddDialog states={addCtx.states} userId={user?.id} existing={addCtx.hires} prefill={null}
+          onClose={() => setAdding(false)}
+          onSaved={() => { setAdding(false); loadSalesmanList().then(setRows).catch(() => {}); }} />
+      )}
       {rows && !failed && hiddenN > 0 && (
         <button onClick={() => setShowHidden((v) => !v)} className="text-xs text-sky-300 hover:underline">
           {showHidden ? "Hide people not on the sales team" : `Show ${hiddenN} not on the sales team`}
