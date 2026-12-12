@@ -90,7 +90,7 @@ export default function BDROutreach() {
     const db = supabase as any;
     const since = new Date(Date.now() - 3 * 86400000).toISOString();
     const [l, s, t, st, rates] = await Promise.all([
-      db.from("nl_text_leads").select("*").eq("rep_user_id", uid).is("released_at", null).order("seq").limit(3000),
+      db.from("nl_text_leads").select("*").eq("rep_user_id", uid).is("released_at", null).is("dnc_at", null).order("seq").limit(3000),
       db.from("nl_text_sends").select("channel, sent_at").eq("rep_user_id", uid).gte("sent_at", since).limit(3000),
       db.from("nl_text_templates").select("id, channel, name, body, position").eq("active", true).order("position"),
       db.from("nl_text_settings").select("phone_type").eq("user_id", uid).maybeSingle(),

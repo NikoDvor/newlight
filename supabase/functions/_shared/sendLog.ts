@@ -1,0 +1,94 @@
+// The ONE place a NewLight sales email or text leaves the app.
+// Every send (or refusal) writes a row: emails → email_send_log, texts → message_send_log, with status and error.
+// Logging can never break a send, and a send can never throw.
+//
+// Test data: anything carrying TEST_MARKER (throwaway "ZZE2E…" firms and people) is never texted, and is only
+// emailed to NewLight's own addresses. The row is still written, with status "suppressed".
+import type { MailAttachment } from "./meetingIcs.ts";
+import { suppressReason } from "./sendRules.ts";
+export { suppressReason, TEST_MARKER } from "./sendRules.ts";
+
+const FROM_EMAIL = "NewLight <team@newlightgen.com>";
+const FROM_SMS = "+18555066111";
+
+export interface SendResult { ok: boolean; status: "sent" | "failed" | "suppressed"; detail: string; id?: string | null }
+
+async function writeLog(table: "email_send_log" | "message_send_log", row: Record<string, unknown>): Promise<void> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key) { console.error(`[sendLog] cannot log to ${table}: backend keys missing`); return; }
+  try {
+    const res = await fetch(`${url}/rest/v1/${table}`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify(row),
+    });
+    if (!res.ok) console.error(`[sendLog] ${table} insert failed`, res.status, await res.text().catch(() => ""));
+  } catch (e) { console.error(`[sendLog] ${table} insert error`, (e as Error).message); }
+}
+
+const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+
+export async function deliverEmail(a: {
+  to: string; subject: string; html?: string; text?: string; attachments?: MailAttachment[];
+  /** Which flow sent it, e.g. "bdr-book", "meeting-sync". */
+  template: string; meta?: Record<string, unknown>;
+}): Promise<SendResult> {
+  const to = String(a.to || "").trim();
+  if (!to) return { ok: false, status: "failed", detail: "no recipient" };
+  let r: SendResult;
+  const why = suppressReason("email", to, `${a.subject}\n${a.text || ""}\n${a.html || ""}`);
+  const key = Deno.env.get("RESEND_API_KEY");
+  if (why) r = { ok: false, status: "suppressed", detail: why };
+  else if (!key) r = { ok: false, status: "failed", detail: "email service key missing" };
+  else {
+    try {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          from: FROM_EMAIL, to: [to], subject: a.subject,
+          ...(a.html ? { html: a.html } : {}), ...(a.text ? { text: a.text } : {}),
+          ...(a.attachments && a.attachments.length ? { attachments: a.attachments } : {}),
+        }),
+      });
+      const body = await res.text().catch(() => "");
+      if (!res.ok) { console.error(`[${a.template}] Resend error`, res.status, body); r = { ok: false, status: "failed", detail: clip(`${res.status}: ${body}`, 500) }; }
+      else { let id: string | null = null; try { id = JSON.parse(body)?.id ?? null; } catch { /* no id */ } r = { ok: true, status: "sent", detail: "sent", id }; }
+    } catch (e) { console.error(`[${a.template}] email send error`, e); r = { ok: false, status: "failed", detail: clip(String((e as Error).message), 500) }; }
+  }
+  await writeLog("email_send_log", {
+    template_name: a.template, recipient_email: to, status: r.status, message_id: r.id ?? null,
+    error_message: r.ok ? null : r.detail,
+    metadata: { subject: clip(a.subject, 200), attachments: (a.attachments || []).map((x) => x.filename), ...(a.meta || {}) },
+  });
+  return r;
+}
+
+export async function deliverSms(a: { to: string; body: string; template: string; meta?: Record<string, unknown> }): Promise<SendResult> {
+  const to = String(a.to || "").trim();
+  if (!to) return { ok: false, status: "failed", detail: "no recipient" };
+  let r: SendResult;
+  const why = suppressReason("sms", to, a.body);
+  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
+  if (why) r = { ok: false, status: "suppressed", detail: why };
+  else if (!LOVABLE_API_KEY || !TWILIO_API_KEY) r = { ok: false, status: "failed", detail: "text service key missing" };
+  else {
+    try {
+      const res = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "X-Connection-Api-Key": TWILIO_API_KEY, "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ To: to, From: FROM_SMS, Body: a.body }),
+      });
+      const body = await res.text().catch(() => "");
+      if (!res.ok) { console.error(`[${a.template}] Twilio error`, res.status, body); r = { ok: false, status: "failed", detail: clip(`${res.status}: ${body}`, 500) }; }
+      else { let id: string | null = null; try { id = JSON.parse(body)?.sid ?? null; } catch { /* no sid */ } r = { ok: true, status: "sent", detail: "sent", id }; }
+    } catch (e) { console.error(`[${a.template}] SMS send error`, e); r = { ok: false, status: "failed", detail: clip(String((e as Error).message), 500) }; }
+  }
+  await writeLog("message_send_log", {
+    channel: "sms", template_name: a.template, recipient: to, status: r.status, message_body: clip(a.body, 1000),
+    error_message: r.ok ? null : r.detail, metadata: { provider_id: r.id ?? null, ...(a.meta || {}) },
+  });
+  return r;
+}

@@ -22,5 +22,6 @@ export function getRoleBadge(jobTitle?: string | null) {
   if (experience === "bdr") return "Salesman";
   if (experience === "sdr") return "Salesman";
   if (experience === "account-manager") return "Account Manager";
+  if (experience === "generic") return "Salesman";
   return "Employee";
 }

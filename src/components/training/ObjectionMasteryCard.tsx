@@ -95,7 +95,7 @@ export function ObjectionMasteryCard() {
           </div>
 
           <Button asChild size="sm" className="mt-3 gap-2">
-            <Link to="/employee/training/bdr">
+            <Link to="/employee/training">
               <Zap className="h-3.5 w-3.5" /> Start Training
             </Link>
           </Button>

@@ -88,7 +88,7 @@ export function CertificationStatusBlock() {
             <p className="text-sm text-white/45 mt-0.5">Certified on {certDate}</p>
           </div>
           <Button asChild size="sm" variant="outline" className="shrink-0">
-            <Link to="/employee/certification/bdr">View Certification</Link>
+            <Link to="/employee/training/m/10">View Certification</Link>
           </Button>
         </div>
       </div>
@@ -112,7 +112,7 @@ export function CertificationStatusBlock() {
             <p className="text-xs text-white/35 mt-0.5">Best score: {bestScore}% · {attemptCount} attempt{attemptCount !== 1 ? "s" : ""}</p>
           </div>
           <Button asChild size="sm" className="shrink-0">
-            <Link to="/employee/certification/bdr">Go to Exam</Link>
+            <Link to="/employee/training/m/10">Go to Exam</Link>
           </Button>
         </div>
       </div>

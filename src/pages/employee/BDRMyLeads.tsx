@@ -1824,7 +1824,7 @@ function ObjectionDashboard({ userId }: { userId?: string }) {
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] text-muted-foreground">{count} ({pct}%)</span>
                     {count > 0 && (
-                      <button onClick={() => navigate(`/employee/training/bdr`)}
+                      <button onClick={() => navigate(`/employee/training`)}
                         className="text-[10px] font-medium flex items-center gap-1 px-2 py-0.5 rounded-md transition-colors"
                         style={{ color: "hsl(211,96%,56%)", background: "hsla(211,96%,56%,.08)" }}>
                         <BookOpen className="h-3 w-3" /> Ch {cat.chapter}

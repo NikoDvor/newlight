@@ -75,16 +75,27 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "Team & Access", url: "/admin/team", icon: Users, groupLabel: "Team" },
 ];
 
-// Sourced from src/components/EmployeeLayout.tsx (navItems + BDR Certification).
+// Mirrors the salesman sidebar in src/components/EmployeeLayout.tsx (every page a salesman can open).
 const EMPLOYEE_NAV: NavEntry[] = [
-  { title: "My Pipeline", url: "/employee", icon: BarChart3, groupLabel: "Employee Portal" },
-  { title: "Lead Organization", url: "/employee/lead-organization", icon: ClipboardList, groupLabel: "Employee Portal" },
-  { title: "My Leads", url: "/employee/leads", icon: ClipboardList, groupLabel: "Employee Portal" },
-  { title: "Dialer", url: "/employee/dialer", icon: Phone, groupLabel: "Employee Portal" },
-  { title: "Training Center", url: "/employee/training", icon: GraduationCap, groupLabel: "Employee Portal" },
-  { title: "My Calendar", url: "/employee/calendar", icon: Calendar, groupLabel: "Employee Portal" },
-  { title: "My Profile", url: "/employee/profile", icon: UserCircle, groupLabel: "Employee Portal" },
-  { title: "Salesman Certification", url: "/employee/certification/bdr", icon: Award, groupLabel: "Employee Portal" },
+  { title: "My Pipeline", url: "/employee", icon: BarChart3, groupLabel: "Salesman Portal" },
+  { title: "Lead Organization", url: "/employee/lead-organization", icon: LayoutDashboard, groupLabel: "Salesman Portal" },
+  { title: "My Stats", url: "/employee/my-stats", icon: TrendingUp, groupLabel: "Salesman Portal" },
+  { title: "My Leads", url: "/employee/leads", icon: ClipboardList, groupLabel: "Leads" },
+  { title: "Lead Sourcing — pull leads", url: "/employee/lead-sourcing", icon: Search, groupLabel: "Leads" },
+  { title: "Dialer", url: "/employee/dialer", icon: Phone, groupLabel: "Outreach" },
+  { title: "Text & LinkedIn", url: "/employee/outreach", icon: MessageSquare, groupLabel: "Outreach" },
+  { title: "Post Library", url: "/employee/posts", icon: Share2, groupLabel: "Outreach" },
+  { title: "Training Center", url: "/employee/training", icon: GraduationCap, groupLabel: "Onboarding" },
+  { title: "Pipeline Guide", url: "/employee/training/pipeline-guide", icon: GitBranch, groupLabel: "Onboarding" },
+  { title: "Glossary", url: "/employee/training/glossary", icon: BookOpen, groupLabel: "Onboarding" },
+  { title: "Recording Vault (practice)", url: "/employee/training/vault", icon: Mic, groupLabel: "Onboarding" },
+  { title: "Salesman Certification", url: "/employee/training/m/10", icon: Award, groupLabel: "Onboarding" },
+  { title: "My Paperwork & Pay", url: "/employee/paperwork", icon: FileSignature, groupLabel: "Onboarding" },
+  { title: "Calculator", url: "/employee/calculator", icon: DollarSign, groupLabel: "Meetings" },
+  { title: "Client Showcase", url: "/employee/showcase", icon: Eye, groupLabel: "Meetings" },
+  { title: "My Recordings", url: "/employee/recordings", icon: Mic, groupLabel: "Meetings" },
+  { title: "My Calendar", url: "/employee/calendar", icon: Calendar, groupLabel: "Meetings" },
+  { title: "My Profile", url: "/employee/profile", icon: UserCircle, groupLabel: "Salesman Portal" },
 ];
 
 // Dedupe helper (by url).

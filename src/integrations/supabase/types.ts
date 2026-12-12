@@ -12051,6 +12051,7 @@ export type Database = {
           contact_id: string | null
           contact_name: string | null
           created_at: string
+          dnc_at: string | null
           firm_name: string
           first_name: string | null
           id: string
@@ -12083,6 +12084,7 @@ export type Database = {
           contact_id?: string | null
           contact_name?: string | null
           created_at?: string
+          dnc_at?: string | null
           firm_name: string
           first_name?: string | null
           id?: string
@@ -12113,6 +12115,7 @@ export type Database = {
           contact_id?: string | null
           contact_name?: string | null
           created_at?: string
+          dnc_at?: string | null
           firm_name?: string
           first_name?: string | null
           id?: string
@@ -19541,6 +19544,10 @@ export type Database = {
       nl_text_caps: { Args: { _uid: string }; Returns: Record<string, unknown> }
       nl_text_flags: { Args: { _firm_ids: string[] }; Returns: Json }
       nl_text_import: { Args: { _rows: Json }; Returns: Json }
+      nl_text_is_dnc: {
+        Args: { _contact: string; _phone: string }
+        Returns: boolean
+      }
       nl_text_landline: { Args: { _id: string }; Returns: undefined }
       nl_text_lead_untouched: {
         Args: {

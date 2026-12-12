@@ -7,6 +7,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { cronAuthorized, requireStaff, authJson } from "../_shared/auth.ts";
 
+import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -25,39 +26,11 @@ const WARN_AFTER_MS = 67 * 3600_000;   // 5h before the 72h deadline
 const EXPIRE_AFTER_MS = 72 * 3600_000;
 
 async function sendSms(to: string, body: string) {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
-  if (!LOVABLE_API_KEY || !TWILIO_API_KEY) {
-    console.log(`[SMS QUEUED] to=${to} body="${body.slice(0, 120)}"`);
-    return;
-  }
-  try {
-    await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "X-Connection-Api-Key": TWILIO_API_KEY,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: to,
-        From: "+18555066111",
-        Body: body,
-      }),
-    });
-  } catch (e) { console.error("SMS send error:", e); }
+  await deliverSms({ to, body, template: "unattended-sweep" });
 }
 
 async function sendEmail(to: string, subject: string, text: string) {
-  const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  if (!RESEND_API_KEY) { console.log(`[EMAIL QUEUED] to=${to} subject="${subject}"`); return; }
-  try {
-    await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, text }),
-    });
-  } catch (e) { console.error("Email send error:", e); }
+  await deliverEmail({ to, subject, text, template: "unattended-sweep" });
 }
 
 Deno.serve(async (req) => {

@@ -5,12 +5,14 @@
 // - Fires universal + rep-focused notifications (SMS + email).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { createMeetingForHost } from "../_shared/zoom.ts";
+import { cancelReplacedMeeting } from "../_shared/meetingSync.ts";
 import { type MailAttachment, repInvite } from "../_shared/meetingIcs.ts";
 import { attendeeEmail, type MeetingAttendee } from "../_shared/meetingAttendees.ts";
 import { esc, fmtMoney, buildServiceAgreementHtml, applyPlanTerms, AGREEMENT_VERSION } from "../_shared/service-agreement-html.ts";
 import { mergeDefaults, defaultPrices, buildPlan, pacificDate, type PackageKey } from "../_shared/packages.ts";
 import { sendEmail as nlSendEmail, emailHtml as nlEmailHtml, OPS_EMAIL as NL_OPS_EMAIL, APP_BASE_URL as NL_APP_BASE } from "../_shared/nlBilling.ts";
 
+import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 // Short, distinct receipt/terms-summary document (separate from the full 16-section agreement).
 function buildTermsSummaryHtml(args: { businessName: string; priceLine: string; retainerKpi?: string | null }): string {
   const bn = esc(args.businessName);
@@ -51,46 +53,11 @@ function fmtWhen(iso: string): string {
 }
 
 async function sendSms(to: string, body: string): Promise<boolean> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
-  if (!LOVABLE_API_KEY || !TWILIO_API_KEY) {
-    console.log(`[SMS QUEUED] to=${to} body="${body.slice(0, 120)}"`);
-    return false;
-  }
-  try {
-    const res = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "X-Connection-Api-Key": TWILIO_API_KEY,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: to,
-        From: "+18555066111",
-        Body: body,
-      }),
-    });
-    if (!res.ok) { console.error("Twilio error:", res.status, await res.text().catch(() => "")); return false; }
-    return true;
-  } catch (e) { console.error("SMS send error:", e); return false; }
+  return (await deliverSms({ to, body, template: "close-prep" })).ok;
 }
 
 async function sendEmail(to: string, subject: string, html: string, text: string, attachments?: MailAttachment[]): Promise<boolean> {
-  const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  if (!RESEND_API_KEY) {
-    console.log(`[EMAIL QUEUED - no RESEND_API_KEY] to=${to} subject="${subject}"`);
-    return false;
-  }
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, text, html, ...(attachments?.length ? { attachments } : {}) }),
-    });
-    if (!res.ok) { console.error("Resend error:", res.status, await res.text().catch(() => "")); return false; }
-    return true;
-  } catch (e) { console.error("Email send error:", e); return false; }
+  return (await deliverEmail({ to, subject, html, text, attachments, template: "close-prep" })).ok;
 }
 
 Deno.serve(async (req) => {
@@ -317,11 +284,21 @@ Deno.serve(async (req) => {
 
     // 4-pre. Re-submitting Form 2 moves the closing meeting instead of adding a second one:
     //        any earlier closing meeting for this lead with no outcome logged (attendance empty or 'pending') is marked rescheduled.
+    //        Its Zoom meeting is deleted and the salesman gets a cancel invite, so nothing is left behind.
+    const { data: replaced } = await supabase.from("bdr_calendar_events")
+      .select("id, user_id, lead_id, title, source, starts_at, ends_at, metadata, zoom_meeting_id, zoom_join_url")
+      .eq("lead_id", lead.id)
+      .eq("source", "closing_meeting")
+      .or("attendance.is.null,attendance.eq.pending");
     await supabase.from("bdr_calendar_events")
       .update({ attendance: "rescheduled" } as any)
       .eq("lead_id", lead.id)
       .eq("source", "closing_meeting")
       .or("attendance.is.null,attendance.eq.pending");
+    for (const old of replaced || []) {
+      const r = await cancelReplacedMeeting(supabase, old, "Form 2 was sent again, so this closing meeting was replaced by the new one.");
+      console.log(`[close-prep-submit] replaced closing meeting ${old.id}:`, JSON.stringify(r));
+    }
 
     // 4. Create the closing-meeting calendar event
     const start = new Date(meeting_starts_at);

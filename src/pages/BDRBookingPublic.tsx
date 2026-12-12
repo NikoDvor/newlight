@@ -224,7 +224,6 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
       const { data: rpcData, error: calErr } = await (supabase as any)
         .rpc("get_public_bdr_calendar", { _slug_or_id: lookupValue });
       const data: Cal | null = Array.isArray(rpcData) ? rpcData[0] ?? null : rpcData;
-      console.error("[BDRBookingPublic] calendar lookup", { lookupValue, found: !!data, calErr });
       setCal(data);
 
       // Fetch this calendar's booked times so existing events are excluded from

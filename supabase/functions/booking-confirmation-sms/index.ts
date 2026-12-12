@@ -14,6 +14,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { createMeetingForHost } from "../_shared/zoom.ts";
 import { repInvite } from "../_shared/meetingIcs.ts";
 
+import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -33,40 +34,7 @@ function formatDateTime(d: string) {
 }
 
 async function rawSendSms(to: string, body: string): Promise<boolean> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
-
-  if (!LOVABLE_API_KEY || !TWILIO_API_KEY) {
-    console.log(`[SMS QUEUED] To: ${to} | Body: ${body.substring(0, 120)}...`);
-    return false;
-  }
-
-  try {
-    const GATEWAY_URL = "https://connector-gateway.lovable.dev/twilio";
-    const response = await fetch(`${GATEWAY_URL}/Messages.json`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "X-Connection-Api-Key": TWILIO_API_KEY,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: to,
-        From: "+18555066111",
-        Body: body,
-      }),
-    });
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      console.error("Twilio error:", response.status, err);
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.error("SMS send error:", e);
-    return false;
-  }
+  return (await deliverSms({ to, body, template: "booking-confirmation" })).ok;
 }
 
 // SECURITY: this is a PUBLIC endpoint (DB webhook / bdr-book). Anything in the request body other than the
@@ -123,37 +91,7 @@ async function rawSendEmail(
   text: string,
   attachments?: Array<{ filename: string; content: string; content_type?: string }>,
 ): Promise<boolean> {
-  const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  if (!RESEND_API_KEY) {
-    console.log(`[EMAIL QUEUED - no RESEND_API_KEY] To: ${to} | Subject: ${subject}`);
-    return false;
-  }
-  try {
-    const response = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: "NewLight <team@newlightgen.com>",
-        to: [to],
-        subject,
-        text,
-        html,
-        ...(attachments && attachments.length ? { attachments } : {}),
-      }),
-    });
-    if (!response.ok) {
-      const err = await response.text();
-      console.error("Resend error:", response.status, err);
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.error("Email send error:", e);
-    return false;
-  }
+  return (await deliverEmail({ to, subject, html, text, attachments, template: "booking-confirmation" })).ok;
 }
 
 Deno.serve(async (req) => {

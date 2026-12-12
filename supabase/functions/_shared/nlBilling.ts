@@ -9,6 +9,7 @@ import {
 import { sendPaymentConfirmation } from "./pay-sign-notify.ts";
 import { notifyPaidSignedIfTransition } from "./paid-signed-notify.ts";
 
+import { deliverEmail, deliverSms } from "./sendLog.ts";
 export const OPS_EMAIL = "team@newlightgen.com";
 export const OPS_SMS = "+18058363557";
 const TWILIO_FROM = "+18555066111";
@@ -19,20 +20,8 @@ type SB = any;
 
 // ─── messaging ─────────────────────────────────────────────────────────────
 export async function sendEmail(to: (string | null | undefined)[], subject: string, html: string) {
-  const key = Deno.env.get("RESEND_API_KEY");
   const recipients = Array.from(new Set(to.filter((e): e is string => !!e && /@/.test(e)).map((e) => e.trim().toLowerCase())));
-  if (!recipients.length) return;
-  if (!key) { console.log(`[nlBilling EMAIL QUEUED] to=${recipients.join(",")} subject="${subject}"`); return; }
-  for (const r of recipients) {
-    try {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [r], subject, html }),
-      });
-      if (!res.ok) console.error("[nlBilling email] failed", r, await res.text());
-    } catch (e) { console.error("[nlBilling email] error", e); }
-  }
+  for (const r of recipients) await deliverEmail({ to: r, subject, html, template: "billing" });
 }
 
 function e164(p: string | null | undefined): string | null {
@@ -44,20 +33,8 @@ function e164(p: string | null | undefined): string | null {
 }
 
 export async function sendSms(to: (string | null | undefined)[], body: string) {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
   const nums = Array.from(new Set(to.map(e164).filter((n): n is string => !!n)));
-  for (const n of nums) {
-    if (!LOVABLE_API_KEY || !TWILIO_API_KEY) { console.log(`[nlBilling SMS QUEUED] to=${n} body="${body.slice(0, 120)}"`); continue; }
-    try {
-      const res = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "X-Connection-Api-Key": TWILIO_API_KEY, "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ To: n, From: TWILIO_FROM, Body: body }),
-      });
-      if (!res.ok) console.error("[nlBilling sms] failed", n, await res.text());
-    } catch (e) { console.error("[nlBilling sms] error", e); }
-  }
+  for (const n of nums) await deliverSms({ to: n, body, template: "billing" });
 }
 
 export interface Contacts { clientEmails: string[]; clientPhones: string[]; clientCanText: boolean; repEmail: string | null; businessName: string }

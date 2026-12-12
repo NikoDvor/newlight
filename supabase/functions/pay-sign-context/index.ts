@@ -10,6 +10,7 @@ import { getStripe, ensureStripeCustomer } from "../_shared/stripe-billing.ts";
 import { markRowPaid, materializeSigning, planForDeal, wireInstructions } from "../_shared/nlBilling.ts";
 import { pacificDate } from "../_shared/packages.ts";
 
+import { deliverEmail } from "../_shared/sendLog.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -836,20 +837,7 @@ function escHtml(s: string): string {
 }
 
 async function sendPlainEmail(to: string, subject: string, html: string, text: string): Promise<boolean> {
-  const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  if (!RESEND_API_KEY) {
-    console.log(`[EMAIL QUEUED - no RESEND_API_KEY] to=${to} subject="${subject}"`);
-    return false;
-  }
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, text, html }),
-    });
-    if (!res.ok) { console.error("Resend error:", res.status, await res.text().catch(() => "")); return false; }
-    return true;
-  } catch (e) { console.error("Email send error:", e); return false; }
+  return (await deliverEmail({ to, subject, html, text, template: "pay-sign-context" })).ok;
 }
 
 // "Review, sign & pay" email body — terms + secure link + the 3 steps.

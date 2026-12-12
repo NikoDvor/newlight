@@ -25,6 +25,10 @@ describe("a meeting a salesman adds by hand", () => {
     const row = manual({ metadata: { notify_client: false, email: "jane@acme.com" } });
     expect(planCreate(row, null, NOW)).toEqual({ act: true, emailClient: false, clientEmail: "jane@acme.com" });
   });
+  it("a public meeting-link booking is left to the booking flow (no second Zoom, no second email)", () => {
+    const row = manual({ lead_id: null, metadata: { email: "jane@acme.com", via: "meeting_link" } });
+    expect(planCreate(row, null, NOW)).toEqual({ act: false, reason: "booked_by_link" });
+  });
   it("a lead with no email: Zoom for the salesman, nobody to email", () => {
     expect(planCreate(manual(), null, NOW)).toEqual({ act: true, emailClient: false, clientEmail: null });
   });

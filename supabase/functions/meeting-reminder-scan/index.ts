@@ -12,6 +12,7 @@ import { attendeeEmail, loadAttendees } from "../_shared/meetingAttendees.ts";
 import { processPending, sendRepAlerts } from "../_shared/meetingSync.ts";
 import { clientEmailsAllowed } from "../_shared/manualMeetingLogic.ts";
 
+import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -27,67 +28,11 @@ const WINDOWS: Window[] = [
 ];
 
 async function sendSms(to: string, body: string): Promise<boolean> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
-  if (!LOVABLE_API_KEY || !TWILIO_API_KEY) {
-    console.log(`[SMS QUEUED - missing key] to=${to} body="${body.substring(0, 100)}"`);
-    return false;
-  }
-  try {
-    const res = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "X-Connection-Api-Key": TWILIO_API_KEY,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: to,
-        From: "+18555066111",
-        Body: body,
-      }),
-    });
-    if (!res.ok) {
-      console.error("Twilio error", res.status, await res.text().catch(() => ""));
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.error("SMS send error", e);
-    return false;
-  }
+  return (await deliverSms({ to, body, template: "meeting-reminder" })).ok;
 }
 
 async function sendEmail(to: string, subject: string, html: string, text: string): Promise<boolean> {
-  const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  if (!RESEND_API_KEY) {
-    console.log(`[EMAIL QUEUED - missing key] to=${to} subject="${subject}"`);
-    return false;
-  }
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: "NewLight <team@newlightgen.com>",
-        to: [to],
-        subject,
-        html,
-        text,
-      }),
-    });
-    if (!res.ok) {
-      console.error("Resend error", res.status, await res.text().catch(() => ""));
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.error("Email send error", e);
-    return false;
-  }
+  return (await deliverEmail({ to, subject, html, text, template: "meeting-reminder" })).ok;
 }
 
 Deno.serve(async (req) => {

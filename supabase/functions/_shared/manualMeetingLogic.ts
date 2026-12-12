@@ -44,6 +44,8 @@ export type CreatePlan =
 export function planCreate(row: MeetingRow, leadEmail: string | null | undefined, nowMs: number): CreatePlan {
   if (row.client_id) return { act: false, reason: "client_workspace" };
   if (row.source !== "manual") return { act: false, reason: "not_manual" };
+  // A public meeting-link booking is confirmed by the booking flow itself (its own Zoom + emails).
+  if ((row.metadata as Record<string, unknown> | null | undefined)?.via === "meeting_link") return { act: false, reason: "booked_by_link" };
   if (row.zoom_meeting_id) return { act: false, reason: "already_has_zoom" };
   if (row.is_external) return { act: false, reason: "away_from_zoom" };
   if (row.recurrence_series_id) return { act: false, reason: "recurring" };

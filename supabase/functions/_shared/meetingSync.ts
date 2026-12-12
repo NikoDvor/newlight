@@ -248,7 +248,7 @@ async function handleCancel(sb: any, q: any): Promise<Outcome> {
       });
       const when = whenPT(snap.starts_at);
       const m = repMail({ heading: "Meeting cancelled", intro: `Hi ${rep.name || "there"}, this meeting was cancelled and comes off your calendar.`, p, when,
-        note: "The client was not emailed about the cancellation." });
+        note: q.note || "The client was not emailed about the cancellation." });
       result.rep_email = await sendMail(rep.email, `Meeting cancelled: ${p.who} — ${when}`, m.html, m.text, [inv.attachment]);
       if (!snap.deleted) {
         await sb.from("bdr_calendar_events").update({ metadata: { ...meta, ics_uid: inv.uid, ics_seq: seq } }).eq("id", snap.id);
@@ -256,6 +256,30 @@ async function handleCancel(sb: any, q: any): Promise<Outcome> {
     }
   }
   return { done: true, result };
+}
+
+/**
+ * A meeting that was replaced by a new one (Form 2 sent again): its Zoom meeting is deleted with the owner's own Zoom
+ * (company Zoom as the fallback), the salesman gets the cancel invite, and the dead link comes off the old row.
+ * Never throws — replacing a meeting must not fail because of Zoom or email.
+ */
+// deno-lint-ignore no-explicit-any
+export async function cancelReplacedMeeting(sb: any, evt: any, note?: string): Promise<Record<string, unknown>> {
+  try {
+    const out = await handleCancel(sb, { snapshot: { ...evt, deleted: false }, attempts: MAX_SYNC_ATTEMPTS, note });
+    const zoom = String(out.result?.zoom || "");
+    if (evt.zoom_meeting_id && (zoom.startsWith("deleted_") || zoom === "already_gone")) {
+      const { data: cur } = await sb.from("bdr_calendar_events").select("metadata").eq("id", evt.id).maybeSingle();
+      await sb.from("bdr_calendar_events").update({
+        zoom_meeting_id: null, zoom_join_url: null, zoom_start_url: null,
+        metadata: { ...((cur?.metadata || evt.metadata || {}) as Record<string, unknown>), replaced_zoom_meeting_id: String(evt.zoom_meeting_id), replaced_at: new Date().toISOString() },
+      }).eq("id", evt.id);
+    }
+    return out.result;
+  } catch (e) {
+    console.error(`[cancelReplacedMeeting] ${evt?.id}: ${(e as Error).message}`);
+    return { error: (e as Error).message };
+  }
 }
 
 /** Claims and runs one queue item. Safe to call twice: the second call finds it claimed or finished. */

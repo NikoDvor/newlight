@@ -1,4 +1,5 @@
 import { seedSetupItemsForClient } from "./setup-items-seeder.ts";
+import { deliverEmail, deliverSms } from "./sendLog.ts";
 // Shared helper: when a deal transitions to paid_signed, fire SMS + email to the ops team.
 // Uses conditional update so only the one transition actually notifies.
 
@@ -7,60 +8,13 @@ const OPS_EMAIL_TO = "team@newlightgen.com";
 const TWILIO_FROM = "+18555066111";
 
 async function sendSms(to: string, body: string): Promise<{ ok: boolean; detail: string }> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
-  if (!LOVABLE_API_KEY || !TWILIO_API_KEY) {
-    console.log(`[paid-signed SMS QUEUED - no creds] to=${to}`);
-    return { ok: false, detail: "twilio credentials missing" };
-  }
-  try {
-    const res = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "X-Connection-Api-Key": TWILIO_API_KEY,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: to,
-        From: "+18555066111",
-        Body: body,
-      }),
-    });
-    if (!res.ok) {
-      const t = await res.text().catch(() => "");
-      console.error("[paid-signed Twilio error]", res.status, t);
-      return { ok: false, detail: `${res.status}: ${t}` };
-    }
-    return { ok: true, detail: "sent" };
-  } catch (e) {
-    console.error("[paid-signed SMS error]", e);
-    return { ok: false, detail: String((e as Error).message) };
-  }
+  const r = await deliverSms({ to, body, template: "paid-signed" });
+  return { ok: r.ok, detail: r.detail };
 }
 
 async function sendEmail(to: string, subject: string, html: string, text: string): Promise<{ ok: boolean; detail: string }> {
-  const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  if (!RESEND_API_KEY) {
-    console.log(`[paid-signed EMAIL QUEUED - no RESEND_API_KEY] to=${to} subject="${subject}"`);
-    return { ok: false, detail: "resend credentials missing" };
-  }
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, text, html }),
-    });
-    if (!res.ok) {
-      const t = await res.text().catch(() => "");
-      console.error("[paid-signed Resend error]", res.status, t);
-      return { ok: false, detail: `${res.status}: ${t}` };
-    }
-    return { ok: true, detail: "sent" };
-  } catch (e) {
-    console.error("[paid-signed Email error]", e);
-    return { ok: false, detail: String((e as Error).message) };
-  }
+  const r = await deliverEmail({ to, subject, html, text, template: "paid-signed" });
+  return { ok: r.ok, detail: r.detail };
 }
 
 /**
@@ -105,6 +59,16 @@ export async function notifyPaidSignedIfTransition(supabase: any, dealId: string
     if (leadErr) {
       console.error("[paid-signed lead update error]", leadErr);
     }
+  }
+
+  // The deal itself is won at the same moment: stage, status and closed date (Pacific day).
+  {
+    const closeDate = new Date().toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" });
+    const { error: wonErr } = await supabase
+      .from("crm_deals")
+      .update({ pipeline_stage: "closed_won", status: "won", close_date: closeDate })
+      .eq("id", dealId);
+    if (wonErr) console.error("[paid-signed deal won update error]", wonErr);
   }
 
   // Stand up the client's Setup Portal checklist now that they are paid and signed (idempotent).

@@ -6,6 +6,7 @@
 import { getSignedAgreementUrlForDeal } from "./agreement-pdf.ts";
 import { type MailAttachment, repInvite, type RepInviteArgs } from "./meetingIcs.ts";
 
+import { deliverEmail, deliverSms } from "./sendLog.ts";
 /** What the salesman's calendar invite needs; the recipient is filled in where the email is sent. */
 export type RepInviteInput = Omit<RepInviteArgs, "repEmail" | "repName">;
 function repAttachments(invite: RepInviteInput | null | undefined, email: string, name?: string | null): MailAttachment[] | undefined {
@@ -26,60 +27,13 @@ function esc(s: unknown): string {
 }
 
 async function sendSms(to: string, body: string): Promise<{ ok: boolean; detail: string }> {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
-  if (!LOVABLE_API_KEY || !TWILIO_API_KEY) {
-    console.log(`[pay-sign SMS QUEUED - no creds] to=${to}`);
-    return { ok: false, detail: "twilio credentials missing" };
-  }
-  try {
-    const res = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "X-Connection-Api-Key": TWILIO_API_KEY,
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        To: to,
-        From: "+18555066111",
-        Body: body,
-      }),
-    });
-    if (!res.ok) {
-      const t = await res.text().catch(() => "");
-      console.error("[pay-sign Twilio error]", res.status, t);
-      return { ok: false, detail: `${res.status}: ${t}` };
-    }
-    return { ok: true, detail: "sent" };
-  } catch (e) {
-    console.error("[pay-sign SMS error]", e);
-    return { ok: false, detail: String((e as Error).message) };
-  }
+  const r = await deliverSms({ to, body, template: "pay-sign" });
+  return { ok: r.ok, detail: r.detail };
 }
 
 async function sendEmail(to: string, subject: string, html: string, text: string, attachments?: MailAttachment[]): Promise<{ ok: boolean; detail: string }> {
-  const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-  if (!RESEND_API_KEY) {
-    console.log(`[pay-sign EMAIL QUEUED - no RESEND_API_KEY] to=${to} subject="${subject}"`);
-    return { ok: false, detail: "resend credentials missing" };
-  }
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: "NewLight <team@newlightgen.com>", to: [to], subject, text, html, ...(attachments?.length ? { attachments } : {}) }),
-    });
-    if (!res.ok) {
-      const t = await res.text().catch(() => "");
-      console.error("[pay-sign Resend error]", res.status, t);
-      return { ok: false, detail: `${res.status}: ${t}` };
-    }
-    return { ok: true, detail: "sent" };
-  } catch (e) {
-    console.error("[pay-sign Email error]", e);
-    return { ok: false, detail: String((e as Error).message) };
-  }
+  const r = await deliverEmail({ to, subject, html, text, attachments, template: "pay-sign" });
+  return { ok: r.ok, detail: r.detail };
 }
 
 function money(n: unknown): string {

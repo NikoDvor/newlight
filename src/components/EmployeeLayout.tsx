@@ -137,6 +137,9 @@ export function EmployeeLayout() {
   const employeeRoute = getEmployeeRoute(userRole, employeeProfile?.job_title);
   if (!employeeRoute) return <Navigate to="/dashboard" replace />;
   if (location.pathname === "/employee") return <Navigate to={employeeRoute} replace />;
+  // The Account Manager and Support dashboards belong to those roles only; a salesman goes to his own pipeline.
+  const ROLE_HOMES = ["/employee/account-manager", "/employee/support"];
+  if (ROLE_HOMES.includes(location.pathname) && location.pathname !== employeeRoute) return <Navigate to={employeeRoute} replace />;
 
   const name = employeeProfile?.full_name || user.user_metadata?.full_name || user.email || "NewLight";
   const badge = userRole === "support_staff" ? "Support" : getRoleBadge(employeeProfile?.job_title);
