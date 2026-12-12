@@ -397,6 +397,55 @@ function AccountsDialog({ title, items, now, onClose, openLead }: { title: strin
   );
 }
 
+/** Today's activity against the daily targets + the first-client countdown (Dec 12 2026). */
+const TARGETS: { ch: "call" | "text" | "linkedin" | "email"; label: string; target: number | null }[] = [
+  { ch: "call", label: "Calls", target: null }, { ch: "text", label: "Texts", target: 40 }, { ch: "linkedin", label: "LinkedIn", target: 40 }, { ch: "email", label: "Emails", target: 100 },
+];
+const FIRST_CLIENT_BY = "2027-02-01T08:00:00Z";
+function Scoreboard({ data, counts, now }: { data: Data; counts: Record<Stage, number>; now: number }) {
+  const d0 = ptMidnight(new Date(now)).getTime();
+  const today = useMemo(() => {
+    const c: Record<string, number> = { call: 0, text: 0, linkedin: 0, email: 0, held: 0 };
+    for (const id in data.touches) for (const t of data.touches[id]) {
+      const at = new Date(t.at).getTime(); if (at < d0 || at > now) continue;
+      if (t.outbound && t.channel in c && t.label !== "Dialed") c[t.channel]++;
+      if (t.channel === "meeting" && t.reached) c.held++;
+    }
+    return c;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.touches, d0, Math.floor(now / 60_000)]);
+  const daysLeft = Math.max(0, Math.ceil((new Date(FIRST_CLIENT_BY).getTime() - now) / 86400_000));
+  const won = counts.won;
+  return (
+    <section className={`${box} grid gap-3 p-4 md:grid-cols-[1fr_auto]`}>
+      <div>
+        <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">Today</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          {TARGETS.map(({ ch, label, target }) => {
+            const v = today[ch]; const pct = target ? Math.min(100, Math.round((v / target) * 100)) : null;
+            return (
+              <div key={ch} className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
+                <p className="text-[11px] text-white/55">{label}</p>
+                <p className="text-xl font-black tabular-nums text-white">{v}{target ? <span className="text-xs font-semibold text-white/40"> / {target}</span> : null}</p>
+                {pct != null && <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${pct}%`, background: pct >= 100 ? "hsl(142,72%,50%)" : "hsl(197,100%,60%)" }} /></div>}
+              </div>
+            );
+          })}
+          <div className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
+            <p className="text-[11px] text-white/55">Meetings held</p>
+            <p className="text-xl font-black tabular-nums text-white">{today.held}</p>
+          </div>
+        </div>
+      </div>
+      <div className="rounded-lg border border-[hsla(142,72%,50%,.35)] bg-[hsla(142,72%,40%,.08)] p-3 md:min-w-[210px]">
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">First client by Feb 1</p>
+        {won > 0 ? <p className="text-2xl font-black text-[hsl(142,72%,60%)]">Done — {won} won</p> : <p className="text-2xl font-black tabular-nums text-white">{daysLeft} days left</p>}
+        <p className="mt-1 text-[11px] text-white/55">{counts.warm} warm · {counts.hot} hot in the pipeline</p>
+      </div>
+    </section>
+  );
+}
+
 function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; facts: Facts; now: number; go: (t: Tab, x?: Record<string, string>) => void; openLead: (id: string) => void; leadById: Record<string, Lead> }) {
   const counts = useMemo(() => {
     const c: Record<Stage, number> = { cold: 0, warm: 0, hot: 0, won: 0, expired: 0, dead: 0 };
@@ -464,6 +513,7 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
           <Countdown to={nextDl.due} now={now} size="md" overdueLabel={nextDl.overdueLabel} />
         </button>
       )}
+      <Scoreboard data={data} counts={counts} now={now} />
       <GamePlan data={data} facts={facts} now={now} openLead={openLead} />
       <div className="grid gap-4 md:grid-cols-2">
         <Bucket title="Accounts at risk now" n={riskN} tone="hsl(0,85%,65%)" groups={atRisk} note="Act on these today or they slip" />
@@ -609,6 +659,25 @@ function Pipeline({ data, facts, now, openLead, initialStage }: { data: Data; fa
   );
 }
 
+/* Prospect's local time from their state (Dec 12 2026). Greyed out when it's a bad time to call. */
+const TZ_BY_STATE: Record<string, string> = {
+  CA: "America/Los_Angeles", WA: "America/Los_Angeles", OR: "America/Los_Angeles", NV: "America/Los_Angeles",
+  AZ: "America/Phoenix", CO: "America/Denver", UT: "America/Denver", NM: "America/Denver", MT: "America/Denver", WY: "America/Denver", ID: "America/Boise",
+  TX: "America/Chicago", IL: "America/Chicago", MN: "America/Chicago", WI: "America/Chicago", MO: "America/Chicago", IA: "America/Chicago", KS: "America/Chicago",
+  OK: "America/Chicago", NE: "America/Chicago", LA: "America/Chicago", AR: "America/Chicago", MS: "America/Chicago", AL: "America/Chicago", TN: "America/Chicago",
+  ND: "America/Chicago", SD: "America/Chicago", HI: "Pacific/Honolulu", AK: "America/Anchorage",
+};
+function localCallTime(state: string | null | undefined, now: number): { text: string; good: boolean; why: string } | null {
+  const st = (state || "").trim().toUpperCase(); if (!/^[A-Z]{2}$/.test(st)) return null;
+  const tz = TZ_BY_STATE[st] || "America/New_York";
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+  const h = Number(parts.hour) % 24, m = Number(parts.minute), wd = parts.weekday;
+  const text = new Date(now).toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+  const t = h + m / 60;
+  const why = wd === "Sat" || wd === "Sun" ? "weekend" : t < 9 ? "too early" : t >= 17 ? "after hours" : t >= 12 && t < 13 ? "lunch" : wd === "Fri" && t >= 14 ? "Friday afternoon" : "";
+  return { text, good: !why, why };
+}
+
 /** Every hard deadline on a lead (Dec 12 2026): Form 2 expiry, no-show drop to Cold, callback. Soonest first. */
 type Deadline = { leadId: string; label: string; due: string; overdueLabel: string };
 function leadDeadlines(l: Lead, f: Facts[string] | undefined, now: number): Deadline[] {
@@ -633,12 +702,14 @@ function LeadCard({ l, f, sum, now, deal, onOpen }: { l: Lead; f?: Facts[string]
   const untouched = st === "cold" && !f?.next && !l.callback_at && (!sum || sum.total === 0) && now - new Date(l.created_at).getTime() > 48 * 3600_000;
   const dl = leadDeadlines(l, f, now).filter((d) => d.label !== "Callback")[0];
   const pushes = f?.next?.reschedule_count || 0;
+  const lt = localCallTime(l.state, now);
   return (
     <div className="rounded-lg border border-white/10 bg-white/[0.035] p-2.5 transition hover:border-[hsla(197,100%,60%,.45)]">
       <div className="flex items-start justify-between gap-2">
         <button onClick={onOpen} className="min-w-0 text-left">
           <p className="truncate text-[13px] font-semibold text-white">{l.business_name || "Unnamed"}</p>
           <p className="truncate text-[11px] text-white/45">{[l.owner_name, l.city].filter(Boolean).join(" · ")}</p>
+          {lt && <p className={`text-[10.5px] ${lt.good ? "text-[hsl(142,72%,60%)]" : "text-white/35"}`} title={lt.good ? "Good time to call" : `Not a great time: ${lt.why}`}>Their time {lt.text}{lt.good ? "" : ` · ${lt.why}`}</p>}
         </button>
         <FormsMenu lead={formsLead(l)} />
       </div>
