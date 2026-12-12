@@ -580,8 +580,77 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
         </section>
       </div>
 
+      <Insights data={data} facts={facts} now={now} />
       <FollowUps data={data} facts={facts} now={now} openLead={openLead} leadById={leadById} compact go={go} />
       {dlg && <AccountsDialog title={dlg.title} items={dlg.items} now={now} onClose={() => setDlg(null)} openLead={openLead} />}
+    </div>
+  );
+}
+
+/** This week's movement, commission on the line, and when calls connect (Dec 12 2026). */
+const COMMISSION_RATE = 0.35; // 15% booking + 20% closing, of the setup fee
+function Insights({ data, facts, now }: { data: Data; facts: Facts; now: number }) {
+  const weekStart = useMemo(() => { const d = ptMidnight(new Date(now)); const wd = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).format(d); const back = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(wd); return d.getTime() - Math.max(0, back) * 86400_000; }, [Math.floor(now / 3600_000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const week = useMemo(() => {
+    const inWk = (iso?: string | null) => !!iso && new Date(iso).getTime() >= weekStart && new Date(iso).getTime() <= now;
+    const booked = data.events.filter((e) => isMeeting(e) && e.meeting_kind === "discovery" && inWk((e as any).created_at || e.starts_at)).length;
+    const held = data.events.filter((e) => isMeeting(e) && e.attendance === "attended" && inWk(e.starts_at)).length;
+    const noShows = data.events.filter((e) => isMeeting(e) && e.attendance === "no_show" && inWk(e.starts_at)).length;
+    const won = data.leads.filter((l) => stageOf(l) === "won" && inWk(l.updated_at)).length;
+    const died = data.leads.filter((l) => stageOf(l) === "dead" && inWk(l.closed_out_at || l.updated_at)).length;
+    const expired = data.leads.filter((l) => stageOf(l) === "expired" && inWk(l.updated_at)).length;
+    return [
+      { k: "Meetings booked", v: booked, c: "hsl(197,100%,68%)" }, { k: "Meetings held", v: held, c: "hsl(142,72%,60%)" },
+      { k: "No-shows", v: noShows, c: "hsl(0,85%,68%)" }, { k: "Expired", v: expired, c: "hsl(45,100%,60%)" },
+      { k: "Won", v: won, c: "hsl(142,72%,60%)" }, { k: "Went dead", v: died, c: "hsl(0,0%,70%)" },
+    ];
+  }, [data.events, data.leads, weekStart, Math.floor(now / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onLine = useMemo(() => data.leads.filter((l) => stageOf(l) === "hot" && l.crm_deal_id).reduce((a, l) => {
+    const d = data.deals[l.crm_deal_id!]; if (!d || d.pay_sign_status === "paid_signed") return a; return a + (Number(d.initial_fee) || 0) * COMMISSION_RATE;
+  }, 0), [data.leads, data.deals]);
+  // Call connects by Pacific weekday × hour, from your own logged calls.
+  const heat = useMemo(() => {
+    const g: number[][] = Array.from({ length: 5 }, () => Array(10).fill(0));
+    const tot: number[][] = Array.from({ length: 5 }, () => Array(10).fill(0));
+    const fmt = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short", hour: "numeric", hour12: false });
+    for (const id in data.touches) for (const t of data.touches[id]) {
+      if (t.channel !== "call" || t.label === "Dialed") continue;
+      const parts = Object.fromEntries(fmt.formatToParts(new Date(t.at)).map((p) => [p.type, p.value]));
+      const di = ["Mon","Tue","Wed","Thu","Fri"].indexOf(parts.weekday); const hi = (Number(parts.hour) % 24) - 8;
+      if (di < 0 || hi < 0 || hi > 9) continue;
+      tot[di][hi]++; if (t.reached) g[di][hi]++;
+    }
+    return { g, tot, n: tot.flat().reduce((a, b) => a + b, 0) };
+  }, [data.touches]);
+  return (
+    <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+      <section className={`${box} p-4`}>
+        <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold text-white">This week</h2><span className="text-[11px] text-white/45">since Monday</span></div>
+        <div className="grid grid-cols-3 gap-2">
+          {week.map((w) => (<div key={w.k} className="rounded-lg border border-white/10 bg-white/[0.03] p-2"><p className="text-[11px] text-white/55">{w.k}</p><p className="text-xl font-black tabular-nums" style={{ color: w.v ? w.c : undefined }}>{w.v}</p></div>))}
+        </div>
+        <div className="mt-3 rounded-lg border border-[hsla(142,72%,50%,.35)] bg-[hsla(142,72%,40%,.08)] p-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">Commission on the line</p>
+          <p className="text-2xl font-black tabular-nums text-[hsl(142,72%,60%)]">{money(onLine)}</p>
+          <p className="text-[11px] text-white/50">35% of the setup fee on Hot deals not yet paid &amp; signed</p>
+        </div>
+      </section>
+      <section className={`${box} p-4`}>
+        <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold text-white">When calls connect</h2><span className="text-[11px] text-white/45">Pacific time · {heat.n} calls</span></div>
+        {heat.n < 30 ? <p className="py-6 text-center text-[12px] text-white/45">Fills in once you've logged about 30 calls. Darker = more conversations per call in that hour.</p> : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-separate border-spacing-1 text-[10px] text-white/55">
+              <thead><tr><th />{Array.from({ length: 10 }, (_, i) => <th key={i} className="font-medium">{((i + 8) % 12) || 12}{i + 8 < 12 ? "a" : "p"}</th>)}</tr></thead>
+              <tbody>{["Mon","Tue","Wed","Thu","Fri"].map((d, di) => (
+                <tr key={d}><td className="pr-1 font-medium">{d}</td>{heat.g[di].map((v, hi) => {
+                  const t = heat.tot[di][hi]; const r = t ? v / t : 0;
+                  return <td key={hi} title={`${d} ${hi + 8}:00 — ${v} of ${t} calls connected`} className="h-6 rounded" style={{ background: t ? `hsla(142,72%,50%,${0.12 + r * 0.8})` : "rgba(255,255,255,.04)" }} />;
+                })}</tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
