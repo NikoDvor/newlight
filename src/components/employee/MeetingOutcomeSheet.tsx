@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { MEETING_OBJECTIONS, shortObjection } from "@/lib/objections";
 import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -133,6 +134,8 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
   const canAskForMore = !isPaySign && !isCancel && (kind === "discovery" || kind === "closing");
 
   const [attendance, setAttendance] = useState<Attendance | null>(null);
+  // Objections they raised even though the meeting moved forward (logged for stats, optional).
+  const [objections, setObjections] = useState<string[]>([]);
   const [result, setResult] = useState<Result | null>(null);
   const [saving, setSaving] = useState(false);
   const [availability, setAvailability] = useState<any>(null);
@@ -146,7 +149,7 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
   useEffect(() => {
     if (!open) return;
     setAttendance(isCancel ? "cancelled" : null); setResult(isPaySign ? "lost" : null); setSlot(""); setReason("");
-    setPrimary(""); setOthers(new Set()); setNotes(""); setSaving(false); setMoreReason(""); setHowBook("now"); setRebookHow("now");
+    setPrimary(""); setOthers(new Set()); setNotes(""); setSaving(false); setMoreReason(""); setHowBook("now"); setRebookHow("now"); setObjections([]);
   }, [open, event?.id, isPaySign, isCancel]);
 
   useEffect(() => {
@@ -207,9 +210,18 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
     if (error) throw new Error(error.message);
   };
 
+  const saveObjections = async () => {
+    if (!objections.length || attendance !== "attended" || result === "lost" || !result) return;
+    const { data: { user } } = await supabase.auth.getUser();
+    const label = result === "won" ? "Attended — moved forward" : result === "another_meeting" ? "Attended — wants another meeting" : "Attended — rescheduled";
+    await (supabase as any).from("nl_bdr_objections").insert(objections.map((c) => ({
+      user_id: user?.id, lead_id: lead.id, objection_category: c, outcome_logged: label,
+      business_name: lead.business_name ?? null, meeting_kind: kind,
+    })));
+  };
   const run = async (fn: () => Promise<void>) => {
     setSaving(true);
-    try { await fn(); } catch (e: any) {
+    try { await fn(); saveObjections().catch(() => {}); } catch (e: any) {
       toast({ title: "Could not save outcome", description: e?.message || "Try again.", variant: "destructive" });
     } finally { setSaving(false); }
   };
@@ -397,6 +409,20 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
                 )}
                 {!isPaySign && <button className={chip(result === "rescheduled")} onClick={() => setResult("rescheduled")}>Reschedule</button>}
                 <button className={chip(result === "lost")} onClick={() => setResult("lost")}>Lost</button>
+              </div>
+            </div>
+          )}
+
+          {attendance === "attended" && !isPaySign && !isCancel && (kind === "discovery" || kind === "closing") && result && result !== "lost" && (
+            <div className="space-y-2">
+              <Label className="text-xs">Objections they raised <span className="text-muted-foreground font-normal">(optional — pick any)</span></Label>
+              <div className="flex flex-wrap gap-1.5">
+                {MEETING_OBJECTIONS.map((c) => (
+                  <button key={c.key} type="button" className={chip(objections.includes(c.key))}
+                    onClick={() => setObjections((o) => o.includes(c.key) ? o.filter((x) => x !== c.key) : [...o, c.key])}>
+                    {shortObjection(c.label)}
+                  </button>
+                ))}
               </div>
             </div>
           )}

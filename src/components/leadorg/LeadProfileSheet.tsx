@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MEETING_OBJECTIONS, shortObjection } from "@/lib/objections";
 import { CalendarClock, Copy, ExternalLink, Globe, Linkedin, Loader2, Mail, MessageSquare, Phone, Skull, StickyNote, Video, X } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +32,25 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
   const [pending, setPending] = useState<{ channel: "call" | "text" | "email" | "linkedin"; to: string } | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  // After a call where they talked: optional objections (same list as the Dialer), logged for stats.
+  const [askObj, setAskObj] = useState(false);
+  const [objDone, setObjDone] = useState<string[]>([]);
   if (!lead) return null;
+
+  const logObjection = async (key: string) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await (supabase as any).from("nl_bdr_objections").insert({
+      user_id: user?.id, lead_id: lead.id, objection_category: key, outcome_logged: "Call — talked to them", business_name: lead.business_name ?? null,
+    });
+    if (error) { toast({ title: "Couldn't log it", description: error.message, variant: "destructive" }); return; }
+    await (supabase as any).from("nl_bdr_leads").update({ objection_category: key }).eq("id", lead.id);
+    setObjDone((d) => [...d, key]);
+  };
+  const logCall = async (how: "talked" | "no_answer" | "message", prefix = "Call") => {
+    const text = how === "talked" ? `${prefix} — talked to them` : how === "no_answer" ? `${prefix} — no answer` : `${prefix} — left a message`;
+    await log("call", text);
+    if (how === "talked") { setObjDone([]); setAskObj(true); }
+  };
 
   const log = async (activity_type: string, activity_note: string) => {
     setBusy(true);
@@ -109,9 +128,9 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
                 <p className="mb-2 text-[12px] text-white/80">{pending.channel === "call" ? "How did the call go?" : `Did you send the ${CHANNEL_LABEL[pending.channel].toLowerCase()}?`}</p>
                 <div className="flex flex-wrap gap-1.5">
                   {pending.channel === "call" ? (<>
-                    <button disabled={busy} className={action} onClick={() => log("call", "Called from profile — talked to them")}>Talked to them</button>
-                    <button disabled={busy} className={action} onClick={() => log("call", "Called from profile — no answer")}>No answer</button>
-                    <button disabled={busy} className={action} onClick={() => log("call", "Called from profile — left a message")}>Left a message</button>
+                    <button disabled={busy} className={action} onClick={() => logCall("talked", "Called from profile")}>Talked to them</button>
+                    <button disabled={busy} className={action} onClick={() => logCall("no_answer", "Called from profile")}>No answer</button>
+                    <button disabled={busy} className={action} onClick={() => logCall("message", "Called from profile")}>Left a message</button>
                   </>) : (
                     <button disabled={busy} className={action} onClick={() => log(pending.channel, `${CHANNEL_LABEL[pending.channel]} sent`)}>{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : "Yes, log it"}</button>
                   )}
@@ -154,6 +173,25 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
           {/* Log something */}
           <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
             <h3 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Log a touch</h3>
+            <p className="mb-1.5 text-[11px] text-white/45">A call made outside the Dialer, or one they made to you:</p>
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              <button disabled={busy} className={action} onClick={() => logCall("talked")}><Phone className="h-3.5 w-3.5" /> Call — talked</button>
+              <button disabled={busy} className={action} onClick={() => logCall("no_answer")}><Phone className="h-3.5 w-3.5" /> Call — no answer</button>
+              <button disabled={busy} className={action} onClick={() => logCall("message")}><Phone className="h-3.5 w-3.5" /> Call — left a message</button>
+            </div>
+            {askObj && (
+              <div className="mb-2 rounded-lg border border-[hsla(197,100%,60%,.4)] bg-[hsla(197,100%,55%,.08)] p-2.5">
+                <p className="mb-2 text-[12px] text-white/80">Any objections on that call? <span className="text-white/50">(optional — tap any)</span></p>
+                <div className="flex flex-wrap gap-1.5">
+                  {MEETING_OBJECTIONS.map((c) => (
+                    <button key={c.key} disabled={objDone.includes(c.key)} className={action} onClick={() => logObjection(c.key)}>
+                      {objDone.includes(c.key) ? "✓ " : ""}{shortObjection(c.label)}
+                    </button>
+                  ))}
+                  <button className={action} onClick={() => setAskObj(false)}>{objDone.length ? "Done" : "None"}</button>
+                </div>
+              </div>
+            )}
             <div className="flex flex-wrap gap-1.5">
               <button disabled={busy} className={action} onClick={() => log("text", "Text sent")}><MessageSquare className="h-3.5 w-3.5" /> Text sent</button>
               <button disabled={busy} className={action} onClick={() => log("email", "Email sent")}><Mail className="h-3.5 w-3.5" /> Email sent</button>

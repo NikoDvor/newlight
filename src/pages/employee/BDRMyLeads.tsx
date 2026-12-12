@@ -24,6 +24,7 @@ import { ensureBdrCalendar } from "@/lib/bdrCalendar";
 import { rescheduleMeeting } from "@/lib/meetingReschedule";
 import { JourneyCompact } from "@/components/employee/LeadMeetingJourney";
 import { buildLeadJourney, type LeadJourney } from "@/lib/leadJourney";
+import { OBJECTION_CATEGORIES } from "@/lib/objections";
 import MeetingOutcomeSheet, { OUTCOME_KINDS, OUTCOME_SELECT, formatOutcomeSummary, needsOutcome, type OutcomeRow } from "@/components/employee/MeetingOutcomeSheet";
 import ClientInviteCheckbox from "@/components/employee/ClientInviteCheckbox";
 import ScheduleExtraMeetingDialog from "@/components/employee/ScheduleExtraMeetingDialog";
@@ -165,18 +166,8 @@ const GROUP_COLORS: Record<OutcomeGroup, { border: string; bg: string; accent: s
 const GROUP_LABELS: Record<OutcomeGroup, string> = { positive: "Positive", followup: "Follow-Up", closed: "Closed" };
 
 /* ─── objection config ─── */
-const OBJECTION_CATEGORIES = [
-  { key: "WALL", label: "WALL — Gatekeeper blocking", chapter: "5.1" },
-  { key: "AUTOPILOT", label: "AUTOPILOT — 'Not interested' reflex", chapter: "5.2" },
-  { key: "STALL", label: "STALL — 'Need to think about it'", chapter: "5.3" },
-  { key: "VALUE_GAP", label: "VALUE GAP — Didn't see the value", chapter: "5.4" },
-  { key: "COST", label: "COST — Price or budget objection", chapter: "5.5" },
-  { key: "TRUST_DEFICIT", label: "TRUST DEFICIT — Bad experience / skepticism", chapter: "5.6" },
-  { key: "STATUS_QUO", label: "STATUS QUO — Already has someone", chapter: "5.7" },
-  { key: "PROOF_DEMAND", label: "PROOF DEMAND — Wants results first", chapter: "5.8" },
-  { key: "STACKED", label: "STACKED — Multiple objections", chapter: "5.9" },
-  { key: "WE_WILL_REACH_OUT", label: "WE WILL REACH OUT — Prospect said they'd reach out", chapter: "19" },
-];
+// Shared with the lead profile and meeting outcomes.
+
 
 const STATUS_CFG: Record<string, { label: string; bg: string; text: string }> = {
   new_lead:    { label: "New Lead",    bg: "hsla(211,96%,56%,.15)", text: "hsl(211,96%,56%)" },
