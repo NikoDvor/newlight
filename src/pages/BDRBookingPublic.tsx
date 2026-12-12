@@ -206,7 +206,8 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
       return { customer_name: v(p.name), business_name: v(p.business), phone: v(p.phone), email: v(p.email), notes: "" };
     } catch { return empty; }
   });
-  const [smsConsent, setSmsConsent] = useState(false);
+  // Booking a meeting includes texts about that meeting (the line under the phone field says so); STOP ends them.
+  const smsConsent = true;
   const [hpWebsite, setHpWebsite] = useState("");
   const formStartedAt = useRef(Date.now());
   const [selectedSlot, setSelectedSlot] = useState<string>("");
@@ -600,19 +601,14 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
           <div className="space-y-3 p-4 rounded-xl border border-white/10 bg-white/[0.03]">
             <Field label="Your name" required><Input value={contact.customer_name} onChange={e => setContact({ ...contact, customer_name: e.target.value })} className="bg-white/5 border-white/10 text-white" /></Field>
             <Field label="Phone" required><Input type="tel" inputMode="tel" autoComplete="tel" value={contact.phone} onChange={e => setContact({ ...contact, phone: e.target.value })} className="bg-white/5 border-white/10 text-white" /></Field>
+            <p className="text-xs text-white/60">By booking, you agree to receive texts about this meeting. Reply STOP anytime.</p>
             <Field label="Email" required><Input type="email" autoComplete="email" value={contact.email} onChange={e => setContact({ ...contact, email: e.target.value })} className="bg-white/5 border-white/10 text-white" /></Field>
             <Field label="Company (optional)"><Input value={contact.business_name} onChange={e => setContact({ ...contact, business_name: e.target.value })} className="bg-white/5 border-white/10 text-white" /></Field>
             <Field label="Additional notes (optional)">
               <textarea value={contact.notes} onChange={e => setContact({ ...contact, notes: e.target.value })} rows={2}
                 className="w-full bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-white" />
             </Field>
-            {contact.phone.trim() !== "" && (
-              <label className="flex items-start gap-2 text-xs text-white/60 cursor-pointer">
-                <input type="checkbox" checked={smsConsent} onChange={e => setSmsConsent(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(211,96%,56%)]" />
-                <span>I agree to receive appointment confirmations and reminders by text message from NewLight Marketing at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of booking.</span>
-              </label>
-            )}
+            
             <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", height: 0, overflow: "hidden" }}>
               <input type="text" name="website" tabIndex={-1} autoComplete="off" value={hpWebsite} onChange={e => setHpWebsite(e.target.value)} />
             </div>
@@ -637,11 +633,7 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
               <Field label="Phone" required><Input value={contact.phone} onChange={e => setContact({ ...contact, phone: e.target.value })} className="bg-white/5 border-white/10 text-white" /></Field>
               <Field label="Email" required><Input type="email" value={contact.email} onChange={e => setContact({ ...contact, email: e.target.value })} className="bg-white/5 border-white/10 text-white" /></Field>
             </div>
-            <label className="flex items-start gap-2 text-xs text-white/60 cursor-pointer">
-              <input type="checkbox" checked={smsConsent} onChange={e => setSmsConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[hsl(211,96%,56%)]" />
-              <span>I agree to receive appointment confirmations and reminders by text message from NewLight Marketing at the number provided. Message frequency varies. Message and data rates may apply. Reply STOP to opt out or HELP for help. Consent is not a condition of booking.</span>
-            </label>
+            <p className="text-xs text-white/60">By booking, you agree to receive texts about this meeting. Reply STOP anytime.</p>
             <div aria-hidden="true" style={{ position: "absolute", left: "-9999px", height: 0, overflow: "hidden" }}>
               <input type="text" name="website" tabIndex={-1} autoComplete="off" value={hpWebsite} onChange={e => setHpWebsite(e.target.value)} />
             </div>

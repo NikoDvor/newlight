@@ -3,7 +3,8 @@
 // and by text only if the lead agreed to texts. When they book from that link, the database files it
 // as the next try of the same meeting (a reschedule), not as an extra meeting.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { esc, repContact, sendEmail, sendSms } from "../_shared/notifySend.ts";
+import { esc, repContact, sendEmail } from "../_shared/notifySend.ts";
+import { MSG_EVENT_COLS, sendOutcomeMessage, textProspectOfMeeting } from "../_shared/meetingMessages.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -50,11 +51,14 @@ Deno.serve(async (req) => {
     const phone: string = meta.phone || lead?.owner_direct_phone || lead?.phone || "";
     const first = String(meta.customer_name || lead?.owner_name || "").trim().split(/\s+/)[0] || "there";
 
-    let consent = meta.sms_consent === true;
-    if (!consent) {
-      const { data: others } = await admin.from("bdr_calendar_events")
-        .select("id").eq("lead_id", evt.lead_id).eq("metadata->>sms_consent", "true").limit(1);
-      consent = (others || []).length > 0;
+    // A no-show gets the one shared "sorry we missed you" text + email (also queued when the outcome is logged;
+    // whichever runs first sends it, the other finds it done).
+    if (noShow) {
+      const { data: full } = await admin.from("bdr_calendar_events").select(MSG_EVENT_COLS).eq("id", eventId).maybeSingle();
+      const sent = await sendOutcomeMessage(admin, full, "no_show");
+      await admin.from("bdr_calendar_events")
+        .update({ metadata: { ...meta, rebook_link_sent_at: new Date().toISOString() } }).eq("id", evt.id);
+      return json({ ok: true, email: sent.email === "sent" || sent.email === "already" ? true : sent.email, sms: sent.sms === "sent" || sent.sms === "already" ? true : sent.sms, detail: sent });
     }
 
     const { data: cal } = await admin.from("bdr_calendars").select("booking_slug").eq("id", evt.calendar_id).maybeSingle();
@@ -72,8 +76,11 @@ Deno.serve(async (req) => {
 <p>${esc(rep.name)}<br/>NewLight</p>`;
       result.email = await sendEmail(email, noShow ? "Sorry we missed you — pick a new time" : "Pick a new time for our meeting", html, text);
     } else result.email = "no_email";
-    if (phone && consent) result.sms = await sendSms(phone, text);
-    else result.sms = phone ? "skipped_no_consent" : "no_phone";
+    if (phone) {
+      const { data: full } = await admin.from("bdr_calendar_events").select(MSG_EVENT_COLS).eq("id", eventId).maybeSingle();
+      const st = await textProspectOfMeeting(admin, full, "rebook_link", `Hi ${first}, here's the link to pick a new time for our ${kindName}: ${link} – NewLight`);
+      result.sms = st === "sent" ? true : st;
+    } else result.sms = "no_phone";
 
     await admin.from("bdr_calendar_events")
       .update({ metadata: { ...meta, rebook_link_sent_at: new Date().toISOString() } }).eq("id", evt.id);

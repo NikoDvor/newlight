@@ -9,8 +9,11 @@
 import { createMeetingForHost, deleteMeetingForHost, freshStartUrlForHost, updateMeetingForHost } from "./zoom.ts";
 import { escHtml, repContact, sendMail, whenPT } from "./mail.ts";
 import { buildIcs, icsAttachment, icsSeq, icsUid, repInvite } from "./meetingIcs.ts";
+import { handleOutcome, sendBooked, sendMoved } from "./meetingMessages.ts";
+import { repAlertText } from "./meetingMessageRules.ts";
+import { deliverSms } from "./sendLog.ts";
 import {
-  MAX_SYNC_ATTEMPTS, type MeetingRow, minutesUntil, planCancel, planCreate, planUpdate, shouldAlertRep,
+  clientEmailsAllowed, MAX_SYNC_ATTEMPTS, type MeetingRow, minutesUntil, planCancel, planCreate, planUpdate, shouldAlertRep,
 } from "./manualMeetingLogic.ts";
 
 const APP = "https://newlight-app.com";
@@ -134,10 +137,12 @@ async function handleCreate(sb: any, q: any): Promise<Outcome> {
   const uid = icsUid(evt.id, meta);
   const result: Record<string, unknown> = { zoom: joinUrl ? hostedBy : "none" };
 
-  if (plan.emailClient && plan.clientEmail) {
-    const m = clientMail({ name: p.customer, when, joinUrl });
-    result.client_email = await sendMail(plan.clientEmail, m.subject, m.html, m.text, clientIcs(evt, uid, 0, joinUrl));
-  } else result.client_email = plan.clientEmail ? "off" : "no_email";
+  // The prospect's confirmation (text + email, no Zoom link yet: that comes 2 hours before) — one shared schedule.
+  if (clientEmailsAllowed(meta)) {
+    const sent = await sendBooked(sb, evt.id);
+    result.client_messages = sent;
+    result.client_email = sent.email === "sent" || sent.email === "already" ? true : plan.clientEmail ? false : "no_email";
+  } else result.client_email = "off";
 
   if (rep.email) {
     const inv = repInvite({
@@ -145,9 +150,9 @@ async function handleCreate(sb: any, q: any): Promise<Outcome> {
       repEmail: rep.email, repName: rep.name, joinUrl, startUrl, sequence: 0,
       details: [`With: ${p.who}`, p.phone && `Phone: ${p.phone}`, p.leadUrl && `Lead: ${p.leadUrl}`],
     });
-    const note = result.client_email === true ? `The client (${plan.clientEmail}) was emailed the Zoom invite.`
-      : result.client_email === "off" ? "The client was NOT emailed — send them the join link yourself."
-      : result.client_email === "no_email" ? "No client email on file — send them the join link yourself."
+    const note = result.client_email === true ? `The client (${plan.clientEmail}) got the confirmation. Their Zoom link is sent automatically 2 hours before.`
+      : result.client_email === "off" ? "The client was NOT contacted and gets no reminders — send them the join link yourself."
+      : result.client_email === "no_email" ? "No client email on file — texts still go if there is a mobile number on file."
       : "The client email could not be sent — send them the join link yourself.";
     const m = repMail({ heading: "Meeting added", intro: `Hi ${rep.name || "there"}, your meeting is on your calendar${joinUrl ? " with a Zoom link" : ""}.`, p, when, clientEmail: plan.clientEmail, joinUrl, startUrl, note });
     result.rep_email = await sendMail(rep.email, `Meeting added: ${p.who} — ${when}`, m.html, m.text, [inv.attachment]);
@@ -190,10 +195,10 @@ async function handleUpdate(sb: any, q: any): Promise<Outcome> {
     metadata: { ...meta, ics_uid: uid, ics_seq: seq },
   }).eq("id", evt.id);
 
-  if (plan.emailClient && plan.clientEmail) {
-    const m = clientMail({ name: p.customer, when, joinUrl: evt.zoom_join_url, moved: true });
-    result.client_email = await sendMail(plan.clientEmail, m.subject, m.html, m.text, clientIcs(evt, uid, seq, evt.zoom_join_url));
-  }
+  // The prospect hears the new time and their reminder schedule starts over (text + email).
+  const movedMsg = await sendMoved(sb, evt.id);
+  result.client_messages = movedMsg;
+  result.client_email = movedMsg.email === "sent";
   const rep = await repContact(sb, evt.user_id);
   if (rep.email) {
     const inv = repInvite({
@@ -204,7 +209,7 @@ async function handleUpdate(sb: any, q: any): Promise<Outcome> {
     const m = repMail({
       heading: "Meeting moved", intro: `Hi ${rep.name || "there"}, this meeting has a new time. The Zoom link is the same.`, p, when,
       joinUrl: evt.zoom_join_url, startUrl: evt.zoom_start_url,
-      note: result.client_email === true ? "The client was emailed the new time." : "The client was NOT emailed about the new time.",
+      note: result.client_email === true ? "The client was told the new time." : "The client was NOT emailed about the new time.",
     });
     result.rep_email = await sendMail(rep.email, `Meeting moved: ${p.who} — ${when}`, m.html, m.text, [inv.attachment]);
   }
@@ -298,6 +303,7 @@ export async function processQueueItem(sb: any, queueId: string): Promise<Record
   try {
     out = item.action === "create" ? await handleCreate(sb, item)
       : item.action === "update" ? await handleUpdate(sb, item)
+      : item.action === "outcome" ? { done: true, result: await handleOutcome(sb, item.snapshot || {}) }
       : await handleCancel(sb, item);
   } catch (e) {
     console.error(`[meeting-sync] ${item.action} ${item.event_id} failed:`, e);
@@ -320,7 +326,7 @@ export async function processPending(sb: any, limit = 20): Promise<Array<Record<
   return out;
 }
 
-/** "Starting in 15 min" email to the salesman, once per meeting (marker rep_alert_15m_sent_at). No texts. */
+/** "Starting in 15 min" email + text to the salesman, once per meeting (marker rep_alert_15m_sent_at). */
 export async function sendRepAlerts(sb: any): Promise<Array<Record<string, unknown>>> {
   const now = Date.now();
   const { data: events, error } = await sb.from("bdr_calendar_events").select(EVENT_COLS)
@@ -337,7 +343,7 @@ export async function sendRepAlerts(sb: any): Promise<Array<Record<string, unkno
       .eq("id", evt.id).is("rep_alert_15m_sent_at", null).select("id");
     if (!claimed?.length) continue;
     const rep = await repContact(sb, evt.user_id);
-    if (!rep.email) { out.push({ event_id: evt.id, rep_alert: "no_rep_email" }); continue; }
+    if (!rep.email && !rep.phone) { out.push({ event_id: evt.id, rep_alert: "no_rep_contact" }); continue; }
     const lead = await loadLead(sb, evt.lead_id);
     const p = people(evt, lead);
     const mins = minutesUntil(evt.starts_at, now);
@@ -349,8 +355,13 @@ export async function sendRepAlerts(sb: any): Promise<Array<Record<string, unkno
       joinUrl: away ? null : evt.zoom_join_url, startUrl,
       note: away ? "Away from our Zoom — there is no Zoom link for this meeting." : !evt.zoom_join_url ? "This meeting has no Zoom link." : undefined,
     });
-    const sent = await sendMail(rep.email, `Starting in ${mins} min — ${p.who}`, m.html, m.text);
-    out.push({ event_id: evt.id, rep_alert: sent });
+    const sent = rep.email ? await sendMail(rep.email, `Starting in ${mins} min — ${p.who}`, m.html, m.text) : false;
+    // The same heads-up by text to the salesman's own phone.
+    const text = rep.phone ? (await deliverSms({
+      to: rep.phone, body: repAlertText(p.who, mins, startUrl, away ? null : evt.zoom_join_url), template: "meeting-rep_15m", allowTestSms: true,
+      meta: { event_id: evt.id, lead_id: evt.lead_id ?? null, step: "rep_15m" },
+    })).status : "no_phone";
+    out.push({ event_id: evt.id, rep_alert: sent, rep_text: text });
   }
   return out;
 }

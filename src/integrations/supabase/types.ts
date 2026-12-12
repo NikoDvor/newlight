@@ -11472,6 +11472,28 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_meeting_message_marks: {
+        Row: {
+          channel: string
+          created_at: string
+          key: string
+          step: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          created_at?: string
+          key: string
+          step: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          key?: string
+          step?: string
+        }
+        Relationships: []
+      }
       nl_meeting_recordings: {
         Row: {
           audio_path: string | null
@@ -12086,6 +12108,28 @@ export type Database = {
         Update: {
           kind?: string | null
           row_data?: Json | null
+        }
+        Relationships: []
+      }
+      nl_sms_optouts: {
+        Row: {
+          detail: string | null
+          opted_out_at: string
+          phone_normalized: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          detail?: string | null
+          opted_out_at?: string
+          phone_normalized: string
+          source?: string
+        }
+        Update: {
+          detail?: string | null
+          opted_out_at?: string
+          phone_normalized?: string
+          source?: string
         }
         Relationships: []
       }
@@ -19455,6 +19499,23 @@ export type Database = {
           rep_user_id: string
           won_clients: number
         }[]
+      }
+      nl_meeting_message_log: {
+        Args: { _event?: string; _lead?: string }
+        Returns: {
+          channel: string
+          detail: string
+          event_id: string
+          preview: string
+          recipient: string
+          sent_at: string
+          status: string
+          step: string
+        }[]
+      }
+      nl_meeting_text_check: {
+        Args: { _lead: string; _phone: string }
+        Returns: Json
       }
       nl_my_recovery_question: {
         Args: Record<PropertyKey, never>

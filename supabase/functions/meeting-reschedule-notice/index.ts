@@ -13,6 +13,7 @@ import { attendeeEmail, loadAttendees } from "../_shared/meetingAttendees.ts";
 import { icsSeq, type MailAttachment, repInvite } from "../_shared/meetingIcs.ts";
 
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
+import { sendBooked } from "../_shared/meetingMessages.ts";
 type Mode = "moved" | "scheduled" | "attendees";
 
 const corsHeaders = {
@@ -170,33 +171,28 @@ Deno.serve(async (req) => {
     const verb = mode === "moved" ? "has moved to" : "is scheduled for";
     const subject = mode === "moved" ? "Your NewLight meeting has moved" : "Your NewLight meeting is scheduled";
 
+    // The prospect (and extra attendees) get the confirmation from the ONE shared schedule: text + email, no Zoom link
+    // yet (it is sent 2 hours before), then the reminders for the new time.
     if (mode !== "attendees") {
-      if (email) {
-        const text = `Hi ${name || "there"},\n\nYour NewLight ${meetingName} ${verb} ${when}.${zoom ? `\n\nJoin on Zoom: ${zoom}` : ""}\n\n— NewLight`;
-        const html = `<div style="font-family:Arial,Helvetica,sans-serif;color:#111;max-width:520px;margin:0 auto;padding:24px;">
-<p>Hi ${esc(name || "there")},</p>
-<p>Your NewLight ${esc(meetingName)} ${esc(verb)} <strong>${esc(when)}</strong>.</p>
-${zoom ? `<p>Join on Zoom: <a href="${esc(zoom)}">${esc(zoom)}</a></p>` : ""}
-<p>— NewLight</p></div>`;
-        result.email = await sendEmail(email, subject, html, text);
-      } else result.email = "no_email";
-
-      if (phone && consent) {
-        result.sms = await sendSms(phone, `Your NewLight ${meetingName} ${verb} ${when}.${zoom ? ` Join: ${zoom}` : ""}`);
-      } else result.sms = phone ? "skipped_no_consent" : "no_phone";
+      const sent = await sendBooked(admin, evt.id, mode === "moved");
+      result.client_messages = sent;
+      result.email = sent.email === "sent" ? true : email ? false : "no_email";
+      result.sms = sent.sms === "sent" ? true : phone ? String(sent.sms || "not_sent") : "no_phone";
     }
+    // Attendee-only sends (someone was added later): the Zoom link is included only inside the last 2 hours.
+    const zoomForAttendees = new Date(evt.starts_at).getTime() - Date.now() <= 2 * 3600_000 ? zoom : "";
 
     // Extra attendees: same notice (email; text only if they opted in).
-    const attendees = (await loadAttendees(admin, evt.id)).filter((a) => !onlyAttendeeId || a.id === onlyAttendeeId);
+    const attendees = mode !== "attendees" ? [] : (await loadAttendees(admin, evt.id)).filter((a) => !onlyAttendeeId || a.id === onlyAttendeeId);
     const attLine = `Your NewLight ${meetingName}${lead?.business_name ? ` with ${lead.business_name}` : ""} ${verb} ${when}.`;
     const sent: Array<Record<string, unknown>> = [];
     for (const a of attendees) {
       const r: Record<string, unknown> = { id: a.id };
       if (a.email) {
-        const { html, text } = attendeeEmail({ attendee: a, line: attLine, zoom });
+        const { html, text } = attendeeEmail({ attendee: a, line: attLine, zoom: zoomForAttendees });
         r.email = await sendEmail(a.email, subject, html, text);
       }
-      if (a.phone && a.sms_consent) r.sms = await sendSms(a.phone, `${attLine}${zoom ? ` Join: ${zoom}` : ""}`);
+      if (a.phone && a.sms_consent) r.sms = await sendSms(a.phone, `${attLine}${zoomForAttendees ? ` Join: ${zoomForAttendees}` : ""}`);
       sent.push(r);
     }
     result.attendees = sent;

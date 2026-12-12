@@ -11,6 +11,7 @@ import { Calendar, Clock, Mail, Phone, Building2, User, CheckCircle2, XCircle, R
 import { getLeadPhones } from "@/lib/leadFlags";
 import LeadMeetingJourney from "@/components/employee/LeadMeetingJourney";
 import MeetingSetupPanel from "@/components/employee/MeetingSetupPanel";
+import MeetingMessagesList from "@/components/employee/MeetingMessagesList";
 import ClientInviteCheckbox from "@/components/employee/ClientInviteCheckbox";
 import DiscoveryNumbersDialog from "@/components/pipeline/DiscoveryNumbersDialog";
 import { fetchLeadAttendeeSuggestions, type AttendeeDraft } from "@/lib/meetingAttendees";
@@ -322,6 +323,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, leadId, onUpd
                   <LeadMeetingJourney leadId={leadId} reloadKey={events.length * 1000 + Object.keys(outcomes).length} />
                 </div>
               )}
+              {leadId && <MeetingMessagesList leadId={leadId} />}
               {past.length === 0 ? (
                 <p className="text-xs text-white/40">No past meetings yet.</p>
               ) : (

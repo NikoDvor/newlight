@@ -13,6 +13,7 @@ import { mergeDefaults, defaultPrices, buildPlan, pacificDate, type PackageKey }
 import { sendEmail as nlSendEmail, emailHtml as nlEmailHtml, OPS_EMAIL as NL_OPS_EMAIL, APP_BASE_URL as NL_APP_BASE } from "../_shared/nlBilling.ts";
 
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
+import { sendBooked } from "../_shared/meetingMessages.ts";
 // Short, distinct receipt/terms-summary document (separate from the full 16-section agreement).
 function buildTermsSummaryHtml(args: { businessName: string; priceLine: string; retainerKpi?: string | null }): string {
   const bn = esc(args.businessName);
@@ -822,8 +823,15 @@ async function sendClosePrepNotifications(supabase: any, args: {
     return;
   }
 
-  // Extra attendees — same confirmation + Zoom link (texts only after they opt in).
-  for (const a of attendees) {
+  // The prospect and any extra attendees get the confirmation from the ONE shared schedule (text + email, no Zoom
+  // link yet: it is sent 2 hours before), then the reminders. The old emails below only run when there is no meeting
+  // row to hang the schedule on, or a login has to be delivered with the confirmation.
+  const hasLogin = Boolean(args.credentials?.tempPassword || args.credentials?.magicLink);
+  if (args.eventId) {
+    try { console.log("[close-prep prospect confirmation]", JSON.stringify(await sendBooked(supabase, args.eventId))); }
+    catch (e) { console.error("[close-prep] prospect confirmation failed:", e); }
+  }
+  for (const a of args.eventId ? [] : attendees) {
     if (!a.email) continue;
     try {
       const { html, text } = attendeeEmail({
@@ -838,7 +846,7 @@ async function sendClosePrepNotifications(supabase: any, args: {
   }
 
   // Direct client-facing email — meeting confirmation ONLY (no pricing/payment/signing content)
-  if (lead.email) {
+  if (lead.email && (!args.eventId || hasLogin)) {
     try {
       const subj = `Your meeting is confirmed — ${whenLbl}`;
       const signer = repName || "The NewLight Team";

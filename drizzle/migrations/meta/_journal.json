@@ -260,6 +260,13 @@
       "when": 1797100645215,
       "tag": "0036_wire_received_details",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797101459557,
+      "tag": "0037_meeting_messages_schedule",
+      "breakpoints": true
     }
   ]
 }

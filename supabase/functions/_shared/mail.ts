@@ -16,8 +16,8 @@ export function whenPT(iso: string): string {
 }
 
 // deno-lint-ignore no-explicit-any
-export async function repContact(sb: any, userId: string | null | undefined): Promise<{ email: string; name: string }> {
-  if (!userId) return { email: "", name: "" };
+export async function repContact(sb: any, userId: string | null | undefined): Promise<{ email: string; name: string; phone: string }> {
+  if (!userId) return { email: "", name: "", phone: "" };
   try {
     const { data } = await sb.auth.admin.getUserById(userId);
     const u = data?.user;
@@ -26,6 +26,8 @@ export async function repContact(sb: any, userId: string | null | undefined): Pr
       const { data: emp } = await sb.from("employee_profiles").select("full_name").eq("user_id", userId).maybeSingle();
       name = emp?.full_name || "";
     }
-    return { email: u?.email || "", name };
-  } catch (e) { console.error("[repContact]", (e as Error).message); return { email: "", name: "" }; }
+    // The salesman's own phone from their profile (sign-in phone, else the one saved on their account).
+    const phone = u?.phone ? `+${String(u.phone).replace(/^\+/, "")}` : String(u?.user_metadata?.phone || "");
+    return { email: u?.email || "", name, phone };
+  } catch (e) { console.error("[repContact]", (e as Error).message); return { email: "", name: "", phone: "" }; }
 }

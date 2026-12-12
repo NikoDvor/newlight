@@ -33,11 +33,13 @@ export async function deliverEmail(a: {
   to: string; subject: string; html?: string; text?: string; attachments?: MailAttachment[];
   /** Which flow sent it, e.g. "bdr-book", "meeting-sync". */
   template: string; meta?: Record<string, unknown>;
+  /** Names that mark the send as test data even when the message itself doesn't carry them (firm, person). */
+  testContext?: string;
 }): Promise<SendResult> {
   const to = String(a.to || "").trim();
   if (!to) return { ok: false, status: "failed", detail: "no recipient" };
   let r: SendResult;
-  const why = suppressReason("email", to, `${a.subject}\n${a.text || ""}\n${a.html || ""}`);
+  const why = suppressReason("email", to, `${a.subject}\n${a.text || ""}\n${a.html || ""}\n${a.testContext || ""}`);
   const key = Deno.env.get("RESEND_API_KEY");
   if (why) r = { ok: false, status: "suppressed", detail: why };
   else if (!key) r = { ok: false, status: "failed", detail: "email service key missing" };
@@ -65,11 +67,42 @@ export async function deliverEmail(a: {
   return r;
 }
 
-export async function deliverSms(a: { to: string; body: string; template: string; meta?: Record<string, unknown> }): Promise<SendResult> {
+const phone10 = (s: string) => s.replace(/\D/g, "").slice(-10);
+
+/** Numbers that replied STOP are never texted again, by any flow. */
+async function optedOut(to: string): Promise<boolean> {
+  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key || phone10(to).length !== 10) return false;
+  try {
+    const res = await fetch(`${url}/rest/v1/nl_sms_optouts?phone_normalized=eq.${phone10(to)}&select=phone_normalized`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    return res.ok && ((await res.json()) as unknown[]).length > 0;
+  } catch { return false; }
+}
+export async function recordOptOut(to: string, source: string, detail?: string): Promise<void> {
+  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !key || phone10(to).length !== 10) return;
+  try {
+    await fetch(`${url}/rest/v1/nl_sms_optouts?on_conflict=phone_normalized`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify({ phone_normalized: phone10(to), source, detail: detail ? clip(detail, 300) : null }),
+    });
+  } catch (e) { console.error("[sendLog] opt-out not recorded", (e as Error).message); }
+}
+
+export async function deliverSms(a: {
+  to: string; body: string; template: string; meta?: Record<string, unknown>;
+  /** A reason this text must not go out (do-not-call, landline, quiet hours…): it is logged as held back, not sent. */
+  block?: string | null;
+  /** Meeting messages only: test data may text the owner's own phone. */
+  allowTestSms?: boolean;
+  testContext?: string;
+}): Promise<SendResult> {
   const to = String(a.to || "").trim();
   if (!to) return { ok: false, status: "failed", detail: "no recipient" };
   let r: SendResult;
-  const why = suppressReason("sms", to, a.body);
+  const why = a.block || (await optedOut(to) ? "opted out (replied STOP)" : null)
+    || suppressReason("sms", to, `${a.body}\n${a.testContext || ""}`, { allowTestSms: a.allowTestSms });
   const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
   const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
   if (why) r = { ok: false, status: "suppressed", detail: why };
@@ -82,7 +115,12 @@ export async function deliverSms(a: { to: string; body: string; template: string
         body: new URLSearchParams({ To: to, From: FROM_SMS, Body: a.body }),
       });
       const body = await res.text().catch(() => "");
-      if (!res.ok) { console.error(`[${a.template}] Twilio error`, res.status, body); r = { ok: false, status: "failed", detail: clip(`${res.status}: ${body}`, 500) }; }
+      if (!res.ok) {
+        console.error(`[${a.template}] Twilio error`, res.status, body);
+        r = { ok: false, status: "failed", detail: clip(`${res.status}: ${body}`, 500) };
+        // 21610 = this number replied STOP to us: remember it so nothing is ever attempted again.
+        if (/\b21610\b/.test(body)) await recordOptOut(to, "twilio_21610", "Twilio refused: recipient unsubscribed");
+      }
       else { let id: string | null = null; try { id = JSON.parse(body)?.sid ?? null; } catch { /* no sid */ } r = { ok: true, status: "sent", detail: "sent", id }; }
     } catch (e) { console.error(`[${a.template}] SMS send error`, e); r = { ok: false, status: "failed", detail: clip(String((e as Error).message), 500) }; }
   }

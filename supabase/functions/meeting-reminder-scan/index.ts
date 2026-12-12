@@ -11,6 +11,7 @@ import { cronAuthorized, requireStaff, authJson } from "../_shared/auth.ts";
 import { attendeeEmail, loadAttendees } from "../_shared/meetingAttendees.ts";
 import { processPending, sendRepAlerts } from "../_shared/meetingSync.ts";
 import { clientEmailsAllowed } from "../_shared/manualMeetingLogic.ts";
+import { runMessageSchedule } from "../_shared/meetingMessages.ts";
 
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 const corsHeaders = {
@@ -49,11 +50,14 @@ Deno.serve(async (req) => {
   }
 
   // Hand-added meetings: finish any Zoom/invite work the instant wake-up missed, then the salesman's
-  // "starting in 15 min" email (email only — salesmen get no texts from here). Neither can stop the reminders below.
+  // "starting in 15 min" email + text. Neither can stop the reminders below.
   let syncResults: unknown[] = [];
   let repAlerts: unknown[] = [];
   try { syncResults = await processPending(supabase); } catch (e) { console.error("meeting sync sweep failed", e); }
   try { repAlerts = await sendRepAlerts(supabase); } catch (e) { console.error("rep alerts failed", e); }
+  // NewLight sales meetings: the prospect's texts + emails (booked, 48h, 24h, 5h, 2h, 15m) come from ONE schedule.
+  let prospectMessages: unknown[] = [];
+  try { prospectMessages = await runMessageSchedule(supabase); } catch (e) { console.error("prospect message schedule failed", e); }
 
   const now = Date.now();
   const horizon = new Date(now + 25 * 60 * 60 * 1000).toISOString();
@@ -109,7 +113,8 @@ Deno.serve(async (req) => {
     const zoomUrl = (evt.zoom_join_url as string) || "";
     // "away": nothing goes to the client or attendees. True for meetings away from our Zoom, and for a hand-added
     // meeting whose salesman unticked "Email the client a Zoom invite" (the client was never told about it).
-    const away = (evt as any).is_external === true || !clientEmailsAllowed(meta);
+    // Sales meetings (no client workspace) are messaged by runMessageSchedule above; here they only get the salesman's in-app reminder.
+    const away = (evt as any).is_external === true || !clientEmailsAllowed(meta) || !evt.client_id;
     const reallyAway = (evt as any).is_external === true;
     const who = businessName ? `${customerName} (${businessName})` : customerName || "your client";
 
@@ -238,7 +243,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  return new Response(JSON.stringify({ ok: true, scanned: events?.length || 0, actions: results, meeting_sync: syncResults, rep_alerts: repAlerts }), {
+  return new Response(JSON.stringify({ ok: true, scanned: events?.length || 0, actions: results, meeting_sync: syncResults, rep_alerts: repAlerts, prospect_messages: prospectMessages }), {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 });

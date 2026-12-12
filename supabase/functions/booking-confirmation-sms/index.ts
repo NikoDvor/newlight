@@ -15,6 +15,7 @@ import { createMeetingForHost } from "../_shared/zoom.ts";
 import { repInvite } from "../_shared/meetingIcs.ts";
 
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
+import { sendBooked } from "../_shared/meetingMessages.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -343,20 +344,13 @@ async function runNotifications(
 
     const joinLine = zoomJoinUrl ? `\n\nJoin the Zoom meeting: ${zoomJoinUrl}` : "";
 
-    // --- 1. SMS to client ----------------------------------------------------
+    // --- 1. Prospect confirmation (text + email) -----------------------------
+    // One shared schedule (_shared/meetingMessages.ts): confirmation now without the Zoom link, then the reminders;
+    // the link is first sent 2 hours before. Do-not-call, landlines, STOP and quiet hours are handled there.
     const isMeetingLink = meta.via === "meeting_link";
-    const clientMsg = isMeetingLink
-      ? `Your meeting with NewLight is confirmed for ${when}. Questions? Call (805) 836-3557${joinLine} Reply STOP to opt out.`
-      : `Your appointment with NewLight is confirmed for ${when}. We'll see you then! Questions? Call (805) 836-3557${joinLine}\n\nDownload the NewLight app and get your system ready before we meet: https://newlight-app.com Reply STOP to opt out.`;
-    let clientSent = false;
-    if (clientSmsBlocked) {
-      console.log("[SMS→client] skipped — no SMS consent");
-    } else if (clientPhone) {
-      clientSent = await sendSms(clientPhone, clientMsg);
-      console.log(`[SMS→client] to=${clientPhone} success=${clientSent}`);
-    } else {
-      console.warn("No client phone available for booking", recordId);
-    }
+    const booked = await sendBooked(supabase, recordId);
+    const clientSent = booked.sms === "sent";
+    console.log(`[prospect confirmation] ${JSON.stringify(booked)}`);
 
     // --- 2. SMS to BDR -------------------------------------------------------
     const bdrMsg = `New booking confirmed: ${clientName || "New lead"} at ${when}. Check your calendar.${zoomJoinUrl ? ` Zoom: ${zoomJoinUrl}` : ""}`;
@@ -530,7 +524,8 @@ async function runNotifications(
 
     // --- 4. Email to client (with credentials if available) ------------------
     let clientEmailSent = false;
-    if (clientEmail) {
+    // The meeting confirmation itself was sent above; this email only goes when a login has to be delivered with it.
+    if (clientEmail && ((Boolean(tempPassword) && isNewUser) || magicLink)) {
       const greeting = clientName ? `Hi ${clientName},` : "Hi there,";
       const appUrl = "https://newlight-app.com";
       const loginUrl = "https://newlight-app.com/auth";
@@ -563,8 +558,8 @@ async function runNotifications(
              <p style="margin:12px 0 0;font-size:12px;color:#64748B;">This sign-in link expires shortly and can only be used from this email.</p>
            </div>`
         : "";
-      const zoomBlockText = zoomJoinUrl ? `\n\nJoin the Zoom meeting: ${zoomJoinUrl}` : "";
-      const zoomBlockHtml = zoomJoinUrl
+      const zoomBlockText = "";
+      const zoomBlockHtml = false // the Zoom link is sent 2 hours before, by the shared schedule
         ? `<div style="margin:24px 0;padding:20px;background:#EFF6FF;border-radius:12px;border:1px solid #BFDBFE;text-align:center;">
              <p style="margin:0 0 12px;font-size:14px;font-weight:700;color:#1E3A8A;">Your Zoom meeting</p>
              <a href="${esc(zoomJoinUrl)}" style="display:inline-block;background:#2563EB;color:#fff;font-size:15px;font-weight:600;padding:12px 28px;border-radius:8px;text-decoration:none;">Join Zoom Meeting</a>
@@ -594,7 +589,7 @@ async function runNotifications(
           startsAt,
           endsAt: endsAtStr,
           description: meta.notes || undefined,
-          location: zoomJoinUrl || undefined,
+          location: undefined,
         });
         icsAttachments = [{
           filename: "meeting.ics",
@@ -612,7 +607,7 @@ async function runNotifications(
       );
       console.log(`[EMAIL→client] to=${clientEmail} success=${clientEmailSent}`);
     } else {
-      console.warn("No client email available for booking", recordId);
+      clientEmailSent = booked.email === "sent";
     }
 
     // --- 5. Follow-up SMS with credentials — brand-new accounts ONLY.
