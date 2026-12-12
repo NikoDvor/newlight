@@ -1,26 +1,10 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { CalendarClock, Clock3, DollarSign, GraduationCap, Target, TrendingUp } from "lucide-react";
+import { CalendarClock, Clock3, DollarSign, Target, TrendingUp } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { MotivationCarousel } from "@/components/training/MotivationCarousel";
-import { CertificationStatusBlock } from "@/components/training/CertificationStatusBlock";
-import { ObjectionMasteryCard } from "@/components/training/ObjectionMasteryCard";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { GenericPipelineDashboard } from "@/components/employee/GenericPipelineDashboard";
-import { OutreachDashboardCard } from "@/components/employee/OutreachDashboardCard";
 import { ZoomSetupStep } from "@/components/employee/ZoomConnect";
-import { RevenueByPeriod } from "@/components/pipeline/RevenueByPeriod";
-import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
 
 const today = new Date();
-const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-const startOfWeek = new Date(startOfToday);
-startOfWeek.setDate(startOfToday.getDate() - startOfToday.getDay());
-const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-const iso = (date: Date) => date.toISOString();
 const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(today);
 
 function firstName(name?: string | null, email?: string | null) {
@@ -69,124 +53,6 @@ function Header({ title }: { title: string }) {
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-primary">{dateLabel}</p>
         <h1 className="mt-2 text-2xl sm:text-3xl font-bold text-foreground">{title}</h1>
-      </div>
-    </div>
-  );
-}
-
-function TrainingProgress({ trackKey }: { trackKey: "bdr" | "sdr" }) {
-  const { user } = useWorkspace();
-  const [state, setState] = useState({ pct: 0, current: "Start training track", modules: 0, complete: 0 });
-
-  useEffect(() => {
-    if (!user?.id) return;
-    (async () => {
-      const { data: track } = await supabase.from("nl_training_tracks").select("id").eq("track_key", trackKey).maybeSingle();
-      if (!track) return;
-      const [{ data: modules }, { data: progress }] = await Promise.all([
-        supabase.from("nl_training_modules").select("id, module_title, module_number").eq("track_id", track.id).order("module_number"),
-        supabase.from("nl_training_progress").select("module_id, status").eq("track_id", track.id).eq("user_id", user.id),
-      ]);
-      const done = new Set((progress || []).filter(p => p.status === "completed").map(p => p.module_id));
-      const current = (modules || []).find(m => !done.has(m.id));
-      const pct = modules?.length ? Math.round((done.size / modules.length) * 100) : 0;
-      setState({ pct, current: current?.module_title || "Certification ready", modules: modules?.length || 0, complete: done.size });
-    })();
-  }, [trackKey, user?.id]);
-
-  return (
-    <SectionCard title="Training Progress">
-      <div className="space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm font-medium text-foreground">{trackKey.toUpperCase()} Training Track</p>
-            <p className="text-xs text-muted-foreground mt-1">Current module: {state.current}</p>
-          </div>
-          <span className="text-xl font-bold text-primary">{state.pct}%</span>
-        </div>
-        <Progress value={state.pct} />
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-xs text-muted-foreground">{state.complete} of {state.modules} modules complete</p>
-          <Button asChild size="sm" className="gap-2">
-            <Link to={`/employee/training/${trackKey}`}><GraduationCap className="h-4 w-4" /> Continue Training</Link>
-          </Button>
-        </div>
-      </div>
-    </SectionCard>
-  );
-}
-
-export function BDRDashboard() {
-  const { user, employeeProfile } = useWorkspace();
-  const name = employeeProfile?.full_name || user?.user_metadata?.full_name || user?.email;
-  return (
-    <div className="space-y-6">
-      <Header title={`${timeGreeting()}, ${firstName(name, user?.email)}`} />
-      <ZoomSetupStep />
-      <OutreachDashboardCard />
-      <GenericPipelineDashboard />
-    </div>
-  );
-}
-
-export function SDRDashboard() {
-  const { user, employeeProfile } = useWorkspace();
-  const [meetings, setMeetings] = useState<any[]>([]);
-  const [deals, setDeals] = useState<any[]>([]);
-  const [proposals, setProposals] = useState<any[]>([]);
-  const name = employeeProfile?.full_name || user?.user_metadata?.full_name || user?.email;
-
-  useEffect(() => {
-    if (!user?.id) return;
-    (async () => {
-      const [{ data: meetingRows }, { data: dealRows }, { data: proposalRows }] = await Promise.all([
-        supabase.from("sales_meetings").select("id, title, start_time, meeting_type, status, prospect_id, deal_id").eq("assigned_salesman_user_id", user.id).gte("start_time", iso(startOfWeek)).order("start_time").limit(12),
-        supabase.from("crm_deals").select("id, deal_name, pipeline_stage, deal_value, updated_at, status").eq("assigned_operator_user_id", user.id).order("updated_at", { ascending: false }).limit(12),
-        supabase.from("proposals").select("id, proposal_title, proposal_status, sent_at, accepted_at").eq("assigned_salesman_user_id", user.id).gte("created_at", iso(startOfMonth)),
-      ]);
-      setMeetings(meetingRows || []);
-      setDeals(dealRows || []);
-      setProposals(proposalRows || []);
-    })();
-  }, [user?.id]);
-
-  const sentWeek = proposals.filter(p => p.sent_at && new Date(p.sent_at) >= startOfWeek).length;
-  const closedMonth = proposals.filter(p => p.accepted_at || p.proposal_status === "accepted").length;
-  const closeRate = meetings.length ? Math.round((closedMonth / meetings.length) * 100) : 0;
-  const todaysMeetings = meetings.filter(m => m.start_time && new Date(m.start_time) >= startOfToday && new Date(m.start_time) < new Date(startOfToday.getTime() + 86400000));
-
-  return (
-    <div className="space-y-6">
-      <Header title={`${timeGreeting()}, ${firstName(name, user?.email)}`} />
-      <MotivationCarousel />
-      <ObjectionMasteryCard />
-      <RevenueByPeriod
-        clientId={NEWLIGHT_INTERNAL_CLIENT_ID}
-        repUserId={user?.id}
-        title="My Revenue by Period"
-        subtitle="Your own closed-won revenue — today through all-time."
-      />
-      <CertificationStatusBlock />
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Meetings This Week" value={meetings.length} icon={CalendarClock} />
-        <StatCard label="Proposals Sent This Week" value={sentWeek} icon={Target} />
-        <StatCard label="Deals Closed This Month" value={closedMonth} icon={DollarSign} />
-        <StatCard label="Close Rate This Month" value={`${closeRate}%`} icon={TrendingUp} />
-      </div>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <TrainingProgress trackKey="sdr" />
-        <SectionCard title="Today's Meetings">
-          <div className="space-y-2">{todaysMeetings.length ? todaysMeetings.map(m => <div key={m.id} className="flex items-center justify-between gap-3 rounded-lg border border-border/60 bg-muted/20 p-3"><div><p className="text-sm font-medium">{m.title}</p><p className="text-xs text-muted-foreground">{m.start_time ? new Date(m.start_time).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "Time pending"} · {m.meeting_type}</p></div><Button size="sm" variant="outline">View Proposal</Button></div>) : <EmptyLine label="No meetings scheduled today." />}</div>
-        </SectionCard>
-      </div>
-      <div className="grid gap-4 xl:grid-cols-2">
-        <SectionCard title="Active Pipeline">
-          <div className="space-y-2">{deals.length ? deals.map(d => <div key={d.id} className="rounded-lg border border-border/60 bg-muted/20 p-3"><p className="text-sm font-medium">{d.deal_name}</p><p className="text-xs text-muted-foreground">{d.pipeline_stage} · ${(d.deal_value || 0).toLocaleString()} · {new Date(d.updated_at).toLocaleDateString()}</p></div>) : <EmptyLine label="No assigned active deals found." />}</div>
-        </SectionCard>
-        <SectionCard title="Follow-Up Queue">
-          <div className="space-y-2">{deals.length ? deals.slice(0, 6).map(d => <div key={d.id} className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/20 p-3"><div><p className="text-sm font-medium">{d.deal_name}</p><p className="text-xs text-muted-foreground">Priority follow-up · {d.pipeline_stage}</p></div><Clock3 className="h-4 w-4 text-primary" /></div>) : <EmptyLine label="No follow-ups due today." />}</div>
-        </SectionCard>
       </div>
     </div>
   );

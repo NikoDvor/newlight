@@ -193,10 +193,8 @@ const Install = lazyP(() => import("./pages/Install"));
 const ActivateAccount = lazyP(() => import("./pages/ActivateAccount"));
 const AppDownload = lazyP(() => import("./pages/AppDownload"));
 const AccountManagerDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.AccountManagerDashboard })));
-const BDRDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.BDRDashboard })));
 const EmployeePlaceholder = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.EmployeePlaceholder })));
 const GenericEmployeeDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.GenericEmployeeDashboard })));
-const SDRDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.SDRDashboard })));
 const SupportEmployeeDashboard = lazyP(() => import("./pages/employee/EmployeeDashboards").then(m => ({ default: m.SupportEmployeeDashboard })));
 const AcademyHub = lazyP(() => import("./pages/employee/academy/AcademyHub"));
 const AcademyModule = lazyP(() => import("./pages/employee/academy/AcademyModule"));
@@ -261,7 +259,7 @@ function RoutePreloader() {
     ((window as any).__nl_preloaded ||= {})[portal] = true;
     const list: { preload: () => Promise<unknown> }[] = portal === "employee"
       ? [LeadOrganization, BDRMyLeads, BDRDialer, BDRCalendar, BDRMyStats, CalculatorPage, ClientShowcase, BDROutreach, BDRLeadSourcing,
-         ClosePrep, EmployeePaySign, AcademyHub, AcademyModule, AcademyChapter, EmployeeRecordings, MyPaperwork, MyProfilePage, BDRDashboard]
+         ClosePrep, EmployeePaySign, AcademyHub, AcademyModule, AcademyChapter, EmployeeRecordings, MyPaperwork, MyProfilePage, GenericEmployeeDashboard]
       : [AdminPipeline, AdminResults, AdminRecordings, AdminLeadOrganization, AdminBDRPerformance, AdminOutreachStats,
          CalculatorPage, ClientShowcase, AdminPackagesPricing, AdminClientHub, AdminClients, AdminCompanyCalendar,
          AdminStaffCalendars, AdminContractors, AdminCommissions, LegalVault, AdminBilling, AdminClientRevenue, AdminSettings];

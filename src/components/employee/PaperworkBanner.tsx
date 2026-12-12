@@ -4,18 +4,28 @@ import { FileSignature, ChevronRight } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import type { Packet } from "@/lib/contractorPaperwork";
 
+// One lookup per session (refreshed after visiting the Paperwork page or after 10 minutes),
+// instead of one per page load.
+let cache: { at: number; open: boolean } | null = null;
+const TTL = 10 * 60_000;
+
 /** A reminder strip while the agreement is unsigned. It never blocks anything. */
 export default function PaperworkBanner() {
-  const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const onPaperwork = pathname === "/employee/paperwork";
+  const [open, setOpen] = useState(cache?.open ?? false);
   useEffect(() => {
+    if (onPaperwork) { cache = null; return; }
+    if (cache && Date.now() - cache.at < TTL) { setOpen(cache.open); return; }
     let alive = true;
     supabase.rpc("nl_contractor_my_packet" as any).then(({ data }) => {
       const p = data as Packet | null;
-      if (alive) setOpen(!!p && p.docs.some((d) => !d.signature));
+      const o = !!p && p.docs.some((d) => !d.signature);
+      cache = { at: Date.now(), open: o };
+      if (alive) setOpen(o);
     });
     return () => { alive = false; };
-  }, [pathname === "/employee/paperwork"]);
+  }, [onPaperwork]);
   if (!open || pathname === "/employee/paperwork") return null;
   return (
     <Link to="/employee/paperwork"
