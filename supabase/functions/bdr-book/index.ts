@@ -296,6 +296,7 @@ Deno.serve(async (req) => {
       const { data: matches } = await supabase
         .from("nl_bdr_leads")
         .select("id, user_id, business_name, owner_name, phone, email, pipeline_stage")
+        .is("released_at", null) // a released lead is history only: never booked onto again
         .or(orClauses.join(","))
         .order("created_at", { ascending: true })
         .limit(25);

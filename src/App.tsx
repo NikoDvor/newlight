@@ -232,6 +232,7 @@ const AdminOutreachStats = lazyP(() => import("./pages/admin/AdminOutreachStats"
 const AdminLeadOrganization = lazyP(() => import("./pages/admin/AdminLeadOrganization"));
 const AdminCompanyCalendar = lazyP(() => import("./pages/admin/AdminCompanyCalendar"));
 const AdminStaffCalendars = lazyP(() => import("./pages/admin/AdminStaffCalendars"));
+const AdminMeetingVault = lazyP(() => import("./pages/admin/AdminMeetingVault"));
 const AdminStaffCalendarView = lazyP(() => import("./pages/admin/AdminStaffCalendarView"));
 const AdminEmployeePerformance = lazyP(() => import("./pages/admin/AdminEmployeePerformance"));
 const AdminWebsites = lazyP(() => import("./pages/admin/AdminWebsites"));
@@ -464,6 +465,7 @@ const App = () => {
                 <Route path="calendars" element={<Navigate to="/admin/staff-calendars" replace />} />
                 <Route path="websites" element={<AdminWebsites />} />
                 <Route path="staff-calendars" element={<AdminStaffCalendars />} />
+                <Route path="meeting-vault" element={<AdminMeetingVault />} />
                 <Route path="staff-calendars/:calendarId" element={<AdminStaffCalendarView />} />
                 <Route path="company-calendar" element={<Navigate to="/admin/staff-calendars" replace />} />
                 <Route path="client-intelligence/health" element={<Navigate to="/admin/won-clients/health" replace />} />

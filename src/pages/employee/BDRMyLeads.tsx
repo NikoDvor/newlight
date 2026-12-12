@@ -837,18 +837,16 @@ export default function BDRMyLeads() {
 
   const handleDeleteLead = async (lead: BdrLead) => {
     if (!user?.id) return;
-    if (!(await askConfirm("Delete lead", `Delete "${lead.business_name}" permanently? This cannot be undone.`))) return;
+    if (!(await askConfirm("Remove lead", `Remove "${lead.business_name}" from your leads? Its calls, meetings and notes stay on record.`))) return;
     setLeads(prev => prev.filter(l => l.id !== lead.id));
+    // History is never erased: the database keeps a worked lead (and its deal and meetings) as released.
     const { error } = await (supabase as any).from("nl_bdr_leads").delete().eq("id", lead.id).eq("user_id", user.id);
     if (error) {
-      toast({ title: "Couldn't delete lead", description: error.message, variant: "destructive" });
+      toast({ title: "Couldn't remove lead", description: error.message, variant: "destructive" });
       fetchLeads();
       return;
     }
-    if (lead.crm_deal_id) {
-      await supabase.from("crm_deals").delete().eq("id", lead.crm_deal_id);
-    }
-    toast({ title: "Lead deleted", description: lead.business_name });
+    toast({ title: "Lead removed", description: lead.business_name });
   };
 
   const toggleCalled = async (lead: BdrLead) => {
@@ -874,7 +872,6 @@ export default function BDRMyLeads() {
 
   const deleteLeadsByIds = async (ids: string[], successMsg: string) => {
     if (!user?.id || ids.length === 0) return;
-    const dealIds = leads.filter(l => ids.includes(l.id) && l.crm_deal_id).map(l => l.crm_deal_id as string);
     setLeads(prev => prev.filter(l => !ids.includes(l.id)));
     setSelectedIds(new Set());
     setSelectMode(false);
@@ -883,9 +880,6 @@ export default function BDRMyLeads() {
       toast({ title: "Couldn't delete leads", description: error.message, variant: "destructive" });
       fetchLeads();
       return;
-    }
-    if (dealIds.length > 0) {
-      await supabase.from("crm_deals").delete().in("id", dealIds);
     }
     toast({ title: successMsg });
   };

@@ -87,11 +87,18 @@ export async function loadSalesHistory(force = false): Promise<HistData> {
     .filter((o) => !o.lead_id || leadIds.has(o.lead_id))
     .map((o) => ({ category: o.objection_category || "Other", kind: o.meeting_kind, created_at: o.created_at, user_id: o.user_id, lead_id: o.lead_id }));
 
-  const repIds = Array.from(new Set(leads.map((l) => l.user_id).filter(Boolean)));
-  const { data: profs } = repIds.length
-    ? await db.from("employee_profiles").select("user_id, full_name").in("user_id", repIds)
-    : { data: [] };
-  const reps = ((profs || []) as any[]).filter((p) => p.full_name).map((p) => ({ id: p.user_id, name: p.full_name }))
+  // Everyone who owns a lead or held a meeting — removed salesmen keep their name so their past numbers stay readable.
+  const repIds = Array.from(new Set([...leads.map((l) => l.user_id), ...meetings.map((m) => m.user_id)].filter(Boolean)));
+  const [{ data: profs }, { data: gone }] = repIds.length
+    ? await Promise.all([
+        db.from("employee_profiles").select("user_id, full_name").in("user_id", repIds),
+        db.from("nl_removed_salesmen").select("user_id, full_name").in("user_id", repIds),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const named = new Map<string, string>();
+  ((gone || []) as any[]).forEach((g) => named.set(g.user_id, `${g.full_name || "Former salesman"} (removed)`));
+  ((profs || []) as any[]).forEach((p) => { if (p.full_name) named.set(p.user_id, p.full_name); });
+  const reps = Array.from(named.entries()).map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
   const firstDate = [...leads.map((l) => l.warmAt), ...meetings.map((m) => m.created_at)].filter(Boolean).sort()[0] || null;
 

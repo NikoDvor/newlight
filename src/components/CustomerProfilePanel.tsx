@@ -12,6 +12,7 @@ import { getLeadPhones } from "@/lib/leadFlags";
 import LeadMeetingJourney from "@/components/employee/LeadMeetingJourney";
 import MeetingSetupPanel from "@/components/employee/MeetingSetupPanel";
 import MeetingMessagesList from "@/components/employee/MeetingMessagesList";
+import MetBeforeLine from "@/components/employee/MetBeforeLine";
 import ClientInviteCheckbox from "@/components/employee/ClientInviteCheckbox";
 import DiscoveryNumbersDialog from "@/components/pipeline/DiscoveryNumbersDialog";
 import { fetchLeadAttendeeSuggestions, type AttendeeDraft } from "@/lib/meetingAttendees";
@@ -230,6 +231,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, leadId, onUpd
             <section className="space-y-2">
               <div className="flex items-center gap-2"><User className="h-3.5 w-3.5 text-white/50" /><span className="text-sm">{lead.owner_name || "Unknown"}</span></div>
               <div className="flex items-center gap-2"><Building2 className="h-3.5 w-3.5 text-white/50" /><span className="text-sm">{lead.business_name}</span></div>
+              <MetBeforeLine leadId={lead.id} />
               {lead.niche && (
                 <div className="flex items-center gap-2">
                   <span className="text-[10px] uppercase tracking-wider text-white/40">Firm type:</span>

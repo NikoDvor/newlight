@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+import MetBeforeLine from "@/components/employee/MetBeforeLine";
 import { isoDay, setWorked } from "@/lib/salesBoard";
 import { ownerClientId } from "@/lib/newlightInternal";
 import { useNavigate } from "react-router-dom";
@@ -732,7 +733,7 @@ export default function BDRDialer() {
         return;
       }
     }
-    if (!(await askConfirm("Delete lead", `Delete "${lead.business_name}" permanently? This cannot be undone.`))) return;
+    if (!(await askConfirm("Remove lead", `Remove "${lead.business_name}" from your leads? Its calls, meetings and notes stay on record.`))) return;
     setLeads(prev => prev.filter(l => l.id !== lead.id));
     const { error } = await (supabase as any).from("nl_bdr_leads").delete().eq("id", lead.id).eq("user_id", userId);
     if (error) {
@@ -740,11 +741,8 @@ export default function BDRDialer() {
       setLeads(prev => [...prev, lead]);
       return;
     }
-    if (lead.crm_deal_id) {
-      await supabase.from("crm_deals").delete().eq("id", lead.crm_deal_id);
-    }
-    await (supabase as any).from("bdr_calendar_events").delete().eq("lead_id", lead.id);
-    toast({ title: "Lead deleted", description: lead.business_name });
+    // History is never erased: the database keeps a worked lead (and its deal, calls and meetings) as released.
+    toast({ title: "Lead removed", description: lead.business_name });
   };
 
   if (loading) {
@@ -1088,6 +1086,7 @@ export default function BDRDialer() {
                     </td>
                     <td className="px-3 py-3 border-b border-white/5 text-white font-medium break-words leading-snug min-w-[200px]" style={{ background: "hsl(215,35%,8%)" }}>
                       {lead.business_name}
+                      <div><MetBeforeLine leadId={lead.id} className="mt-1" /></div>
                       {lead.pool_firm_id && textFlags[lead.pool_firm_id] && (
                         <div className="mt-1">
                           <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(38,95%,58%,.16)", color: "hsl(38,95%,70%)" }}

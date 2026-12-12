@@ -11937,6 +11937,28 @@ export type Database = {
           },
         ]
       }
+      nl_removed_salesmen: {
+        Row: {
+          email: string | null
+          full_name: string | null
+          removed_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          email?: string | null
+          full_name?: string | null
+          removed_at?: string
+          user_id: string
+        }
+        Update: {
+          email?: string | null
+          full_name?: string | null
+          removed_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       nl_rep_bank: {
         Row: {
           account_holder: string
@@ -19444,10 +19466,12 @@ export type Database = {
       nl_jdate: { Args: { v: Json }; Returns: string }
       nl_jnum: { Args: { v: Json }; Returns: number }
       nl_jtext_array: { Args: { v: Json }; Returns: string[] }
+      nl_lead_has_history: { Args: { _lead: string }; Returns: boolean }
       nl_lead_has_other_channel_touch: {
         Args: { _lead: string }
         Returns: boolean
       }
+      nl_lead_sales_state: { Args: { _lead: string }; Returns: string }
       nl_legal_hold_on: { Args: Record<PropertyKey, never>; Returns: boolean }
       nl_legal_vault_index: { Args: Record<PropertyKey, never>; Returns: Json }
       nl_list_name_for: {
@@ -19516,6 +19540,17 @@ export type Database = {
       nl_meeting_text_check: {
         Args: { _lead: string; _phone: string }
         Returns: Json
+      }
+      nl_met_before: {
+        Args: { _lead_ids?: string[] }
+        Returns: {
+          event_id: string
+          lead_id: string
+          meeting_kind: string
+          met_at: string
+          outcome: string
+          salesman: string
+        }[]
       }
       nl_my_recovery_question: {
         Args: Record<PropertyKey, never>
