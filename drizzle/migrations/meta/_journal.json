@@ -288,6 +288,13 @@
       "when": 1797104056470,
       "tag": "0040_lead_archive_separation",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797107569333,
+      "tag": "0041_record_salesman_company_data_isolation",
+      "breakpoints": true
     }
   ]
 }
