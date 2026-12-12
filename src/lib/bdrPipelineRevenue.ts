@@ -41,6 +41,8 @@ export interface BdrLeadRow {
   estimated_annual_value: number | string | null;
   created_at: string;
   updated_at: string | null;
+  /** Set when the lead was released to the archive (Dec 2026). */
+  released_at?: string | null;
 }
 
 export interface BdrLinkedDealRow {
@@ -189,11 +191,15 @@ export function computeBdrPipelineRevenue(input: BdrComputeInput): BdrPipelineRe
     eventsByLead.set(e.lead_id, arr);
   }
 
-  const staged = input.leads.map((lead) => {
-    const deal = lead.crm_deal_id ? dealById.get(lead.crm_deal_id) : undefined;
-    const events = eventsByLead.get(lead.id) ?? [];
-    return { lead, deal, stage: bdrLeadStage(lead, deal, events) };
-  });
+  const staged = input.leads
+    .map((lead) => {
+      const deal = lead.crm_deal_id ? dealById.get(lead.crm_deal_id) : undefined;
+      const events = eventsByLead.get(lead.id) ?? [];
+      return { lead, deal, stage: bdrLeadStage(lead, deal, events) };
+    })
+    // Archived (released) leads are out of the live pipeline unless they were won.
+    // Their meetings still feed show-up rates below, so history keeps counting.
+    .filter((s) => !s.lead.released_at || s.stage === "won");
 
   const wonTickets = staged.filter((s) => s.stage === "won").map((s) => bdrDealValue(s.deal));
   const ticketValue = averageTicket(wonTickets);
