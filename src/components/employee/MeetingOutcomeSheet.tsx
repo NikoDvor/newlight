@@ -170,7 +170,7 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
   const slots = useMemo(() => {
     if (!availability) return [];
     return computeAvailableSlots(weeklyMapToRows(availability), {
-      durationMinutes: 60, slotIntervalMinutes: 30, minNoticeMinutes: 0, daysAhead: 14, timeZone: calTimezone,
+      durationMinutes: 60, slotIntervalMinutes: 30, minNoticeMinutes: 0, daysAhead: 14, timeZone: calTimezone, skipUsHolidays: true,
     }).map((d) => ({ date: d, label: d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }));
   }, [availability, calTimezone]);
 
@@ -635,7 +635,7 @@ export function MeetingsNeedingOutcomeCard({ className }: { className?: string }
   if (items.length === 0) return null;
 
   return (
-    <Card className={`p-5 border-destructive/40 ${className ?? ""}`}>
+    <Card id="needs-outcome" className={`p-5 border-destructive/40 scroll-mt-20 ${className ?? ""}`}>
       <h2 className="text-sm font-semibold text-foreground flex items-center gap-2 mb-3">
         <ClipboardCheck className="h-4 w-4 text-destructive" /> Meetings needing an outcome ({items.length})
       </h2>

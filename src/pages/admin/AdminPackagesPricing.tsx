@@ -118,13 +118,14 @@ function Charges() {
   const [rows, setRows] = useState<any[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<"attention" | "upcoming" | "paid">("attention");
+  const [nonce, setNonce] = useState(0);
   useEffect(() => {
     (async () => {
       const db = supabase as any;
       const { data } = await db.from("nl_billing_schedule").select("*, deal:crm_deals(id, deal_name, package, work_paused_at)").neq("status", "cancelled").order("due_date").limit(1000);
       setRows(data || []);
     })();
-  }, [open]);
+  }, [open, nonce]);
   const today = new Date().toISOString().slice(0, 10);
   const in45 = new Date(Date.now() + 45 * 86400_000).toISOString().slice(0, 10);
   const list = useMemo(() => (rows || []).filter((r) =>
@@ -176,7 +177,7 @@ function Charges() {
                     <span className="tabular-nums font-semibold text-white">{r.amount != null ? money(r.amount, true) : "—"}</span>
                   </span>
                 </button>
-                {open === r.deal_id && <div className="px-2 pb-3 pt-1"><AdminDealPlan dealId={r.deal_id} /></div>}
+                {open === r.deal_id && <div className="px-2 pb-3 pt-1"><AdminDealPlan dealId={r.deal_id} onChanged={() => setNonce((n) => n + 1)} /></div>}
               </div>
             ))}
           </div>

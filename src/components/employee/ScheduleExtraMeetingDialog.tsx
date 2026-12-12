@@ -64,7 +64,7 @@ export default function ScheduleExtraMeetingDialog({
   const slots = useMemo(() => {
     if (!availability) return [];
     return computeAvailableSlots(weeklyMapToRows(availability), {
-      durationMinutes: 60, slotIntervalMinutes: 30, minNoticeMinutes: 0, daysAhead: 14, timeZone: calTimezone,
+      durationMinutes: 60, slotIntervalMinutes: 30, minNoticeMinutes: 0, daysAhead: 14, timeZone: calTimezone, skipUsHolidays: true,
     }).map((d) => ({ date: d, label: d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }));
   }, [availability, calTimezone]);
 

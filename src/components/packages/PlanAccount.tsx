@@ -253,7 +253,7 @@ function WireReceivedDialog({ row, busy, onClose, onConfirm }: { row: any | null
   );
 }
 
-export function AdminDealPlan({ dealId }: { dealId: string }) {
+export function AdminDealPlan({ dealId, onChanged }: { dealId: string; onChanged?: () => void }) {
   const [data, setData] = useState<PlanData | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [wireRow, setWireRow] = useState<any | null>(null);
@@ -271,7 +271,7 @@ export function AdminDealPlan({ dealId }: { dealId: string }) {
 
   const act = async (action: string, extra: any, key: string, ok: string) => {
     setBusy(key);
-    try { await invokeBilling({ action, ...extra }); toast({ title: ok }); await load(); return true; }
+    try { await invokeBilling({ action, ...extra }); toast({ title: ok }); await load(); onChanged?.(); return true; }
     catch (e) { toast({ title: "Couldn't do that", description: (e as Error).message, variant: "destructive" }); return false; }
     finally { setBusy(null); }
   };

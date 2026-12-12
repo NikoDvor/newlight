@@ -220,7 +220,7 @@ export default function ClosePrep() {
       slotIntervalMinutes: 30,
       minNoticeMinutes: 0,
       daysAhead: 14,
-      timeZone: calTimezone,
+      timeZone: calTimezone, skipUsHolidays: true,
       booked,
     }).map((d) => ({
       date: d,

@@ -37,7 +37,40 @@ export interface ComputeSlotOptions {
   timeZone: string; // IANA timezone the availability windows are expressed in
   booked?: BookedRange[];
   blackouts?: BlackoutRange[];
+  /** Sales calendars: skip US federal / market holidays (Christmas, Thanksgiving…). */
+  skipUsHolidays?: boolean;
   now?: Date;
+}
+
+/** nth weekday (0=Sun) of a month; n=-1 means last. */
+function nthWeekday(year: number, month: number, dow: number, n: number): number {
+  if (n > 0) {
+    const first = new Date(year, month, 1).getDay();
+    return 1 + ((dow - first + 7) % 7) + (n - 1) * 7;
+  }
+  const last = new Date(year, month + 1, 0);
+  return last.getDate() - ((last.getDay() - dow + 7) % 7);
+}
+
+/** US holidays NewLight doesn't book sales meetings on, as YYYY-MM-DD keys (calendar days). */
+export function usHolidayKeys(year: number): Set<string> {
+  const k = (m: number, d: number) => `${year}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  const thanksgiving = nthWeekday(year, 10, 4, 4);
+  return new Set([
+    k(0, 1),                       // New Year's Day
+    k(0, nthWeekday(year, 0, 1, 3)), // MLK Day
+    k(1, nthWeekday(year, 1, 1, 3)), // Presidents Day
+    k(4, nthWeekday(year, 4, 1, -1)), // Memorial Day
+    k(5, 19),                      // Juneteenth
+    k(6, 4),                       // Independence Day
+    k(8, nthWeekday(year, 8, 1, 1)), // Labor Day
+    k(10, thanksgiving), k(10, thanksgiving + 1), // Thanksgiving + Friday after
+    k(11, 24), k(11, 25), k(11, 31), // Christmas Eve, Christmas, New Year's Eve
+  ]);
+}
+
+function dayKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -117,6 +150,7 @@ export function computeAvailableSlots(
     const dow = day.getDay();
     const row = byDow.get(dow);
     if (!row) continue;
+    if (opts.skipUsHolidays && usHolidayKeys(day.getFullYear()).has(dayKey(day))) continue;
     if (isInBlackout(
       fromZonedTime(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12), timeZone),
       blackouts,

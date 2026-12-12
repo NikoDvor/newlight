@@ -105,6 +105,11 @@ export default function TodayStrip({ scope, repUserId }: { scope: "team" | "mine
         const hot = t.alert && (n ?? 0) > 0;
         return (
           <Link key={t.k} to={t.to}
+            onClick={(e) => {
+              // Outcomes overdue: the list is on this same page — scroll to it instead of reloading.
+              const el = t.k === "overdue" ? document.getElementById("needs-outcome") : null;
+              if (el) { e.preventDefault(); el.scrollIntoView({ behavior: "smooth", block: "start" }); }
+            }}
             className={`rounded-xl px-3 py-2.5 border transition-colors hover:bg-white/[0.06] ${hot ? "border-red-500/35 bg-red-500/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
             <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-semibold" style={{ color: t.color }}>
               <t.icon className="h-3.5 w-3.5" /> {t.label}

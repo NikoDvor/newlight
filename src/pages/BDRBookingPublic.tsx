@@ -85,7 +85,7 @@ function buildSlots(
     minNoticeMinutes: minNoticeMinutes ?? DEFAULT_MIN_NOTICE_MINUTES,
     // 7 calendar days = about 5 business days. Cold-call bookings far out no-show far more often.
     daysAhead: 7,
-    timeZone,
+    timeZone, skipUsHolidays: true,
     booked,
   });
   return dates.map(s => ({
@@ -541,7 +541,7 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
               </div>
             );
           })()}
-          <p className="text-sm text-white/60">A confirmation email with the Zoom link is on its way.</p>
+          <p className="text-sm text-white/60">A confirmation is on its way by email and text. Your Zoom link comes 2 hours before the meeting.</p>
         </div>
       </div>
     );
