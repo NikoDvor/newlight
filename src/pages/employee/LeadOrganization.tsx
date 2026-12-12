@@ -678,6 +678,28 @@ function localCallTime(state: string | null | undefined, now: number): { text: s
   return { text, good: !why, why };
 }
 
+/** Next Friday 9 PM Pacific, when untouched pulled leads go back to the pool. */
+function nextReleaseAt(now: number): number {
+  for (let i = 0; i < 8; i++) {
+    const d = new Date(now + i * 86400_000);
+    const wd = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).format(d);
+    if (wd !== "Fri") continue;
+    const t = ptMidnight(d).getTime() + 21 * 3600_000;
+    if (t > now) return t;
+  }
+  return now + 7 * 86400_000;
+}
+function workdaysBetween(a: number, b: number): number {
+  let n = 0;
+  for (let t = a; t < b; t += 86400_000) { const wd = new Date(t).getUTCDay(); if (wd !== 0 && wd !== 6) n++; }
+  return n;
+}
+/** Same rule as nl_pool_release_untouched: pulled 10+ workdays, never called, still Cold, no outcomes. */
+function releasesFriday(l: Lead, now: number): boolean {
+  if (stageOf(l) !== "cold" || l.called || (l.outcome_history && (l.outcome_history as any[]).length)) return false;
+  return workdaysBetween(new Date(l.created_at).getTime(), nextReleaseAt(now)) >= 10;
+}
+
 /** Every hard deadline on a lead (Dec 12 2026): Form 2 expiry, no-show drop to Cold, callback. Soonest first. */
 type Deadline = { leadId: string; label: string; due: string; overdueLabel: string };
 function leadDeadlines(l: Lead, f: Facts[string] | undefined, now: number): Deadline[] {
@@ -1031,6 +1053,9 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
     const nostep: Item[] = data.leads.filter((l) => ["warm", "hot"].includes(stageOf(l)) && !facts[l.id]?.next && !l.callback_at && !facts[l.id]?.open.length)
       .map((l) => ({ key: `s${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: `${STAGE[stageOf(l)].label} with nothing scheduled — book the next step`, tone: "hsl(38,95%,60%)" }));
     const tasks: Item[] = data.tasks.map((t) => ({ key: `t${t.id}`, leadId: t.related_id && leadById[t.related_id] ? t.related_id : null, title: t.title, sub: t.related_id && leadById[t.related_id] ? name(t.related_id) : "Task", due: t.due_date || undefined, tone: "hsl(197,100%,65%)" }));
+    const rel = new Date(nextReleaseAt(now)).toISOString();
+    const releasing: Item[] = data.leads.filter((l) => releasesFriday(l, now))
+      .map((l) => ({ key: `z${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: "Never called — goes back to the pool Friday 9 PM unless you call it", due: rel, tone: "hsl(38,95%,60%)", overdueLabel: "released" }));
     return [
       { k: "Replies waiting on you", icon: MessageCircleReply, items: replies },
       { k: "Needs an outcome", icon: CheckSquare, items: outcomes },
@@ -1040,6 +1065,7 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
       { k: "No-shows to rebook", icon: AlarmClock, items: noshow },
       { k: "No next step", icon: CalendarClock, items: nostep },
       { k: "Tasks", icon: ListChecks, items: tasks },
+      { k: "Released Friday unless called", icon: Snowflake, items: releasing },
     ];
   }, [data, facts, leadById, Math.floor(now / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
 
