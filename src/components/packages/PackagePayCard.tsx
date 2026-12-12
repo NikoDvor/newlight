@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Loader2, Landmark, CreditCard, CheckCircle2, Clock, ShieldCheck } from "lucide-react";
+import { Loader2, Landmark, CreditCard, CheckCircle2, Clock, ShieldCheck, Copy, Check, Printer } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -16,6 +16,79 @@ export interface PackagePlanCtx {
   wire: Record<string, string | null> | null;
   wire_reference: string;
   method_saved: boolean;
+}
+
+const HELP_EMAIL = "team@newlightgen.com";
+const HELP_PHONE = "(805) 836-3557";
+const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function CopyBtn({ value, label }: { value: string; label: string }) {
+  const [ok, setOk] = useState(false);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(value); setOk(true); setTimeout(() => setOk(false), 1500); }
+    catch { toast.error("Couldn't copy. Select the text and copy it by hand."); }
+  };
+  return (
+    <button type="button" onClick={copy} aria-label={`Copy ${label}`} title={`Copy ${label}`}
+      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md hover:bg-foreground/10">
+      {ok ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+    </button>
+  );
+}
+
+/** Step-by-step "How to send your wire" card. Bank details come only from the saved wire settings. */
+function WireSteps({ wire, amount, reference }: { wire: Record<string, string | null>; amount: number; reference: string }) {
+  const fields = ([["Beneficiary / account name", wire.account_name], ["Bank name", wire.bank_name], ["Bank address", wire.bank_address],
+    ["Routing number (ABA)", wire.routing_number], ["Account number", wire.account_number], ["SWIFT code (international)", wire.swift_code]] as [string, string | null][])
+    .filter(([, v]) => v && v.trim()) as [string, string][];
+  const amountText = money(amount, true);
+  const print = () => {
+    const w = window.open("", "_blank", "width=720,height=900");
+    if (!w) { toast.error("Your browser blocked the print window. Allow pop-ups for this page and try again."); return; }
+    w.document.write(`<!DOCTYPE html><html><head><title>NewLight wire instructions ${escHtml(reference)}</title>
+<style>body{font-family:Arial,Helvetica,sans-serif;color:#111;max-width:640px;margin:32px auto;padding:0 20px;line-height:1.5}h1{font-size:20px}td{padding:6px 10px;border-bottom:1px solid #ddd;font-size:14px}td:first-child{color:#555}li{margin-bottom:10px}.ref{font-size:18px;font-weight:700}</style></head><body>
+<h1>How to send your wire to NewLight</h1><ol>
+<li>Log into your bank and choose <b>domestic wire</b> (international: use the SWIFT code).</li>
+<li>Enter these details exactly:<table>${fields.map(([k, v]) => `<tr><td>${escHtml(k)}</td><td><b>${escHtml(v)}</b></td></tr>`).join("")}</table></li>
+<li>Amount: <b>${escHtml(amountText)}</b> (exact).</li>
+<li>Memo / reference: <span class="ref">${escHtml(reference)}</span> — must be included so we can match your payment.</li>
+<li>After sending, email your bank's confirmation to ${HELP_EMAIL}. Questions: ${HELP_PHONE}.</li></ol>
+${wire.note ? `<p>${escHtml(wire.note)}</p>` : ""}
+<p style="font-size:12px;color:#555">NewLight will never change bank details by email. If you get a message saying otherwise, call us first.</p>
+<script>window.onload=function(){window.print()}</script></body></html>`);
+    w.document.close();
+  };
+  const step = "flex gap-3";
+  const num = "flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-500/25 text-xs font-bold";
+  return (
+    <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm" data-testid="wire-steps">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold flex items-center gap-2"><Landmark className="h-4 w-4" />How to send your wire</p>
+        <Button type="button" variant="outline" size="sm" onClick={print}><Printer className="h-3.5 w-3.5 mr-1.5" />Download / print instructions</Button>
+      </div>
+      <ol className="space-y-3">
+        <li className={step}><span className={num}>1</span><span>Log into your bank and choose <b>domestic wire</b> (sending from outside the US: choose international and use the SWIFT code).</span></li>
+        <li className={step}><span className={num}>2</span>
+          <div className="min-w-0 flex-1">
+            <p className="mb-1">Enter these details exactly:</p>
+            <dl className="divide-y divide-amber-500/20 rounded-md border border-amber-500/20">
+              {fields.map(([k, v]) => (
+                <div key={k} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                  <div className="min-w-0"><dt className="text-[11px] text-muted-foreground">{k}</dt><dd className="font-semibold break-words select-all">{v}</dd></div>
+                  <CopyBtn value={v} label={k} />
+                </div>
+              ))}
+            </dl>
+          </div>
+        </li>
+        <li className={step}><span className={num}>3</span><span className="inline-flex flex-wrap items-center gap-1">Amount: <b>{amountText}</b> (exact)<CopyBtn value={Number(amount).toFixed(2)} label="amount" /></span></li>
+        <li className={step}><span className={num}>4</span><span>Memo / reference: <span className="inline-flex items-center gap-1 align-middle"><b className="text-base select-all">{reference}</b><CopyBtn value={reference} label="reference" /></span><br /><span className="text-xs">Must be included so we can match your payment.</span></span></li>
+        <li className={step}><span className={num}>5</span><span>After sending, email your bank's confirmation to <a className="underline" href={`mailto:${HELP_EMAIL}`}>{HELP_EMAIL}</a>. Questions: {HELP_PHONE}.</span></li>
+      </ol>
+      {wire.note && <p className="mt-3 text-xs">{wire.note}</p>}
+      <p className="mt-3 text-[11px] text-muted-foreground">We also emailed these instructions to you. Work starts when the wire arrives — we'll confirm by email. NewLight will never change bank details by email; if you get a message saying otherwise, call us first.</p>
+    </div>
+  );
 }
 
 /** First charge of a package plan. */
@@ -109,26 +182,23 @@ export default function PackagePayCard({ token, deal, plan, enabled, onChanged }
       )}
       {!isWireFirst && !paid && !clearing && <p className="mt-2 text-[11px] text-muted-foreground">Your payment method is saved for the automatic monthly charges on the 1st. Bank account (ACH) is listed first.</p>}
 
-      {isWireFirst && !paid && !showWire && (
+      {isWireFirst && !paid && !first && (
         <Button onClick={() => call("plan_pay")} disabled={!!busy || awaitingApproval} className="w-full sm:w-auto">
           {busy === "pay" ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Landmark className="h-4 w-4 mr-2" />}
           Show wire instructions
         </Button>
       )}
 
-      {showWire && (
-        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm space-y-2">
-          <p className="font-semibold flex items-center gap-2"><Landmark className="h-4 w-4" />Wire {money(firstAmount, true)}</p>
-          <div className="grid sm:grid-cols-2 gap-x-6 gap-y-1 text-xs">
-            {[["Account name", plan.wire!.account_name], ["Bank", plan.wire!.bank_name], ["Routing (ABA)", plan.wire!.routing_number], ["Account number", plan.wire!.account_number], ["SWIFT", plan.wire!.swift_code], ["Bank address", plan.wire!.bank_address], ["Reference", plan.wire_reference]]
-              .filter(([, v]) => v).map(([k, v]) => <div key={k as string}><span className="text-muted-foreground">{k}:</span> <b className="select-all">{v}</b></div>)}
-          </div>
-          {plan.wire!.note && <p className="text-xs">{plan.wire!.note}</p>}
-          <p className="text-[11px] text-muted-foreground">Include the reference. Work starts when the wire arrives — we'll confirm by email. NewLight will never change bank details by email; if you get a message saying otherwise, call us first.</p>
-        </div>
-      )}
+      {showWire && <WireSteps wire={plan.wire!} amount={firstAmount} reference={plan.wire_reference} />}
       {isWireFirst && !plan.wire && first && !paid && (
-        <p className="text-sm text-muted-foreground">Wire instructions will be sent to you by your NewLight rep.</p>
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm space-y-2" data-testid="wire-fallback">
+          <p className="font-semibold flex items-center gap-2"><Landmark className="h-4 w-4" />Wire {money(firstAmount, true)}</p>
+          <p>Your wire instructions will be emailed to you within 1 business day from {HELP_EMAIL}. Questions: {HELP_PHONE} / {HELP_EMAIL}</p>
+          <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs">
+            <span><span className="text-muted-foreground">Amount:</span> <b>{money(firstAmount, true)}</b></span>
+            <span className="inline-flex items-center gap-1"><span className="text-muted-foreground">Reference:</span> <b className="select-all">{plan.wire_reference}</b><CopyBtn value={plan.wire_reference} label="reference" /></span>
+          </div>
+        </div>
       )}
 
       {/* Saved method for the automatic charges (required when the first payment is a wire). */}

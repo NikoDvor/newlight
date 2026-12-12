@@ -12,3 +12,4 @@
 - Text/LinkedIn Do-Not-Call lives in nl_text_leads.dnc_at, kept by the nl_text_is_dnc triggers on nl_dnc_numbers, nl_lead_pool_contacts and nl_text_leads; active lists filter dnc_at is null and send/book RPCs refuse it. Why: marking DNC anywhere must take effect on every channel at once.
 - A public meeting-link booking (metadata.via = "meeting_link") is confirmed only by bdr-book → booking-confirmation-sms; the manual-meeting sync must skip it. Why: handling it twice created two Zoom meetings and two client emails.
 
+- Whether wire bank details may be shown, and the once-per-deal client email / admin alert when a client chooses wire, live in supabase/functions/_shared/wireRules.ts (pure, tested in src/test/wireRules.test.ts) and _shared/wireNotice.ts; details are read only from nl_wire_settings. Why: bank details must never be hardcoded and each deal gets exactly one notice.

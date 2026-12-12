@@ -11,6 +11,8 @@ import { markRowPaid, materializeSigning, planForDeal, wireInstructions } from "
 import { pacificDate } from "../_shared/packages.ts";
 
 import { deliverEmail } from "../_shared/sendLog.ts";
+import { wireChosen } from "../_shared/wireNotice.ts";
+import { wireReady } from "../_shared/wireRules.ts";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -193,10 +195,20 @@ Deno.serve(async (req) => {
           .eq("deal_id", deal.id).neq("status", "cancelled").order("due_date");
         const needsWire = (rows || []).some((r: any) => r.method === "wire" && r.status === "scheduled")
           || deal.package !== "growth" || deal.billing_cadence === "annual";
+        const wireRaw = needsWire ? await wireInstructions(supabase) : null;
+        const wire = wireReady(wireRaw) ? wireRaw : null;
+        // The client already chose wire: send the instructions once (covers bank details saved after they chose).
+        const wireFirst = (rows || []).find((r: any) => ["setup", "setup_installment_1", "annual"].includes(r.kind));
+        if (wireFirst && wireFirst.method === "wire" && wireFirst.status === "scheduled") {
+          await wireChosen(supabase, {
+            dealId: deal.id, clientName: client?.name || envelope.recipient_name || deal.deal_name || "Client",
+            clientEmail: envelope.recipient_email || null, amount: Number(wireFirst.amount), reference: `NL-${String(deal.id).slice(0, 8).toUpperCase()}`, wire,
+          });
+        }
         package_plan = {
           preview: await planForDeal(supabase, deal, pacificDate()),
           schedule: rows || [],
-          wire: needsWire ? await wireInstructions(supabase) : null,
+          wire,
           wire_reference: `NL-${String(deal.id).slice(0, 8).toUpperCase()}`,
           method_saved: !!deal.recurring_method_saved_at,
         };
@@ -682,7 +694,15 @@ Deno.serve(async (req) => {
     if (!first) return json({ error: "No first charge found" }, 500);
     if (first.status === "paid") return json({ already_paid: true });
     if (first.method === "wire") {
-      return json({ wire: await wireInstructions(supabase), amount: first.amount, reference: `NL-${String(deal.id).slice(0, 8).toUpperCase()}`, schedule_id: first.id });
+      const wireRaw = await wireInstructions(supabase);
+      const wire = wireReady(wireRaw) ? wireRaw : null;
+      const reference = `NL-${String(deal.id).slice(0, 8).toUpperCase()}`;
+      // Once per deal: email the client the instructions, or tell admins the bank details are missing.
+      await wireChosen(supabase, {
+        dealId: deal.id, clientName: client?.name || envelope.recipient_name || deal.deal_name || "Client",
+        clientEmail: envelope.recipient_email || null, amount: Number(first.amount), reference, wire,
+      });
+      return json({ wire, wire_pending: !wire, amount: first.amount, reference, schedule_id: first.id });
     }
     if (!stripe) return json({ error: "Stripe not configured" }, 503);
     const customerId = await ensureCustomer();

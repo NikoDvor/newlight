@@ -263,8 +263,10 @@ function WireSettings() {
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reveal, setReveal] = useState(false);
+  // What is saved right now (not what is typed): clients only see bank details once routing + account number are saved.
+  const [savedReady, setSavedReady] = useState(true);
   useEffect(() => {
-    (supabase as any).from("nl_wire_settings").select("*").eq("id", true).maybeSingle().then(({ data }: any) => { setV(data || {}); setLoaded(true); });
+    (supabase as any).from("nl_wire_settings").select("*").eq("id", true).maybeSingle().then(({ data }: any) => { setV(data || {}); setSavedReady(!!(data?.routing_number && data?.account_number)); setLoaded(true); });
   }, []);
   const save = async () => {
     setSaving(true);
@@ -274,11 +276,17 @@ function WireSettings() {
     const { error } = await (supabase as any).from("nl_wire_settings").upsert(row);
     setSaving(false);
     if (error) { toast({ title: "Couldn't save", description: error.message, variant: "destructive" }); return; }
+    setSavedReady(!!(row.routing_number && row.account_number));
     toast({ title: "Wire details saved", description: "Clients see these on Pay & Sign and their billing page when a wire is due." });
   };
   if (!loaded) return <Loader2 className="h-5 w-5 animate-spin text-white/40" />;
   return (
     <div className={`${card} max-w-xl`}>
+      {!savedReady && (
+        <div role="alert" className="mb-3 rounded-lg border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
+          <b>Wire details are not filled in.</b> A client who chooses wire on Pay &amp; Sign is told the instructions will be emailed within 1 business day, and you get an alert. Save at least the routing and account number and clients see the full instructions right away.
+        </div>
+      )}
       <div className="text-sm font-semibold text-white mb-1">Where clients send wires</div>
       <p className="text-xs text-white/45 mb-3">Admins only. Shown to a client only when they owe a wire (annual payments, and Command Center / Enterprise setup). Every wire email says NewLight never changes bank details by email.</p>
       <div className="space-y-2">

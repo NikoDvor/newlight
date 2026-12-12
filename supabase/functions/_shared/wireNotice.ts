@@ -1,0 +1,79 @@
+// Runs once per deal when a client chooses to pay by wire on Pay & Sign:
+// bank details saved → email the client the step-by-step instructions; not saved → alert admins to fill them in.
+import { deliverEmail } from "./sendLog.ts";
+import { APP_BASE_URL, OPS_EMAIL, once } from "./nlBilling.ts";
+import { type WireDetails, WIRE_HELP_EMAIL, WIRE_HELP_PHONE, wireChoiceAction, wireFields } from "./wireRules.ts";
+
+// deno-lint-ignore no-explicit-any
+type SB = any;
+const esc = (s: unknown) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const usd = (n: unknown) => Number(n || 0).toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+function shell(title: string, body: string) {
+  return `<!DOCTYPE html><html><body style="font-family:Arial,Helvetica,sans-serif;color:#111;background:#f5f7fb;margin:0;">
+<div style="max-width:560px;margin:0 auto;padding:28px 20px;"><div style="background:#fff;border-radius:12px;padding:24px;border:1px solid #e5e7eb;">
+<div style="font-size:11px;letter-spacing:.2em;color:#00B4FF;font-weight:700;">NEWLIGHT BILLING</div>
+<h1 style="font-size:19px;margin:8px 0 14px;color:#001A3D;">${esc(title)}</h1>${body}
+</div><p style="font-size:11px;color:#6b7280;text-align:center;margin-top:14px;">NewLight will never change our bank details by email. If a message says otherwise, call ${WIRE_HELP_PHONE} first.</p></div></body></html>`;
+}
+
+export function wireEmail(a: { clientName: string; amount: number; reference: string; wire: WireDetails }) {
+  const fields = wireFields(a.wire);
+  const p = (s: string) => `<p style="font-size:14px;line-height:1.6;margin:0 0 10px;">${s}</p>`;
+  const html = shell("How to send your wire", [
+    p(`Hi ${esc(a.clientName)}, here is everything your bank needs.`),
+    p(`<b>1.</b> Log into your bank and choose <b>domestic wire</b> (sending from outside the US: choose international and use the SWIFT code).`),
+    p(`<b>2.</b> Enter these details exactly:`),
+    `<table style="width:100%;border-collapse:collapse;margin:0 0 12px;">${fields.map(([k, v]) =>
+      `<tr><td style="font-size:12px;color:#6b7280;padding:6px 8px;border-bottom:1px solid #eef0f4;">${esc(k)}</td><td style="font-size:14px;font-weight:700;padding:6px 8px;border-bottom:1px solid #eef0f4;">${esc(v)}</td></tr>`).join("")}</table>`,
+    p(`<b>3.</b> Amount: <b>${usd(a.amount)}</b> (exact).`),
+    p(`<b>4.</b> Memo / reference: <b style="font-size:16px;">${esc(a.reference)}</b> — must be included so we can match your payment.`),
+    p(`<b>5.</b> After sending, email your bank's confirmation to <a href="mailto:${WIRE_HELP_EMAIL}">${WIRE_HELP_EMAIL}</a>. Questions: ${WIRE_HELP_PHONE}.`),
+    a.wire.note ? p(esc(a.wire.note)) : "",
+  ].join(""));
+  const text = [
+    "How to send your wire", "",
+    "1. Log into your bank and choose domestic wire (international: use the SWIFT code).",
+    "2. Enter these details exactly:", ...fields.map(([k, v]) => `   ${k}: ${v}`),
+    `3. Amount: ${usd(a.amount)} (exact).`,
+    `4. Memo / reference: ${a.reference} (must be included so we can match your payment).`,
+    `5. After sending, email your bank's confirmation to ${WIRE_HELP_EMAIL}. Questions: ${WIRE_HELP_PHONE}.`,
+    "", "NewLight will never change our bank details by email.",
+  ].join("\n");
+  return { subject: `Your NewLight wire instructions (${a.reference})`, html, text };
+}
+
+/** Never throws: showing the wire must not fail because of an email. */
+export async function wireChosen(sb: SB, a: {
+  dealId: string; clientName: string; clientEmail: string | null; amount: number; reference: string; wire: WireDetails | null;
+}): Promise<"emailed_client" | "alerted_admin" | "nothing"> {
+  try {
+    if (wireChoiceAction(a.wire) === "email_client") {
+      if (!a.clientEmail) return "nothing";
+      const key = `wire_instructions:${a.dealId}`;
+      if (!(await once(sb, key, "wire_instructions_emailed", a.dealId))) return "nothing";
+      const m = wireEmail({ clientName: a.clientName, amount: a.amount, reference: a.reference, wire: a.wire! });
+      const r = await deliverEmail({ to: a.clientEmail, ...m, template: "wire-instructions", meta: { deal_id: a.dealId, reference: a.reference } });
+      // A failed send may be tried again on the client's next visit.
+      if (r.status === "failed") await sb.from("nl_billing_events").delete().eq("dedupe_key", key);
+      return r.status === "failed" ? "nothing" : "emailed_client";
+    }
+    if (!(await once(sb, `wire_admin_alert:${a.dealId}`, "wire_details_missing", a.dealId))) return "nothing";
+    const title = `${a.clientName} chose wire — wire details are missing`;
+    const message = `${a.clientName} chose wire (${usd(a.amount)}, reference ${a.reference}) — fill wire details in Packages & Pricing → Wire. They were told the instructions will be emailed within 1 business day.`;
+    await sb.from("notifications").insert({
+      client_id: null, recipient_user_id: null, type: "warning", title, message, linked_type: "deal", linked_id: a.dealId, is_read: false,
+    });
+    await deliverEmail({
+      to: OPS_EMAIL, subject: title, template: "wire-details-missing", meta: { deal_id: a.dealId, reference: a.reference },
+      text: `${message}\n${APP_BASE_URL}/admin/packages-pricing?tab=wire`,
+      html: shell(title, `<p style="font-size:14px;line-height:1.6;margin:0 0 10px;">${esc(message)}</p>
+<p style="font-size:14px;line-height:1.6;margin:0 0 10px;">Client email: ${esc(a.clientEmail || "none on file")}</p>
+<p style="margin:20px 0 0;"><a href="${APP_BASE_URL}/admin/packages-pricing?tab=wire" style="background:#00B4FF;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:14px;">Fill in wire details</a></p>`),
+    });
+    return "alerted_admin";
+  } catch (e) {
+    console.error("[wireChosen]", (e as Error).message);
+    return "nothing";
+  }
+}
