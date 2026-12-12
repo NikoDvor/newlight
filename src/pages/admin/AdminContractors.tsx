@@ -184,7 +184,14 @@ export function AddDialog({ states, userId, existing, prefill, onClose, onSaved 
   const [editTerms, setEditTerms] = useState(false);
   const st = states.find((s) => s.state_code === state);
   const dup = existing.some((h) => h.status !== "ended" && h.email.toLowerCase() === email.trim().toLowerCase());
-  const ok = name.trim().length > 2 && /.+@.+\..+/.test(email) && !!st && st.allowed && terms.trim().length > 10 && !dup;
+  // How this state treats a commission salesman selling our core service (set per state in Rules → States).
+  const bucket: "w2" | "risky" | "ok" | null = !st ? null : !st.allowed ? "w2" : (st.note || "").startsWith("CONTRACTOR RISKY") ? "risky" : "ok";
+  const [kind, setKind] = useState<"contractor" | "w2">("contractor");
+  const [attorneyOk, setAttorneyOk] = useState(false);
+  useEffect(() => { setKind(bucket === "w2" || bucket === "risky" ? "w2" : "contractor"); setAttorneyOk(false); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
+  const isW2 = kind === "w2";
+  const ok = name.trim().length > 2 && /.+@.+\..+/.test(email) && !!st && !dup &&
+    (isW2 || (bucket !== "w2" && terms.trim().length > 10 && (bucket !== "risky" || attorneyOk)));
 
   const pickRate = (r: number) => { setRate(r); setTerms(defaultCommissionTerms(r)); };
   const [result, setResult] = useState<{ msg: string; link?: string } | null>(null);
@@ -197,6 +204,21 @@ export function AddDialog({ states, userId, existing, prefill, onClose, onSaved 
       if (st.error) { toast.error(st.error.message); return; }
       const roles: string[] = st.data?.roles ?? [];
       if (roles.includes("admin") || roles.includes("operator")) { toast.error("That email belongs to an admin account. Use the rep's own email."); return; }
+      // W-2: no contractor paperwork. Send the salesman login; payroll is set up outside the app.
+      if (isW2) {
+        if (st.data?.has_account) {
+          setResult({ msg: `${name.trim()} already has an app account. Add them in your payroll provider (Gusto / ADP) as a W-2 employee in ${state}. Their commission still shows as owed in Commissions — pay it through payroll, not by wire.` });
+          return;
+        }
+        const inv = await supabase.functions.invoke("invite-user", { body: { email: em, role: "marketing_staff" } });
+        if (inv.error || inv.data?.error) { toast.error(inv.data?.error || inv.error?.message || "Invite failed"); return; }
+        if (inv.data?.user_id) await db.from("employee_profiles").update({ full_name: name.trim(), department: `W-2 employee (${state}) — payroll` }).eq("user_id", inv.data.user_id);
+        const next = `Next: add ${name.trim()} in your payroll provider (Gusto / ADP) as a W-2 employee in ${state} — it handles their state hiring forms, withholding, minimum wage and workers' comp. Their commission still shows as owed in Commissions; pay it through payroll, not by wire.`;
+        setResult(inv.data?.invite_email_sent === false && inv.data?.setup_link
+          ? { msg: `Saved. The invite email couldn't be sent, so send them this one-time setup link yourself. ${next}`, link: inv.data.setup_link }
+          : { msg: `Saved and invited. ${next}` });
+        return;
+      }
       // 2. Save the contractor.
       const { error } = await db.from("nl_contractor_hires").insert({
         full_name: name.trim(), email: em, business_name: biz.trim() || null, state_code: state, commission_terms: terms.trim(), created_by: userId,
@@ -244,14 +266,38 @@ export function AddDialog({ states, userId, existing, prefill, onClose, onSaved 
           <Field label="State they live and work in">
             <select value={state} onChange={(e) => setState(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground">
               <option value="">Pick a state</option>
-              {states.map((s) => <option key={s.state_code} value={s.state_code} disabled={!s.allowed}>{s.state_name}{s.allowed ? "" : " (can't hire as contractor)"}</option>)}
+              {states.map((s) => <option key={s.state_code} value={s.state_code}>{s.state_name}{!s.allowed ? " — W-2 only" : (s.note || "").startsWith("CONTRACTOR RISKY") ? " — W-2 recommended" : ""}</option>)}
             </select>
             {st?.note && (
               <p className="mt-1.5 flex items-start gap-1.5 text-xs text-[hsl(35,92%,70%)]"><AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />{st.note}</p>
             )}
-            {st?.allowed && st.report_note && <p className="mt-1.5 text-xs text-white/80"><b className="text-white">Your to-do:</b> {st.report_note} Do it on the state's website with their W-9 (never in this app).</p>}
+            {st?.allowed && st.report_note && !isW2 && <p className="mt-1.5 text-xs text-white/80"><b className="text-white">Your to-do:</b> {st.report_note} Do it on the state's website with their W-9 (never in this app).</p>}
           </Field>
-          <Field label="Commission">
+          {bucket && (
+            <Field label="How you're hiring them">
+              <div className="grid-preserve grid grid-cols-2 gap-2">
+                {([["w2", "W-2 employee (payroll)"], ["contractor", "1099 contractor"]] as const).map(([k, l]) => {
+                  const blocked = k === "contractor" && bucket === "w2";
+                  return (
+                    <button key={k} type="button" disabled={blocked} onClick={() => setKind(k)}
+                      className="rounded-lg border px-3 py-2 text-left text-xs font-semibold disabled:opacity-40"
+                      style={kind === k ? { borderColor: "hsl(197,100%,60%)", background: "hsla(197,100%,55%,.14)", color: "white" } : { borderColor: "rgba(255,255,255,.15)", color: "rgba(255,255,255,.85)" }}>
+                      {l}{blocked ? " — not allowed in this state" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+              {isW2 ? (
+                <p className="mt-1.5 text-xs text-white/75">No contractor paperwork. Saving sends their app login; you set them up in payroll (Gusto / ADP). Commission still tracks in the app and is paid through payroll.</p>
+              ) : bucket === "risky" ? (
+                <label className="mt-2 flex items-start gap-2 text-xs text-white/85">
+                  <input type="checkbox" checked={attorneyOk} onChange={(e) => setAttorneyOk(e.target.checked)} className="mt-0.5" />
+                  <span>Our attorney approved hiring a contractor in this state.</span>
+                </label>
+              ) : null}
+            </Field>
+          )}
+          {!isW2 && <Field label="Commission">
             <div className="grid-preserve grid grid-cols-3 gap-2">
               {[{ r: 35, l: "35% of setup (books + closes)" }, { r: 15, l: "15% (books only)" }, { r: 20, l: "20% (closes only)" }].map((x) => (
                 <button key={x.r} type="button" onClick={() => pickRate(x.r)} className="rounded-lg border px-3 py-2 text-left text-xs font-semibold"
@@ -266,7 +312,7 @@ export function AddDialog({ states, userId, existing, prefill, onClose, onSaved 
             ) : (
               <button type="button" onClick={() => setEditTerms(true)} className="mt-2 text-xs text-sky-300 hover:underline">Edit the commission wording (optional)</button>
             )}
-          </Field>
+          </Field>}
           <p className="rounded-lg border border-white/12 bg-white/[0.04] p-2.5 text-xs text-white/80">If they don't have an app account yet, saving sends them an invite to set one up as a salesman. Use their personal email.</p>
           <Button onClick={save} disabled={!ok || busy} className="w-full">{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Add salesman</Button>
         </div>
