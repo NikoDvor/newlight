@@ -19270,6 +19270,10 @@ export type Database = {
       nl_jdate: { Args: { v: Json }; Returns: string }
       nl_jnum: { Args: { v: Json }; Returns: number }
       nl_jtext_array: { Args: { v: Json }; Returns: string[] }
+      nl_lead_has_other_channel_touch: {
+        Args: { _lead: string }
+        Returns: boolean
+      }
       nl_legal_hold_on: { Args: Record<PropertyKey, never>; Returns: boolean }
       nl_legal_vault_index: { Args: Record<PropertyKey, never>; Returns: Json }
       nl_list_name_for: {

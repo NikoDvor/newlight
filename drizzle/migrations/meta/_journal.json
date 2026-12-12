@@ -211,6 +211,13 @@
       "when": 1797093843369,
       "tag": "0029_manual_meeting_sync_skip_reschedule_copies",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797094480419,
+      "tag": "0030_untouched_release_counts_every_channel",
+      "breakpoints": true
     }
   ]
 }
