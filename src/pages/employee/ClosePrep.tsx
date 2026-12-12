@@ -546,8 +546,13 @@ export default function ClosePrep() {
         disabled={submitting || !canSubmit}
         className="w-full bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]"
       >
-        {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : saved ? "Update Close Prep" : "Complete Close Prep"}
+        {submitting ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Working…</> : saved ? "Update Close Prep" : "Complete Close Prep"}
       </Button>
+      {submitting && (
+        <p className="text-xs text-white/60 text-center">
+          Saving Form 2, creating the Zoom meeting and sending the invites. This can take up to 30 seconds — keep this page open.
+        </p>
+      )}
       {!canSubmit && !lockedSigned && (
         <p className="text-xs text-red-400 text-center">
           Fill in all required fields and pick a closing meeting time.
