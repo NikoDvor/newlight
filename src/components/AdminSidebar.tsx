@@ -9,6 +9,10 @@ import {
 } from "@/components/ui/sidebar";
 import { useState } from "react";
 import { Building2, Calculator, Film, Presentation } from "lucide-react";
+import { OUTREACH_MODULES } from "@/lib/outreachModules";
+
+const outreachItem = (m: (typeof OUTREACH_MODULES)[number]): NavItem => ({ title: m.title, description: m.description, url: `/admin/outreach/${m.slug}`, icon: m.icon });
+const outreachSections = (["Step One", "Step Two"] as const).map((step) => ({ label: step, items: OUTREACH_MODULES.filter((m) => m.step === step).map(outreachItem) }));
 
 interface NavItem { title: string; description: string; url: string; icon: any }
 interface NavGroup {
@@ -16,6 +20,7 @@ interface NavGroup {
   ungrouped?: boolean;
   workspace?: boolean;
   items: NavItem[];
+  sections?: { label: string; items: NavItem[] }[];
 }
 
 const adminGroups: NavGroup[] = [
@@ -68,6 +73,11 @@ const adminGroups: NavGroup[] = [
       { title: "Commissions & Payouts", description: "Who is owed what and by when, record the wires you send, match your bank statement, year-end 1099 totals.", url: "/admin/commissions", icon: Wallet },
       { title: "Legal Vault", description: "Every signed agreement, payout, state filing and company document in one place, with legal hold and a change log.", url: "/admin/legal-vault", icon: ShieldCheck },
     ],
+  },
+  {
+    label: "Outreach",
+    items: outreachSections.flatMap((x) => x.items),
+    sections: outreachSections,
   },
 ];
 
@@ -159,7 +169,12 @@ export function AdminSidebar() {
         )}
         {(collapsed || isOpen) && (
           <SidebarGroupContent>
-            <SidebarMenu>{group.items.map(renderItem)}</SidebarMenu>
+            {group.sections ? group.sections.map((sec) => (
+              <div key={sec.label} className="mb-1">
+                {!collapsed && <p className="px-3 pb-1 pt-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/70">{sec.label}</p>}
+                <SidebarMenu>{sec.items.map(renderItem)}</SidebarMenu>
+              </div>
+            )) : <SidebarMenu>{group.items.map(renderItem)}</SidebarMenu>}
           </SidebarGroupContent>
         )}
       </SidebarGroup>

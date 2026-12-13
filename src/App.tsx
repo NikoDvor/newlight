@@ -100,6 +100,7 @@ const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
 const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"));
 // NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
+const AdminOutreach = lazyP(() => import("./pages/admin/AdminOutreach"));
 const AdminBranding = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminBranding })));
 const AdminNotifications = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminNotifications })));
 const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
@@ -446,6 +447,8 @@ const App = () => {
                 <Route path="agency-view" element={<Navigate to="/admin" replace />} />
                 <Route path="lost-deals" element={<Navigate to="/admin/statistics/losses" replace />} />
                 <Route path="branding" element={<AdminBranding />} />
+                <Route path="outreach" element={<Navigate to="/admin/outreach/seo" replace />} />
+                <Route path="outreach/:slug" element={<AdminOutreach />} />
                 <Route path="notifications" element={<AdminNotifications />} />
                 <Route path="results" element={<AdminResults />} />
                 <Route path="results/:tab" element={<AdminResults />} />
