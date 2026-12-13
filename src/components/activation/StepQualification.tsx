@@ -5,16 +5,7 @@ import { Target, UserPlus, Mail, Phone, Globe, MapPin, Briefcase, Sparkles, Cale
 import { toast } from "sonner";
 import { ActivationHelp } from "./ActivationHelp";
 import type { StepProps } from "./activationTypes";
-import { PACKAGE_STEPS, STEP_LABEL, packageForSteps } from "@/lib/clientServices";
-
-const FIRM_TYPES = [
-  { k: "ria", l: "RIA" }, { k: "hybrid", l: "Hybrid" }, { k: "advisor", l: "Financial advisor" }, { k: "insurance", l: "Insurance" },
-];
-const STEP_HINT: Record<number, string> = {
-  1: "Website · SEO / AI Visibility · LinkedIn",
-  2: "Ads · landing pages · funnels",
-  3: "Their Command Center app and pipeline",
-};
+import { FIRM_TYPES, PACKAGES, ACCOUNT_AREAS, areaIncluded } from "@/lib/subAccountPlan";
 
 const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
 const labelCls = "text-xs text-white/50 mb-1 block";
@@ -130,51 +121,78 @@ export function StepQualification({ form, set, submitting, bookingModules, meeti
         "Qualify the prospect before proposal stage",
       ]} />
 
-      {/* Steps + niche: decide what this client's account shows (Dec 8 2026). Required. */}
+      {/* Firm type + package (rough draft, Dec 12 2026). Firm type picks the template; the package trims the
+          Enterprise account down. Saves firm_type, service_package and active_steps as before. Required. */}
       <div className={sectionCls} style={{ ...sectionStyle, border: "1px solid hsla(211,96%,60%,.3)" }}>
         <p className="text-[10px] font-semibold text-white/60 uppercase tracking-wider flex items-center gap-1.5">
-          <Sparkles className="h-3 w-3" /> Steps &amp; niche *
+          <Sparkles className="h-3 w-3" /> Firm type &amp; package *
         </p>
-        <p className="text-[11px] text-white/45">Pick the steps the client paid for. Only these show in their account and in Growth Systems.</p>
-        <div className="flex flex-wrap gap-1.5">
-          <span className="text-[11px] text-white/40 self-center mr-1">Package:</span>
-          {Object.entries(PACKAGE_STEPS).map(([pkg, steps]) => (
-            <button key={pkg} type="button" disabled={submitting}
-              onClick={() => { set("active_steps", steps); set("service_package", pkg); }}
-              className={`text-[11px] px-2.5 py-1 rounded-lg border ${form.service_package === pkg ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/60 hover:text-white"}`}>
-              {pkg === "growth" ? "Growth (1+2)" : pkg === "command_center" ? "Command Center (3)" : "Enterprise (1+2+3)"}
-            </button>
-          ))}
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          {[1, 2, 3].map((n) => {
-            const on = (form.active_steps || []).includes(n);
-            return (
-              <button key={n} type="button" disabled={submitting}
-                onClick={() => {
-                  const next = on ? (form.active_steps || []).filter((x: number) => x !== n) : [...(form.active_steps || []), n].sort();
-                  set("active_steps", next); set("service_package", next.length ? packageForSteps(next) : "");
-                }}
-                className={`text-left rounded-lg border p-3 transition-colors ${on ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
-                <div className="text-xs font-semibold text-white">{on ? "✓ " : ""}Step {n} · {STEP_LABEL[n as 1 | 2 | 3]}</div>
-                <div className="text-[10px] text-white/45 mt-0.5">{STEP_HINT[n]}</div>
-              </button>
-            );
-          })}
-        </div>
+
         <div>
-          <label className={labelCls}>Niche *</label>
-          <div className="flex flex-wrap gap-1.5">
-            {FIRM_TYPES.map((f) => (
-              <button key={f.k} type="button" disabled={submitting} onClick={() => set("firm_type", f.k)}
-                className={`text-[11px] px-2.5 py-1 rounded-lg border ${form.firm_type === f.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/60 hover:text-white"}`}>
-                {f.l}
-              </button>
-            ))}
+          <label className={labelCls}>Firm type: loads their template</label>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {FIRM_TYPES.map((f) => {
+              const on = form.firm_type === f.k;
+              return (
+                <button key={f.k} type="button" disabled={submitting} onClick={() => set("firm_type", f.k)}
+                  className={`text-left rounded-lg border p-3 transition-colors ${on ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
+                  <div className="text-xs font-semibold text-white">{on ? "✓ " : ""}{f.l}</div>
+                  <div className="text-[10px] text-white/45 mt-0.5">{f.blurb}</div>
+                </button>
+              );
+            })}
           </div>
         </div>
+
+        <div>
+          <label className={labelCls}>Package: what their account includes</label>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {PACKAGES.map((p) => {
+              const on = form.service_package === p.k;
+              return (
+                <button key={p.k} type="button" disabled={submitting}
+                  onClick={() => { set("active_steps", p.steps); set("service_package", p.k); }}
+                  className={`text-left rounded-lg border p-3 transition-colors ${on ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
+                  <div className="text-xs font-semibold text-white">{on ? "✓ " : ""}{p.l}</div>
+                  <div className="text-[10px] text-white/45 mt-0.5">{p.blurb}</div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {(form.service_package || form.firm_type) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {form.service_package && PACKAGES.some((p) => p.k === form.service_package) && (
+              <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                <p className="text-[10px] font-semibold text-white/60 uppercase tracking-wider mb-2">Their account</p>
+                <ul className="space-y-1">
+                  {ACCOUNT_AREAS.map((a) => {
+                    const inc = areaIncluded(a.step, form.active_steps || []);
+                    return (
+                      <li key={a.label} className={`text-[11px] ${inc ? "text-white/80" : "text-white/30 line-through"}`}>
+                        {inc ? "✓" : "–"} {a.label}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+            {FIRM_TYPES.find((f) => f.k === form.firm_type) && (
+              <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
+                <p className="text-[10px] font-semibold text-white/60 uppercase tracking-wider mb-2">{FIRM_TYPES.find((f) => f.k === form.firm_type)!.l} template</p>
+                <ul className="space-y-1">
+                  {FIRM_TYPES.find((f) => f.k === form.firm_type)!.template.map((t) => (
+                    <li key={t} className="text-[11px] text-white/80">• {t}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
+
         {(!(form.active_steps || []).length || !form.firm_type) && (
-          <p className="text-[11px] text-amber-300/80">Pick at least one step and the niche to continue.</p>
+          <p className="text-[11px] text-amber-300/80">Pick the firm type and package to continue.</p>
         )}
       </div>
 
