@@ -26,7 +26,7 @@ const TALK = ["talked", "callback", "booked", "not_interested"];
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
-const PANEL = "rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,7%,.8)] backdrop-blur-xl";
+const PANEL = "rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,7%,.88)] backdrop-blur-xl";
 const SUB = { background: "hsla(0,0%,100%,.03)", border: "1px solid hsla(0,0%,100%,.08)" };
 
 function Panel({ title, icon: Icon, control, children, accent = "hsl(197,92%,68%)", right }: { title: string; icon?: any; control?: ReactNode; children: ReactNode; accent?: string; right?: ReactNode }) {
@@ -332,7 +332,7 @@ export default function FirmOverview() {
                 const Mt = META[z]; const active = zoneOpen === z; const list = zoneList(z);
                 return (
                   <button key={z} type="button" onClick={() => setZoneOpen(active ? null : z)}
-                    className={`group relative text-left rounded-2xl p-4 border transition-all overflow-hidden backdrop-blur-xl ${active ? "bg-white/[0.07]" : "bg-[hsla(222,44%,7%,.8)] hover:bg-white/[0.05]"}`}
+                    className={`group relative text-left rounded-2xl p-4 border transition-all overflow-hidden backdrop-blur-xl ${active ? "bg-white/[0.07]" : "bg-[hsla(222,44%,7%,.88)] hover:bg-white/[0.05]"}`}
                     style={{ borderColor: active ? ZONE[z] : "hsla(0,0%,100%,.1)" }}>
                     <div className="absolute inset-x-0 top-0 h-0.5" style={{ background: ZONE[z], opacity: active ? 1 : 0.5 }} />
                     <div className="flex items-center justify-between">

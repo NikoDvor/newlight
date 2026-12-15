@@ -56,7 +56,7 @@ export default function FirmImport() {
       <PageHeader title="Bring your CRM" sub={`Move your ${words.clients.toLowerCase()} over from the CRM you use today. Nothing in your old CRM changes.`} />
       <div className="grid gap-2 sm:grid-cols-3 mb-4">
         {CRM_PROVIDERS.map((c) => (
-          <button key={c.k} onClick={() => setProvider(c.k)} className={`text-left rounded-xl border p-3 ${provider === c.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
+          <button key={c.k} onClick={() => setProvider(c.k)} className={`text-left rounded-xl border p-3 backdrop-blur-xl ${provider === c.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,70%,22%,.9)]" : "bg-[hsla(218,42%,9%,.9)] border-white/10 hover:border-white/25"}`}>
             <p className="text-sm font-semibold text-white">{c.l}</p><p className="text-[10px] text-white/45">{c.for}</p>
           </button>
         ))}

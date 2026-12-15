@@ -77,7 +77,7 @@ export default function FirmTeam() {
       </div>
 
       {rules === null ? <p className="text-sm text-white/40">Loading…</p> : !shown.length ? (
-        <div className="rounded-2xl border border-white/10 bg-[hsla(222,44%,7%,.8)] p-8 text-center backdrop-blur-xl">
+        <div className="rounded-2xl border border-white/10 bg-[hsla(222,44%,7%,.88)] p-8 text-center backdrop-blur-xl">
           <Users className="mx-auto h-6 w-6 text-white/30" />
           <p className="mt-2 text-sm text-white/60">No one here yet. Add your team on the activation's Team & pay step, or set lead rules in Lead Organization.</p>
         </div>
@@ -86,7 +86,7 @@ export default function FirmTeam() {
           {shown.map((p) => {
             const n = numbers(p.userId); const isOpen = open === p.key;
             return (
-              <div key={p.key} className="rounded-2xl border border-white/10 bg-[hsla(222,44%,7%,.8)] p-4 backdrop-blur-xl">
+              <div key={p.key} className="rounded-2xl border border-white/10 bg-[hsla(222,44%,7%,.88)] p-4 backdrop-blur-xl">
                 <div className="flex items-start gap-3">
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, hsl(197 92% 68%), hsl(217 90% 58%))" }}>{(p.name || "?").split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase()}</div>
                   <div className="min-w-0 flex-1">

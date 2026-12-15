@@ -32,7 +32,7 @@ export function FirmLiveBelt({ steps, title, control, loading }: { steps: BeltSt
   );
 
   return (
-    <div className="rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,7%,.8)] backdrop-blur-xl">
+    <div className="rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,7%,.88)] backdrop-blur-xl">
       {control && <div className="px-4 pt-3">{control}</div>}
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-3">
         <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70">{title}</p>
