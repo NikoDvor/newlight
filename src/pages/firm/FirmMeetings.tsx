@@ -94,7 +94,7 @@ export default function FirmMeetings() {
     <div className="mx-auto max-w-7xl">
       <PageHeader title={acting.rep ? "My Meetings" : "Meeting Vault"} sub={acting.rep ? "Every meeting you've booked. Log each outcome the same day so your stats and the firm's pipeline stay right." : "Every meeting ever, with its outcome, objections and notes. Log outcomes here so the pipeline and statistics stay right."} />
       <div className="mb-4 flex gap-2">
-        {[{ k: "open", l: `To do (${needs.length + upcoming.length})` }, { k: "vault", l: "Meeting Vault" }].map((t) => <button key={t.k} onClick={() => setTab(t.k as any)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${tab === t.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{t.l}</button>)}
+        {[{ k: "open", l: `To do (${needs.length + upcoming.length})` }, { k: "vault", l: acting.rep ? "All my meetings" : "All meetings" }].map((t) => <button key={t.k} onClick={() => setTab(t.k as any)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${tab === t.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{t.l}</button>)}
       </div>
       {rows === null ? <p className="text-sm text-white/40">Loading…</p> : tab === "open" ? (
         <div className="space-y-4">

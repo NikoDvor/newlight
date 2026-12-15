@@ -136,7 +136,7 @@ export default function FirmLayout() {
                     <DropdownMenuTrigger asChild>
                       <button type="button" className="flex max-w-[220px] items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs text-white/80 hover:bg-white/[0.08]">
                         <Building2 className="h-3.5 w-3.5 shrink-0 text-[hsl(197,92%,68%)]" />
-                        <span className="truncate">{firm.business_name}</span>
+                        <span className="hidden truncate sm:inline">{firm.business_name}</span>
                         <ChevronDown className="h-3 w-3 shrink-0 text-white/40" />
                       </button>
                     </DropdownMenuTrigger>

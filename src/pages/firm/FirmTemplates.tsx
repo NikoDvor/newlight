@@ -19,7 +19,7 @@ export default function FirmTemplates() {
   const typeLabel = FIRM_TYPES.find((t) => t.k === firm.firm_type)?.l || "firm";
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader title="Templates" sub={`Starts from the ${typeLabel} template. Put it in your own words: your company, your answers, your scripts.`} />
+      <PageHeader title="Playbook & Templates" sub={`Starts from the ${typeLabel} template. Put it in your own words: your company, your answers, your scripts.`} />
       <div className="mb-4 flex flex-wrap gap-2">
         <button onClick={() => setKind("playbook")} className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold border ${kind === "playbook" ? "border-emerald-400/60 bg-emerald-500/15 text-white" : "border-white/10 text-white/60 hover:text-white"}`}><BookOpen className="h-3.5 w-3.5" /> Sales playbook</button>
         {TEMPLATE_KINDS.filter((t) => t.k !== "scripts" && t.k !== "objections").map((t) => (

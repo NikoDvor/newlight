@@ -18,6 +18,7 @@ import { db } from "@/pages/firm/firmUi";
 import { firmWords } from "@/lib/firmWorkspace";
 import { FIRM_TYPES } from "@/lib/subAccountPlan";
 import { RepCtx, type RepSeat } from "./repContext";
+import { useNavGroups } from "@/hooks/useNavGroups";
 
 /**
  * Firm salesman portal (Dec 15 2026): the NewLight salesman account, tailored to a financial firm.
@@ -26,29 +27,29 @@ import { RepCtx, type RepSeat } from "./repContext";
  */
 interface NavItem { title: string; description: string; url: string; icon: any }
 const TOP: NavItem[] = [
-  { title: "My Pipeline", description: "Your day: callbacks due, meetings, your pace and what to do next.", url: "/rep", icon: BarChart3 },
-  { title: "Lead Organization", description: "Your lead rules, your list by city and claiming more leads.", url: "/rep/lead-organization", icon: Globe },
-  { title: "My Stats", description: "Your dials to wins for any period, best hours to call and objection save rates.", url: "/rep/stats", icon: Target },
+  { title: "My Pipeline", description: "Your day: callbacks, meetings, pace.", url: "/rep", icon: BarChart3 },
+  { title: "Lead Organization", description: "Your rules, your list, claim leads.", url: "/rep/lead-organization", icon: Globe },
+  { title: "My Stats", description: "Dials to wins, best hours, objections.", url: "/rep/stats", icon: Target },
 ];
 const GROUPS: { label: string; items: NavItem[] }[] = [
   { label: "Leads", items: [
-    { title: "My Leads", description: "Every lead in your list by status, with search and filters.", url: "/rep/leads", icon: ClipboardList },
-    { title: "Lead Sourcing", description: "Pull new business leads from public registries into your list.", url: "/rep/lead-sourcing", icon: Search },
+    { title: "My Leads", description: "Your list by status.", url: "/rep/leads", icon: ClipboardList },
+    { title: "Lead Sourcing", description: "Pull new leads into your list.", url: "/rep/lead-sourcing", icon: Search },
   ] },
   { label: "Outreach", items: [
-    { title: "Dialer", description: "Your call queue with the firm's script and objection answers beside each call.", url: "/rep/dialer", icon: Phone },
-    { title: "Scripts & Objections", description: "The firm's call script and answers, plus practice cards.", url: "/rep/playbook", icon: BookOpen },
+    { title: "Dialer", description: "Your queue with script and answers.", url: "/rep/dialer", icon: Phone },
+    { title: "Scripts & Objections", description: "Script, answers, messages, practice.", url: "/rep/playbook", icon: BookOpen },
   ] },
   { label: "Meetings", items: [
-    { title: "My Prospects", description: "Everyone you've booked, their stage, next meeting and your notes.", url: "/rep/prospects", icon: Users },
-    { title: "My Meetings", description: "Log outcomes and see every meeting you've booked.", url: "/rep/meetings", icon: ShieldCheck },
-    { title: "My Calendar", description: "Your meetings on a week view.", url: "/rep/calendar", icon: CalendarDays },
+    { title: "My Prospects", description: "Everyone you booked and where they are.", url: "/rep/prospects", icon: Users },
+    { title: "My Meetings", description: "Log outcomes for your meetings.", url: "/rep/meetings", icon: ShieldCheck },
+    { title: "My Calendar", description: "Your week.", url: "/rep/calendar", icon: CalendarDays },
   ] },
   { label: "Onboarding", items: [
-    { title: "Training Center", description: "How this firm works, the call flow, calling rules and practice.", url: "/rep/training", icon: GraduationCap },
+    { title: "Training Center", description: "The firm, the call, the rules.", url: "/rep/training", icon: GraduationCap },
   ] },
 ];
-const PROFILE: NavItem = { title: "My Profile", description: "Your seat, your lead rules and your account.", url: "/rep/profile", icon: UserCircle };
+const PROFILE: NavItem = { title: "My Profile", description: "Your seat and account.", url: "/rep/profile", icon: UserCircle };
 const PREVIEW_KEY = "nl-rep-preview";
 const SEAT_KEY = "nl-rep-seat";
 
@@ -56,8 +57,8 @@ function RepSidebar({ seat, name }: { seat: RepSeat; name: string }) {
   const location = useLocation();
   const { state, toggleSidebar } = useSidebar();
   const collapsed = state === "collapsed";
-  const [open, setOpen] = useState<Record<string, boolean>>({});
   const isActive = (url: string) => (url === "/rep" ? location.pathname === "/rep" : location.pathname === url || location.pathname.startsWith(url + "/"));
+  const nav = useNavGroups("nl-rep-nav", GROUPS.find((g) => g.items.some((i) => isActive(i.url)))?.label || null, ["Leads", "Outreach"]);
   const item = (it: NavItem) => {
     const active = isActive(it.url);
     return (
@@ -90,11 +91,11 @@ function RepSidebar({ seat, name }: { seat: RepSeat; name: string }) {
         {GROUPS.map((g) => (
           <SidebarGroup key={g.label} className="py-0.5">
             {!collapsed && (
-              <button onClick={() => setOpen((o) => ({ ...o, [g.label]: o[g.label] === false }))} className="flex items-center justify-between w-full px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-white/40 hover:text-white/60">
-                <span>{g.label}</span><ChevronDown className={`h-3 w-3 transition-transform ${open[g.label] !== false ? "" : "-rotate-90"}`} />
+              <button onClick={() => nav.toggle(g.label)} className="flex items-center justify-between w-full px-3 py-2 text-[10px] font-semibold uppercase tracking-widest text-white/40 hover:text-white/60">
+                <span>{g.label}</span><ChevronDown className={`h-3 w-3 transition-transform ${nav.isOpen(g.label) ? "" : "-rotate-90"}`} />
               </button>
             )}
-            {(collapsed || open[g.label] !== false) && <SidebarGroupContent><SidebarMenu>{g.items.map(item)}</SidebarMenu></SidebarGroupContent>}
+            {(collapsed || nav.isOpen(g.label)) && <SidebarGroupContent><SidebarMenu>{g.items.map(item)}</SidebarMenu></SidebarGroupContent>}
           </SidebarGroup>
         ))}
       </SidebarContent>
@@ -255,8 +256,19 @@ export default function RepLayout() {
                 </div>
               </header>
               <main className="flex-1 min-w-0 overflow-auto">
-                <div key={seat.client_id + location.pathname} className="animate-fade-in w-full p-4 sm:p-6 lg:p-10"><Outlet /></div>
+                <div key={seat.client_id + location.pathname} className="animate-fade-in w-full p-4 pb-24 sm:p-6 md:pb-6 lg:p-10"><Outlet /></div>
               </main>
+              {/* Phone: the five things a salesman uses all day, one tap away. */}
+              <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-white/10 bg-[hsla(218,42%,8%,.97)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+                {[{ t: "Today", u: "/rep", i: BarChart3 }, { t: "Leads", u: "/rep/leads", i: ClipboardList }, { t: "Dial", u: "/rep/dialer", i: Phone }, { t: "Meetings", u: "/rep/meetings", i: ShieldCheck }, { t: "Scripts", u: "/rep/playbook", i: BookOpen }].map((x) => {
+                  const on = x.u === "/rep" ? location.pathname === "/rep" : location.pathname.startsWith(x.u);
+                  return (
+                    <Link key={x.u} to={x.u} className={`flex flex-col items-center gap-0.5 py-2 text-[10px] font-semibold ${on ? "text-white" : "text-white/45"}`}>
+                      <span className={`grid h-8 w-12 place-items-center rounded-full ${on ? (x.u === "/rep/dialer" ? "bg-[hsl(152,62%,42%)]" : "bg-[hsla(211,96%,60%,.2)]") : x.u === "/rep/dialer" ? "bg-[hsla(152,62%,42%,.25)]" : ""}`}><x.i className="h-4 w-4" /></span>{x.t}
+                    </Link>
+                  );
+                })}
+              </nav>
             </div>
           </div>
         </SidebarProvider>

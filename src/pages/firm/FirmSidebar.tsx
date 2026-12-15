@@ -1,14 +1,14 @@
-import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard, BarChart3, Rocket, Briefcase, Globe, ShieldCheck, FileText, BellRing, Vault, ScrollText, Calendar, Users,
-  TrendingUp, ClipboardList, FileStack, Upload, ChevronDown, ChevronLeft, Settings as SettingsIcon, Building2,
+  TrendingUp, ClipboardList, FileStack, Upload, ChevronDown, ChevronLeft, Settings as SettingsIcon, Building2, Archive,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton,
   SidebarHeader, SidebarFooter, useSidebar,
 } from "@/components/ui/sidebar";
 import { CHANNELS } from "@/lib/firmChannels";
+import { useNavGroups } from "@/hooks/useNavGroups";
 import { FIRM_TYPES } from "@/lib/subAccountPlan";
 import type { Firm } from "./FirmLayout";
 import type { firmWords } from "@/lib/firmWorkspace";
@@ -27,39 +27,40 @@ export function firmNav(firm: Firm, steps: number[], words: ReturnType<typeof fi
   const ins = firm.firm_type === "insurance";
   const policies = ins || firm.firm_type === "hybrid";
   const channel = (c: (typeof CHANNELS)[number]): NavItem => ({ title: c.l, description: c.tagline, url: `/firm/marketing?c=${c.k}`, icon: c.icon });
+  // Dec 15 2026: shorter one-line descriptions and clearer groups (Firm = compliance + setup).
   const out: NavGroup[] = [
     { label: "Dashboard", ungrouped: true, items: [
-      { title: "AI Insights", description: "Your firm's day: the live pipeline belt, what's late and who's on it. Dashboard and AI Growth Advisor tabs.", url: "/firm", icon: LayoutDashboard },
-      ...(growth ? [{ title: "Growth Systems", description: "The marketing NewLight runs for you: Google, website, AI visibility, LinkedIn, ads and funnels.", url: "/firm/marketing", icon: Rocket }] : []),
-      ...(has3 ? [{ title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses and salesmen.", url: "/firm/statistics", icon: BarChart3 }] : []),
+      { title: "AI Insights", description: "Your day: live pipeline, what's late, who's on it.", url: "/firm", icon: LayoutDashboard },
+      ...(has3 ? [{ title: "Statistics", description: "Every sales number for any period, compared.", url: "/firm/statistics", icon: BarChart3 }] : []),
+      ...(growth ? [{ title: "Growth Systems", description: "The marketing NewLight runs for you.", url: "/firm/marketing", icon: Rocket }] : []),
     ] },
   ];
   if (has3) out.push(
     { label: "Sales", items: [
-      { title: "Deals", description: `Every prospect by pipeline stage, from first call to ${ins ? "policy issued" : "signed and funded"}.`, url: "/firm/pipeline", icon: Briefcase },
-      { title: "Lead Organization", description: "Each salesman's lead rules: sources, territories, pace and pull size, plus the lead pool by city.", url: "/firm/lead-organization", icon: Globe },
-      { title: "Meeting Vault", description: "Every meeting ever, with its outcome, objections and notes. Log outcomes, filter, export.", url: "/firm/meetings", icon: ShieldCheck },
+      { title: "Deals", description: `Prospects by stage, first call to ${ins ? "policy issued" : "funded"}.`, url: "/firm/pipeline", icon: Briefcase },
+      { title: "Meeting Vault", description: "Every meeting, outcome and objection.", url: "/firm/meetings", icon: Archive },
+      { title: "Lead Organization", description: "Territories, pace and the lead pool.", url: "/firm/lead-organization", icon: Globe },
     ] },
     { label: "Clients", items: [
-      { title: words.clients, description: `Every ${words.client.toLowerCase()}'s file: people, ${words.holdings.toLowerCase()}, documents, notes and contact history.`, url: "/firm/clients", icon: FileText },
-      ...(policies ? [{ title: "Policies", description: "Every policy by status: quote, application, underwriting, issued, in force, renewals.", url: "/firm/policies", icon: ScrollText }] : []),
-      { title: "Monitoring", description: ins ? "Renewals, birthdays, Medicare at 65, reviews due and anyone you haven't talked to in 90 days." : "Reviews due, birthdays, RMDs at 73, Medicare at 65 and anyone you haven't talked to in 90 days.", url: "/firm/monitoring", icon: BellRing },
-      { title: "Client Vault", description: "Every client document in one private place, with legal hold.", url: "/firm/vault", icon: Vault },
+      { title: words.clients, description: `Each ${words.client.toLowerCase()}'s file: people, ${words.holdings.toLowerCase()}, notes.`, url: "/firm/clients", icon: FileText },
+      ...(policies ? [{ title: "Policies", description: "Quote to in force, plus renewals.", url: "/firm/policies", icon: ScrollText }] : []),
+      { title: "Monitoring", description: ins ? "Renewals, birthdays, Medicare, quiet clients." : "Reviews, RMDs, Medicare, quiet clients.", url: "/firm/monitoring", icon: BellRing },
+      { title: "Client Vault", description: "Client documents, private, with legal hold.", url: "/firm/vault", icon: Vault },
     ] },
     { label: "Team", items: [
-      { title: "Calendars", description: "Every meeting on a week view, by salesman.", url: "/firm/calendar", icon: Calendar },
-      { title: "Salesmen", description: "One file per person: role, license, states, pay, lead rules and this month's numbers.", url: "/firm/team", icon: Users },
-      { title: "Salesmen Performance", description: "Dials, conversations, bookings, meetings held and wins by salesman, for any period.", url: "/firm/scoreboard", icon: TrendingUp },
+      { title: "Salesmen", description: "Files, targets and portal access.", url: "/firm/team", icon: Users },
+      { title: "Salesmen Performance", description: "Dials to wins by salesman, vs pace.", url: "/firm/scoreboard", icon: TrendingUp },
+      { title: "Calendars", description: "Everyone's meetings on a week view.", url: "/firm/calendar", icon: Calendar },
     ] },
   );
-  out.push({ label: "System", items: [
-    { title: "Firm Settings", description: "Your firm's profile, compliance contacts, software and package, as set at activation.", url: "/firm/settings", icon: Building2 },
-    { title: "Compliance Center", description: "Every post, ad, page and message waits for approval, and every approval is logged and archived.", url: "/firm/compliance", icon: ShieldCheck },
+  out.push({ label: "Firm", items: [
+    { title: "Compliance Center", description: "Approvals for every post, ad and message.", url: "/firm/compliance", icon: ShieldCheck },
     ...(has3 ? [
-      { title: "Templates", description: "Your sales playbook (company, objection answers, call script), pipeline stages and meeting types.", url: "/firm/templates", icon: FileStack },
-      { title: "Forms", description: "Booking, discovery and onboarding forms with public links and responses.", url: "/firm/forms", icon: ClipboardList },
-      { title: "Bring your CRM", description: "Import your clients from Redtail, Wealthbox, AgencyBloc or a spreadsheet.", url: "/firm/import", icon: Upload },
+      { title: "Playbook & Templates", description: "Scripts, objections, messages, stages.", url: "/firm/templates", icon: FileStack },
+      { title: "Forms", description: "Booking and intake forms with links.", url: "/firm/forms", icon: ClipboardList },
+      { title: "Bring your CRM", description: "Import from Redtail, Wealthbox and more.", url: "/firm/import", icon: Upload },
     ] : []),
+    { title: "Firm Settings", description: "Profile, compliance contacts, software.", url: "/firm/settings", icon: Building2 },
   ] });
   if (growth) {
     const sections = ([1, 2] as const).filter((s) => steps.includes(s)).map((s) => ({ label: s === 1 ? "Step One" : "Step Two", items: CHANNELS.filter((c) => c.step === s).map(channel) }));
@@ -80,7 +81,8 @@ export function FirmSidebar({ firm, steps, words }: { firm: Firm; steps: number[
     if (url === "/firm/marketing") return location.pathname === url && !location.search;
     return location.pathname === url || location.pathname.startsWith(url + "/");
   };
-  const [open, setOpen] = useState<Record<string, boolean>>({}); // groups start open; a click closes one
+  const activeGroup = groups.find((g) => !g.ungrouped && g.items.some((i) => isActive(i.url)))?.label || null;
+  const nav = useNavGroups("nl-firm-nav", activeGroup, steps.includes(3) ? ["Sales", "Clients"] : ["Outreach"]);
   const typeLabel = FIRM_TYPES.find((t) => t.k === firm.firm_type)?.l || "Firm";
 
   const renderItem = (item: NavItem) => {
@@ -127,12 +129,12 @@ export function FirmSidebar({ firm, steps, words }: { firm: Firm; steps: number[
         ) : (
           <SidebarGroup key={g.label} className="py-0.5">
             {!collapsed && (
-              <button onClick={() => setOpen((o) => ({ ...o, [g.label]: o[g.label] === false }))}
+              <button onClick={() => nav.toggle(g.label)}
                 className="flex items-center justify-between w-full px-3 py-2.5 md:py-1.5 min-h-[44px] md:min-h-0 text-[10px] font-semibold uppercase tracking-widest text-white/40 hover:text-white/60 transition-colors">
-                <span>{g.label}</span><ChevronDown className={`h-3 w-3 transition-transform duration-200 ${open[g.label] !== false ? "" : "-rotate-90"}`} />
+                <span>{g.label}{!nav.isOpen(g.label) && <span className="ml-1.5 normal-case tracking-normal text-white/25">{g.items.length}</span>}</span><ChevronDown className={`h-3 w-3 transition-transform duration-200 ${nav.isOpen(g.label) ? "" : "-rotate-90"}`} />
               </button>
             )}
-            {(collapsed || open[g.label] !== false) && (
+            {(collapsed || nav.isOpen(g.label)) && (
               <SidebarGroupContent>
                 {g.sections ? g.sections.map((sec) => (
                   <div key={sec.label} className="mb-1">
