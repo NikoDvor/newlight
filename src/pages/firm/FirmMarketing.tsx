@@ -5,7 +5,8 @@ import { MapPin, Star, Phone, Navigation, Globe, Search, Sparkles, Linkedin, Sha
 import { useFirm } from "./FirmLayout";
 import { PageHeader, card } from "./firmUi";
 
-import { CHANNELS } from "@/lib/firmChannels";
+import { CHANNELS, channelStatus, STATUS_CLS } from "@/lib/firmChannels";
+import { useFirmDraft } from "./firmDraftHook";
 const D = "—";
 // Live modules: the same pages NewLight's admin Growth Systems uses, reading the active workspace (this firm).
 const Website = lazy(() => import("@/pages/Website"));
@@ -23,6 +24,8 @@ export default function FirmMarketing() {
   const { steps, firm } = useFirm();
   const list = CHANNELS.filter((c) => steps.includes(c.step));
   const [params, setParams] = useSearchParams();
+  const { draft } = useFirmDraft(firm.id);
+  const access = draft ? { ...(draft.access1 || {}), ...(draft.access2 || {}) } : null;
   const view = params.get("view") === "live" ? "live" : "plan";
   const liveTabs = LIVE.filter((t) => !t.step || steps.includes(t.step));
   const live = liveTabs.find((t) => t.k === params.get("m")) || liveTabs[0];
@@ -82,7 +85,7 @@ export default function FirmMarketing() {
             <div className="h-11 w-11 rounded-xl flex items-center justify-center" style={{ background: a(0.16), boxShadow: `inset 0 0 0 1px ${a(0.35)}` }}><c.icon className="h-5 w-5" style={{ color: a(1) }} /></div>
             <div><p className="text-lg font-bold text-white">{c.l}</p><p className="text-sm text-white/55">{c.tagline}</p></div>
           </div>
-          <span className="flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-300"><Clock className="h-3 w-3" /> Setting up</span>
+          {(() => { const st = channelStatus(c.k, access); return st ? <span title={st.detail} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold ${STATUS_CLS[st.tone]}`}><Clock className="h-3 w-3" /> {st.label}</span> : null; })()}
         </div>
         <p className="mt-3 flex items-center gap-1.5 text-[11px] text-white/45"><Link2 className="h-3 w-3" /> Needs: {c.access}</p>
       </div>
@@ -103,12 +106,13 @@ export default function FirmMarketing() {
             <p className="text-xs font-bold uppercase tracking-wider text-white/60 mb-2">How customers find you</p>
             {["Searched your name", "Searched a category (e.g. \"financial advisor\")", "Found you on Maps"].map((x) => (
               <div key={x} className="mb-2"><div className="flex justify-between text-xs text-white/70"><span>{x}</span><span>{D}</span></div>
-                <div className="mt-1 h-1.5 rounded-full bg-white/[0.06]"><div className="h-full w-1/4 rounded-full" style={{ background: a(0.7) }} /></div></div>
+                <div className="mt-1 h-1.5 rounded-full bg-white/[0.06]"></div></div>
             ))}
           </div>
         </div>
       )}
 
+      <p className="mb-2 text-[11px] text-white/45">These numbers fill in once the channel is connected. Live data for Website, SEO, AI Visibility, LinkedIn, Ads and Results is in <button onClick={() => setView("live")} className="text-[hsl(197,100%,68%)] hover:underline">Live modules</button>.</p>
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-6 mb-4">
         {c.kpis.map((x, i) => (
           <motion.div key={x} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.03 * i }} className={`${card} p-3`}>
@@ -135,12 +139,11 @@ export default function FirmMarketing() {
           </div>
         </div>
         <div className={`${card} p-5`}>
-          <p className="text-xs font-bold uppercase tracking-wider text-white/60 mb-3">Setup</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-white/60 mb-3">Setup steps</p>
+          {(() => { const st = channelStatus(c.k, access); return st && <p className="mb-3 flex items-center gap-2 text-[12px] text-white/60">{st.tone === "good" || st.tone === "info" ? <CheckCircle2 className="h-4 w-4 text-emerald-300" /> : <Circle className="h-4 w-4 text-white/25" />} {st.detail}</p>; })()}
           <ul className="space-y-2">
-            {c.checklist.map((x, i) => (
-              <li key={x} className="flex items-center gap-2 text-sm text-white/75">
-                {i === 0 ? <CheckCircle2 className="h-4 w-4 text-emerald-300" /> : <Circle className="h-4 w-4 text-white/25" />} {x}
-              </li>
+            {c.checklist.map((x) => (
+              <li key={x} className="flex items-center gap-2 text-sm text-white/75"><Circle className="h-3.5 w-3.5 text-white/25" /> {x}</li>
             ))}
           </ul>
         </div>

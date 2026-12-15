@@ -10,7 +10,8 @@ import { scoreboard } from "@/lib/firmDialRules";
 import { firmInsights } from "@/lib/firmInsights";
 import { PeriodBar, PeriodSelect } from "@/components/pipeline/SalesmanTrackingTable";
 import { periodAt, type Period } from "@/lib/periods";
-import { CHANNELS } from "@/lib/firmChannels";
+import { CHANNELS, channelStatus, STATUS_CLS } from "@/lib/firmChannels";
+import { useFirmDraft } from "./firmDraftHook";
 import { FirmLiveBelt, ZONE, RED, type BeltStep, type Zone } from "@/components/firm/FirmLiveBelt";
 
 /**
@@ -56,6 +57,8 @@ function Rate({ label, a, b, caption, accent }: { label: string; a: number; b: n
 export default function FirmOverview() {
   const { firm, steps, words } = useFirm();
   const d = useFirmData(firm.id);
+  const { draft } = useFirmDraft(firm.id);
+  const access = draft ? { ...(draft.access1 || {}), ...(draft.access2 || {}) } : null;
   const stages = useFirmTemplate(firm.id, firm.firm_type, "pipeline_stages").items;
   const [tab, setTab] = useState<"overview" | "advisor">("overview");
   const [todayMode, setTodayMode] = useState(true);
@@ -242,7 +245,7 @@ export default function FirmOverview() {
                       <Link key={c.k} to={`/firm/marketing?c=${c.k}`} className="group flex items-start gap-3 rounded-xl p-3 transition-colors hover:bg-white/[0.06]" style={SUB}>
                         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg" style={{ background: `hsla(${c.hue},85%,62%,.14)`, boxShadow: `inset 0 0 0 1px hsla(${c.hue},85%,62%,.35)` }}><c.icon className="h-4 w-4" style={{ color: `hsl(${c.hue},85%,62%)` }} /></span>
                         <span className="min-w-0"><span className="block text-sm font-semibold text-white">{c.l}</span><span className="block text-[11px] leading-snug text-white/45">{c.tagline}</span></span>
-                        <span className="ml-auto shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">Setting up</span>
+                        {(() => { const st = channelStatus(c.k, access); return st ? <span title={st.detail} className={`ml-auto shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${STATUS_CLS[st.tone]}`}>{st.label}</span> : null; })()}
                       </Link>
                     ))}
                   </div>
@@ -263,7 +266,7 @@ export default function FirmOverview() {
                 <p className="mt-2 text-4xl font-bold tabular-nums leading-none" style={{ color: ZONE.won }}>{d.loading || !loaded ? "—" : money(expected)}</p>
                 <p className={`mt-1.5 text-[11px] text-white/50 ${d.loading || !loaded ? "invisible" : ""}`}>{money(openValue)} open {ins ? "premium" : lc(words.value)} across {prospects.length} prospects × your {Math.round(closeRate * 100)}% close rate after a held meeting{!ins && <> ≈ <b className="text-white/75">{money(toFees(expected))}/yr</b> {feeNote}</>}.</p>
                 <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
-                  {[{ l: "Book today", v: money(book), s: `${clients.length} ${words.clients.toLowerCase()}` }, { l: ins ? "Annual premium" : "Est. annual fees", v: money(toFees(book)), s: feeNote }, { l: "Avg. new " + words.client.toLowerCase(), v: money(clients.length ? book / clients.length : null), s: lc(words.value) }].map((x) => (
+                  {[{ l: "Book today", v: money(book), s: `${clients.length} ${words.clients.toLowerCase()}` }, { l: ins ? "Annual premium" : "Est. annual fees", v: money(toFees(book)), s: feeNote }, { l: "Avg. " + words.client.toLowerCase(), v: money(clients.length ? book / clients.length : null), s: lc(words.value) }].map((x) => (
                     <div key={x.l}><p className="text-[10px] text-white/45">{x.l}</p><p className="text-lg font-bold tabular-nums text-white">{x.v}</p><p className="text-[10px] text-white/35">{x.s}</p></div>
                   ))}
                 </div>

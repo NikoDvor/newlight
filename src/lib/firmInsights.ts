@@ -55,8 +55,11 @@ export function firmInsights(x: InputLike): Insight[] {
   if (top && totalObj >= 5) out.push({ key: "objection", tone: "info", title: `"${top[0]}" is ${pct(top[1], totalObj)}% of objections`, body: "The most common pushback in the last 30 days.", action: "Sharpen that script", to: "/firm/templates" });
 
   // Pipeline stuck
-  const stale = x.households.filter((h) => h.status === "prospect" && (!h.last_contact_at || !within(h.last_contact_at, 21))).length;
-  if (stale) out.push({ key: "stale", tone: "warn", title: `${stale} prospect${stale > 1 ? "s" : ""} untouched for 3+ weeks`, body: "Deals cool off fast without a next step.", action: "Open pipeline", to: "/firm/pipeline" });
+  // Untouched = last contact (or, if never contacted, the day they were added) 3+ weeks ago.
+  const stale = x.households.filter((h) => h.status === "prospect" && !within(h.last_contact_at || h.created_at, 21)).length;
+  const never = x.households.filter((h) => h.status === "prospect" && !h.last_contact_at && !within(h.created_at, 2)).length;
+  if (never) out.push({ key: "never", tone: "warn", title: `${never} prospect${never > 1 ? "s have" : " has"} no contact logged`, body: "Added 2+ days ago with no call, meeting or note recorded. Log the first touch or assign them.", action: "Open deals", to: "/firm/pipeline" });
+  if (stale) out.push({ key: "stale", tone: "warn", title: `${stale} prospect${stale > 1 ? "s" : ""} untouched for 3+ weeks`, body: "Deals cool off fast without a next step.", action: "Open deals", to: "/firm/pipeline" });
 
   // Client health
   if (x.alerts) out.push({ key: "alerts", tone: x.alerts > 10 ? "warn" : "info", title: `${x.alerts} ${x.alerts > 1 ? "items need" : "item needs"} attention`, body: "Reviews due, quiet clients, milestones and renewals.", action: "Open monitoring", to: "/firm/monitoring" });

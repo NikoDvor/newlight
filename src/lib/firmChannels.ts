@@ -60,3 +60,25 @@ export const CHANNELS: Channel[] = [
     checklist: ["Competitor scan", "Demand by city", "Audience profile", "Focus plan"] },
 ];
 
+
+// Live setup status per channel (Dec 15 2026): read from the firm's Form 4 access rows (Get Found + Ads stages).
+const ACCESS_FOR: Record<string, string[]> = {
+  gbp: ["Google Business Profile"], search: ["Google Search Console", "Google Analytics (GA4)"], ai: [],
+  website: ["Domain registrar", "Website hosting / builder"], linkedin: ["LinkedIn company page"], social: ["Facebook / Instagram"],
+  ads: ["Google Ads", "Meta Business (ads)"], funnels: ["Call tracking"], landing: ["Domain registrar", "Website hosting / builder"], research: [],
+};
+export type ChannelStatus = { label: string; tone: "good" | "warn" | "idle" | "info"; detail: string };
+export function channelStatus(k: string, access: Record<string, { status?: string }> | null | undefined): ChannelStatus | null {
+  if (!access) return null; // not readable (firm users) or no activation yet
+  const keys = ACCESS_FOR[k] || [];
+  if (!keys.length) return { label: "No access needed", tone: "info", detail: "NewLight runs this without logins from you." };
+  const st = keys.map((x) => access[x]?.status || "");
+  const done = st.filter((s) => s === "granted" || s === "na").length;
+  if (done === keys.length) return { label: "Access granted", tone: "good", detail: `${keys.join(", ")}: granted.` };
+  if (st.some((s) => s === "requested" || s === "granted")) return { label: "Access requested", tone: "warn", detail: `${done} of ${keys.length} granted: ${keys.filter((_, i) => st[i] !== "granted" && st[i] !== "na").join(", ")} still open.` };
+  return { label: "Waiting on access", tone: "idle", detail: `Needs ${keys.join(", ")}.` };
+}
+export const STATUS_CLS: Record<ChannelStatus["tone"], string> = {
+  good: "border-emerald-500/35 bg-emerald-500/10 text-emerald-300", warn: "border-amber-500/35 bg-amber-500/10 text-amber-300",
+  idle: "border-white/15 bg-white/[0.04] text-white/55", info: "border-sky-500/35 bg-sky-500/10 text-sky-300",
+};
