@@ -194,7 +194,7 @@ export default function FirmOverview() {
 
   return (
     <div className="space-y-5 sm:space-y-6">
-      <PageHeader title="AI Insights" sub="Your day: what's moving through the pipeline today, what's late and who's on it" />
+      <PageHeader title="AI Insights" sub={has3 ? "Your day: what's moving through the pipeline today, what's late and who's on it" : "Your growth channels, your book and who needs a touch, at a glance"} />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">
@@ -277,9 +277,9 @@ export default function FirmOverview() {
           </Panel>}
 
           <div>
-            <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              <Panel title="Meetings" icon={CalendarClock} control={sel("meetings")} right={<Link to="/firm/calendar" className="text-[11px] text-[hsl(197,100%,68%)] hover:underline">Calendar</Link>}>
+            <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">{has3 ? "Meetings & tasks" : "Tasks"}</p>
+            <div className={`grid items-start gap-4 ${has3 ? "lg:grid-cols-2" : ""}`}>
+              {has3 && <Panel title="Meetings" icon={CalendarClock} control={sel("meetings")} right={<Link to="/firm/calendar" className="text-[11px] text-[hsl(197,100%,68%)] hover:underline">Calendar</Link>}>
                 {meetList.length ? (
                   <div className="space-y-1.5">
                     {meetList.slice(0, 8).map((m) => {
@@ -296,7 +296,7 @@ export default function FirmOverview() {
                     {meetList.length > 8 && <Link to="/firm/meetings" className="block pt-1 text-xs text-[hsl(197,100%,68%)] hover:underline">See all {meetList.length}</Link>}
                   </div>
                 ) : <p className="text-sm text-white/45">No meetings {label(mR)}.</p>}
-              </Panel>
+              </Panel>}
               <Panel title="Tasks" icon={ClipboardCheck} control={sel("tasks")} right={<Link to="/firm/monitoring" className="text-[11px] text-[hsl(197,100%,68%)] hover:underline">Monitoring</Link>}>
                 {taskList.length || alerts.length ? (
                   <div className="space-y-1.5">

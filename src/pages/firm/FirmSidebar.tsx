@@ -80,7 +80,7 @@ export function FirmSidebar({ firm, steps, words }: { firm: Firm; steps: number[
     if (url === "/firm/marketing") return location.pathname === url && !location.search;
     return location.pathname === url || location.pathname.startsWith(url + "/");
   };
-  const [open, setOpen] = useState<Record<string, boolean>>(() => Object.fromEntries(groups.map((g) => [g.label, true])));
+  const [open, setOpen] = useState<Record<string, boolean>>({}); // groups start open; a click closes one
   const typeLabel = FIRM_TYPES.find((t) => t.k === firm.firm_type)?.l || "Firm";
 
   const renderItem = (item: NavItem) => {
@@ -127,12 +127,12 @@ export function FirmSidebar({ firm, steps, words }: { firm: Firm; steps: number[
         ) : (
           <SidebarGroup key={g.label} className="py-0.5">
             {!collapsed && (
-              <button onClick={() => setOpen((o) => ({ ...o, [g.label]: !o[g.label] }))}
+              <button onClick={() => setOpen((o) => ({ ...o, [g.label]: o[g.label] === false }))}
                 className="flex items-center justify-between w-full px-3 py-2.5 md:py-1.5 min-h-[44px] md:min-h-0 text-[10px] font-semibold uppercase tracking-widest text-white/40 hover:text-white/60 transition-colors">
-                <span>{g.label}</span><ChevronDown className={`h-3 w-3 transition-transform duration-200 ${open[g.label] ? "" : "-rotate-90"}`} />
+                <span>{g.label}</span><ChevronDown className={`h-3 w-3 transition-transform duration-200 ${open[g.label] !== false ? "" : "-rotate-90"}`} />
               </button>
             )}
-            {(collapsed || open[g.label]) && (
+            {(collapsed || open[g.label] !== false) && (
               <SidebarGroupContent>
                 {g.sections ? g.sections.map((sec) => (
                   <div key={sec.label} className="mb-1">
