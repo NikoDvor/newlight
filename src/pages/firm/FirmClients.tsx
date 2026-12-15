@@ -50,18 +50,30 @@ export default function FirmClients() {
       {d.loading ? <p className="text-sm text-white/40">Loading…</p> : list.length === 0 ? (
         <Empty title={`No ${STATUS.find((s) => s.k === tab)?.l.toLowerCase()} yet`} body="Add one, or bring them over from your current CRM." />
       ) : (
-        <div className={`${card} divide-y divide-white/5`}>
-          {list.map((h) => (
-            <button key={h.id} onClick={() => setOpenId(h.id)} className="w-full text-left flex items-center gap-4 px-4 py-3 hover:bg-white/[0.04]">
-              <div className="h-9 w-9 shrink-0 rounded-full bg-white/[0.08] flex items-center justify-center text-xs font-bold text-white">{h.name.slice(0, 2).toUpperCase()}</div>
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold text-white truncate">{h.name}</p>
-                <p className="text-[11px] text-white/45 truncate">{[h.city, h.state].filter(Boolean).join(", ") || h.primary_email || "—"}</p>
-              </div>
-              <span className="hidden sm:block text-sm text-white/80 w-24 text-right">{money(h.value_amount)}</span>
-              <span className={`text-[10px] font-semibold rounded-full px-2 py-0.5 ${pill(h.status)}`}>{h.stage || h.status}</span>
-            </button>
-          ))}
+        <div className={`${card} overflow-x-auto`}>
+          <div className="grid min-w-[760px] grid-cols-[minmax(220px,2fr)_1fr_110px_120px_120px_110px] gap-3 border-b border-white/10 px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-white/40">
+            <span>{words.client}</span><span>Contact</span><span className="text-right">{words.value}</span><span>Last contact</span><span>Next review</span><span className="text-right">Stage</span>
+          </div>
+          {list.map((h) => {
+            const initials = h.name.replace(/^the\s+/i, "").split(/\s+/).map((x) => x[0]).slice(0, 2).join("").toUpperCase();
+            const due = h.last_review_at && h.review_every_months ? new Date(new Date(h.last_review_at).setMonth(new Date(h.last_review_at).getMonth() + h.review_every_months)) : null;
+            const late = !!due && due < new Date();
+            const quiet = !h.last_contact_at || Date.now() - new Date(h.last_contact_at).getTime() > 90 * 864e5;
+            const dt = (d: Date) => d.toLocaleDateString([], { month: "short", day: "numeric", year: "2-digit" });
+            return (
+              <button key={h.id} onClick={() => setOpenId(h.id)} className="grid w-full min-w-[760px] grid-cols-[minmax(220px,2fr)_1fr_110px_120px_120px_110px] items-center gap-3 border-t border-white/[0.05] px-4 py-2.5 text-left hover:bg-white/[0.04]">
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-bold text-white" style={{ background: "linear-gradient(135deg, hsla(197,92%,68%,.35), hsla(217,90%,58%,.35))" }}>{initials}</span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{h.name}</span><span className="block truncate text-[11px] text-white/45">{[h.city, h.state].filter(Boolean).join(", ") || "—"}{h.source ? ` · ${h.source}` : ""}</span></span>
+                </span>
+                <span className="min-w-0 truncate text-[12px] text-white/60">{h.primary_email || h.primary_phone || "—"}</span>
+                <span className="text-right text-sm tabular-nums text-white/85">{money(h.value_amount)}</span>
+                <span className={`text-[12px] ${quiet ? "text-amber-300" : "text-white/60"}`}>{h.last_contact_at ? dt(new Date(h.last_contact_at)) : "Never"}{quiet ? " · quiet" : ""}</span>
+                <span className={`text-[12px] ${late ? "text-rose-300" : "text-white/60"}`}>{due ? dt(due) : "—"}{late ? " · overdue" : ""}</span>
+                <span className="text-right"><span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${pill(h.status)}`}>{h.status === "client" ? words.client : h.stage || h.status}</span></span>
+              </button>
+            );
+          })}
         </div>
       )}
       <AddHousehold open={adding} onClose={() => setAdding(false)} onSaved={d.reload} />
