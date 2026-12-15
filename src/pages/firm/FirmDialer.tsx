@@ -8,6 +8,9 @@ import { useFirm } from "./FirmLayout";
 import { PageHeader, card, db, inputCls, NotReady, Empty } from "./firmUi";
 import { useFirmTemplate } from "./firmTemplateHook";
 import { canDial, normalizePhone, OUTCOMES } from "@/lib/firmDialRules";
+import { usePlaybook } from "./firmPlaybookHook";
+import { findPlay } from "@/lib/firmPlaybook";
+import { Blanks } from "@/components/firm/PlaybookEditor";
 
 interface Lead { id: string; business_name: string; contact_name: string | null; title: string | null; phone: string | null; phone_normalized: string | null; email: string | null; address: string | null; city: string | null; state: string | null; source: string; status: string; attempts: number; last_called_at: string | null; callback_at: string | null; is_business: boolean; medicare_flag: boolean; consent_source: string | null; dnc_checked_at: string | null; assigned_to: string | null; data: any }
 const TONE: Record<string, string> = { sky: "bg-sky-600 hover:bg-sky-700", slate: "bg-white/10 hover:bg-white/20", amber: "bg-amber-600 hover:bg-amber-700", emerald: "bg-emerald-600 hover:bg-emerald-700", rose: "bg-rose-700 hover:bg-rose-800" };
@@ -27,7 +30,7 @@ export default function FirmDialer() {
   const [book, setBook] = useState<{ kind: string; at: string } | null>(null);
   const [saving, setSaving] = useState(false);
   const objections = useFirmTemplate(firm.id, firm.firm_type, "objections").items;
-  const scripts = useFirmTemplate(firm.id, firm.firm_type, "scripts").items;
+  const { pb } = usePlaybook(firm.id, firm.firm_type);
   const meetingTypes = useFirmTemplate(firm.id, firm.firm_type, "meeting_types").items;
   const stages = useFirmTemplate(firm.id, firm.firm_type, "pipeline_stages").items;
 
@@ -53,6 +56,10 @@ export default function FirmDialer() {
     dncCheckedAt: lead.dnc_checked_at, callsLast24h: recent[lead.id] || 0, consentSource: lead.consent_source,
   }) : null, [lead, dnc, recent]);
 
+  const myName = (user?.user_metadata?.full_name as string) || (user?.email || "").split("@")[0];
+  const vals = { ...pb.profile, "Prospect name": (lead?.contact_name || "").split(" ")[0], "Your name": myName.split(" ")[0] };
+  const play = objection ? findPlay(pb, objection) : null;
+  const chips = [...new Set([...pb.objections.map((o) => o.objection), ...objections].filter(Boolean))];
   if (missing) return <><PageHeader title="Dialer" /><NotReady /></>;
   const next = () => { setNotes(""); setObjection(""); setCb(""); setBook(null); setIdx((i) => i + 1); };
   const patchLead = async (patch: Partial<Lead>) => {
@@ -128,8 +135,15 @@ export default function FirmDialer() {
             <div className={`${card} p-5`}>
               <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">Objection raised (optional)</p>
               <div className="flex flex-wrap gap-1.5">
-                {objections.map((o) => <button key={o} onClick={() => setObjection(objection === o ? "" : o)} className={`rounded-full border px-2.5 py-1 text-[11px] ${objection === o ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.18)] text-white" : "border-white/10 text-white/60"}`}>{o}</button>)}
+                {chips.map((o) => <button key={o} onClick={() => setObjection(objection === o ? "" : o)} className={`rounded-full border px-2.5 py-1 text-[11px] ${objection === o ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.18)] text-white" : "border-white/10 text-white/60"}`}>{o}</button>)}
               </div>
+              {play && (
+                <div className="mt-3 rounded-lg border border-sky-500/25 bg-sky-500/[0.07] px-3 py-2">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-sky-200/70">Your answer</p>
+                  <p className="mt-1 text-[13px] leading-5 text-white/90"><Blanks text={play.response} values={vals} preview /></p>
+                  {play.followup && <p className="mt-1 text-[13px] leading-5 text-sky-200">→ <Blanks text={play.followup} values={vals} preview /></p>}
+                </div>
+              )}
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Notes" className={`mt-3 w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} />
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 <label className="text-[11px] text-white/50">Callback time<Input type="datetime-local" value={cb} onChange={(e) => setCb(e.target.value)} className={`mt-1 ${inputCls}`} /></label>
@@ -153,8 +167,11 @@ export default function FirmDialer() {
             </div>
           </div>
           <div className={`${card} p-5 h-fit`}>
-            <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/60"><BookOpen className="h-3.5 w-3.5" /> Talk tracks</p>
-            <ul className="space-y-3">{scripts.map((s, i) => <li key={i} className="text-[13px] leading-5 text-white/75">{s}</li>)}</ul>
+            <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/60"><BookOpen className="h-3.5 w-3.5" /> Call script</p>
+            <ol className="space-y-3">{pb.steps.filter((x) => lead?.is_business || x.k !== "gatekeeper").map((x, i) => (
+              <li key={i}><p className="text-[10px] font-bold uppercase tracking-wider text-white/40">{x.label}</p><p className="text-[13px] leading-5 text-white/80"><Blanks text={x.text} values={vals} preview /></p></li>
+            ))}</ol>
+            <p className="mt-3 text-[10px] text-white/30">Amber = blank not filled in yet (Templates → Sales playbook).</p>
           </div>
         </div>
       )}

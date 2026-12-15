@@ -10,6 +10,8 @@ import { FIRM_TYPES, PACKAGES, ACCOUNT_AREAS, areaIncluded } from "@/lib/subAcco
 import { TEMPLATE_KINDS } from "@/lib/firmWorkspace";
 import { FORM_KINDS, formSlug, type FormKind } from "@/lib/firmForms";
 import { FormFieldsEditor } from "@/components/firm/FormFieldsEditor";
+import { PlaybookEditor } from "@/components/firm/PlaybookEditor";
+import { starterPlaybook, normalizePlaybook } from "@/lib/firmPlaybook";
 import {
   emptyFirm4, stagesFor, stepsForPackage, waitingItems, prefillFirm4, payWarning, templatesFor, formsFor,
   rolesFor, crmOptions, crmSync, PAY_TYPES, type Firm4State, type AccessRow, type StageId, type TeamRow,
@@ -94,7 +96,7 @@ export default function FirmActivation() {
         db.from("clients").select("*").eq("id", routeId).maybeSingle(),
         db.from("activation_drafts").select("id, form_data").eq("client_id", routeId).eq("draft_name", DRAFT).maybeSingle(),
       ]);
-      if (d?.form_data?.firm4) { setDraftId(d.id); setS({ ...emptyFirm4(), ...d.form_data.firm4 }); return; }
+      if (d?.form_data?.firm4) { setDraftId(d.id); { const f = { ...emptyFirm4(), ...d.form_data.firm4 }; setS({ ...f, playbook: normalizePlaybook(f.playbook, f.firm_type) }); } return; }
       const { data: deal } = await db.from("crm_deals").select("package, client_is_finra_member, provisioned_client_id, client_id").or(`provisioned_client_id.eq.${routeId},client_id.eq.${routeId}`).order("created_at", { ascending: false }).limit(1).maybeSingle();
       const { data: lead } = await db.from("nl_bdr_leads").select("business_name, owner_name, phone, owner_direct_phone, email, website, city, state, crd, niche").eq("provisioned_client_id", routeId).limit(1).maybeSingle();
       const base = prefillFirm4(emptyFirm4(), { client: c, lead, deal });
@@ -107,7 +109,7 @@ export default function FirmActivation() {
   const idx = Math.max(0, stages.findIndex((x) => x.id === stage));
   const steps = stepsForPackage(s.package);
   const waiting = waitingItems(s);
-  const pickType = (t: Firm4State["firm_type"]) => { if (!t) return; setS((p) => ({ ...p, firm_type: t, templates: templatesFor(t), forms: formsFor(t) })); };
+  const pickType = (t: Firm4State["firm_type"]) => { if (!t) return; setS((p) => ({ ...p, firm_type: t, templates: templatesFor(t), forms: formsFor(t), playbook: starterPlaybook(t, { ...p.playbook?.profile, "Firm name": p.playbook?.profile?.["Firm name"] || p.business_name, "Booking link": p.playbook?.profile?.["Booking link"] || "" }) })); };
 
   const ensureClient = async (): Promise<string | null> => {
     if (clientId) return clientId;
@@ -153,6 +155,10 @@ export default function FirmActivation() {
           const { error } = await db.from("firm_templates").upsert({ client_id: id, kind: k.k, content: s.templates[k.k].filter((x) => x.trim()), updated_by: user?.id, updated_at: new Date().toISOString() }, { onConflict: "client_id,kind" });
           if (error) throw error;
         }
+        const pb = { ...s.playbook, profile: { ...s.playbook.profile, "Firm name": s.playbook.profile["Firm name"] || s.business_name }, updated_at: new Date().toISOString() };
+        const { error: pe } = await db.from("firm_templates").upsert({ client_id: id, kind: "playbook", content: pb, updated_by: user?.id, updated_at: new Date().toISOString() }, { onConflict: "client_id,kind" });
+        if (pe && !/check constraint/i.test(pe.message)) throw pe; // saved later once the database update is in
+        if (!pe) await db.from("firm_templates").upsert({ client_id: id, kind: "objections", content: pb.objections.map((o) => o.objection).filter((x) => x.trim()), updated_by: user?.id, updated_at: new Date().toISOString() }, { onConflict: "client_id,kind" });
         const { data: existing } = await db.from("firm_forms").select("id, kind").eq("client_id", id);
         for (const k of FORM_KINDS) {
           const f = s.forms[k.k]; const row = existing?.find((x: any) => x.kind === k.k);
@@ -364,8 +370,13 @@ export default function FirmActivation() {
         {stage === "templates" && (
           <div className="space-y-4">
             <div className={box}>
+              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/60 flex items-center gap-2"><Sparkles className="h-3.5 w-3.5" /> Sales playbook · fill in with the firm</p>
+              <p className="mb-3 text-[11px] text-white/45">Their company in their words, their answers to objections, and their call script. Blanks like [Firm name] fill in everywhere. They can keep editing it later under Templates.</p>
+              <PlaybookEditor value={s.playbook} onChange={(v) => set("playbook", v)} firmType={s.firm_type || null} compact />
+            </div>
+            <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60 flex items-center gap-2"><Sparkles className="h-3.5 w-3.5" /> Sales templates · from the {typeLabel} template, edit live with the firm</p>
-              <div className="mb-3 flex flex-wrap gap-2">{TEMPLATE_KINDS.map((t) => <button key={t.k} onClick={() => setTplKind(t.k)} className={`rounded-lg border px-3 py-1.5 text-xs ${tplKind === t.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{t.l}</button>)}</div>
+              <div className="mb-3 flex flex-wrap gap-2">{TEMPLATE_KINDS.filter((t) => t.k !== "scripts" && t.k !== "objections").map((t) => <button key={t.k} onClick={() => setTplKind(t.k)} className={`rounded-lg border px-3 py-1.5 text-xs ${tplKind === t.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{t.l}</button>)}</div>
               <p className="mb-2 text-[11px] text-white/45">{TEMPLATE_KINDS.find((t) => t.k === tplKind)?.hint}</p>
               <ListEditor key={tplKind} long={tplKind === "scripts" || tplKind === "meeting_agendas"} items={s.templates[tplKind]} onChange={(v) => set("templates", { ...s.templates, [tplKind]: v })} />
             </div>

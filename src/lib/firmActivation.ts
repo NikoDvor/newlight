@@ -3,6 +3,7 @@
 import { DEFAULT_TEMPLATES, TEMPLATE_KINDS, type TemplateKind } from "@/lib/firmWorkspace";
 import { formTemplate, type FormField, type FormKind } from "@/lib/firmForms";
 import { PACKAGES, type FirmTypeKey, type PackageKey } from "@/lib/subAccountPlan";
+import { starterPlaybook, type Playbook } from "@/lib/firmPlaybook";
 
 export type AccessStatus = "" | "requested" | "granted" | "na";
 export interface AccessRow { status: AccessStatus; by: string; date: string; note: string }
@@ -52,7 +53,7 @@ export interface Firm4State {
   // 5 · Team & pay
   team: TeamRow[]; payout_approver: string;
   // 6 · Templates & forms
-  templates: Record<TemplateKind, string[]>; forms: Record<FormKind, { title: string; intro: string; fields: FormField[] }>;
+  templates: Record<TemplateKind, string[]>; playbook: Playbook; forms: Record<FormKind, { title: string; intro: string; fields: FormField[] }>;
   // 7 · Phone, texting & email
   business_phone: string; text_number: string; a2p_owner: string; text_use: string; quiet_hours: string; email_domain: string;
   current_crm: string; crm_import: string; consent_source: string; dnc_list: string;
@@ -77,7 +78,7 @@ export function emptyFirm4(): Firm4State {
     access1: access(STEP1_ACCESS), target_cities: "", audiences: "", review_sites: "",
     access2: access(STEP2_ACCESS), ad_budget: "", ad_payer: "", approved_offers: "", landing_domain: "", lead_routing: "",
     team: [], payout_approver: "",
-    templates: templatesFor("ria"), forms: formsFor("ria"),
+    templates: templatesFor("ria"), playbook: starterPlaybook("ria"), forms: formsFor("ria"),
     business_phone: "", text_number: "", a2p_owner: "", text_use: "", quiet_hours: "9 PM – 8 AM their time", email_domain: "",
     current_crm: "", crm_import: "", consent_source: "", dnc_list: "",
     custodians: "", portfolio_tool: "", planning_tool: "", notetaker: "", esign_tool: "", calendar_tool: "", fmo_upline: "", carriers: "", notes: "",
