@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import NeuralBackground from "@/components/fx/NeuralBackground";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { FIRM_TYPES, PACKAGES, ACCOUNT_AREAS, areaIncluded } from "@/lib/subAccountPlan";
 import { TEMPLATE_KINDS } from "@/lib/firmWorkspace";
@@ -21,8 +22,8 @@ import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS } from "@/lib/f
 const db = supabase as any;
 const DRAFT = "firm-form-4";
 const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
-const BG = "linear-gradient(135deg, hsl(218 35% 9%) 0%, hsl(220 40% 14%) 50%, hsl(218 35% 9%) 100%)";
-const box = "rounded-2xl border border-white/10 bg-white/[0.04] p-5";
+const BG = "transparent";
+const box = "rounded-2xl border border-white/10 bg-[hsla(218,42%,10%,.75)] backdrop-blur-xl p-5";
 
 function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
   return <label className={`block ${wide ? "sm:col-span-2" : ""}`}><span className="mb-1 block text-[11px] text-white/50">{label}</span>{children}</label>;
@@ -184,7 +185,7 @@ export default function FirmActivation() {
 
   if (doneMsg) {
     return (
-      <div className="min-h-screen flex items-center justify-center p-6" style={{ background: BG }}>
+      <><NeuralBackground /><div className="nl-shell relative z-[1] min-h-screen flex items-center justify-center p-6" style={{ background: BG }}>
         <div className={`${box} max-w-md text-center`}>
           <Rocket className="mx-auto h-10 w-10 text-[hsl(197,92%,68%)]" />
           <p className="mt-3 text-lg font-bold text-white">{doneMsg}</p>
@@ -194,13 +195,13 @@ export default function FirmActivation() {
             <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => navigate("/admin/firm-activation")}>Activate another</Button>
           </div>
         </div>
-      </div>
+      </div></>
     );
   }
 
   const typeLabel = FIRM_TYPES.find((t) => t.k === s.firm_type)?.l;
   return (
-    <div className="min-h-screen p-4 md:p-8" style={{ background: BG }}>
+    <><NeuralBackground /><div className="nl-shell relative z-[1] min-h-screen p-4 md:p-8" style={{ background: BG }}>
       <div className="mx-auto max-w-5xl">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -430,7 +431,7 @@ export default function FirmActivation() {
           </div>
         )}
       </div>
-    </div>
+    </div></>
   );
 }
 

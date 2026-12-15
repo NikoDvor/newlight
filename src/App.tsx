@@ -116,6 +116,7 @@ const FirmLeadFinder = lazyP(() => import("./pages/firm/FirmLeadFinder"));
 const FirmDialer = lazyP(() => import("./pages/firm/FirmDialer"));
 const FirmMeetings = lazyP(() => import("./pages/firm/FirmMeetings"));
 const FirmScoreboard = lazyP(() => import("./pages/firm/FirmScoreboard"));
+const FirmOutcomes = lazyP(() => import("./pages/firm/FirmOutcomes"));
 const FirmForms = lazyP(() => import("./pages/firm/FirmForms"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const FirmMarketing = lazyP(() => import("./pages/firm/FirmMarketing"));
@@ -574,6 +575,7 @@ const App = () => {
                 <Route path="dialer" element={<FirmDialer />} />
                 <Route path="meetings" element={<FirmMeetings />} />
                 <Route path="scoreboard" element={<FirmScoreboard />} />
+                <Route path="outcomes" element={<FirmOutcomes />} />
               </Route>
               <Route path="/f/:slug" element={<FirmFormPublic />} />
               <Route path="/admin/firm-activation" element={<FirmActivation />} />

@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, KanbanSquare, BellRing, Vault, ShieldCheck, FileStack, Upload, Megaphone, ScrollText, ArrowLeftRight, LogOut, ClipboardList, Radar, CalendarCheck2, Trophy } from "lucide-react";
+import { LayoutDashboard, Users, KanbanSquare, BellRing, Vault, ShieldCheck, FileStack, Upload, Megaphone, ScrollText, ArrowLeftRight, LogOut, ClipboardList, Radar, CalendarCheck2, Trophy, BarChart3 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import NeuralBackground from "@/components/fx/NeuralBackground";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { FIRM_TYPES } from "@/lib/subAccountPlan";
 import { firmWords } from "@/lib/firmWorkspace";
@@ -13,7 +14,7 @@ interface FirmCtx { firm: Firm; steps: number[]; words: ReturnType<typeof firmWo
 const Ctx = createContext<FirmCtx | null>(null);
 export const useFirm = () => { const c = useContext(Ctx); if (!c) throw new Error("useFirm outside FirmLayout"); return c; };
 
-const BG = "linear-gradient(135deg, hsl(218 35% 9%) 0%, hsl(220 40% 14%) 50%, hsl(218 35% 9%) 100%)";
+const BG = "transparent"; // the 3D NeuralBackground shows through (same as the NewLight admin)
 
 export default function FirmLayout() {
   const { user, isSessionLoading, isAdmin, activeClientId, setActiveClientId, signOut } = useWorkspace();
@@ -41,25 +42,52 @@ export default function FirmLayout() {
   if (!user) return <Navigate to="/auth" replace />;
 
   if (!firm) {
+    const PK: Record<string, string> = { growth: "Growth", command_center: "Command Center", enterprise: "Enterprise" };
+    const groups = FIRM_TYPES.map((t) => ({ t, list: (firms || []).filter((f) => f.firm_type === t.k) })).filter((g) => g.list.length);
     return (
-      <div className="min-h-screen flex items-center justify-center p-6" style={{ background: BG }}>
-        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.04] p-6">
-          <img src={newlightLogo} alt="NewLight" className="h-10 w-auto mb-4 object-contain" />
-          <h1 className="text-lg font-bold text-white">Open a firm workspace</h1>
-          <p className="text-sm text-white/50 mt-1">Firms activated with a firm type on Form 4.</p>
-          <div className="mt-4 space-y-2">
-            {firms === null && <p className="text-sm text-white/40">Loading…</p>}
-            {firms?.length === 0 && <p className="text-sm text-white/40">No firms yet. Activate one on Form 4 with a firm type.</p>}
-            {firms?.map((f) => (
-              <button key={f.id} onClick={() => setActiveClientId(f.id)}
-                className="w-full text-left rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 hover:bg-white/[0.07] transition-colors">
-                <p className="text-sm font-semibold text-white">{f.business_name}</p>
-                <p className="text-[11px] text-white/45">{FIRM_TYPES.find((t) => t.k === f.firm_type)?.l || f.firm_type} · {(f.service_package || "").replace("_", " ")}</p>
-              </button>
+      <><NeuralBackground /><div className="nl-shell relative z-[1] min-h-screen p-6 md:p-10" style={{ background: BG }}>
+        <div className="mx-auto max-w-5xl">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <img src={newlightLogo} alt="NewLight" className="h-9 w-auto mb-3 object-contain" />
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[hsl(197,92%,68%)]/80">Firm workspaces</p>
+              <h1 className="text-2xl font-bold text-white">Open a firm</h1>
+              <p className="text-sm text-white/50 mt-1">Every firm activated on Form 4, by firm type and package.</p>
+            </div>
+            {isAdmin && <div className="flex gap-2">
+              <button onClick={() => navigate("/admin/firm-activation")} className="rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>+ Activate a firm</button>
+              <button onClick={() => navigate("/admin")} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70" style={{ background: "hsla(218,42%,10%,.7)" }}>NewLight admin</button>
+            </div>}
+          </div>
+          {firms === null && <p className="text-sm text-white/40">Loading…</p>}
+          {firms?.length === 0 && <p className="text-sm text-white/40">No firms yet. Activate one on Form 4 with a firm type.</p>}
+          <div className="space-y-6">
+            {groups.map(({ t, list }) => (
+              <div key={t.k}>
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/55">{t.l} <span className="text-white/30">· {list.length}</span></p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {list.map((f) => (
+                    <button key={f.id} onClick={() => setActiveClientId(f.id)} className="group text-left rounded-2xl border border-white/10 p-4 transition-all hover:border-[hsl(211,96%,60%)]/50 hover:-translate-y-0.5"
+                      style={{ background: "hsla(218,42%,10%,.72)", backdropFilter: "blur(18px)" }}>
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 shrink-0 rounded-xl flex items-center justify-center text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))", boxShadow: "0 0 18px -4px hsla(211,96%,60%,.6)" }}>{f.business_name.slice(0, 1)}</div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-white">{f.business_name}</p>
+                          <p className="text-[11px] text-white/45">{t.l}</p>
+                        </div>
+                      </div>
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-200">{PK[f.service_package || ""] || f.service_package}</span>
+                        {(f.active_steps || []).map((n) => <span key={n} className="rounded-full border border-white/10 px-2 py-0.5 text-[10px] text-white/55">Step {n}</span>)}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         </div>
-      </div>
+      </div></>
     );
   }
 
@@ -78,6 +106,7 @@ export default function FirmLayout() {
     ...(has3 ? [{ label: "Sales", items: [
       // Firm admin = oversight. Lead Finder and Dialer are salesman tools (their own accounts, coming next).
       { to: "/firm/lead-organization", label: "Lead Organization", icon: Radar },
+      { to: "/firm/outcomes", label: "Outcome Stats", icon: BarChart3 },
       { to: "/firm/meetings", label: "Meetings", icon: CalendarCheck2 },
       { to: "/firm/scoreboard", label: "Scoreboard", icon: Trophy },
     ] }] : []),
@@ -91,8 +120,9 @@ export default function FirmLayout() {
 
   return (
     <Ctx.Provider value={{ firm, steps, words }}>
-      <div className="min-h-screen flex flex-col md:flex-row" style={{ background: BG }}>
-        <aside className="md:w-60 md:min-h-screen shrink-0 border-b md:border-b-0 md:border-r border-white/10 bg-black/20">
+      <NeuralBackground />
+      <div className="nl-shell relative z-[1] min-h-screen flex flex-col md:flex-row" style={{ background: BG }}>
+        <aside className="md:w-60 md:min-h-screen shrink-0 border-b md:border-b-0 md:border-r border-white/10" style={{ background: "hsla(218,42%,8%,.88)", backdropFilter: "blur(24px) saturate(1.5)" }}>
           <div className="p-4 flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl flex items-center justify-center text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>
               {firm.business_name.slice(0, 1).toUpperCase()}
