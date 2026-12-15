@@ -113,7 +113,7 @@ export default function FirmLayout() {
     <Ctx.Provider value={{ firm, steps, words }}>
       <SidebarProvider>
         <NeuralBackground />
-        <div className="nl-shell relative z-[1] min-h-screen flex w-full" style={{ background: BG }}>
+        <div className="nl-shell firm-shell relative z-[1] min-h-screen flex w-full" style={{ background: BG }}>
           <FirmSidebar firm={firm} steps={steps} words={words} />
           <div className="flex-1 flex flex-col min-w-0">
             <header className="sticky top-0 z-20 h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b" style={{
@@ -122,6 +122,7 @@ export default function FirmLayout() {
             }}>
               <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
                 <SidebarTrigger className="shrink-0 h-9 w-9 text-white/60 hover:text-white transition-colors" />
+                <span className="min-w-0 truncate text-xs font-semibold text-white/80 sm:hidden">{firm.business_name.replace(/ \(Demo\)$/, "")}</span>
                 <div className="hidden sm:flex items-center gap-2 shrink-0">
                   <div className="h-6 w-6 rounded-md flex items-center justify-center" style={{ background: "linear-gradient(135deg, hsl(211 96% 56%), hsl(197 92% 68%))", boxShadow: "0 0 14px -2px hsla(211,96%,60%,.4)" }}>
                     <Zap className="h-3 w-3 text-white" />

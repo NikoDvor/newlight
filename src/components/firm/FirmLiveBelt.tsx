@@ -60,7 +60,7 @@ export function FirmLiveBelt({ steps, title, control, loading }: { steps: BeltSt
             </div>
           ) : (
             <button key={g.key} type="button" onClick={() => toggle(g.key)} title={`Show ${g.label} steps`}
-              className="group relative grid min-w-[140px] flex-1 grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors hover:bg-white/[0.04]">
+              className="group relative grid min-w-[84px] flex-1 sm:min-w-[140px] grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors hover:bg-white/[0.04]">
               <span className="absolute left-0 right-0 top-[54px] h-1" style={{ background: g.color }} />
               <span className="self-end pb-1.5 text-[12.5px] font-bold leading-tight" style={{ color: g.color }}>
                 {g.label}<small className="block font-mono text-[10px] font-medium text-white/45">steps {num(g.list[0].id)}{g.list.length > 1 ? `–${num(g.list[g.list.length - 1].id)}` : ""}</small>

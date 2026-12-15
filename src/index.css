@@ -1441,3 +1441,8 @@
   ::-webkit-scrollbar-thumb { background: hsla(211, 96%, 60%, 0.22); border-radius: 9999px; }
   *:hover::-webkit-scrollbar-thumb { background: hsla(211, 96%, 60%, 0.45); }
 }
+
+/* Firm and salesman accounts (Dec 15 2026): table cells get breathing room by default so numbers don't run
+   together on phones. Zero specificity, so any padding class on a cell still wins. */
+:where(.firm-shell) :where(th, td) { padding-left: 0.6rem; }
+:where(.firm-shell) :where(th:first-child, td:first-child) { padding-left: 0; }

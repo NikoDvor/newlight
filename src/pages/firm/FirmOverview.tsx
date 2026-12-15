@@ -395,14 +395,14 @@ export default function FirmOverview() {
             <Panel title="Salesmen" icon={Trophy} control={bar("salesmen")} right={<Link to="/firm/scoreboard" className="text-[11px] text-[hsl(197,100%,68%)] hover:underline">Performance</Link>}>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead><tr>{["Salesman", "Dials", "Conversations", "Booked", "Held", "Won", "Show rate", "Close rate"].map((h, i) => <th key={h} className={`pb-2 text-[10px] font-semibold uppercase tracking-wider text-white/40 ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
+                  <thead><tr>{["Salesman", "Dials", "Conversations", "Booked", "Held", "Won", "Show rate", "Close rate"].map((h, i) => <th key={h} className={`whitespace-nowrap pb-2 pl-3 text-[10px] font-semibold uppercase tracking-wider text-white/40 first:pl-0 ${i ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
                   <tbody>
                     {repRows.map(({ id, r }, i) => (
                       <tr key={id || "none"} className="border-t border-white/[0.06] text-white/80">
                         <td className="py-2"><span className="mr-2 inline-grid h-5 w-5 place-items-center rounded-full text-[10px] font-bold text-black" style={{ background: i === 0 ? ZONE.warm : "hsla(0,0%,100%,.5)" }}>{i + 1}</span>{repName(id || null)}</td>
-                        {[r.dials, r.conversations, r.booked, r.held, r.won].map((v, j) => <td key={j} className="py-2 text-right tabular-nums">{v}</td>)}
-                        <td className="py-2 text-right tabular-nums">{r.showRate == null ? "—" : `${r.showRate}%`}</td>
-                        <td className="py-2 text-right tabular-nums" style={{ color: ZONE.won }}>{r.closeRate == null ? "—" : `${r.closeRate}%`}</td>
+                        {[r.dials, r.conversations, r.booked, r.held, r.won].map((v, j) => <td key={j} className="py-2 pl-3 text-right tabular-nums">{v}</td>)}
+                        <td className="py-2 pl-3 text-right tabular-nums">{r.showRate == null ? "—" : `${r.showRate}%`}</td>
+                        <td className="py-2 pl-3 text-right tabular-nums" style={{ color: ZONE.won }}>{r.closeRate == null ? "—" : `${r.closeRate}%`}</td>
                       </tr>
                     ))}
                   </tbody>
