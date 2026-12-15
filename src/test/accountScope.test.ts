@@ -117,3 +117,22 @@ describe("firm edge functions", () => {
     expect(firmFunctionBody(scope, "nl-billing", {})).toBeNull();
   });
 });
+
+describe("installAccountScope on a real supabase-js client", () => {
+  it("adds the firm to invites and blocks other edge functions on every functions read", async () => {
+    const { createClient } = await import("@supabase/supabase-js");
+    const { installAccountScope } = await import("@/lib/accountScope");
+    const sent: { url: string; body: any }[] = [];
+    const fetchSpy = async (url: any, init: any) => { sent.push({ url: String(url), body: init?.body ? JSON.parse(init.body) : null }); return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }); };
+    const c: any = createClient("https://x.supabase.co", "anon", { global: { fetch: fetchSpy as any }, auth: { persistSession: false } });
+    installAccountScope(c);
+    setAccountScope(scope);
+    await c.functions.invoke("invite-user", { body: { email: "a@b.c", role: "client_team" } });
+    const blocked = await c.functions.invoke("nl-billing", { body: {} });
+    setAccountScope(null);
+    await c.functions.invoke("nl-billing", { body: {} });
+    expect(sent.map((x) => x.url.split("/").pop())).toEqual(["invite-user", "nl-billing"]);
+    expect(sent[0].body.client_id).toBe(FIRM);
+    expect(blocked.error?.message).toBe(NOT_READY_MESSAGE);
+  });
+});

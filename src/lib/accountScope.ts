@@ -126,11 +126,11 @@ export function rewriteUrl(url: unknown): unknown {
   } catch { return url; }
 }
 
-let installed = false;
+const installedOn = new WeakSet<object>();
 /** Patches the app's Supabase client once (main.tsx). Inert unless a firm account is open. */
 export function installAccountScope(client: any) {
-  if (installed) return;
-  installed = true;
+  if (installedOn.has(client)) return;
+  installedOn.add(client);
   const from = client.from.bind(client);
   const rpc = client.rpc.bind(client);
   client.from = (table: string) => (current ? scopedFrom(current, table, from) : from(table));
@@ -146,12 +146,22 @@ export function installAccountScope(client: any) {
     h.pushState = (data: any, unused: string, url?: string | URL | null) => push(data, unused, rewriteUrl(url) as any);
     h.replaceState = (data: any, unused: string, url?: string | URL | null) => replace(data, unused, rewriteUrl(url) as any);
   }
-  const fns = client.functions;
-  const invoke = fns.invoke.bind(fns);
-  fns.invoke = (name: string, opts?: any) => {
-    if (!current) return invoke(name, opts);
-    const body = firmFunctionBody(current, name, opts && opts.body);
-    if (!body) return Promise.resolve({ data: null, error: { message: NOT_READY_MESSAGE } });
-    return invoke(name, { ...(opts || {}), body });
-  };
+  // supabase-js builds a new FunctionsClient on every `client.functions` read, so wrap the getter (patching one
+  // instance would be lost on the next read).
+  const proto = Object.getPrototypeOf(client);
+  const getter = Object.getOwnPropertyDescriptor(proto, "functions")?.get;
+  Object.defineProperty(client, "functions", {
+    configurable: true,
+    get() {
+      const fns = getter ? getter.call(client) : proto.functions;
+      const invoke = fns.invoke.bind(fns);
+      fns.invoke = (name: string, opts?: any) => {
+        if (!current) return invoke(name, opts);
+        const body = firmFunctionBody(current, name, opts && opts.body);
+        if (!body) return Promise.resolve({ data: null, error: { message: NOT_READY_MESSAGE } });
+        return invoke(name, { ...(opts || {}), body });
+      };
+      return fns;
+    },
+  });
 }
