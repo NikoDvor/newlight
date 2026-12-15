@@ -5,7 +5,8 @@ export interface InsightInput {
   now?: Date;
   calls: { rep_id: string | null; outcome: string; called_at: string; objection?: string | null }[];
   meetings: { starts_at: string; outcome: string | null; objections?: string[] }[];
-  households: { status: string; stage: string | null; value_amount: number | null; last_contact_at: string | null; created_at: string }[];
+  households: { status: string; stage: string | null; value_amount: number | null; last_contact_at: string | null; created_at: string; source?: string | null }[];
+  repNames?: Record<string, string>;
   poolNew: number;
   alerts: number;
   stages: string[];
@@ -66,6 +67,22 @@ export function firmInsights(x: InputLike): Insight[] {
   // Wins
   const won = x.households.filter((h) => h.status === "client" && within(h.created_at, 30)).length;
   if (won) out.push({ key: "wins", tone: "good", title: `${won} new client${won > 1 ? "s" : ""} in 30 days`, body: "Ask each for a review (if compliance allows) and a referral at 90 days.", action: "See clients", to: "/firm/clients" });
+
+  // Coaching gap: a salesman booking well below the team over the last 30 days (20+ conversations each).
+  const recent = x.calls.filter((c) => within(c.called_at, 30));
+  const TALK = ["talked", "callback", "booked", "not_interested"];
+  const byRep = new Map<string, { t: number; b: number }>();
+  for (const c of recent) { if (!c.rep_id || !TALK.includes(c.outcome)) continue; const r = byRep.get(c.rep_id) || { t: 0, b: 0 }; r.t++; if (c.outcome === "booked") r.b++; byRep.set(c.rep_id, r); }
+  const team = [...byRep.values()].reduce((a, r) => ({ t: a.t + r.t, b: a.b + r.b }), { t: 0, b: 0 });
+  const teamRate = pct(team.b, team.t);
+  const weakest = [...byRep.entries()].filter(([, r]) => r.t >= 20).map(([id, r]) => ({ id, rate: pct(r.b, r.t) })).sort((a, b) => a.rate - b.rate)[0];
+  if (weakest && byRep.size > 1 && teamRate - weakest.rate >= 8) out.push({ key: "coach", tone: "info", title: `${x.repNames?.[weakest.id] || "One salesman"} books ${weakest.rate}% vs the team's ${teamRate}%`, body: "Same leads, lower booking rate: listen to a few calls and walk through the objection answers together.", action: "Compare salesmen", to: "/firm/statistics/reps" });
+
+  // Best source: which lead source turned into the most clients.
+  const src = new Map<string, { all: number; won: number }>();
+  for (const h of x.households) { if (!h.source) continue; const r = src.get(h.source) || { all: 0, won: 0 }; r.all++; if (h.status === "client") r.won++; src.set(h.source, r); }
+  const best = [...src.entries()].filter(([, r]) => r.all >= 3).sort((a, b) => pct(b[1].won, b[1].all) - pct(a[1].won, a[1].all))[0];
+  if (best && best[1].won) out.push({ key: "source", tone: "good", title: `${best[0]} turns ${pct(best[1].won, best[1].all)}% into clients`, body: `Your best lead source so far (${best[1].won} of ${best[1].all}). Worth more of the budget and attention.`, action: "See sources", to: "/firm/statistics/funnel" });
 
   const order = { bad: 0, warn: 1, info: 2, good: 3 };
   return out.sort((a, b) => order[a.tone] - order[b.tone]);

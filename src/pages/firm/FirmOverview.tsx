@@ -98,7 +98,7 @@ export default function FirmOverview() {
 
   const alerts = useMemo(() => monitorAlerts(d.households, d.members, d.holdings), [d.households, d.members, d.holdings]);
   const poolNew = pool.filter((x) => x.status === "new").length;
-  const insights = useMemo(() => firmInsights({ calls, meetings, households: d.households, poolNew, alerts: alerts.length, stages }), [calls, meetings, d.households, poolNew, alerts.length, stages]);
+  const insights = useMemo(() => firmInsights({ calls, meetings, households: d.households, poolNew, alerts: alerts.length, stages, repNames: reps }), [calls, meetings, d.households, poolNew, alerts.length, stages, reps]);
   if (d.missing) return <><PageHeader title="AI Insights" /><NotReady /></>;
 
   const now = new Date();
@@ -189,7 +189,8 @@ export default function FirmOverview() {
   const repRows = repIds.map((id) => ({ id, r: scoreboard(calls.filter((c) => (c.rep_id || "") === id && new Date(c.called_at) < salR.end), meetings.filter((m) => (m.rep_id || "") === id && new Date(m.starts_at) < salR.end), won, salR.start) })).sort((a, b) => b.r.booked - a.r.booked);
 
   const toneIcon = { bad: AlertTriangle, warn: AlertTriangle, info: Info, good: CheckCircle2 };
-  const toneCls = { bad: "border-rose-500/30 bg-rose-500/[0.06] text-rose-300", warn: "border-amber-500/30 bg-amber-500/[0.06] text-amber-300", info: "border-sky-500/30 bg-sky-500/[0.06] text-sky-300", good: "border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-300" };
+  const toneCls = { bad: "border-rose-500/35 text-rose-300", warn: "border-amber-500/35 text-amber-300", info: "border-sky-500/35 text-sky-300", good: "border-emerald-500/35 text-emerald-300" };
+  const toneBar = { bad: "hsl(0,85%,66%)", warn: "hsl(38,95%,58%)", info: "hsl(197,92%,68%)", good: "hsl(152,62%,50%)" };
   const repList = Object.entries(reps);
 
   return (
@@ -421,7 +422,8 @@ export default function FirmOverview() {
           <div className="flex items-center gap-2 text-xs text-white/50"><Sparkles className="h-3.5 w-3.5" /> Built from your calls, meetings, pipeline and {words.clients.toLowerCase()}. Updates as your team works.</div>
           <div className="grid gap-3 md:grid-cols-2">
             {insights.map((i) => { const Icon = toneIcon[i.tone]; return (
-              <div key={i.key} className={`rounded-2xl border p-4 backdrop-blur-xl ${toneCls[i.tone]}`}>
+              <div key={i.key} className={`relative overflow-hidden rounded-2xl border bg-[hsla(222,44%,7%,.9)] p-4 pl-5 backdrop-blur-xl ${toneCls[i.tone]}`}>
+                <div className="absolute inset-y-0 left-0 w-1" style={{ background: toneBar[i.tone] }} />
                 <p className="flex items-center gap-2 text-sm font-semibold"><Icon className="h-4 w-4" /> {i.title}</p>
                 <p className="mt-1 text-[13px] text-white/70">{i.body}</p>
                 <Link to={i.to} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold underline"><TrendingUp className="h-3 w-3" /> {i.action}</Link>
