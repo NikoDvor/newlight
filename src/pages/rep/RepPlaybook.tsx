@@ -1,5 +1,7 @@
 import { useMemo, useState } from "react";
-import { BookOpen, Shuffle, Eye, Check, X, MessageSquare } from "lucide-react";
+import { BookOpen, Shuffle, Eye, Check, X, MessageSquare, Copy, Mail, Smartphone, Voicemail, Linkedin } from "lucide-react";
+import { toast } from "sonner";
+import { fill } from "@/lib/firmPlaybook";
 import { useFirm } from "@/pages/firm/FirmLayout";
 import { PageHeader, card } from "@/pages/firm/firmUi";
 import { usePlaybook } from "@/pages/firm/firmPlaybookHook";
@@ -18,7 +20,8 @@ export default function RepPlaybook() {
   const { firm } = useFirm();
   const acting = useActingUser();
   const { pb } = usePlaybook(firm.id, firm.firm_type);
-  const [tab, setTab] = useState<"script" | "objections" | "practice">("script");
+  const [tab, setTab] = useState<"script" | "objections" | "messages" | "practice">("script");
+  const [who, setWho] = useState({ name: "", day: "", time: "" });
   const [score, setScore] = useState<Score>(() => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } });
   const [i, setI] = useState(0);
   const [show, setShow] = useState(false);
@@ -39,7 +42,7 @@ export default function RepPlaybook() {
     <div className="mx-auto max-w-5xl space-y-4">
       <PageHeader title="Scripts & Objections" sub="Your firm's call script and answers, with the firm's details filled in. Practice until they're automatic." />
       <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.04] p-1">
-        {[{ k: "script", l: "Call script" }, { k: "objections", l: `Objections · ${pb.objections.length}` }, { k: "practice", l: `Practice · ${mastered}/${pb.objections.length}` }].map((t) => (
+        {[{ k: "script", l: "Call script" }, { k: "objections", l: `Objections · ${pb.objections.length}` }, { k: "messages", l: `Messages · ${pb.messages.length}` }, { k: "practice", l: `Practice · ${mastered}/${pb.objections.length}` }].map((t) => (
           <button key={t.k} onClick={() => setTab(t.k as any)} className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${tab === t.k ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>{t.l}</button>
         ))}
       </div>
@@ -52,6 +55,31 @@ export default function RepPlaybook() {
             </div>
           ))}
           <p className="text-[11px] text-white/40">Words in [brackets] are filled in on each call (the prospect's name, the day and time).</p>
+        </div>
+      ) : tab === "messages" ? (
+        <div className="space-y-3">
+          <div className={`${card} flex flex-wrap items-end gap-2 p-3`}>
+            {[["name", "Prospect's first name"], ["day", "Day"], ["time", "Time"]].map(([k, l]) => (
+              <label key={k} className="text-[11px] text-white/50">{l}<input value={(who as any)[k]} onChange={(e) => setWho({ ...who, [k]: e.target.value })} className="mt-1 block w-40 rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-sm text-white" /></label>
+            ))}
+            <p className="pb-1 text-[11px] text-white/40">Fill these and every message below updates. Texts only to people who agreed to texts.</p>
+          </div>
+          {pb.messages.map((m) => {
+            const v = { ...vals, "Prospect name": who.name, day: who.day, time: who.time };
+            const text = fill(m.text, v); const subject = m.subject ? fill(m.subject, v) : "";
+            const Icon = m.channel === "text" ? Smartphone : m.channel === "voicemail" ? Voicemail : m.channel === "linkedin" ? Linkedin : Mail;
+            return (
+              <div key={m.k + m.label} className={`${card} p-4`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-2 text-sm font-semibold text-white"><Icon className="h-4 w-4 text-[hsl(197,92%,68%)]" /> {m.label}</p>
+                  <button onClick={() => { navigator.clipboard?.writeText(subject ? `Subject: ${subject}\n\n${text}` : text); toast.success("Copied"); }} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1 text-[11px] text-white/80"><Copy className="h-3 w-3" /> Copy</button>
+                </div>
+                {m.when && <p className="mt-0.5 text-[11px] text-white/45">{m.when}</p>}
+                {subject && <p className="mt-2 text-[12px] font-semibold text-white/70">Subject: <Blanks text={m.subject || ""} values={v} preview /></p>}
+                <p className="mt-2 whitespace-pre-wrap text-sm text-white/80"><Blanks text={m.text} values={v} preview /></p>
+              </div>
+            );
+          })}
         </div>
       ) : tab === "objections" ? (
         <div className="space-y-3">

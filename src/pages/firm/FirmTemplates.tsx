@@ -99,7 +99,7 @@ function PlaybookPage() {
   const save = async () => {
     setSaving(true);
     const now = new Date().toISOString();
-    const clean = { ...pb, objections: pb.objections.filter((o) => o.objection.trim()), steps: pb.steps.filter((s) => s.text.trim()), updated_at: now };
+    const clean = { ...pb, objections: pb.objections.filter((o) => o.objection.trim()), steps: pb.steps.filter((s) => s.text.trim()), messages: pb.messages.filter((m) => m.text.trim()), updated_at: now };
     const { error } = await db.from("firm_templates").upsert({ client_id: firm.id, kind: "playbook", content: clean, updated_by: user?.id, updated_at: now }, { onConflict: "client_id,kind" });
     if (error) { setSaving(false); return toast.error(/check constraint/i.test(error.message) ? "The playbook can't be saved yet: a database update is still pending. Your edits are kept on this page." : error.message); }
     // Keep the simple objection list (dialer buttons, insights) in step with the playbook.

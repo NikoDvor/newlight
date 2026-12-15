@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   BarChart3, Globe, Target, ClipboardList, Search, Phone, BookOpen, ShieldCheck, CalendarDays, GraduationCap, UserCircle, LogOut, Zap,
-  ChevronDown, ChevronLeft, Eye, Bell,
+  ChevronDown, ChevronLeft, Eye, Bell, Users,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarHeader, SidebarFooter,
@@ -40,6 +40,7 @@ const GROUPS: { label: string; items: NavItem[] }[] = [
     { title: "Scripts & Objections", description: "The firm's call script and answers, plus practice cards.", url: "/rep/playbook", icon: BookOpen },
   ] },
   { label: "Meetings", items: [
+    { title: "My Prospects", description: "Everyone you've booked, their stage, next meeting and your notes.", url: "/rep/prospects", icon: Users },
     { title: "My Meetings", description: "Log outcomes and see every meeting you've booked.", url: "/rep/meetings", icon: ShieldCheck },
     { title: "My Calendar", description: "Your meetings on a week view.", url: "/rep/calendar", icon: CalendarDays },
   ] },

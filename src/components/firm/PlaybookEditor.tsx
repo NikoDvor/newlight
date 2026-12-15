@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { profileFields, missingBlanks, profileDone, type Playbook } from "@/lib/firmPlaybook";
 
 const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
-const SECTIONS = [{ k: "profile", l: "1 · Your company" }, { k: "objections", l: "2 · Objection handling" }, { k: "steps", l: "3 · Call script" }] as const;
+const SECTIONS = [{ k: "profile", l: "1 · Your company" }, { k: "objections", l: "2 · Objection handling" }, { k: "steps", l: "3 · Call script" }, { k: "messages", l: "4 · Follow-up messages" }] as const;
+const CHANNELS = [{ k: "email", l: "Email" }, { k: "text", l: "Text" }, { k: "voicemail", l: "Voicemail" }, { k: "linkedin", l: "LinkedIn" }] as const;
 
 /** Shows text with [Blanks]: amber when still empty, filled in when preview is on. */
 export function Blanks({ text, values, preview }: { text: string; values: Record<string, string>; preview?: boolean }) {
@@ -29,6 +30,7 @@ export function PlaybookEditor({ value, onChange, firmType, compact }: { value: 
   const done = profileDone(value, firmType as any);
   const setObj = (i: number, patch: Partial<Playbook["objections"][number]>) => onChange({ ...value, objections: value.objections.map((o, j) => (j === i ? { ...o, ...patch } : o)) });
   const setStep = (i: number, patch: Partial<Playbook["steps"][number]>) => onChange({ ...value, steps: value.steps.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
+  const setMsg = (i: number, patch: Partial<Playbook["messages"][number]>) => onChange({ ...value, messages: value.messages.map((m, j) => (j === i ? { ...m, ...patch } : m)) });
   const move = <T,>(list: T[], i: number, d: number) => { const n = [...list]; const j = i + d; if (j < 0 || j >= n.length) return n; [n[i], n[j]] = [n[j], n[i]]; return n; };
 
   return (
@@ -104,6 +106,31 @@ export function PlaybookEditor({ value, onChange, firmType, compact }: { value: 
             </div>
           ))}
           <button onClick={() => onChange({ ...value, steps: [...value.steps, { k: `custom-${Date.now()}`, label: "New step", text: "" }] })} className="flex items-center gap-1 rounded-md border border-white/15 px-3 py-1.5 text-xs text-white/70"><Plus className="h-3.5 w-3.5" /> Add step</button>
+        </div>
+      )}
+      {sec === "messages" && (
+        <div className="space-y-3">
+          <p className="text-[11px] text-white/45">Messages your salesmen copy and send themselves after calls and meetings. Texts only go to people who agreed to texts and must include "Reply STOP to opt out". Have compliance approve the wording.</p>
+          {value.messages.map((m, i) => (
+            <div key={i} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Input value={m.label} onChange={(e) => setMsg(i, { label: e.target.value })} className={`max-w-[220px] text-xs font-semibold ${inputCls}`} />
+                <select value={m.channel} onChange={(e) => setMsg(i, { channel: e.target.value as any })} className="rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white">
+                  {CHANNELS.map((c) => <option key={c.k} value={c.k} className="bg-[hsl(220,35%,12%)]">{c.l}</option>)}
+                </select>
+                <Input value={m.when} placeholder="When to send" onChange={(e) => setMsg(i, { when: e.target.value })} className={`min-w-[180px] flex-1 text-xs ${inputCls}`} />
+                <button onClick={() => onChange({ ...value, messages: move(value.messages, i, -1) })} className="text-white/35 hover:text-white"><ArrowUp className="h-4 w-4" /></button>
+                <button onClick={() => onChange({ ...value, messages: move(value.messages, i, 1) })} className="text-white/35 hover:text-white"><ArrowDown className="h-4 w-4" /></button>
+                <button onClick={() => onChange({ ...value, messages: value.messages.filter((_, j) => j !== i) })} className="text-white/35 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
+              </div>
+              {m.channel === "email" && (preview ? <p className="mt-2 text-[12px] font-semibold text-white/70">Subject: <Blanks text={m.subject || ""} values={value.profile} preview /></p>
+                : <Input value={m.subject || ""} placeholder="Subject" onChange={(e) => setMsg(i, { subject: e.target.value })} className={`mt-2 ${inputCls}`} />)}
+              {preview ? <p className="mt-2 whitespace-pre-wrap text-[13px] leading-5 text-white/80"><Blanks text={m.text} values={value.profile} preview /></p>
+                : <textarea rows={m.channel === "email" ? 5 : 2} value={m.text} onChange={(e) => setMsg(i, { text: e.target.value })} className={`mt-2 w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} />}
+              {m.channel === "text" && !/stop/i.test(m.text) && <p className="mt-1 text-[11px] text-amber-300">Add "Reply STOP to opt out" to every text.</p>}
+            </div>
+          ))}
+          <button onClick={() => onChange({ ...value, messages: [...value.messages, { k: `custom-${Date.now()}`, label: "New message", channel: "email", when: "", subject: "", text: "" }] })} className="flex items-center gap-1 rounded-md border border-white/15 px-3 py-1.5 text-xs text-white/75">+ Add message</button>
         </div>
       )}
     </div>

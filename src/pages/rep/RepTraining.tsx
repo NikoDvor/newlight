@@ -23,12 +23,12 @@ export default function RepTraining() {
   const [open, setOpen] = useState<string | null>("firm");
   const toggle = (k: string) => { const n = { ...done, [`${firm.id}:${k}`]: !done[`${firm.id}:${k}`] }; setDone(n); try { localStorage.setItem(KEY, JSON.stringify(n)); } catch { /* storage off */ } };
   const vals = { ...pb.profile, "Your name": (acting.rep?.name || "").split(" ")[0] };
-  const fields = profileFields(firm.firm_type as any).filter((f) => pb.profile[f.label]);
+  const fields = profileFields(firm.firm_type as any).filter((f) => (pb.profile[f.k] || "").trim());
 
   const MODULES: { k: string; t: string; body: React.ReactNode }[] = [
     { k: "firm", t: `1 · How ${pb.profile["Firm name"] || "the firm"} works`, body: (
       <div className="space-y-2">
-        {fields.length ? fields.map((f) => <p key={f.k} className="text-sm text-white/80"><span className="text-white/45">{f.label}: </span>{pb.profile[f.label]}</p>)
+        {fields.length ? fields.map((f) => <p key={f.k} className="text-sm text-white/80"><span className="text-white/45">{f.k}: </span>{pb.profile[f.k]}</p>)
           : <p className="text-sm text-white/50">Your firm is still filling in its company details.</p>}
         <p className="text-[12px] text-white/45">Know these cold. Prospects ask "how are you paid?" early; answer plainly, the way it's written here.</p>
       </div>

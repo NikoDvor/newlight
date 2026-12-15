@@ -10,7 +10,7 @@ import { PageHeader, card, db, inputCls, NotReady, Empty } from "./firmUi";
 import { useFirmTemplate } from "./firmTemplateHook";
 import { canDial, normalizePhone, OUTCOMES } from "@/lib/firmDialRules";
 import { usePlaybook } from "./firmPlaybookHook";
-import { findPlay } from "@/lib/firmPlaybook";
+import { findPlay, fill } from "@/lib/firmPlaybook";
 import { Blanks } from "@/components/firm/PlaybookEditor";
 
 interface Lead { id: string; business_name: string; contact_name: string | null; title: string | null; phone: string | null; phone_normalized: string | null; email: string | null; address: string | null; city: string | null; state: string | null; source: string; status: string; attempts: number; last_called_at: string | null; callback_at: string | null; is_business: boolean; medicare_flag: boolean; consent_source: string | null; dnc_checked_at: string | null; assigned_to: string | null; data: any }
@@ -31,13 +31,17 @@ export default function FirmDialer() {
   const [cb, setCb] = useState("");
   const [book, setBook] = useState<{ kind: string; at: string } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [session, setSession] = useState<{ start: number; dials: number; talks: number; booked: number }>(() => ({ start: Date.now(), dials: 0, talks: 0, booked: 0 }));
+  const [lastDone, setLastDone] = useState<{ outcome: string; name: string; first: string; at?: string } | null>(null);
   const objections = useFirmTemplate(firm.id, firm.firm_type, "objections").items;
   const { pb } = usePlaybook(firm.id, firm.firm_type);
   const meetingTypes = useFirmTemplate(firm.id, firm.firm_type, "meeting_types").items;
   const stages = useFirmTemplate(firm.id, firm.firm_type, "pipeline_stages").items;
 
   const load = useCallback(async () => {
-    const { data, error } = await db.from("firm_lead_pool").select("*").eq("client_id", firm.id).in("status", ["new", "working", "callback"]).or(`assigned_to.is.null,assigned_to.eq.${me},last_called_at.lt.${new Date(Date.now() - 14 * 86400000).toISOString()}`).limit(500); // untouched 14+ days = back in the pool
+    const base = db.from("firm_lead_pool").select("*").eq("client_id", firm.id).in("status", ["new", "working", "callback"]);
+    // A salesman dials their own list (claimed in Lead Organization); the firm admin view dials the shared pool.
+    const { data, error } = await (acting.rep ? base.eq("assigned_to", me) : base.or(`assigned_to.is.null,assigned_to.eq.${me},last_called_at.lt.${new Date(Date.now() - 14 * 86400000).toISOString()}`)).limit(500); // untouched 14+ days = back in the pool
     if (error && /does not exist|schema cache/i.test(error.message)) return setMissing(true);
     const now = Date.now();
     const rank = (l: Lead) => l.status === "callback" ? (l.callback_at && new Date(l.callback_at).getTime() <= now ? 0 : 3) : l.status === "new" ? 1 : 2;
@@ -49,7 +53,7 @@ export default function FirmDialer() {
     ]);
     setDnc(new Set((d || []).map((x: any) => x.phone_normalized)));
     setRecent((c || []).reduce((a: Record<string, number>, x: any) => (x.lead_id ? { ...a, [x.lead_id]: (a[x.lead_id] || 0) + 1 } : a), {}));
-  }, [firm.id, me]);
+  }, [firm.id, me, acting.rep]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (me) load(); }, [load, me]);
 
   const lead = queue?.[idx];
@@ -97,6 +101,8 @@ export default function FirmDialer() {
         household_id: householdId, updated_at: new Date().toISOString(),
       }).eq("id", lead.id);
       setRecent((r) => ({ ...r, [lead.id]: (r[lead.id] || 0) + 1 }));
+      setSession((x) => ({ ...x, dials: x.dials + 1, talks: x.talks + (["talked", "callback", "booked", "not_interested"].includes(outcome) ? 1 : 0), booked: x.booked + (outcome === "booked" ? 1 : 0) }));
+      setLastDone({ outcome, name: lead.business_name, first: (lead.contact_name || "").split(" ")[0], at: outcome === "booked" ? book?.at : outcome === "callback" ? cb : undefined });
       toast.success(OUTCOMES.find((o) => o.k === outcome)!.l);
       next();
     } catch (e: any) { toast.error(e.message || "Couldn't save"); } finally { setSaving(false); }
@@ -106,6 +112,9 @@ export default function FirmDialer() {
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Dialer" sub="Your queue: callbacks due first, then new leads. Every call is checked against calling rules before you dial.">
         <span className="self-center text-xs text-white/50">{queue ? `${Math.max(0, queue.length - idx)} in queue` : ""}</span>
+        <span className="self-center rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[11px] text-white/70" title="This dialing session">
+          Session: <b className="text-white">{session.dials}</b> dials · <b className="text-white">{session.talks}</b> talks · <b className="text-emerald-300">{session.booked}</b> booked · {Math.max(1, Math.round((Date.now() - session.start) / 60000))} min
+        </span>
       </PageHeader>
       {queue === null ? <p className="text-sm text-white/40">Loading…</p> : !lead ? (
         <Empty title="Queue is empty" body="Pull more leads in Lead Finder, or check back when callbacks come due." />
@@ -169,12 +178,34 @@ export default function FirmDialer() {
               <Button variant="ghost" size="sm" className="mt-2 text-white/50" onClick={next}><SkipForward className="h-3.5 w-3.5 mr-1" /> Skip</Button>
             </div>
           </div>
-          <div className={`${card} p-5 h-fit`}>
+          <div className="space-y-4 h-fit">
+          {lastDone && (() => {
+            const want = lastDone.outcome === "booked" ? ["confirm", "confirm-text"] : lastDone.outcome === "callback" ? ["callback"] : ["no_answer", "voicemail"].includes(lastDone.outcome) ? ["no-answer"] : [];
+            const msgs = pb.messages.filter((m) => want.includes(m.k));
+            if (!msgs.length) return null;
+            const d = lastDone.at ? new Date(lastDone.at) : null;
+            const v = { ...vals, "Prospect name": lastDone.first, day: d ? d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }) : "", time: d ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "" };
+            return (
+              <div className={`${card} p-4`}>
+                <div className="mb-2 flex items-center justify-between"><p className="text-xs font-bold uppercase tracking-wider text-white/60">Follow up · {lastDone.name}</p><button onClick={() => setLastDone(null)} className="text-[11px] text-white/40 hover:text-white">Dismiss</button></div>
+                {msgs.map((m) => { const text = fill(m.text, v); const subj = m.subject ? fill(m.subject, v) : ""; return (
+                  <div key={m.k} className="mb-2 rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
+                    <div className="flex items-center justify-between"><p className="text-[12px] font-semibold text-white/85">{m.label}</p>
+                      <button onClick={() => { navigator.clipboard?.writeText(subj ? `Subject: ${subj}\n\n${text}` : text); toast.success("Copied"); }} className="rounded border border-white/15 px-2 py-0.5 text-[10px] text-white/75">Copy</button></div>
+                    <p className="mt-1 line-clamp-3 whitespace-pre-wrap text-[12px] text-white/60">{text}</p>
+                  </div>
+                ); })}
+                <p className="text-[10px] text-white/35">Texts only if they agreed to texts.</p>
+              </div>
+            );
+          })()}
+          <div className={`${card} p-5`}>
             <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/60"><BookOpen className="h-3.5 w-3.5" /> Call script</p>
             <ol className="space-y-3">{pb.steps.filter((x) => lead?.is_business || x.k !== "gatekeeper").map((x, i) => (
               <li key={i}><p className="text-[10px] font-bold uppercase tracking-wider text-white/40">{x.label}</p><p className="text-[13px] leading-5 text-white/80"><Blanks text={x.text} values={vals} preview /></p></li>
             ))}</ol>
             <p className="mt-3 text-[10px] text-white/30">Amber = blank not filled in yet (Templates → Sales playbook).</p>
+          </div>
           </div>
         </div>
       )}

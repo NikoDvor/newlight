@@ -6,7 +6,10 @@ import type { FirmTypeKey } from "@/lib/subAccountPlan";
 export interface ProfileField { k: string; label: string; hint: string; long?: boolean }
 export interface ObjectionPlay { objection: string; response: string; followup: string }
 export interface ScriptStep { k: string; label: string; text: string }
-export interface Playbook { profile: Record<string, string>; objections: ObjectionPlay[]; steps: ScriptStep[]; updated_at?: string }
+export type MessageChannel = "text" | "email" | "voicemail" | "linkedin";
+/** A follow-up message salesmen copy and send themselves (Dec 15 2026). Texts only with consent; compliance approves wording. */
+export interface MessageTemplate { k: string; label: string; channel: MessageChannel; when: string; subject?: string; text: string }
+export interface Playbook { profile: Record<string, string>; objections: ObjectionPlay[]; steps: ScriptStep[]; messages: MessageTemplate[]; updated_at?: string }
 
 const COMMON: ProfileField[] = [
   { k: "Firm name", label: "Firm name as you say it on the phone", hint: "e.g. Cedar Point Wealth" },
@@ -55,6 +58,23 @@ const INSURANCE_STEPS: ScriptStep[] = [
   { k: "text", label: "Follow-up text (only with consent)", text: "Hi [Prospect name], it's [Your name] from [Firm name]. Here's the link for your coverage review: [Booking link]. Reply STOP to opt out." },
 ];
 
+const MESSAGES = (ins: boolean): MessageTemplate[] => [
+  { k: "confirm", label: "Meeting confirmation", channel: "email", when: "Right after booking", subject: "Our call on [day] at [time]",
+    text: "Hi [Prospect name],\n\nThanks for your time today. You're set for [First meeting] on [day] at [time] with [Firm name].\n\nIf anything changes, you can pick a new time here: [Booking link].\n\n[Your name]\n[Firm name]" },
+  { k: "confirm-text", label: "Meeting confirmation (text)", channel: "text", when: "Right after booking, only if they agreed to texts",
+    text: "Hi [Prospect name], it's [Your name] from [Firm name]. You're set for [day] at [time]. Need to move it? [Booking link]. Reply STOP to opt out." },
+  { k: "no-answer", label: "After no answer", channel: "email", when: "After the 2nd missed call", subject: ins ? "Quick coverage question" : "Quick question from [Firm name]",
+    text: "Hi [Prospect name],\n\nI tried you by phone. We help [Who we help] with [Problem we solve]. If a short conversation would help, pick any time here: [Booking link].\n\n[Your name]\n[Firm name]" },
+  { k: "voicemail-2", label: "Second voicemail", channel: "voicemail", when: "On the 3rd call",
+    text: "Hi [Prospect name], [Your name] with [Firm name] again. I'll leave it with you: if [Problem we solve] is on your mind, you can grab a time at [Booking link]. Thanks." },
+  { k: "no-show", label: "After a no-show", channel: "email", when: "Same day as a missed meeting", subject: "Sorry we missed you",
+    text: "Hi [Prospect name],\n\nLooks like today didn't work out, no problem. Here's the link to pick another time that suits you: [Booking link].\n\n[Your name]\n[Firm name]" },
+  { k: "callback", label: "Callback reminder", channel: "text", when: "Before a scheduled callback, only if they agreed to texts",
+    text: "Hi [Prospect name], [Your name] from [Firm name]. I'll call you [day] at [time] as we planned. Reply STOP to opt out." },
+  { k: "linkedin", label: "LinkedIn connection note", channel: "linkedin", when: "Before or after a first call",
+    text: "Hi [Prospect name], I work with [Who we help] at [Firm name]. Would be good to connect." },
+];
+
 const OBJECTIONS: Record<FirmTypeKey, ObjectionPlay[]> = {
   ria: [
     { objection: "I already have an advisor", response: "That's good, it means you take this seriously. Many people we meet just want a second opinion. We help [Who we help], and what's different about us is [What makes us different].", followup: "What do you like most about how things work with them today?" },
@@ -96,6 +116,7 @@ export function starterPlaybook(t: FirmTypeKey | "" | null | undefined, profile:
     profile: Object.fromEntries(profileFields(type).map((f) => [f.k, profile[f.k] || ""])),
     objections: OBJECTIONS[type].map((o) => ({ ...o })),
     steps: (type === "insurance" ? INSURANCE_STEPS : ADVISORY_STEPS(type === "hybrid")).map((s) => ({ ...s })),
+    messages: MESSAGES(type === "insurance").map((m) => ({ ...m })),
   };
 }
 
@@ -108,6 +129,9 @@ export function normalizePlaybook(raw: unknown, t: FirmTypeKey | "" | null | und
     profile: { ...start.profile, ...(r.profile || {}) },
     objections: Array.isArray(r.objections) && r.objections.length ? r.objections.map((o) => ({ objection: o.objection || "", response: o.response || "", followup: o.followup || "" })) : start.objections,
     steps: Array.isArray(r.steps) && r.steps.length ? r.steps.map((s) => ({ k: s.k || "", label: s.label || "", text: s.text || "" })) : start.steps,
+    messages: Array.isArray(r.messages) && r.messages.length
+      ? r.messages.map((m) => ({ k: m.k || "", label: m.label || "", channel: (["text", "email", "voicemail", "linkedin"].includes(m.channel) ? m.channel : "email") as MessageChannel, when: m.when || "", subject: m.subject || "", text: m.text || "" }))
+      : start.messages,
     updated_at: r.updated_at,
   };
 }
@@ -123,7 +147,7 @@ export function fill(text: string, values: Record<string, string>) {
 }
 /** Profile blanks still empty anywhere in the playbook. */
 export function missingBlanks(pb: Playbook): string[] {
-  const texts = [...pb.objections.flatMap((o) => [o.response, o.followup]), ...pb.steps.map((s) => s.text)];
+  const texts = [...pb.objections.flatMap((o) => [o.response, o.followup]), ...pb.steps.map((s) => s.text), ...(pb.messages || []).flatMap((m) => [m.text, m.subject || ""])];
   const used = new Set(texts.flatMap(blanksIn));
   return [...used].filter((k) => !CALL_TIME.includes(k) && !(pb.profile[k] || "").trim());
 }

@@ -128,6 +128,7 @@ const RepStats = lazyP(() => import("./pages/rep/RepStats"));
 const RepPlaybook = lazyP(() => import("./pages/rep/RepPlaybook"));
 const RepTraining = lazyP(() => import("./pages/rep/RepTraining"));
 const RepProfile = lazyP(() => import("./pages/rep/RepProfile"));
+const RepProspects = lazyP(() => import("./pages/rep/RepProspects"));
 const FirmForms = lazyP(() => import("./pages/firm/FirmForms"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const FirmMarketing = lazyP(() => import("./pages/firm/FirmMarketing"));
@@ -575,6 +576,7 @@ const App = () => {
                 <Route path="lead-organization" element={<RepLeadOrg />} />
                 <Route path="stats" element={<RepStats />} />
                 <Route path="leads" element={<RepLeads />} />
+                <Route path="prospects" element={<RepProspects />} />
                 <Route path="lead-sourcing" element={<FirmLeadFinder />} />
                 <Route path="dialer" element={<FirmDialer />} />
                 <Route path="playbook" element={<RepPlaybook />} />

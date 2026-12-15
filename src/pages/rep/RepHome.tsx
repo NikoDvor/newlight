@@ -12,6 +12,7 @@ import { CONVERSATION } from "@/lib/firmOutcomeStats";
 import { PeriodBar } from "@/components/pipeline/SalesmanTrackingTable";
 import { periodAt, type Period } from "@/lib/periods";
 import { useActingUser } from "./repContext";
+import { pace, topObjection } from "@/lib/repMetrics";
 import { useRepWork, claimLeads } from "./repData";
 
 /**
@@ -62,28 +63,16 @@ export default function RepHome() {
     { id: "won", z: "won", t: `${words.clients} won`, small: `moved to ${won || "won"}`, n: wins.length, sub: today ? "today" : period.label, rows: wins.map(meetRow) },
   ];
 
-  // Pace: this week against the salesman's targets.
-  const wk = periodAt("week");
-  const wkCalls = w.calls.filter((c) => within(c.called_at, wk));
-  const wkBooked = wkCalls.filter((c) => c.outcome === "booked").length;
-  const workdays = (() => { let n = 0; for (let x = new Date(wk.start); x <= now && x < wk.end; x.setDate(x.getDate() + 1)) { const g = x.getDay(); if (g > 0 && g < 6) n++; } return Math.max(1, n); })();
-  const todayCalls = w.calls.filter((c) => within(c.called_at, periodAt("day"))).length;
-  const pace = [
-    { l: "Dials today", have: todayCalls, want: w.rules?.daily_dials || null, c: ZONE.cold },
-    { l: "Dials this week", have: wkCalls.length, want: w.rules?.daily_dials ? w.rules.daily_dials * workdays : null, c: ZONE.cold },
-    { l: "Meetings booked this week", have: wkBooked, want: w.rules?.weekly_meetings || null, c: ZONE.warm },
-  ];
-
-  // Coaching: the objection you heard most in 30 days, with the firm's answer.
+  // Pace: this week against the salesman's targets; coaching: the objection heard most, with the firm's answer.
+  const pc = pace(w.calls, w.rules, periodAt("week"), periodAt("day"), now);
+  const C = { today: ZONE.cold, week: ZONE.cold, booked: ZONE.warm } as const;
+  const paceRows = pc.map((x) => ({ ...x, c: C[x.k as keyof typeof C] }));
   const coach = useMemo(() => {
-    const since = Date.now() - 30 * 864e5;
-    const m = new Map<string, { n: number; saved: number }>();
-    for (const c of w.calls) if (c.objection && new Date(c.called_at).getTime() >= since) { const r = m.get(c.objection) || { n: 0, saved: 0 }; r.n++; if (c.outcome === "booked" || c.outcome === "callback") r.saved++; m.set(c.objection, r); }
-    const top = [...m.entries()].sort((a, b) => b[1].n - a[1].n)[0];
+    const top = topObjection(w.calls, 30);
     if (!top) return null;
-    const play = findPlay(pb, top[0]);
-    return { objection: top[0], n: top[1].n, save: pct(top[1].saved, top[1].n), response: play ? fill(play.response, { ...pb.profile, "Your name": acting.rep?.name?.split(" ")[0] || "" }) : null };
-  }, [w.calls, pb, acting.rep?.name]); // eslint-disable-line react-hooks/exhaustive-deps
+    const play = findPlay(pb, top.objection);
+    return { objection: top.objection, n: top.n, save: top.savePct, response: play ? fill(play.response, { ...pb.profile, "Your name": acting.rep?.name?.split(" ")[0] || "" }) : null };
+  }, [w.calls, pb, acting.rep?.name]);
 
   const todaysMeetings = w.meetings.filter((m) => within(m.starts_at, periodAt("day"))).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
   const pull = async () => {
@@ -134,7 +123,7 @@ export default function RepHome() {
         </section>
         <section className={`${PANEL} p-4`}>
           <p className="mb-3 flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70"><Target className="h-3.5 w-3.5 text-[hsl(38,95%,58%)]" /> My pace</p>
-          {pace.map((p) => { const f = p.want ? Math.min(1, p.have / p.want) : 0; return (
+          {paceRows.map((p) => { const f = p.want ? Math.min(1, p.have / p.want) : 0; return (
             <div key={p.l} className="mb-3">
               <div className="flex justify-between text-[12px] text-white/70"><span>{p.l}</span><span className="tabular-nums">{p.have}{p.want ? ` / ${p.want}` : ""}</span></div>
               <div className="mt-1 h-1.5 rounded-full bg-white/[0.06]"><div className="h-full rounded-full" style={{ width: `${p.want ? f * 100 : 0}%`, background: f >= 1 ? ZONE.won : p.c }} /></div>
