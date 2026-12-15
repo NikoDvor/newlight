@@ -10,7 +10,7 @@ import { PageHeader, card, db, inputCls, NotReady, Stat } from "./firmUi";
 // Firm admin sets each salesman's lead sources and territory (like NewLight's Lead Organization).
 // Salesmen pull and dial inside these rules from their own accounts; the admin only sets rules and watches supply.
 const SOURCES = [{ k: "npi", l: "Doctors & clinics" }, { k: "sos", l: "New businesses" }, { k: "form_5500", l: "Retirement plans" }, { k: "csv", l: "Uploaded lists" }, { k: "vendor", l: "Lead vendors" }];
-interface Rule { id?: string; rep_email: string; rep_name: string; sources: string[]; cities: string[]; zips: string[]; states: string[]; specialties: string[]; daily_dials: number | null; weekly_meetings: number | null; pull_size: number; active: boolean }
+interface Rule { rep_user_id?: string | null; id?: string; rep_email: string; rep_name: string; sources: string[]; cities: string[]; zips: string[]; states: string[]; specialties: string[]; daily_dials: number | null; weekly_meetings: number | null; pull_size: number; active: boolean }
 const blank = (email = "", name = ""): Rule => ({ rep_email: email, rep_name: name, sources: [], cities: [], zips: [], states: [], specialties: [], daily_dials: 60, weekly_meetings: 5, pull_size: 100, active: true });
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -42,6 +42,11 @@ export default function FirmLeadOrganization() {
     working: pool.filter((x) => ["working", "callback"].includes(x.status)).length,
     booked: pool.filter((x) => x.status === "booked").length,
     byCity: Object.entries(pool.filter((x) => x.status === "new").reduce((a: Record<string, number>, x) => ({ ...a, [x.city || "Unknown"]: (a[x.city || "Unknown"] || 0) + 1 }), {})).sort((a, b) => (b[1] as number) - (a[1] as number)).slice(0, 8),
+    cities: (Object.values(pool.reduce((a: Record<string, { c: string; fresh: number; working: number; booked: number; other: number }>, x) => {
+      const c = x.city || "Unknown"; const r = a[c] || (a[c] = { c, fresh: 0, working: 0, booked: 0, other: 0 });
+      if (x.status === "new") r.fresh++; else if (["working", "callback"].includes(x.status)) r.working++; else if (x.status === "booked") r.booked++; else r.other++;
+      return a;
+    }, {})) as { c: string; fresh: number; working: number; booked: number; other: number }[]).sort((a, b) => (b.fresh + b.working + b.booked + b.other) - (a.fresh + a.working + a.booked + a.other)).slice(0, 12),
   }), [pool]);
   if (missing) return <><PageHeader title="Lead Organization" /><NotReady /></>;
 
@@ -62,9 +67,24 @@ export default function FirmLeadOrganization() {
         <Stat label="Fresh leads in pool" value={stats.fresh} hint={stats.fresh < 50 ? "Running low: widen territories" : undefined} />
         <Stat label="Being worked" value={stats.working} /><Stat label="Booked from pool" value={stats.booked} />
       </div>
-      {stats.byCity.length > 0 && (
-        <div className={`${card} p-4 mb-4`}><p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/60"><MapPin className="h-3.5 w-3.5" /> Fresh leads by city</p>
-          <div className="flex flex-wrap gap-2">{stats.byCity.map(([c, n]) => <span key={c} className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs text-white/75">{c} · {n as number}</span>)}</div></div>
+      {stats.cities.length > 0 && (
+        <div className={`${card} p-4 mb-4`}>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70"><MapPin className="h-3.5 w-3.5 text-[hsl(197,92%,68%)]" /> Lead pool by city</p>
+            <p className="flex gap-3 text-[10px] text-white/50">{[["Fresh", "hsl(214,85%,66%)"], ["Being worked", "hsl(38,95%,58%)"], ["Booked", "hsl(152,62%,50%)"], ["Done / not interested", "hsla(0,0%,100%,.25)"]].map(([l, c]) => <span key={l} className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: c }} />{l}</span>)}</p>
+          </div>
+          <div className="space-y-1.5">
+            {stats.cities.map((r) => { const t = r.fresh + r.working + r.booked + r.other; const max = Math.max(...stats.cities.map((x) => x.fresh + x.working + x.booked + x.other)); return (
+              <div key={r.c} className="grid grid-cols-[140px_1fr_60px] items-center gap-3 text-xs">
+                <span className="truncate text-white/80">{r.c}</span>
+                <div className="flex h-2.5 overflow-hidden rounded-full bg-white/[0.05]" style={{ width: `${Math.max(4, (t / max) * 100)}%` }}>
+                  {[[r.fresh, "hsl(214,85%,66%)"], [r.working, "hsl(38,95%,58%)"], [r.booked, "hsl(152,62%,50%)"], [r.other, "hsla(0,0%,100%,.25)"]].map(([n, c], i) => <div key={i} style={{ width: `${((n as number) / t) * 100}%`, background: c as string }} />)}
+                </div>
+                <span className="text-right tabular-nums text-white/55">{r.fresh} fresh</span>
+              </div>
+            ); })}
+          </div>
+        </div>
       )}
       <div className="space-y-3">
         {rules === null ? <p className="text-sm text-white/40">Loading…</p> : rules.length === 0 && <p className="text-sm text-white/45">No salesmen yet. Add one below, or add them to the team on Form 4.</p>}
@@ -77,6 +97,13 @@ export default function FirmLeadOrganization() {
               <label className="ml-auto flex items-center gap-1.5 text-xs text-white/60"><input type="checkbox" checked={r.active} onChange={(e) => upd(i, { active: e.target.checked })} /> Active</label>
               {!r.id && <span className="text-[10px] rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-300">Not saved</span>}
             </div>
+            {r.rep_user_id && (() => { const mine = pool.filter((x) => x.assigned_to === r.rep_user_id); return (
+              <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
+                {[["In their list", mine.filter((x) => x.status === "new").length, "hsl(214,85%,66%)"], ["Working", mine.filter((x) => ["working", "callback"].includes(x.status)).length, "hsl(38,95%,58%)"], ["Booked", mine.filter((x) => x.status === "booked").length, "hsl(152,62%,50%)"]].map(([l, n, c]) => (
+                  <span key={l as string} className="rounded-full border px-2.5 py-0.5 text-white/75" style={{ borderColor: c as string }}><b className="tabular-nums" style={{ color: c as string }}>{n as number}</b> {l as string}</span>
+                ))}
+              </div>
+            ); })()}
             <div className="mt-3 flex flex-wrap gap-1.5">
               <Database className="h-4 w-4 text-white/35 mt-1" />
               {SOURCES.map((s) => { const on = r.sources.includes(s.k); return <button key={s.k} onClick={() => upd(i, { sources: on ? r.sources.filter((x) => x !== s.k) : [...r.sources, s.k] })} className={`rounded-full border px-2.5 py-1 text-[11px] ${on ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.18)] text-white" : "border-white/10 text-white/55"}`}>{s.l}</button>; })}
