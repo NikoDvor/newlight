@@ -75,18 +75,18 @@ export default function FirmOverview() {
   const has3 = steps.includes(3);
   const ins = firm.firm_type === "insurance";
 
-  // Live like ours: quiet reload every 2 minutes and when you come back to the tab.
+  // Live like ours: quiet reload every 5 minutes (light on the database) and when you come back to the tab.
   useEffect(() => {
     const bump = () => { if (document.visibilityState === "visible") setTick((t) => t + 1); };
-    const i = setInterval(bump, 120_000);
+    const i = setInterval(bump, 300_000);
     document.addEventListener("visibilitychange", bump);
     return () => { clearInterval(i); document.removeEventListener("visibilitychange", bump); };
   }, []);
   useEffect(() => {
     (async () => {
       const [c, m, p, t, lr] = await Promise.all([
-        db.from("firm_calls").select("rep_id, outcome, called_at, objection, lead_id").eq("client_id", firm.id).order("called_at", { ascending: false }).limit(20000),
-        db.from("firm_meetings").select("id, rep_id, household_id, lead_id, kind, starts_at, outcome, next_stage, objections").eq("client_id", firm.id).limit(10000),
+        db.from("firm_calls").select("rep_id, outcome, called_at, objection, lead_id").eq("client_id", firm.id).gte("called_at", new Date(Date.now() - 180 * 864e5).toISOString()).order("called_at", { ascending: false }).limit(10000),
+        db.from("firm_meetings").select("id, rep_id, household_id, lead_id, kind, starts_at, outcome, next_stage, objections").eq("client_id", firm.id).gte("starts_at", new Date(Date.now() - 365 * 864e5).toISOString()).limit(5000),
         db.from("firm_lead_pool").select("id, business_name, contact_name, city, state, status, assigned_to, created_at").eq("client_id", firm.id).limit(5000),
         db.from("firm_monitor_items").select("id, kind, title, due_at, household_id, created_at").eq("client_id", firm.id).eq("status", "open"),
         db.from("firm_lead_rules").select("rep_user_id, rep_name").eq("client_id", firm.id),
@@ -272,7 +272,7 @@ export default function FirmOverview() {
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <Rate label="Booking rate" a={allBooked.length} b={allTalks.length} caption="Conversations that booked a meeting" accent={ZONE.warm} />
+                <Rate label="Booking rate" a={allBooked.length} b={allTalks.length} caption="Conversations that booked a meeting (6 months)" accent={ZONE.warm} />
                 <Rate label="Show rate" a={allHeld.length} b={resolved.length} caption="Booked meetings that happened" accent={ZONE.hot} />
                 <Rate label="Close rate" a={allWon.length} b={allHeld.length} caption={`Held meetings that became ${words.clients.toLowerCase()}`} accent={ZONE.won} />
                 <Rate label="Reach rate" a={allTalks.length} b={C.length} caption="Dials that reached a person" accent={ZONE.cold} />

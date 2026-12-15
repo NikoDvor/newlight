@@ -16,9 +16,9 @@ export function useRepWork(firmId: string, me: string) {
   const [loaded, setLoaded] = useState(false);
   const load = useCallback(async () => {
     if (!me) return;
-    const since = new Date(Date.now() - 400 * 864e5).toISOString();
+    const since = new Date(Date.now() - 370 * 864e5).toISOString();
     const [c, m, l, r] = await Promise.all([
-      db.from("firm_calls").select("id, rep_id, lead_id, household_id, outcome, objection, notes, called_at").eq("client_id", firmId).eq("rep_id", me).gte("called_at", since).order("called_at", { ascending: false }).limit(20000),
+      db.from("firm_calls").select("id, rep_id, lead_id, household_id, outcome, objection, notes, called_at").eq("client_id", firmId).eq("rep_id", me).gte("called_at", since).order("called_at", { ascending: false }).limit(8000),
       db.from("firm_meetings").select("id, rep_id, household_id, lead_id, kind, starts_at, outcome, next_stage, objections, notes").eq("client_id", firmId).eq("rep_id", me).order("starts_at", { ascending: false }).limit(5000),
       db.from("firm_lead_pool").select("id, source, business_name, contact_name, title, phone, email, city, state, status, attempts, last_called_at, callback_at, household_id, created_at, assigned_to").eq("client_id", firmId).eq("assigned_to", me).order("created_at", { ascending: false }).limit(5000),
       db.from("firm_lead_rules").select("rep_name, rep_email, sources, cities, zips, states, specialties, daily_dials, weekly_meetings, pull_size, active").eq("client_id", firmId).eq("rep_user_id", me).maybeSingle(),
@@ -33,7 +33,7 @@ export function useRepWork(firmId: string, me: string) {
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
     const bump = () => { if (document.visibilityState === "visible") load(); };
-    const i = setInterval(bump, 120_000);
+    const i = setInterval(bump, 300_000);
     document.addEventListener("visibilitychange", bump);
     return () => { clearInterval(i); document.removeEventListener("visibilitychange", bump); };
   }, [load]);

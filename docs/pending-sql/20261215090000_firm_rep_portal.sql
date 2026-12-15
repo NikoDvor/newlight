@@ -115,3 +115,7 @@ create policy "rep reads templates" on public.firm_templates for select to authe
 drop policy if exists "rep reads own rules" on public.firm_lead_rules;
 create policy "rep reads own rules" on public.firm_lead_rules for select to authenticated
   using (private.is_firm_rep(auth.uid(), client_id) and rep_user_id = auth.uid());
+
+-- Indexes for the salesman's own-work queries.
+create index if not exists firm_households_creator_idx on public.firm_households (client_id, created_by);
+create index if not exists firm_meetings_rep_idx on public.firm_meetings (client_id, rep_id, starts_at desc);
