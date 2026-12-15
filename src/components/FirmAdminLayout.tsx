@@ -125,7 +125,7 @@ export default function FirmAdminLayout() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" className={`flex max-w-[9rem] sm:max-w-[14rem] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${position ? "border-amber-400/40 text-amber-200" : "border-white/10 text-white/70 hover:text-white"}`}>
-                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{position || "View as"}</span><ChevronDown className="h-3 w-3 shrink-0" />
+                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{position || "View as"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
@@ -140,7 +140,7 @@ export default function FirmAdminLayout() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-white/70 hover:text-white">
-                      <Building2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">Switch firm</span><ChevronDown className="h-3 w-3" />
+                      <Building2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">Switch firm</span><ChevronDown className="hidden sm:block h-3 w-3" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
