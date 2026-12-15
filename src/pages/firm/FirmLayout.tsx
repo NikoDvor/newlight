@@ -13,8 +13,10 @@ import { firmWords } from "@/lib/firmWorkspace";
 
 // New sub-account ("firm workspace", Dec 14 2026). Admin account first; employee accounts come later.
 export interface Firm { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null }
-interface FirmCtx { firm: Firm; steps: number[]; words: ReturnType<typeof firmWords> }
+export interface FirmCtx { firm: Firm; steps: number[]; words: ReturnType<typeof firmWords> }
 const Ctx = createContext<FirmCtx | null>(null);
+/** Lets the salesman portal (/rep) give firm pages the same context. */
+export const FirmCtxProvider = Ctx.Provider;
 export const useFirm = () => { const c = useContext(Ctx); if (!c) throw new Error("useFirm outside FirmLayout"); return c; };
 
 const LAST = "nl-firm-last";

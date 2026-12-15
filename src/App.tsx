@@ -120,6 +120,14 @@ const FirmStatistics = lazyP(() => import("./pages/firm/FirmStatistics"));
 const FirmCalendar = lazyP(() => import("./pages/firm/FirmCalendar"));
 const FirmTeam = lazyP(() => import("./pages/firm/FirmTeam"));
 const FirmSettings = lazyP(() => import("./pages/firm/FirmSettings"));
+const RepLayout = lazyP(() => import("./pages/rep/RepLayout"));
+const RepHome = lazyP(() => import("./pages/rep/RepHome"));
+const RepLeads = lazyP(() => import("./pages/rep/RepLeads"));
+const RepLeadOrg = lazyP(() => import("./pages/rep/RepLeadOrg"));
+const RepStats = lazyP(() => import("./pages/rep/RepStats"));
+const RepPlaybook = lazyP(() => import("./pages/rep/RepPlaybook"));
+const RepTraining = lazyP(() => import("./pages/rep/RepTraining"));
+const RepProfile = lazyP(() => import("./pages/rep/RepProfile"));
 const FirmForms = lazyP(() => import("./pages/firm/FirmForms"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const FirmMarketing = lazyP(() => import("./pages/firm/FirmMarketing"));
@@ -561,6 +569,21 @@ const App = () => {
 
               {/* Client Workspace */}
               {/* New firm sub-account (Dec 14 2026) */}
+              {/* Firm salesman portal (Dec 15 2026): a firm's salesmen see only their own leads, calls and meetings. */}
+              <Route path="/rep" element={<RepLayout />}>
+                <Route index element={<RepHome />} />
+                <Route path="lead-organization" element={<RepLeadOrg />} />
+                <Route path="stats" element={<RepStats />} />
+                <Route path="leads" element={<RepLeads />} />
+                <Route path="lead-sourcing" element={<FirmLeadFinder />} />
+                <Route path="dialer" element={<FirmDialer />} />
+                <Route path="playbook" element={<RepPlaybook />} />
+                <Route path="meetings" element={<FirmMeetings />} />
+                <Route path="calendar" element={<FirmCalendar />} />
+                <Route path="training" element={<RepTraining />} />
+                <Route path="profile" element={<RepProfile />} />
+                <Route path="*" element={<Navigate to="/rep" replace />} />
+              </Route>
               <Route path="/firm" element={<FirmLayout />}>
                 <Route index element={<FirmOverview />} />
                 <Route path="clients" element={<FirmClients />} />

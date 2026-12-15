@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useActingUser } from "@/pages/rep/repContext";
 import { useFirm } from "./FirmLayout";
 import { PageHeader, card, db, inputCls, NotReady } from "./firmUi";
 import { normalizePhone } from "@/lib/firmDialRules";
@@ -23,6 +24,7 @@ const STATUS_L: Record<string, string> = { new: "New", working: "Working", callb
 export default function FirmLeadFinder() {
   const { firm } = useFirm();
   const { user } = useWorkspace();
+  const acting = useActingUser();
   const [src, setSrc] = useState<Src>(firm.firm_type === "insurance" ? "sos" : "npi");
   const [f, setF] = useState<any>({ state: "", city: "", zips: "", specialty: "", sos_state: "CO", since: "", max: 200, org_only: false });
   const [busy, setBusy] = useState(false);
@@ -33,14 +35,17 @@ export default function FirmLeadFinder() {
   const [csvConsent, setCsvConsent] = useState("");
 
   const load = useCallback(async () => {
-    const { data, error } = await db.from("firm_lead_pool").select("id, source, business_name, contact_name, title, phone, city, state, status, attempts, created_at").eq("client_id", firm.id).order("created_at", { ascending: false }).limit(300);
+    let q = db.from("firm_lead_pool").select("id, source, business_name, contact_name, title, phone, city, state, status, attempts, created_at").eq("client_id", firm.id);
+    if (acting.rep) q = q.eq("assigned_to", acting.id); // a salesman sees the leads in their own list
+    const { data, error } = await q.order("created_at", { ascending: false }).limit(300);
     if (error && /does not exist|schema cache/i.test(error.message)) return setMissing(true);
     setPool(data || []);
-  }, [firm.id]);
+  }, [firm.id, acting.id, acting.rep]);
   useEffect(() => { load(); }, [load]);
   if (missing) return <><PageHeader title="Lead Finder" /><NotReady /></>;
 
   const run = async (previewOnly: boolean) => {
+    if (acting.readOnly && !previewOnly) return toast.info("Preview only: the salesman pulls leads from their own account.");
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("firm-lead-finder", { body: { client_id: firm.id, source: src, filters: f, preview: previewOnly } });
     setBusy(false);
@@ -59,7 +64,7 @@ export default function FirmLeadFinder() {
       client_id: firm.id, source: "csv", business_name: col(r, biz) || col(r, m.name) || [col(r, m.first_name), col(r, m.last_name)].filter(Boolean).join(" "),
       contact_name: [col(r, m.first_name), col(r, m.last_name)].filter(Boolean).join(" ") || col(r, m.name), phone: col(r, phoneH) || null, phone_normalized: normalizePhone(col(r, phoneH)) || null,
       email: col(r, m.email) || null, city: col(r, m.city) || null, state: col(r, m.state).toUpperCase().slice(0, 2) || null,
-      is_business: !!biz, consent_source: csvConsent || null, created_by: user?.id,
+      is_business: !!biz, consent_source: csvConsent || null, created_by: user?.id, ...(acting.rep ? { assigned_to: acting.id } : {}),
     })).filter((x) => x.business_name);
     const { error } = await db.from("firm_lead_pool").insert(out);
     if (error) return toast.error(error.message);
@@ -70,7 +75,7 @@ export default function FirmLeadFinder() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Lead Finder" sub="Pull fresh leads from official public data into your lead pool, ready for the dialer." />
+      <PageHeader title={acting.rep ? "Lead Sourcing" : "Lead Finder"} sub={acting.rep ? "Pull fresh business leads from official public data straight into your list, ready for the Dialer." : "Pull fresh leads from official public data into your lead pool, ready for the dialer."} />
       <div className="grid gap-2 sm:grid-cols-5 mb-4">
         {SOURCES.map((s) => (
           <button key={s.k} onClick={() => { setSrc(s.k); setPreview(null); }} className={`text-left rounded-xl border p-3 ${src === s.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>

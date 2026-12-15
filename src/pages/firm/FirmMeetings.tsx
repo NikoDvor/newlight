@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useFirm } from "./FirmLayout";
+import { useActingUser } from "@/pages/rep/repContext";
 import { PageHeader, card, db, inputCls, NotReady, Empty } from "./firmUi";
 import { useFirmTemplate } from "./firmTemplateHook";
 
@@ -12,6 +13,7 @@ const OUT = [{ k: "attended", l: "Attended", icon: CheckCircle2, c: "bg-emerald-
 
 export default function FirmMeetings() {
   const { firm } = useFirm();
+  const acting = useActingUser();
   const [rows, setRows] = useState<Mtg[] | null>(null);
   const [names, setNames] = useState<Record<string, string>>({});
   const [missing, setMissing] = useState(false);
@@ -25,14 +27,16 @@ export default function FirmMeetings() {
   const objections = useFirmTemplate(firm.id, firm.firm_type, "objections").items;
 
   const load = useCallback(async () => {
-    const { data, error } = await db.from("firm_meetings").select("*").eq("client_id", firm.id).order("starts_at", { ascending: false }).limit(1000);
+    let qm = db.from("firm_meetings").select("*").eq("client_id", firm.id);
+    if (acting.rep) qm = qm.eq("rep_id", acting.id); // a salesman sees only their own meetings
+    const { data, error } = await qm.order("starts_at", { ascending: false }).limit(1000);
     if (error && /does not exist|schema cache/i.test(error.message)) return setMissing(true);
     setRows(data || []);
     const ids = [...new Set((data || []).map((m: Mtg) => m.household_id).filter(Boolean))];
     if (ids.length) { const { data: hh } = await db.from("firm_households").select("id, name").in("id", ids); setNames(Object.fromEntries((hh || []).map((h: any) => [h.id, h.name]))); }
     const { data: lr } = await db.from("firm_lead_rules").select("rep_user_id, rep_name").eq("client_id", firm.id);
     setReps(Object.fromEntries((lr || []).filter((r: any) => r.rep_user_id).map((r: any) => [r.rep_user_id, r.rep_name])));
-  }, [firm.id]);
+  }, [firm.id, acting.id, acting.rep]);
   useEffect(() => { load(); }, [load]);
 
   const now = Date.now();
@@ -88,7 +92,7 @@ export default function FirmMeetings() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Meeting Vault" sub="Every meeting ever, with its outcome, objections and notes. Log outcomes here so the pipeline and statistics stay right." />
+      <PageHeader title={acting.rep ? "My Meetings" : "Meeting Vault"} sub={acting.rep ? "Every meeting you've booked. Log each outcome the same day so your stats and the firm's pipeline stay right." : "Every meeting ever, with its outcome, objections and notes. Log outcomes here so the pipeline and statistics stay right."} />
       <div className="mb-4 flex gap-2">
         {[{ k: "open", l: `To do (${needs.length + upcoming.length})` }, { k: "vault", l: "Meeting Vault" }].map((t) => <button key={t.k} onClick={() => setTab(t.k as any)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${tab === t.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{t.l}</button>)}
       </div>

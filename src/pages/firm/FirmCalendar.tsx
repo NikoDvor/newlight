@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFirm } from "./FirmLayout";
+import { useActingUser } from "@/pages/rep/repContext";
 import { PageHeader, db, NotReady } from "./firmUi";
 
 /** Firm Calendars (Dec 15 2026), like NewLight's Calendars: every meeting on a week view, by salesman. */
@@ -11,6 +12,7 @@ const OUT: Record<string, string> = { attended: "Held", no_show: "No-show", resc
 
 export default function FirmCalendar() {
   const { firm } = useFirm();
+  const acting = useActingUser();
   const [week, setWeek] = useState(() => startOfWeek(new Date()));
   const [rows, setRows] = useState<any[] | null>(null);
   const [missing, setMissing] = useState(false);
@@ -22,7 +24,7 @@ export default function FirmCalendar() {
   useEffect(() => {
     (async () => {
       const [m, lr] = await Promise.all([
-        db.from("firm_meetings").select("id, rep_id, household_id, lead_id, kind, starts_at, outcome").eq("client_id", firm.id).gte("starts_at", week.toISOString()).lt("starts_at", end.toISOString()).order("starts_at"),
+        (acting.rep ? db.from("firm_meetings").select("id, rep_id, household_id, lead_id, kind, starts_at, outcome").eq("client_id", firm.id).eq("rep_id", acting.id) : db.from("firm_meetings").select("id, rep_id, household_id, lead_id, kind, starts_at, outcome").eq("client_id", firm.id)).gte("starts_at", week.toISOString()).lt("starts_at", end.toISOString()).order("starts_at"),
         db.from("firm_lead_rules").select("rep_user_id, rep_name").eq("client_id", firm.id),
       ]);
       if (m.error && /does not exist|schema cache/i.test(m.error.message || "")) { setMissing(true); return; }
@@ -31,7 +33,7 @@ export default function FirmCalendar() {
       const ids = [...new Set((m.data || []).map((x: any) => x.household_id).filter(Boolean))];
       if (ids.length) { const { data } = await db.from("firm_households").select("id, name").in("id", ids); setHh(Object.fromEntries((data || []).map((x: any) => [x.id, x.name]))); }
     })();
-  }, [firm.id, week, end]);
+  }, [firm.id, week, end, acting.id, acting.rep]);
 
   if (missing) return <><PageHeader title="Calendars" /><NotReady /></>;
   const repIds = [...new Set([...(rows || []).map((r) => r.rep_id || ""), ...Object.keys(names)])];
@@ -43,7 +45,7 @@ export default function FirmCalendar() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Calendars" sub="Every meeting your team has this week, by salesman. Log outcomes in the Meeting Vault.">
+      <PageHeader title={acting.rep ? "My Calendar" : "Calendars"} sub={acting.rep ? "Your meetings this week. Log outcomes in My Meetings." : "Every meeting your team has this week, by salesman. Log outcomes in the Meeting Vault."}>
         <div className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] p-0.5">
           <button onClick={() => step(-1)} className="rounded-md p-1.5 text-white/60 hover:text-white" aria-label="Previous week"><ChevronLeft className="h-4 w-4" /></button>
           <button onClick={() => setWeek(startOfWeek(new Date()))} className="rounded-md px-2.5 py-1 text-xs font-semibold text-white/80 hover:text-white">This week</button>
@@ -74,7 +76,7 @@ export default function FirmCalendar() {
                   const h = hue(r.rep_id || "");
                   const late = !r.outcome && new Date(r.starts_at) < new Date();
                   return (
-                    <Link key={r.id} to="/firm/meetings" className="block rounded-lg border-l-[3px] px-2 py-1.5 hover:bg-white/[0.06]" style={{ borderColor: `hsl(${h},85%,62%)`, background: `hsla(${h},85%,62%,.08)` }}>
+                    <Link key={r.id} to={acting.rep ? "/rep/meetings" : "/firm/meetings"} className="block rounded-lg border-l-[3px] px-2 py-1.5 hover:bg-white/[0.06]" style={{ borderColor: `hsl(${h},85%,62%)`, background: `hsla(${h},85%,62%,.08)` }}>
                       <p className="text-[10px] font-bold tabular-nums text-white/70">{new Date(r.starts_at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</p>
                       <p className="truncate text-xs font-semibold text-white">{hh[r.household_id] || "Prospect"}</p>
                       <p className="truncate text-[10px] text-white/50">{r.kind}</p>

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useActingUser } from "@/pages/rep/repContext";
 import { useFirm } from "./FirmLayout";
 import { PageHeader, card, db, inputCls, NotReady, Empty } from "./firmUi";
 import { useFirmTemplate } from "./firmTemplateHook";
@@ -18,7 +19,8 @@ const TONE: Record<string, string> = { sky: "bg-sky-600 hover:bg-sky-700", slate
 export default function FirmDialer() {
   const { firm } = useFirm();
   const { user } = useWorkspace();
-  const me = user?.id as string;
+  const acting = useActingUser();
+  const me = acting.id;
   const [queue, setQueue] = useState<Lead[] | null>(null);
   const [missing, setMissing] = useState(false);
   const [dnc, setDnc] = useState<Set<string>>(new Set());
@@ -43,7 +45,7 @@ export default function FirmDialer() {
     setQueue(sorted); setIdx(0);
     const [{ data: d }, { data: c }] = await Promise.all([
       db.from("firm_dnc").select("phone_normalized").eq("client_id", firm.id),
-      db.from("firm_calls").select("lead_id").eq("client_id", firm.id).gte("called_at", new Date(now - 86400000).toISOString()),
+      db.from("firm_calls").select("lead_id").eq("client_id", firm.id).gte("called_at", new Date(now - 86400000).toISOString()).limit(5000),
     ]);
     setDnc(new Set((d || []).map((x: any) => x.phone_normalized)));
     setRecent((c || []).reduce((a: Record<string, number>, x: any) => (x.lead_id ? { ...a, [x.lead_id]: (a[x.lead_id] || 0) + 1 } : a), {}));
@@ -56,7 +58,7 @@ export default function FirmDialer() {
     dncCheckedAt: lead.dnc_checked_at, callsLast24h: recent[lead.id] || 0, consentSource: lead.consent_source,
   }) : null, [lead, dnc, recent]);
 
-  const myName = (user?.user_metadata?.full_name as string) || (user?.email || "").split("@")[0];
+  const myName = acting.rep?.name || (user?.user_metadata?.full_name as string) || (user?.email || "").split("@")[0];
   const vals = { ...pb.profile, "Prospect name": (lead?.contact_name || "").split(" ")[0], "Your name": myName.split(" ")[0] };
   const play = objection ? findPlay(pb, objection) : null;
   const chips = [...new Set([...pb.objections.map((o) => o.objection), ...objections].filter(Boolean))];
@@ -70,6 +72,7 @@ export default function FirmDialer() {
 
   const log = async (outcome: string) => {
     if (!lead) return;
+    if (acting.readOnly) return toast.info("Preview only: the salesman logs calls from their own account.");
     if (outcome === "callback" && !cb) return toast.error("Pick a callback time");
     if (outcome === "booked" && !(book?.kind && book.at)) return setBook({ kind: book?.kind || meetingTypes[0] || "Intro call", at: book?.at || "" });
     setSaving(true);
@@ -78,7 +81,7 @@ export default function FirmDialer() {
       if (outcome === "booked" && book) {
         const { data: hh, error: he } = await db.from("firm_households").insert({
           client_id: firm.id, name: lead.business_name, kind: lead.is_business ? "business" : "household", status: "prospect", stage: stages[1] || stages[0],
-          primary_phone: lead.phone, primary_email: lead.email, city: lead.city, state: lead.state, source: `Dialer · ${lead.source}`, last_contact_at: new Date().toISOString(), created_by: me,
+          primary_phone: lead.phone, primary_email: lead.email, city: lead.city, state: lead.state, source: `Dialer · ${lead.source}`, last_contact_at: new Date().toISOString(), created_by: me, advisor_user_id: me,
         }).select("id").single();
         if (he) throw he;
         householdId = hh.id;

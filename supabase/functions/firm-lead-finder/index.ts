@@ -71,12 +71,16 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const clientId = String(body.client_id || "");
     const isSalesman = caller.roles.includes("marketing_staff") && !caller.isAdmin;
-    if (isSalesman || !(await hasClientAccess(sb, caller.userId, clientId))) return json({ error: "No access to this firm" }, 403);
+    // A firm salesman (active seat in firm_reps) may pull too; their pulls land in their own list.
+    const { data: seat } = await sb.from("firm_reps").select("id").eq("client_id", clientId).eq("user_id", caller.userId).eq("active", true).maybeSingle();
+    const isRep = !!seat;
+    if (!isRep && (isSalesman || !(await hasClientAccess(sb, caller.userId, clientId)))) return json({ error: "No access to this firm" }, 403);
     const source = String(body.source || "");
     const leads = source === "npi" ? await npi(body.filters || {}) : source === "sos" ? await sos(body.filters || {}) : null;
     if (!leads) return json({ error: "Unknown source" }, 400);
     const srcKey = source === "sos" ? `sos_${String(body.filters?.sos_state || "").toLowerCase()}` : source;
-    const clean = leads.filter((l) => l.external_id && l.business_name);
+    let clean = leads.filter((l) => l.external_id && l.business_name);
+    if (isRep) clean = clean.slice(0, 500); // a salesman's pull is capped per run
     if (body.preview) return json({ count: clean.length, preview: clean.slice(0, 10) });
 
     const { data: existing } = await sb.from("firm_lead_pool").select("external_id").eq("client_id", clientId).eq("source", srcKey).in("external_id", clean.map((l) => l.external_id).slice(0, 1000));
@@ -85,6 +89,7 @@ Deno.serve(async (req) => {
     for (let i = 0; i < fresh.length; i += 500) {
       const { error } = await sb.from("firm_lead_pool").insert(fresh.slice(i, i + 500).map((l) => ({
         client_id: clientId, source: srcKey, ...l, phone_normalized: digits(l.phone) || null, phone: l.phone || null, is_business: true, created_by: caller.userId,
+        ...(isRep ? { assigned_to: caller.userId } : {}),
       })));
       if (error) return json({ error: error.message }, 500);
     }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Mail, BadgeCheck, MapPin, Wallet, Target, ChevronDown, Users } from "lucide-react";
+import { Mail, BadgeCheck, MapPin, Wallet, Target, ChevronDown, Users, KeyRound, Eye, Copy } from "lucide-react";
+import { toast } from "sonner";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useFirm } from "./FirmLayout";
 import { PageHeader, db, NotReady, Stat } from "./firmUi";
 import { useFirmDraft } from "./firmDraftHook";
@@ -21,6 +23,9 @@ export default function FirmTeam() {
   const { draft } = useFirmDraft(firm.id);
   const won = useFirmTemplate(firm.id, firm.firm_type, "pipeline_stages").items.slice(-1)[0];
   const [rules, setRules] = useState<any[] | null>(null);
+  const [seats, setSeats] = useState<any[] | null>(null); // null = portal table not set up yet
+  const { isAdmin } = useWorkspace();
+  const loadSeats = async () => { const { data, error } = await db.from("firm_reps").select("id, email, full_name, role, user_id, active").eq("client_id", firm.id); setSeats(error ? null : data || []); };
   const [calls, setCalls] = useState<any[]>([]);
   const [meetings, setMeetings] = useState<any[]>([]);
   const [missing, setMissing] = useState(false);
@@ -37,6 +42,7 @@ export default function FirmTeam() {
       ]);
       if (r.error && /does not exist|schema cache/i.test(r.error.message || "")) { setMissing(true); return; }
       setRules(r.data || []); setCalls(c.data || []); setMeetings(m.data || []);
+      loadSeats();
     })();
   }, [firm.id]);
 
@@ -60,6 +66,35 @@ export default function FirmTeam() {
   const numbers = (id: string | null) => id ? scoreboard(calls.filter((c) => c.rep_id === id), meetings.filter((m) => m.rep_id === id), won, month.start) : null;
   const sales = people.filter(isSales);
   const tot = sales.reduce((a, p) => { const n = numbers(p.userId); return n ? { d: a.d + n.dials, b: a.b + n.booked, w: a.w + n.won } : a; }, { d: 0, b: 0, w: 0 });
+
+  /** Salesman portal access: a seat by email; the salesman signs up with that email and lands in /rep. */
+  const Portal = ({ p }: { p: Person }) => {
+    if (seats === null) return <p className="pt-1 text-[11px] text-white/35">Salesman portal: being set up.</p>;
+    const seat = seats.find((x) => p.email && x.email.toLowerCase() === p.email.toLowerCase());
+    const give = async () => {
+      if (!p.email) return toast.error("Add an email for this person first");
+      const { error } = await db.from("firm_reps").insert({ client_id: firm.id, email: p.email.trim(), full_name: p.name, role: p.role || "Sales rep" });
+      if (error) return toast.error(error.message);
+      toast.success(`${p.name} can now sign up with ${p.email}`); loadSeats();
+    };
+    const toggle = async () => { await db.from("firm_reps").update({ active: !seat.active, updated_at: new Date().toISOString() }).eq("id", seat.id); loadSeats(); };
+    const how = `Sign up or sign in at ${window.location.origin}/auth with ${p.email}. You'll land in your salesman account for ${firm.business_name}.`;
+    const status = !seat ? null : !seat.active ? { t: "Access off", c: "text-white/45" } : seat.user_id ? { t: "Active", c: "text-emerald-300" } : { t: "Invited · hasn't signed in", c: "text-amber-300" };
+    return (
+      <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+        <p className="flex items-center gap-2 text-[11px] font-semibold text-white/70"><KeyRound className="h-3.5 w-3.5" /> Salesman portal {status && <span className={status.c}>· {status.t}</span>}</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {!seat ? <button onClick={give} className="rounded-md bg-[hsl(211,96%,55%)] px-2.5 py-1 text-[11px] font-semibold text-white">Give portal access</button> : (
+            <>
+              <button onClick={() => { navigator.clipboard?.writeText(how); toast.success("Sign-in instructions copied"); }} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1 text-[11px] text-white/80"><Copy className="h-3 w-3" /> Copy sign-in steps</button>
+              <button onClick={toggle} className="rounded-md border border-white/15 px-2.5 py-1 text-[11px] text-white/80">{seat.active ? "Turn off" : "Turn on"}</button>
+            </>
+          )}
+          {isAdmin && p.userId && <Link to={`/rep?preview=${firm.id}&as=${p.userId}`} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1 text-[11px] text-white/80"><Eye className="h-3 w-3" /> Preview their account</Link>}
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -114,6 +149,7 @@ export default function FirmTeam() {
                     ) : isSales(p) ? <Link to="/firm/lead-organization" className="block text-[hsl(197,100%,68%)] hover:underline">Set lead rules</Link> : null}
                     {p.notes && <p className="text-white/50">{p.notes}</p>}
                     {n && <p className="text-white/45">Show rate {n.showRate ?? "—"}% · close rate {n.closeRate ?? "—"}% this month</p>}
+                    {isSales(p) && <Portal p={p} />}
                   </div>
                 )}
               </div>
