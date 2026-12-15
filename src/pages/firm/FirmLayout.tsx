@@ -4,6 +4,7 @@ import { LayoutDashboard, ArrowLeftRight, LogOut, Zap, Building2, ChevronDown, U
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { FirmSidebar } from "./FirmSidebar";
+import { FirmBell, FirmSearch } from "./FirmHeaderTools";
 import { supabase } from "@/integrations/supabase/client";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -127,6 +128,7 @@ export default function FirmLayout() {
                 </div>
               </div>
               <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+                <FirmSearch firm={firm} steps={steps} words={words} />
                 {isAdmin && (firms?.length || 0) > 1 && (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
@@ -157,6 +159,7 @@ export default function FirmLayout() {
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
+                <FirmBell firm={firm} steps={steps} />
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" title="Account" aria-label="Account menu" className="h-8 w-8 rounded-full flex items-center justify-center transition-transform hover:scale-105" style={{ background: "linear-gradient(135deg, hsl(197 92% 68%), hsl(217 90% 58%))", boxShadow: "0 2px 16px -3px hsla(211,96%,56%,.4)" }}>
