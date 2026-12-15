@@ -31,7 +31,7 @@ export default function FirmScoreboard() {
       if (c.error && /does not exist|schema cache/i.test(c.error.message)) return setMissing(true);
       setCalls(c.data || []); setMeetings(m.data || []);
       const ids = [...new Set([...(c.data || []), ...(m.data || [])].map((x: any) => x.rep_id).filter(Boolean))];
-      if (ids.length) { const { data: p } = await db.from("employee_profiles").select("user_id, full_name").in("user_id", ids); setReps(Object.fromEntries((p || []).map((x: any) => [x.user_id, x.full_name]))); }
+      if (ids.length) { const [{ data: p }, { data: lr }] = await Promise.all([db.from("employee_profiles").select("user_id, full_name").in("user_id", ids), db.from("firm_lead_rules").select("rep_user_id, rep_name").eq("client_id", firm.id)]); setReps({ ...Object.fromEntries((lr || []).filter((x: any) => x.rep_user_id).map((x: any) => [x.rep_user_id, x.rep_name])), ...Object.fromEntries((p || []).map((x: any) => [x.user_id, x.full_name])) }); }
     })();
   }, [firm.id]);
 

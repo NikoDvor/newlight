@@ -65,7 +65,7 @@ export default function FirmOverview() {
       ]);
       setCalls(c.data || []); setMeetings(m.data || []); setPoolNew(p.count || 0); setTasks(t.data || []);
       const ids = [...new Set([...(c.data || []), ...(m.data || [])].map((x: any) => x.rep_id).filter(Boolean))];
-      if (ids.length) { const { data: e } = await db.from("employee_profiles").select("user_id, full_name").in("user_id", ids); setReps(Object.fromEntries((e || []).map((x: any) => [x.user_id, x.full_name]))); }
+      if (ids.length) { const [{ data: e }, { data: lr }] = await Promise.all([db.from("employee_profiles").select("user_id, full_name").in("user_id", ids), db.from("firm_lead_rules").select("rep_user_id, rep_name").eq("client_id", firm.id)]); setReps({ ...Object.fromEntries((lr || []).filter((x: any) => x.rep_user_id).map((x: any) => [x.rep_user_id, x.rep_name])), ...Object.fromEntries((e || []).map((x: any) => [x.user_id, x.full_name])) }); }
     })();
   }, [firm.id, tick]);
 
