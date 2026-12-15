@@ -6814,6 +6814,466 @@ export type Database = {
           },
         ]
       }
+      firm_bdr_calendar_events: {
+        Row: {
+          all_day: boolean
+          attempt_number: number | null
+          attendance: string
+          calendar_id: string
+          client_id: string
+          contact_id: string | null
+          created_at: string
+          description: string | null
+          ends_at: string
+          extra_type: string | null
+          followup_number: number
+          id: string
+          is_external: boolean
+          is_extra: boolean
+          lead_id: string | null
+          meeting_kind: string | null
+          meeting_sequence: number | null
+          metadata: NonNullable<Json>
+          notes: string | null
+          outcome: string | null
+          recurrence_end_date: string | null
+          recurrence_frequency: string | null
+          recurrence_series_id: string | null
+          reminder_15m_sent_at: string | null
+          reminder_24h_sent_at: string | null
+          reminder_3h_sent_at: string | null
+          rep_alert_15m_sent_at: string | null
+          reschedule_count: number
+          source: string
+          stage: string | null
+          starts_at: string
+          title: string
+          updated_at: string
+          user_id: string
+          zoom_join_url: string | null
+          zoom_meeting_id: string | null
+          zoom_start_url: string | null
+          zoom_transcript: string | null
+          zoom_transcript_fetched_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          all_day?: boolean
+          attempt_number?: number | null
+          attendance?: string
+          calendar_id: string
+          client_id: string
+          contact_id?: string | null
+          created_at?: string
+          description?: string | null
+          ends_at: string
+          extra_type?: string | null
+          followup_number?: number
+          id?: string
+          is_external?: boolean
+          is_extra?: boolean
+          lead_id?: string | null
+          meeting_kind?: string | null
+          meeting_sequence?: number | null
+          metadata?: NonNullable<Json>
+          notes?: string | null
+          outcome?: string | null
+          recurrence_end_date?: string | null
+          recurrence_frequency?: string | null
+          recurrence_series_id?: string | null
+          reminder_15m_sent_at?: string | null
+          reminder_24h_sent_at?: string | null
+          reminder_3h_sent_at?: string | null
+          rep_alert_15m_sent_at?: string | null
+          reschedule_count?: number
+          source?: string
+          stage?: string | null
+          starts_at: string
+          title: string
+          updated_at?: string
+          user_id: string
+          zoom_join_url?: string | null
+          zoom_meeting_id?: string | null
+          zoom_start_url?: string | null
+          zoom_transcript?: string | null
+          zoom_transcript_fetched_at?: string | null
+        }
+        Update: {
+          all_day?: boolean
+          attempt_number?: number | null
+          attendance?: string
+          calendar_id?: string
+          client_id?: string
+          contact_id?: string | null
+          created_at?: string
+          description?: string | null
+          ends_at?: string
+          extra_type?: string | null
+          followup_number?: number
+          id?: string
+          is_external?: boolean
+          is_extra?: boolean
+          lead_id?: string | null
+          meeting_kind?: string | null
+          meeting_sequence?: number | null
+          metadata?: NonNullable<Json>
+          notes?: string | null
+          outcome?: string | null
+          recurrence_end_date?: string | null
+          recurrence_frequency?: string | null
+          recurrence_series_id?: string | null
+          reminder_15m_sent_at?: string | null
+          reminder_24h_sent_at?: string | null
+          reminder_3h_sent_at?: string | null
+          rep_alert_15m_sent_at?: string | null
+          reschedule_count?: number
+          source?: string
+          stage?: string | null
+          starts_at?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          zoom_join_url?: string | null
+          zoom_meeting_id?: string | null
+          zoom_start_url?: string | null
+          zoom_transcript?: string | null
+          zoom_transcript_fetched_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_bdr_calendar_events_calendar_id_fkey"
+            columns: ["calendar_id"]
+            isOneToOne: false
+            referencedRelation: "firm_bdr_calendars"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_bdr_calendar_events_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_bdr_calendars: {
+        Row: {
+          availability: NonNullable<Json>
+          booking_active: boolean
+          booking_description: string | null
+          booking_form_id: string | null
+          booking_slug: string | null
+          booking_title: string | null
+          calendar_type: string
+          client_id: string
+          closing_booking_active: boolean
+          closing_booking_description: string | null
+          closing_booking_form_id: string | null
+          closing_booking_slug: string | null
+          closing_booking_title: string | null
+          created_at: string
+          google_sync_enabled: boolean
+          id: string
+          is_template: boolean
+          last_assigned_at: string | null
+          min_notice_minutes: number
+          name: string
+          outlook_sync_enabled: boolean
+          payment_booking_active: boolean | null
+          payment_booking_description: string | null
+          payment_booking_form_id: string | null
+          payment_booking_slug: string | null
+          payment_booking_title: string | null
+          round_robin_pool: boolean
+          timezone: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          availability?: NonNullable<Json>
+          booking_active?: boolean
+          booking_description?: string | null
+          booking_form_id?: string | null
+          booking_slug?: string | null
+          booking_title?: string | null
+          calendar_type?: string
+          client_id: string
+          closing_booking_active?: boolean
+          closing_booking_description?: string | null
+          closing_booking_form_id?: string | null
+          closing_booking_slug?: string | null
+          closing_booking_title?: string | null
+          created_at?: string
+          google_sync_enabled?: boolean
+          id?: string
+          is_template?: boolean
+          last_assigned_at?: string | null
+          min_notice_minutes?: number
+          name: string
+          outlook_sync_enabled?: boolean
+          payment_booking_active?: boolean | null
+          payment_booking_description?: string | null
+          payment_booking_form_id?: string | null
+          payment_booking_slug?: string | null
+          payment_booking_title?: string | null
+          round_robin_pool?: boolean
+          timezone?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          availability?: NonNullable<Json>
+          booking_active?: boolean
+          booking_description?: string | null
+          booking_form_id?: string | null
+          booking_slug?: string | null
+          booking_title?: string | null
+          calendar_type?: string
+          client_id?: string
+          closing_booking_active?: boolean
+          closing_booking_description?: string | null
+          closing_booking_form_id?: string | null
+          closing_booking_slug?: string | null
+          closing_booking_title?: string | null
+          created_at?: string
+          google_sync_enabled?: boolean
+          id?: string
+          is_template?: boolean
+          last_assigned_at?: string | null
+          min_notice_minutes?: number
+          name?: string
+          outlook_sync_enabled?: boolean
+          payment_booking_active?: boolean | null
+          payment_booking_description?: string | null
+          payment_booking_form_id?: string | null
+          payment_booking_slug?: string | null
+          payment_booking_title?: string | null
+          round_robin_pool?: boolean
+          timezone?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_bdr_calendars_booking_form_id_fkey"
+            columns: ["booking_form_id"]
+            isOneToOne: false
+            referencedRelation: "client_forms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_bdr_calendars_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_bdr_call_outcomes: {
+        Row: {
+          bdr_user_id: string
+          client_id: string
+          id: string
+          lead_id: string | null
+          logged_at: string
+          objection_type: string | null
+          outcome: string
+        }
+        ComputedFields: never
+        Insert: {
+          bdr_user_id: string
+          client_id: string
+          id?: string
+          lead_id?: string | null
+          logged_at?: string
+          objection_type?: string | null
+          outcome: string
+        }
+        Update: {
+          bdr_user_id?: string
+          client_id?: string
+          id?: string
+          lead_id?: string | null
+          logged_at?: string
+          objection_type?: string | null
+          outcome?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_bdr_call_outcomes_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_bdr_meeting_attendees: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          email: string | null
+          event_id: string
+          id: string
+          lead_id: string | null
+          name: string
+          optin_token: string
+          phone: string | null
+          sms_consent: boolean
+          sms_consent_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          event_id: string
+          id?: string
+          lead_id?: string | null
+          name: string
+          optin_token?: string
+          phone?: string | null
+          sms_consent?: boolean
+          sms_consent_at?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          event_id?: string
+          id?: string
+          lead_id?: string | null
+          name?: string
+          optin_token?: string
+          phone?: string | null
+          sms_consent?: boolean
+          sms_consent_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_bdr_meeting_attendees_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_bdr_meeting_attendees_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "firm_bdr_calendar_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_bdr_meeting_attendees_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "firm_nl_bdr_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_bdr_meeting_outcomes: {
+        Row: {
+          attempt_number: number
+          attendance: string | null
+          client_id: string
+          created_at: string
+          event_id: string
+          followup_number: number
+          id: string
+          lead_id: string | null
+          logged_at: string
+          lost_reasons: string[]
+          meeting_kind: string
+          meeting_sequence: number | null
+          next_event_id: string | null
+          next_step: string | null
+          notes: string | null
+          primary_lost_reason: string | null
+          rep_user_id: string
+          reschedule_reason: string | null
+          result: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempt_number?: number
+          attendance?: string | null
+          client_id: string
+          created_at?: string
+          event_id: string
+          followup_number?: number
+          id?: string
+          lead_id?: string | null
+          logged_at?: string
+          lost_reasons?: string[]
+          meeting_kind: string
+          meeting_sequence?: number | null
+          next_event_id?: string | null
+          next_step?: string | null
+          notes?: string | null
+          primary_lost_reason?: string | null
+          rep_user_id: string
+          reschedule_reason?: string | null
+          result: string
+        }
+        Update: {
+          attempt_number?: number
+          attendance?: string | null
+          client_id?: string
+          created_at?: string
+          event_id?: string
+          followup_number?: number
+          id?: string
+          lead_id?: string | null
+          logged_at?: string
+          lost_reasons?: string[]
+          meeting_kind?: string
+          meeting_sequence?: number | null
+          next_event_id?: string | null
+          next_step?: string | null
+          notes?: string | null
+          primary_lost_reason?: string | null
+          rep_user_id?: string
+          reschedule_reason?: string | null
+          result?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_bdr_meeting_outcomes_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_bdr_meeting_outcomes_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "firm_bdr_calendar_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_bdr_meeting_outcomes_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "firm_nl_bdr_leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_bdr_meeting_outcomes_next_event_id_fkey"
+            columns: ["next_event_id"]
+            isOneToOne: false
+            referencedRelation: "firm_bdr_calendar_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_calls: {
         Row: {
           called_at: string
@@ -6876,6 +7336,327 @@ export type Database = {
           },
         ]
       }
+      firm_crm_deals: {
+        Row: {
+          annual_amount_first: number | null
+          annual_amount_renewal: number | null
+          annual_anchor_date: string | null
+          annual_started_at: string | null
+          app_store_complimentary: boolean
+          assigned_operator_user_id: string | null
+          assigned_user: string | null
+          avg_client_value: number | null
+          billing_cadence: string
+          billing_start_date: string | null
+          client_id: string
+          client_is_finra_member: boolean
+          close_date: string | null
+          close_prep_completed_at: string | null
+          close_prep_meeting_id: string | null
+          close_probability: number | null
+          closer_name: string | null
+          closer_user_id: string | null
+          closing_notes: string | null
+          commission_rate: number | null
+          commission_rate_ongoing: number | null
+          commission_start_at: string | null
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          custom_pricing: boolean
+          data_retention_days: number
+          deal_name: string
+          deal_value: number | null
+          expected_close_date: string | null
+          external_crm_deal_id: string | null
+          fully_activated_at: string | null
+          guarantee_ends_at: string | null
+          guarantee_started_at: string | null
+          has_guarantee: boolean
+          id: string
+          initial_fee: number | null
+          interest_type: string | null
+          last_reminder_sent_for: string | null
+          lead_source: string | null
+          lost_at: string | null
+          lost_reason: string | null
+          made_back_at: string | null
+          made_back_confirmed_by: string | null
+          meeting_id_latest: string | null
+          next_charge_at: string | null
+          notes_summary: string | null
+          onboarding_meeting_id: string | null
+          package: string | null
+          paid_signed_at: string | null
+          pay_sign_last_sent_at: string | null
+          pay_sign_sent_at: string | null
+          pay_sign_status: string
+          payment_invoice_id: string | null
+          payment_plan: boolean
+          payment_plan_total: number | null
+          pipeline_stage: string
+          pipeline_stage_id: string | null
+          plan_preview: Json | null
+          price_approval_status: string
+          price_approved_at: string | null
+          price_approved_by: string | null
+          pricing_defaults: Json | null
+          pricing_model: string | null
+          proposal_id_current: string | null
+          provisioned_client_id: string | null
+          qualification_status: string | null
+          recurring_fee: number | null
+          recurring_method_saved_at: string | null
+          retainer_kpi: string | null
+          revenue_auto_logged: boolean
+          service_agreement_envelope_id: string | null
+          setup_method: string | null
+          status: string
+          stripe_subscription_id: string | null
+          updated_at: string
+          urgency_level: string | null
+          welcome_email_sent: boolean
+          work_paused_at: string | null
+          work_paused_reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          annual_amount_first?: number | null
+          annual_amount_renewal?: number | null
+          annual_anchor_date?: string | null
+          annual_started_at?: string | null
+          app_store_complimentary?: boolean
+          assigned_operator_user_id?: string | null
+          assigned_user?: string | null
+          avg_client_value?: number | null
+          billing_cadence?: string
+          billing_start_date?: string | null
+          client_id: string
+          client_is_finra_member?: boolean
+          close_date?: string | null
+          close_prep_completed_at?: string | null
+          close_prep_meeting_id?: string | null
+          close_probability?: number | null
+          closer_name?: string | null
+          closer_user_id?: string | null
+          closing_notes?: string | null
+          commission_rate?: number | null
+          commission_rate_ongoing?: number | null
+          commission_start_at?: string | null
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          custom_pricing?: boolean
+          data_retention_days?: number
+          deal_name: string
+          deal_value?: number | null
+          expected_close_date?: string | null
+          external_crm_deal_id?: string | null
+          fully_activated_at?: string | null
+          guarantee_ends_at?: string | null
+          guarantee_started_at?: string | null
+          has_guarantee?: boolean
+          id?: string
+          initial_fee?: number | null
+          interest_type?: string | null
+          last_reminder_sent_for?: string | null
+          lead_source?: string | null
+          lost_at?: string | null
+          lost_reason?: string | null
+          made_back_at?: string | null
+          made_back_confirmed_by?: string | null
+          meeting_id_latest?: string | null
+          next_charge_at?: string | null
+          notes_summary?: string | null
+          onboarding_meeting_id?: string | null
+          package?: string | null
+          paid_signed_at?: string | null
+          pay_sign_last_sent_at?: string | null
+          pay_sign_sent_at?: string | null
+          pay_sign_status?: string
+          payment_invoice_id?: string | null
+          payment_plan?: boolean
+          payment_plan_total?: number | null
+          pipeline_stage?: string
+          pipeline_stage_id?: string | null
+          plan_preview?: Json | null
+          price_approval_status?: string
+          price_approved_at?: string | null
+          price_approved_by?: string | null
+          pricing_defaults?: Json | null
+          pricing_model?: string | null
+          proposal_id_current?: string | null
+          provisioned_client_id?: string | null
+          qualification_status?: string | null
+          recurring_fee?: number | null
+          recurring_method_saved_at?: string | null
+          retainer_kpi?: string | null
+          revenue_auto_logged?: boolean
+          service_agreement_envelope_id?: string | null
+          setup_method?: string | null
+          status?: string
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          urgency_level?: string | null
+          welcome_email_sent?: boolean
+          work_paused_at?: string | null
+          work_paused_reason?: string | null
+        }
+        Update: {
+          annual_amount_first?: number | null
+          annual_amount_renewal?: number | null
+          annual_anchor_date?: string | null
+          annual_started_at?: string | null
+          app_store_complimentary?: boolean
+          assigned_operator_user_id?: string | null
+          assigned_user?: string | null
+          avg_client_value?: number | null
+          billing_cadence?: string
+          billing_start_date?: string | null
+          client_id?: string
+          client_is_finra_member?: boolean
+          close_date?: string | null
+          close_prep_completed_at?: string | null
+          close_prep_meeting_id?: string | null
+          close_probability?: number | null
+          closer_name?: string | null
+          closer_user_id?: string | null
+          closing_notes?: string | null
+          commission_rate?: number | null
+          commission_rate_ongoing?: number | null
+          commission_start_at?: string | null
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          custom_pricing?: boolean
+          data_retention_days?: number
+          deal_name?: string
+          deal_value?: number | null
+          expected_close_date?: string | null
+          external_crm_deal_id?: string | null
+          fully_activated_at?: string | null
+          guarantee_ends_at?: string | null
+          guarantee_started_at?: string | null
+          has_guarantee?: boolean
+          id?: string
+          initial_fee?: number | null
+          interest_type?: string | null
+          last_reminder_sent_for?: string | null
+          lead_source?: string | null
+          lost_at?: string | null
+          lost_reason?: string | null
+          made_back_at?: string | null
+          made_back_confirmed_by?: string | null
+          meeting_id_latest?: string | null
+          next_charge_at?: string | null
+          notes_summary?: string | null
+          onboarding_meeting_id?: string | null
+          package?: string | null
+          paid_signed_at?: string | null
+          pay_sign_last_sent_at?: string | null
+          pay_sign_sent_at?: string | null
+          pay_sign_status?: string
+          payment_invoice_id?: string | null
+          payment_plan?: boolean
+          payment_plan_total?: number | null
+          pipeline_stage?: string
+          pipeline_stage_id?: string | null
+          plan_preview?: Json | null
+          price_approval_status?: string
+          price_approved_at?: string | null
+          price_approved_by?: string | null
+          pricing_defaults?: Json | null
+          pricing_model?: string | null
+          proposal_id_current?: string | null
+          provisioned_client_id?: string | null
+          qualification_status?: string | null
+          recurring_fee?: number | null
+          recurring_method_saved_at?: string | null
+          retainer_kpi?: string | null
+          revenue_auto_logged?: boolean
+          service_agreement_envelope_id?: string | null
+          setup_method?: string | null
+          status?: string
+          stripe_subscription_id?: string | null
+          updated_at?: string
+          urgency_level?: string | null
+          welcome_email_sent?: boolean
+          work_paused_at?: string | null
+          work_paused_reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_crm_deals_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_deals_close_prep_meeting_id_fkey"
+            columns: ["close_prep_meeting_id"]
+            isOneToOne: false
+            referencedRelation: "firm_bdr_calendar_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_deals_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "crm_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_deals_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_deals_meeting_id_latest_fkey"
+            columns: ["meeting_id_latest"]
+            isOneToOne: false
+            referencedRelation: "sales_meetings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_deals_payment_invoice_fk"
+            columns: ["payment_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_deals_pipeline_stage_id_fkey"
+            columns: ["pipeline_stage_id"]
+            isOneToOne: false
+            referencedRelation: "pipeline_stages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_deals_proposal_id_current_fkey"
+            columns: ["proposal_id_current"]
+            isOneToOne: false
+            referencedRelation: "proposals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_deals_provisioned_client_id_fkey"
+            columns: ["provisioned_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_deals_service_envelope_fk"
+            columns: ["service_agreement_envelope_id"]
+            isOneToOne: false
+            referencedRelation: "document_envelopes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_crm_imports: {
         Row: {
           client_id: string
@@ -6920,6 +7701,105 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_crm_tasks: {
+        Row: {
+          assigned_user: string | null
+          client_id: string
+          company_id: string | null
+          contact_id: string | null
+          created_at: string
+          created_by: string | null
+          deal_id: string | null
+          description: string | null
+          due_date: string | null
+          id: string
+          priority: string
+          proposal_id: string | null
+          related_id: string | null
+          related_type: string | null
+          start_date: string | null
+          status: string
+          task_category: string | null
+          title: string
+          updated_at: string
+          workspace_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_user?: string | null
+          client_id: string
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          priority?: string
+          proposal_id?: string | null
+          related_id?: string | null
+          related_type?: string | null
+          start_date?: string | null
+          status?: string
+          task_category?: string | null
+          title: string
+          updated_at?: string
+          workspace_id?: string | null
+        }
+        Update: {
+          assigned_user?: string | null
+          client_id?: string
+          company_id?: string | null
+          contact_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          deal_id?: string | null
+          description?: string | null
+          due_date?: string | null
+          id?: string
+          priority?: string
+          proposal_id?: string | null
+          related_id?: string | null
+          related_type?: string | null
+          start_date?: string | null
+          status?: string
+          task_category?: string | null
+          title?: string
+          updated_at?: string
+          workspace_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_crm_tasks_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_tasks_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "crm_companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_tasks_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_crm_tasks_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "firm_crm_deals"
             referencedColumns: ["id"]
           },
         ]
@@ -7658,6 +8538,461 @@ export type Database = {
           },
         ]
       }
+      firm_nl_bdr_dial_log: {
+        Row: {
+          bdr_user_id: string
+          client_id: string
+          created_at: string
+          dialed_at: string
+          id: string
+          lead_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          bdr_user_id: string
+          client_id: string
+          created_at?: string
+          dialed_at?: string
+          id?: string
+          lead_id: string
+        }
+        Update: {
+          bdr_user_id?: string
+          client_id?: string
+          created_at?: string
+          dialed_at?: string
+          id?: string
+          lead_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_nl_bdr_dial_log_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_nl_bdr_dial_log_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "firm_nl_bdr_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_nl_bdr_leads: {
+        Row: {
+          booking_link: string | null
+          booking_link_is_owner: boolean | null
+          booking_platform: string | null
+          booking_system_checked_at: string | null
+          booking_system_exists: boolean | null
+          booking_system_methods: string[]
+          booking_system_platform: string | null
+          business_name: string
+          callback_at: string | null
+          callback_set_at: string | null
+          called: boolean
+          city: string | null
+          city_normalized: string | null
+          client_id: string
+          closed_out_at: string | null
+          closed_out_reason: string | null
+          crd: string | null
+          created_at: string
+          crm_contact_id: string | null
+          crm_deal_id: string | null
+          customer_notes: string | null
+          dialed_at: string | null
+          dialer_bookable: boolean | null
+          email: string | null
+          estimated_annual_value: number | null
+          front_desk_phone: string | null
+          front_desk_phone_normalized: string | null
+          has_booking_system: boolean | null
+          has_sales_team: boolean | null
+          id: string
+          lead_source: string
+          list_name: string | null
+          logo_url: string | null
+          meeting_booked: string | null
+          modules_of_interest: string[] | null
+          name_normalized: string | null
+          niche: string | null
+          notes: string | null
+          objection_category: string | null
+          outcome_history: NonNullable<Json>
+          outreach_channel: string | null
+          outreach_template_id: string | null
+          owner_booking_link: string | null
+          owner_booking_link_send_ready: string | null
+          owner_calendar_confirmed: boolean | null
+          owner_direct_phone: string | null
+          owner_direct_phone_normalized: string | null
+          owner_name: string | null
+          phone: string | null
+          phone_normalized: string | null
+          phone_type: string | null
+          pipeline_stage: string | null
+          pool_firm_id: string | null
+          provisioned_client_id: string | null
+          released_at: string | null
+          sales_team_size: string | null
+          self_booking_widget_non_owner: boolean | null
+          skipped_discovery: boolean
+          source_type: string | null
+          state: string | null
+          status: string
+          street_address: string | null
+          unattended_return_stage: string | null
+          unattended_since: string | null
+          unattended_warned_at: string | null
+          updated_at: string
+          user_id: string
+          website: string | null
+          website_host: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          booking_link?: string | null
+          booking_link_is_owner?: boolean | null
+          booking_platform?: string | null
+          booking_system_checked_at?: string | null
+          booking_system_exists?: boolean | null
+          booking_system_methods?: string[]
+          booking_system_platform?: string | null
+          business_name: string
+          callback_at?: string | null
+          callback_set_at?: string | null
+          called?: boolean
+          city?: string | null
+          city_normalized?: never
+          client_id: string
+          closed_out_at?: string | null
+          closed_out_reason?: string | null
+          crd?: string | null
+          created_at?: string
+          crm_contact_id?: string | null
+          crm_deal_id?: string | null
+          customer_notes?: string | null
+          dialed_at?: string | null
+          dialer_bookable?: boolean | null
+          email?: string | null
+          estimated_annual_value?: number | null
+          front_desk_phone?: string | null
+          front_desk_phone_normalized?: string | null
+          has_booking_system?: boolean | null
+          has_sales_team?: boolean | null
+          id?: string
+          lead_source?: string
+          list_name?: string | null
+          logo_url?: string | null
+          meeting_booked?: string | null
+          modules_of_interest?: string[] | null
+          name_normalized?: never
+          niche?: string | null
+          notes?: string | null
+          objection_category?: string | null
+          outcome_history?: NonNullable<Json>
+          outreach_channel?: string | null
+          outreach_template_id?: string | null
+          owner_booking_link?: string | null
+          owner_booking_link_send_ready?: string | null
+          owner_calendar_confirmed?: boolean | null
+          owner_direct_phone?: string | null
+          owner_direct_phone_normalized?: string | null
+          owner_name?: string | null
+          phone?: string | null
+          phone_normalized?: string | null
+          phone_type?: string | null
+          pipeline_stage?: string | null
+          pool_firm_id?: string | null
+          provisioned_client_id?: string | null
+          released_at?: string | null
+          sales_team_size?: string | null
+          self_booking_widget_non_owner?: boolean | null
+          skipped_discovery?: boolean
+          source_type?: string | null
+          state?: string | null
+          status?: string
+          street_address?: string | null
+          unattended_return_stage?: string | null
+          unattended_since?: string | null
+          unattended_warned_at?: string | null
+          updated_at?: string
+          user_id: string
+          website?: string | null
+          website_host?: string | null
+        }
+        Update: {
+          booking_link?: string | null
+          booking_link_is_owner?: boolean | null
+          booking_platform?: string | null
+          booking_system_checked_at?: string | null
+          booking_system_exists?: boolean | null
+          booking_system_methods?: string[]
+          booking_system_platform?: string | null
+          business_name?: string
+          callback_at?: string | null
+          callback_set_at?: string | null
+          called?: boolean
+          city?: string | null
+          city_normalized?: never
+          client_id?: string
+          closed_out_at?: string | null
+          closed_out_reason?: string | null
+          crd?: string | null
+          created_at?: string
+          crm_contact_id?: string | null
+          crm_deal_id?: string | null
+          customer_notes?: string | null
+          dialed_at?: string | null
+          dialer_bookable?: boolean | null
+          email?: string | null
+          estimated_annual_value?: number | null
+          front_desk_phone?: string | null
+          front_desk_phone_normalized?: string | null
+          has_booking_system?: boolean | null
+          has_sales_team?: boolean | null
+          id?: string
+          lead_source?: string
+          list_name?: string | null
+          logo_url?: string | null
+          meeting_booked?: string | null
+          modules_of_interest?: string[] | null
+          name_normalized?: never
+          niche?: string | null
+          notes?: string | null
+          objection_category?: string | null
+          outcome_history?: NonNullable<Json>
+          outreach_channel?: string | null
+          outreach_template_id?: string | null
+          owner_booking_link?: string | null
+          owner_booking_link_send_ready?: string | null
+          owner_calendar_confirmed?: boolean | null
+          owner_direct_phone?: string | null
+          owner_direct_phone_normalized?: string | null
+          owner_name?: string | null
+          phone?: string | null
+          phone_normalized?: string | null
+          phone_type?: string | null
+          pipeline_stage?: string | null
+          pool_firm_id?: string | null
+          provisioned_client_id?: string | null
+          released_at?: string | null
+          sales_team_size?: string | null
+          self_booking_widget_non_owner?: boolean | null
+          skipped_discovery?: boolean
+          source_type?: string | null
+          state?: string | null
+          status?: string
+          street_address?: string | null
+          unattended_return_stage?: string | null
+          unattended_since?: string | null
+          unattended_warned_at?: string | null
+          updated_at?: string
+          user_id?: string
+          website?: string | null
+          website_host?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_nl_bdr_leads_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_nl_bdr_leads_crm_contact_id_fkey"
+            columns: ["crm_contact_id"]
+            isOneToOne: false
+            referencedRelation: "crm_contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_nl_bdr_leads_crm_deal_id_fkey"
+            columns: ["crm_deal_id"]
+            isOneToOne: false
+            referencedRelation: "firm_crm_deals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_nl_bdr_leads_pool_firm_id_fkey"
+            columns: ["pool_firm_id"]
+            isOneToOne: false
+            referencedRelation: "nl_lead_pool_firms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_nl_bdr_leads_provisioned_client_id_fkey"
+            columns: ["provisioned_client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_nl_bdr_objections: {
+        Row: {
+          business_name: string | null
+          client_id: string
+          created_at: string
+          id: string
+          lead_id: string
+          meeting_kind: string | null
+          objection_category: string
+          outcome_logged: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          business_name?: string | null
+          client_id: string
+          created_at?: string
+          id?: string
+          lead_id: string
+          meeting_kind?: string | null
+          objection_category: string
+          outcome_logged?: string | null
+          user_id: string
+        }
+        Update: {
+          business_name?: string | null
+          client_id?: string
+          created_at?: string
+          id?: string
+          lead_id?: string
+          meeting_kind?: string | null
+          objection_category?: string
+          outcome_logged?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_nl_bdr_objections_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_nl_bdr_objections_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "firm_nl_bdr_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_nl_discovery_numbers: {
+        Row: {
+          client_id: string
+          created_at: string
+          current_clients: number | null
+          current_revenue: number | null
+          current_revenue_period: string
+          event_id: string | null
+          firm_type: string
+          goal_clients: number | null
+          goal_revenue: number | null
+          goal_revenue_period: string
+          id: string
+          lead_id: string
+          leads_per_client: number | null
+          ltv_retention: number | null
+          ltv_years: number | null
+          model_close_rate: number | null
+          model_leads: number | null
+          model_ticket: number | null
+          new_clients_12m: number | null
+          new_leads: number | null
+          new_leads_period: string
+          their_number: number | null
+          updated_at: string
+          updated_by: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          current_clients?: number | null
+          current_revenue?: number | null
+          current_revenue_period?: string
+          event_id?: string | null
+          firm_type?: string
+          goal_clients?: number | null
+          goal_revenue?: number | null
+          goal_revenue_period?: string
+          id?: string
+          lead_id: string
+          leads_per_client?: number | null
+          ltv_retention?: number | null
+          ltv_years?: number | null
+          model_close_rate?: number | null
+          model_leads?: number | null
+          model_ticket?: number | null
+          new_clients_12m?: number | null
+          new_leads?: number | null
+          new_leads_period?: string
+          their_number?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          current_clients?: number | null
+          current_revenue?: number | null
+          current_revenue_period?: string
+          event_id?: string | null
+          firm_type?: string
+          goal_clients?: number | null
+          goal_revenue?: number | null
+          goal_revenue_period?: string
+          id?: string
+          lead_id?: string
+          leads_per_client?: number | null
+          ltv_retention?: number | null
+          ltv_years?: number | null
+          model_close_rate?: number | null
+          model_leads?: number | null
+          model_ticket?: number | null
+          new_clients_12m?: number | null
+          new_leads?: number | null
+          new_leads_period?: string
+          their_number?: number | null
+          updated_at?: string
+          updated_by?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_nl_discovery_numbers_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_nl_discovery_numbers_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "firm_bdr_calendar_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_nl_discovery_numbers_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: true
+            referencedRelation: "firm_nl_bdr_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_reps: {
         Row: {
           active: boolean
@@ -7699,6 +9034,48 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "firm_reps_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_sales_rep_days_off: {
+        Row: {
+          client_id: string
+          created_at: string
+          day: string
+          id: string
+          logged_by: string | null
+          reason: string | null
+          tz: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          day: string
+          id?: string
+          logged_by?: string | null
+          reason?: string | null
+          tz?: string | null
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          day?: string
+          id?: string
+          logged_by?: string | null
+          reason?: string | null
+          tz?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_sales_rep_days_off_client_fk"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
