@@ -39,12 +39,14 @@ begin
     end if;
   end loop;
 
-  -- 3 · Unique rules are per firm (two firms may call the same number)
+  -- 3 · Phone numbers are unique per firm (two firms may call the same number). Other unique rules are on ids,
+  --     tokens and slugs, which stay unique everywhere (and keep their ON CONFLICT targets).
   for idx in
     select i.tablename, i.indexname, i.indexdef from pg_indexes i
-    where i.schemaname = 'public' and i.tablename = any(select 'firm_' || unnest(tabs))
-      and i.indexdef ilike 'CREATE UNIQUE INDEX%' and i.indexname not like '%pkey'
+    where i.schemaname = 'public' and i.tablename = 'firm_nl_bdr_leads'
+      and i.indexdef ilike 'CREATE UNIQUE INDEX%' and i.indexdef ilike '%phone%'
       and i.indexdef not ilike '%(client_id%'
+      and not exists (select 1 from pg_constraint c where c.conname = i.indexname)
   loop
     execute format('drop index public.%I', idx.indexname);
     execute regexp_replace(idx.indexdef, 'USING btree \(', 'USING btree (client_id, ');
