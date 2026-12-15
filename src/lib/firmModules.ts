@@ -1,0 +1,223 @@
+// Firm account modules (Dec 15 2026): the sidebar a firm sees, grouped into dropdowns, trimmed by package
+// (steps from Form 4) and by position (what each job needs). Admin pages are reused where they exist ("live");
+// new firm-only modules show their plan until built ("soon"). Pure; tested in src/test/firmModules.test.ts.
+import {
+  Archive, BarChart3, Building2, Calendar, ClipboardCheck, ClipboardList, FileCheck2,
+  Film, Gift, Globe, GraduationCap, HeartPulse, LayoutDashboard, Library, LineChart, MapPin, Megaphone,
+  MessageSquare, Palette, PhoneOff, Rocket, Search, Settings, Share2, ShieldCheck, Sparkles, Star, TrendingUp,
+  Upload, Users, Wallet, GitBranch, LayoutTemplate, Briefcase, Linkedin,
+} from "lucide-react";
+import { firmWords } from "@/lib/firmWorkspace";
+import { ROLES_BY_TYPE } from "@/lib/firmActivation";
+import type { FirmTypeKey } from "@/lib/subAccountPlan";
+
+/** "all" = every package; numbers = any of these steps; "enterprise" = steps 1, 2 and 3 together. */
+export type StepRule = "all" | number[] | "enterprise";
+export type ModuleKey =
+  | "insights" | "statistics"
+  | "approvals" | "library" | "disclosures" | "contact-rules" | "reviews-policy" | "exam-export"
+  | "growth" | "website" | "seo" | "ai-visibility" | "gbp" | "linkedin" | "social"
+  | "ads" | "funnels" | "landing-pages" | "market-research" | "results"
+  | "prospects" | "lead-org" | "text-linkedin" | "meeting-vault" | "forms"
+  | "households" | "accounts" | "health" | "referrals" | "crm-import"
+  | "positions" | "salesmen" | "performance" | "calendars" | "recordings" | "training"
+  | "branding" | "settings";
+
+export interface FirmModule {
+  key: ModuleKey;
+  path: string;            // under /firm ("" = dashboard)
+  title: string;
+  description: string;
+  icon: any;
+  steps: StepRule;
+  live: boolean;           // true = an admin page runs it today
+  plan?: string[];         // what a "soon" module will do
+}
+export interface FirmGroup { label: string; ungrouped?: boolean; steps: StepRule; modules: FirmModule[] }
+
+export const stepsAllow = (rule: StepRule, steps: number[]) =>
+  rule === "all" ? true : rule === "enterprise" ? [1, 2, 3].every((s) => steps.includes(s)) : rule.some((s) => steps.includes(s));
+
+/** The full sidebar for a firm type, before package or position trimming. */
+export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
+  const w = firmWords(firmType);
+  const ins = firmType === "insurance";
+  const bd = firmType === "advisor" || firmType === "hybrid";
+  const holdings = ins ? "Policies & Renewals" : firmType === "hybrid" ? "Accounts & Policies" : "Accounts";
+  const m = (key: ModuleKey, path: string, title: string, description: string, icon: any, steps: StepRule, live: boolean, plan?: string[]): FirmModule =>
+    ({ key, path, title, description, icon, steps, live, plan });
+  return [
+    { label: "Dashboard", ungrouped: true, steps: "all", modules: [
+      m("insights", "", "AI Insights", "Your day: what's moving, what's late and who's on it.", LayoutDashboard, "all", true),
+      m("statistics", "statistics", "Statistics", "Every number for any day, week, month, quarter or year, compared and trended.", BarChart3, "all", true),
+    ] },
+    { label: "Compliance", steps: "all", modules: [
+      m("approvals", "compliance/approvals", "Approval Queue", `Every ad, page, post and message waits here for compliance${bd ? " and the broker-dealer" : ""} before it goes out.`, ClipboardCheck, "all", false, [
+        "Submit: NewLight, marketing and salesmen send drafts in; nothing publishes or sends without approval",
+        "Review: approve, request changes or reject, with notes",
+        bd ? "Two steps: firm compliance, then the broker-dealer (FINRA 2210)" : "One step: the firm's compliance officer (SEC Marketing Rule)",
+        "Every decision kept: draft, approver, date",
+      ]),
+      m("library", "compliance/library", "Pre-approved Library", "Approved replies, scripts, ads and pages your team can use right away.", Library, "all", false, [
+        "Approved text and email templates, scripts and objection replies",
+        "Approved ads, landing pages and posts, ready to reuse",
+        "Expiry dates so old approvals get re-reviewed",
+      ]),
+      m("disclosures", "compliance/disclosures", "Disclosures", ins ? "License numbers, carrier and state disclosures, added automatically." : "Form ADV / CRS links and disclaimers, added automatically.", FileCheck2, "all", false, [
+        ins ? "License numbers by state, carrier appointments" : "Form ADV Part 2 and Form CRS links, kept current",
+        "Standard disclaimers by content type (ads, pages, emails, social)",
+        "Added to every approved piece automatically",
+      ]),
+      m("contact-rules", "compliance/contact-rules", "Contact Rules", "Do-not-call, opt-outs, calling hours, licensed states and texting registration in one place.", PhoneOff, "all", false, [
+        "Do-not-call and opt-out lists, honored on every channel at once",
+        "Calling hours by time zone; licensed states per salesman",
+        ins ? "No cold contact for Medicare" : "Consent source on every imported contact",
+        "Texting registration (A2P 10DLC) status",
+      ]),
+      m("reviews-policy", "compliance/reviews", "Reviews & Testimonials", "Your review policy and the disclosures that go with displayed reviews.", Star, [1, 2], false, [
+        "Which review sites compliance allows",
+        "Required disclosures next to displayed reviews",
+        "No scripted or paid reviews without a compliant setup",
+      ]),
+      m("exam-export", "compliance/exam-export", "Exam Export", "Communications log and audit trail, ready for an exam.", Archive, "all", false, [
+        "Every approved item with its approval record",
+        "Texts, emails and call logs by date range",
+        "One download for an exam or audit",
+      ]),
+    ] },
+    { label: "Get Found", steps: [1], modules: [
+      m("growth", "growth", "Growth Systems", "Your Website, SEO, AI Visibility, Ads, LinkedIn and Results in one place.", Rocket, [1, 2], true),
+      m("website", "outreach/website", "Website", "Pages, speed and conversion for your firm's site.", Globe, [1], true),
+      m("seo", "outreach/seo", "SEO", "Rankings, local listings and search traffic.", Search, [1], true),
+      m("ai-visibility", "outreach/ai-visibility", "AI Visibility", "How often ChatGPT, Gemini and Perplexity name your firm.", Sparkles, [1], true),
+      m("gbp", "get-found/google-business", "Google Business Profile", "Your listing, posts, photos and reviews on Google.", MapPin, [1], false, [
+        "Listing details and hours per office",
+        "Posts and photos (approved first)",
+        "Review count and rating over time, replies drafted for approval",
+      ]),
+      m("linkedin", "get-found/linkedin", "LinkedIn", "Company page and advisors' profiles, kept active.", Linkedin, [1], false, [
+        "Company page and each advisor's profile",
+        "Posting calendar (approved first)",
+        "Followers, views and conversations started",
+      ]),
+      m("social", "outreach/social-media", "Social Media", "Stay in front of your community.", Share2, [1], true),
+    ] },
+    { label: "Fill the Calendar", steps: [2], modules: [
+      m("ads", "outreach/ads", "Ads", "Ad spend turned into booked meetings.", Megaphone, [2], true),
+      m("funnels", "outreach/funnels", "Funnels", "Every click has a next step, and every step is measured.", GitBranch, [2], true),
+      m("landing-pages", "outreach/landing-pages", "Landing Pages", "One page, one offer, one button.", LayoutTemplate, [2], true),
+      m("market-research", "outreach/market-research", "Market Research", "Who to target, where, and what they search for.", LineChart, [2], true),
+      m("results", "get-found/results", "Results", "Cost per booked meeting, by channel and source.", TrendingUp, [1, 2], false, [
+        "Cost per lead and per booked meeting, by channel",
+        "Which source turns into " + w.clients.toLowerCase(),
+        "Month over month, against the plan",
+      ]),
+    ] },
+    { label: "Sales", steps: [3], modules: [
+      m("prospects", "sales-pipeline", "Prospects", ins ? "Every prospect from needs analysis to policy issued, by salesman." : "Every prospect from first call to " + w.client.toLowerCase() + " won, by salesman.", Briefcase, [3], true),
+      m("lead-org", "lead-organization", "Lead Organization", "Every lead, meeting and follow-up by salesman, plus territories, sourcing and imports.", Globe, [3], true),
+      m("text-linkedin", "outreach-stats", "Text & LinkedIn", "Approved messages sent, replies and response rates by salesman.", MessageSquare, [3], true),
+      m("meeting-vault", "meeting-vault", "Meeting Vault", "Every sales meeting ever, cancelled and no-shows too. Search, filter, export.", ShieldCheck, [3], true),
+      m("forms", "sales/forms", "Forms & Booking", "Booking, discovery and onboarding forms, tied to your calendars.", ClipboardList, [3], false, [
+        "Booking form with qualifying questions",
+        ins ? "Needs analysis before the quote call" : "Discovery questionnaire sent before discovery",
+        "Onboarding form: trusted contact, beneficiaries",
+      ]),
+    ] },
+    { label: w.clients, steps: [3], modules: [
+      m("households", "won-clients", w.clients, `Every ${w.client.toLowerCase()}'s file: people, ${holdings.toLowerCase()}, meetings, documents and contact history.`, Users, [3], true),
+      m("accounts", "clients/holdings", holdings, ins ? "Every policy: carrier, premium, renewal and lapse dates, underwriting status." : `Every account${firmType === "hybrid" ? " and policy" : ""}, its value and who manages it.`, Wallet, [3], false, [
+        ins ? "Policies by carrier, premium and renewal date" : "Accounts by custodian and value (" + w.value + ")",
+        ins ? "Lapse and renewal alerts" : "Fee and billing basis",
+        "Imported from your CRM, not typed twice",
+      ]),
+      m("health", "clients/health", "Health & Reviews", "Reviews due, quiet " + w.clients.toLowerCase() + ", birthdays and life events.", HeartPulse, [3], false, [
+        "Annual review due and 90-day quiet alerts",
+        ins ? "Renewals, lapses and beneficiary checks" : "RMD at 73, birthdays, beneficiary checks",
+        "Each alert assigned to a person with a due date",
+      ]),
+      m("referrals", "clients/referrals", "Referrals", "Referral asks after a win, and the CPAs and attorneys who send you people.", Gift, "enterprise", false, [
+        "Ask 90 days after a " + w.client.toLowerCase() + " is won",
+        "Referral partners (CPAs, attorneys) and what they sent",
+        ins ? "Referral pay as a fixed fee only (NAIC 880)" : "Promoter rules checked before any referral pay",
+      ]),
+      m("crm-import", "clients/crm", "Bring your CRM", "Import from Redtail, Wealthbox, Salesforce or AgencyBloc; sync later.", Upload, [3], false, [
+        "CSV import with column matching",
+        "Redtail native sync; Wealthbox, Salesforce, AgencyBloc on a schedule",
+        "Your CRM stays the record; no double entry",
+      ]),
+    ] },
+    { label: "Positions", steps: "all", modules: [
+      m("positions", "positions", "Positions & Access", "Your team by position, and what each position can open in the app.", Building2, "all", false),
+      m("salesmen", "salesmen", "Salesmen", "One file per salesman: licenses, states, numbers, recordings and training.", Users, [3], true),
+      m("performance", "salesmen-performance", "Salesmen Performance", "Dials, meetings, closes and training for any period.", TrendingUp, [3], true),
+      m("calendars", "staff-calendars", "Calendars", "Every meeting, and each person's calendar and booking link.", Calendar, [3], true),
+      m("recordings", "recordings", "Recordings", "Recorded meetings with consent, for coaching and records.", Film, [3], true),
+      m("training", "training", "Training", "Your process, scripts and rules, learned before the first call.", GraduationCap, [3], false, [
+        "How the firm works and how prospects are handled",
+        "Approved scripts and objection replies, practiced",
+        "Compliance rules every salesman signs off on",
+      ]),
+    ] },
+    { label: "Firm", steps: "all", modules: [
+      m("branding", "branding", "Branding", "Your firm's logo, colors and app name.", Palette, "all", true),
+      m("settings", "settings", "Settings", "Account and firm settings.", Settings, "all", true),
+    ] },
+  ];
+}
+
+// ── Positions: what each job can open. Matched on the position name, so Form 4's titles work as-is. ──
+export const ALL_ACCESS = "all" as const;
+export type Access = ModuleKey[] | typeof ALL_ACCESS;
+const COMPLIANCE: ModuleKey[] = ["approvals", "library", "disclosures", "contact-rules", "reviews-policy", "exam-export"];
+const MARKETING: ModuleKey[] = ["growth", "website", "seo", "ai-visibility", "gbp", "linkedin", "social", "ads", "funnels", "landing-pages", "market-research", "results"];
+const CLIENT_SIDE: ModuleKey[] = ["households", "accounts", "health", "referrals", "crm-import"];
+const RULES: { test: RegExp; access: Access; why: string }[] = [
+  { test: /owner|lead \/ senior/i, access: ALL_ACCESS, why: "Runs the firm: sees everything." },
+  { test: /compliance|cco|supervising/i, access: ["insights", "statistics", ...COMPLIANCE, "meeting-vault", "recordings", "text-linkedin", "households", "positions"], why: "Approves what goes out and checks the records." },
+  { test: /sales rep|writing agent|producer/i, access: ["insights", "prospects", "lead-org", "text-linkedin", "meeting-vault", "forms", "calendars", "training", "library", "households"], why: "Works leads and meetings; uses approved scripts." },
+  { test: /booker|assistant/i, access: ["insights", "lead-org", "calendars", "forms", "training", "library"], why: "Books meetings from the lead list; no advice." },
+  { test: /associate advisor|paraplanner/i, access: ["insights", "prospects", "meeting-vault", "calendars", "recordings", "training", ...CLIENT_SIDE], why: "Prepares plans and meetings for clients." },
+  { test: /marketing/i, access: ["insights", "statistics", ...MARKETING, "approvals", "library", "disclosures", "reviews-policy", "branding"], why: "Runs content and campaigns; submits for approval." },
+  { test: /client service|customer service|csr|csa|operations|admin|contracting|commissions/i, access: ["insights", "calendars", "forms", "training", "library", ...CLIENT_SIDE, "positions", "settings"], why: "Keeps client files, paperwork and service moving." },
+];
+/** What a position can open, and why. Unknown titles get the dashboard only. */
+export function positionAccess(position: string): { access: Access; why: string } {
+  const r = RULES.find((x) => x.test.test(position));
+  return r ? { access: r.access, why: r.why } : { access: ["insights"], why: "Not mapped yet: dashboard only." };
+}
+/** The firm type's positions, owner first. */
+export function firmPositions(firmType: FirmTypeKey): string[] {
+  const list = ROLES_BY_TYPE[firmType] || [];
+  return list.some((r) => /owner/i.test(r)) ? list : ["Owner / principal", ...list];
+}
+
+/** The sidebar a firm sees: its package, then (optionally) one position's access. Empty groups drop out. */
+export function firmNav(firmType: FirmTypeKey, steps: number[], position?: string | null): FirmGroup[] {
+  const access = position ? positionAccess(position).access : ALL_ACCESS;
+  const can = (k: ModuleKey) => access === ALL_ACCESS || access.includes(k);
+  return firmGroups(firmType)
+    .filter((g) => stepsAllow(g.steps, steps))
+    .map((g) => ({ ...g, modules: g.modules.filter((x) => stepsAllow(x.steps, steps) && can(x.key)) }))
+    .filter((g) => g.modules.length);
+}
+
+/** Detail pages that open with a module. */
+const DETAIL: Record<string, ModuleKey> = { pipeline: "insights", deals: "prospects", meetings: "meeting-vault", "lead-organization": "lead-org", "staff-calendars": "calendars", salesmen: "salesmen", statistics: "statistics", "won-clients": "households" };
+/** The module a /firm path belongs to, if any. */
+export function moduleForPath(path: string, firmType: FirmTypeKey): FirmModule | null {
+  const rest = path.replace(/^\/(firm|admin)\/?/, "").split(/[?#]/)[0].replace(/\/$/, "");
+  const all = firmGroups(firmType).flatMap((g) => g.modules);
+  const exact = all.find((x) => x.path === rest);
+  if (exact) return exact;
+  const first = rest.split("/")[0];
+  const k = DETAIL[first];
+  return k ? all.find((x) => x.key === k) || null : null;
+}
+/** Can this path open for this firm (package + position)? */
+export function pathAllowed(path: string, firmType: FirmTypeKey, steps: number[], position?: string | null): boolean {
+  const mod = moduleForPath(path, firmType);
+  if (!mod) return false;
+  return firmNav(firmType, steps, position).some((g) => g.modules.some((x) => x.key === mod.key));
+}
+

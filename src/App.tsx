@@ -101,6 +101,7 @@ const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"
 // NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
 const FirmAdminLayout = lazyP(() => import("@/components/FirmAdminLayout"));
+const FirmModulePage = lazyP(() => import("./pages/firm/FirmModulePage"));
 const FirmActivation = lazyP(() => import("./pages/admin/FirmActivation"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const AdminOutreach = lazyP(() => import("./pages/admin/AdminOutreach"));
@@ -561,12 +562,12 @@ const App = () => {
                 <Route path="salesmen" element={<AdminSalesmen />} />
                 <Route path="salesmen/:userId" element={<AdminSalesmen />} />
                 <Route path="salesmen-performance" element={<AdminSalesPerformance />} />
-                <Route path="team" element={<AdminTeam />} />
                 <Route path="recordings" element={<AdminRecordings />} />
                 <Route path="outreach/:slug" element={<AdminOutreach />} />
                 <Route path="branding" element={<AdminBranding />} />
                 <Route path="settings" element={<AdminSettings />} />
-                <Route path="*" element={<Navigate to="/firm" replace />} />
+                {/* Positions & Access and firm-only modules (built or planned): src/lib/firmModules.ts */}
+                <Route path="*" element={<FirmModulePage />} />
               </Route>
               <Route path="/f/:slug" element={<FirmFormPublic />} />
               <Route path="/admin/firm-activation" element={<FirmActivation />} />

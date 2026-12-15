@@ -3,17 +3,19 @@
 // Data scoping is done once, in src/lib/accountScope.ts — pages render only after the scope is set.
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Building2, ChevronDown, LogOut, ShieldCheck, UserCircle, Zap } from "lucide-react";
+import { Building2, ChevronDown, Eye, LogOut, ShieldCheck, UserCircle, Zap } from "lucide-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { AdminSidebar, adminGroups } from "@/components/AdminSidebar";
+import { AdminSidebar } from "@/components/AdminSidebar";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 import { DbDownBanner } from "@/components/DbDownBanner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
+import { firmPositions } from "@/lib/firmModules";
+import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { getAccountScope, setAccountScope, type AccountScope } from "@/lib/accountScope";
 
 interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null }
@@ -56,7 +58,11 @@ export default function FirmAdminLayout() {
 
   // Each firm gets its own query cache, so nothing cached on an admin page can show here.
   const queryClient = useMemo(() => new QueryClient(), [scope]); // eslint-disable-line react-hooks/exhaustive-deps
-  const groups = useMemo(() => (firm ? firmNavGroups(adminGroups, steps, firmType, firm.business_name) : []), [firm, steps, firmType]);
+  // "View as" a position (admins): the sidebar and access that position gets.
+  const viewAs = useViewAs();
+  const positions = useMemo(() => firmPositions(firmType), [firmType]);
+  const position = viewAs && positions.includes(viewAs) ? viewAs : null;
+  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position) : []), [firm, steps, firmType, position]);
 
   if (isSessionLoading) return null;
   if (!user || !user.email_confirmed_at) return <Navigate to="/auth" replace />;
@@ -93,7 +99,7 @@ export default function FirmAdminLayout() {
     );
   }
 
-  const allowed = moduleAllowed(location.pathname, steps);
+  const allowed = moduleAllowed(location.pathname, steps, firmType, position);
 
   return (
     <SidebarProvider>
@@ -115,6 +121,21 @@ export default function FirmAdminLayout() {
               </div>
             </div>
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+              {isAdmin && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className={`flex max-w-[9rem] sm:max-w-[14rem] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${position ? "border-amber-400/40 text-amber-200" : "border-white/10 text-white/70 hover:text-white"}`}>
+                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{position || "View as"}</span><ChevronDown className="h-3 w-3 shrink-0" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
+                    <DropdownMenuLabel>Preview the app as a position</DropdownMenuLabel>
+                    <DropdownMenuItem onClick={() => setViewAs(null)}>Everything (no position)</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    {positions.map((p) => <DropdownMenuItem key={p} onClick={() => setViewAs(p)}>{p}</DropdownMenuItem>)}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               {(isAdmin || (firms?.length || 0) > 1) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -153,7 +174,7 @@ export default function FirmAdminLayout() {
               {scope && (
                 allowed
                   ? <QueryClientProvider client={queryClient}><Outlet key={firm.id} /></QueryClientProvider>
-                  : <NotInPackage pkg={pkgLabel(firm.service_package)} onHome={() => navigate("/firm")} />
+                  : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} onHome={() => navigate("/firm")} />
               )}
             </div>
           </main>
@@ -163,11 +184,11 @@ export default function FirmAdminLayout() {
   );
 }
 
-function NotInPackage({ pkg, onHome }: { pkg: string; onHome: () => void }) {
+function NotInPackage({ pkg, position, onHome }: { pkg: string; position: string | null; onHome: () => void }) {
   return (
     <div className="mx-auto mt-16 max-w-md rounded-2xl border border-white/10 p-6 text-center" style={{ background: "hsla(218,42%,10%,.75)" }}>
-      <p className="text-lg font-semibold text-white">Not in your package</p>
-      <p className="mt-2 text-sm text-white/55">This module isn't part of {pkg || "your package"}. Talk to your NewLight contact to add it.</p>
+      <p className="text-lg font-semibold text-white">{position ? "Not open to this position" : "Not in your package"}</p>
+      <p className="mt-2 text-sm text-white/55">{position ? `${position} can't open this module. Change it in Positions & Access.` : `This module isn't part of ${pkg || "your package"}. Talk to your NewLight contact to add it.`}</p>
       <button onClick={onHome} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Back to dashboard</button>
     </div>
   );

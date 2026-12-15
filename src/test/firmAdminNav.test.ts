@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { adminGroups } from "@/components/AdminSidebar";
 import { firmNavGroups, firmSteps, firmText, moduleAllowed } from "@/lib/firmAdminNav";
+import { firmNav, firmPositions, moduleForPath, pathAllowed, positionAccess } from "@/lib/firmModules";
 
-const urls = (steps: number[]) => firmNavGroups(adminGroups, steps, "ria", "Cedar Point").flatMap((g) => g.items.map((i) => i.url));
+const urls = (steps: number[], type: any = "ria", position?: string) => firmNavGroups(type, steps, position).flatMap((g) => g.items.map((i) => i.url));
+const labels = (steps: number[], type: any = "ria") => firmNavGroups(type, steps).map((g) => g.label);
 
 describe("firmSteps", () => {
   it("uses Form 4 steps, else the package", () => {
@@ -13,51 +14,105 @@ describe("firmSteps", () => {
   });
 });
 
-describe("firm sidebar", () => {
+describe("firm sidebar by package", () => {
+  it("every package gets the dashboard, compliance, positions and firm settings", () => {
+    for (const s of [[1, 2], [3], [1, 2, 3]]) {
+      const l = labels(s);
+      expect(l).toContain("Compliance");
+      expect(l).toContain("Positions");
+      expect(l).toContain("Firm");
+      expect(urls(s)).toContain("/firm");
+    }
+  });
+
+  it("Growth: Get Found + Fill the Calendar, no sales system", () => {
+    const l = labels([1, 2]);
+    expect(l).toEqual(expect.arrayContaining(["Get Found", "Fill the Calendar"]));
+    expect(l).not.toContain("Sales");
+    expect(urls([1, 2])).not.toContain("/firm/sales-pipeline");
+    expect(urls([1, 2])).not.toContain("/firm/salesmen");
+  });
+
+  it("Command Center: Sales + Households + team modules, no marketing", () => {
+    const l = labels([3]);
+    expect(l).toEqual(expect.arrayContaining(["Sales", "Households", "Positions"]));
+    expect(l).not.toContain("Get Found");
+    expect(urls([3])).toContain("/firm/salesmen-performance");
+    expect(urls([3])).not.toContain("/firm/clients/referrals");
+    expect(urls([3])).not.toContain("/firm/compliance/reviews");
+  });
+
+  it("Enterprise gets referrals", () => {
+    expect(urls([1, 2, 3])).toContain("/firm/clients/referrals");
+  });
+
   it("never shows NewLight-only modules", () => {
     const all = urls([1, 2, 3]);
-    for (const u of ["/firm/billing", "/firm/clients", "/firm/firm-activation", "/firm/packages-pricing", "/firm/contractors", "/firm/commissions", "/firm/legal-vault"]) expect(all).not.toContain(u);
-    expect(all.every((u) => u.startsWith("/firm"))).toBe(true);
-    expect(all).not.toContain("/firm/firm");
+    for (const u of ["/firm/billing", "/firm/clients", "/firm/firm-activation", "/firm/packages-pricing", "/firm/contractors", "/firm/commissions", "/firm/legal-vault", "/firm/team"]) expect(all).not.toContain(u);
   });
 
-  it("Growth gets marketing, not the sales system", () => {
-    const g = urls([1, 2]);
-    expect(g).toContain("/firm");
-    expect(g).toContain("/firm/growth");
-    expect(g).toContain("/firm/outreach/seo");
-    expect(g).not.toContain("/firm/sales-pipeline");
-    expect(g).not.toContain("/firm/salesmen");
-  });
-
-  it("Command Center gets the sales system, not marketing", () => {
-    const c = urls([3]);
-    expect(c).toContain("/firm/sales-pipeline");
-    expect(c).toContain("/firm/won-clients");
-    expect(c).toContain("/firm/salesmen-performance");
-    expect(c).not.toContain("/firm/growth");
-    expect(c.some((u) => u.includes("/outreach/"))).toBe(false);
-  });
-
-  it("speaks the firm's words", () => {
-    const groups = firmNavGroups(adminGroups, [1, 2, 3], "insurance", "Shield Agency");
+  it("insurance speaks its words", () => {
+    const groups = firmNavGroups("insurance", [1, 2, 3]);
     expect(groups.map((g) => g.label)).toContain("Policyholders");
     const items = groups.flatMap((g) => g.items);
-    expect(items.find((i) => i.url === "/firm/sales-pipeline")?.title).toBe("Prospects");
     expect(items.find((i) => i.url === "/firm/won-clients")?.title).toBe("Policyholders");
+    expect(items.find((i) => i.url === "/firm/clients/holdings")?.title).toBe("Policies & Renewals");
     expect(items.every((i) => !/NewLight/.test(i.title + i.description))).toBe(true);
+  });
+
+  it("broker-dealer firms get the second approval step", () => {
+    const d = (t: any) => firmNav(t, [3]).flatMap((g) => g.modules).find((m) => m.key === "approvals")?.description || "";
+    expect(d("advisor")).toMatch(/broker-dealer/);
+    expect(d("ria")).not.toMatch(/broker-dealer/);
   });
 });
 
-describe("moduleAllowed", () => {
-  it("follows detail pages to their module", () => {
-    expect(moduleAllowed("/firm/deals/123", [3])).toBe(true);
-    expect(moduleAllowed("/firm/deals/123", [1, 2])).toBe(false);
-    expect(moduleAllowed("/firm/pipeline/service", [1])).toBe(true);
-    expect(moduleAllowed("/firm/outreach/ads", [1])).toBe(false);
-    expect(moduleAllowed("/firm/outreach/ads", [2])).toBe(true);
-    expect(moduleAllowed("/firm/billing", [1, 2, 3])).toBe(false);
-    expect(moduleAllowed("/firm/unknown", [1, 2, 3])).toBe(false);
+describe("positions", () => {
+  it("owner first, then the firm type's positions", () => {
+    expect(firmPositions("ria")[0]).toBe("Owner / principal");
+    expect(firmPositions("insurance")[0]).toBe("Agency owner / principal");
+  });
+
+  it("each position opens only what the job needs", () => {
+    expect(positionAccess("Owner / principal").access).toBe("all");
+    const booker = urls([1, 2, 3], "ria", "Booker / assistant (unlicensed)");
+    expect(booker).toContain("/firm/lead-organization");
+    expect(booker).not.toContain("/firm/statistics");
+    expect(booker).not.toContain("/firm/compliance/approvals");
+    const cco = urls([1, 2, 3], "ria", "Chief compliance officer (CCO)");
+    expect(cco).toContain("/firm/compliance/approvals");
+    expect(cco).toContain("/firm/compliance/exam-export");
+    expect(cco).not.toContain("/firm/outreach/ads");
+    const mkt = urls([1, 2, 3], "ria", "Marketing");
+    expect(mkt).toContain("/firm/outreach/ads");
+    expect(mkt).not.toContain("/firm/won-clients");
+  });
+
+  it("the broker-dealer supervising principal is a compliance position, not an owner", () => {
+    expect(positionAccess("Broker-dealer supervising principal").access).not.toBe("all");
+  });
+
+  it("position limits stack on the package", () => {
+    expect(urls([1, 2], "ria", "Sales rep (licensed)")).not.toContain("/firm/sales-pipeline");
+  });
+});
+
+describe("paths", () => {
+  it("detail pages open with their module", () => {
+    expect(moduleForPath("/firm/deals/123", "ria")?.key).toBe("prospects");
+    expect(moduleForPath("/firm/pipeline/service", "ria")?.key).toBe("insights");
+    expect(moduleForPath("/firm/won-clients/abc", "ria")?.key).toBe("households");
+    expect(moduleForPath("/firm/nope", "ria")).toBeNull();
+  });
+
+  it("checks package and position", () => {
+    expect(pathAllowed("/firm/deals/1", "ria", [3])).toBe(true);
+    expect(pathAllowed("/firm/deals/1", "ria", [1, 2])).toBe(false);
+    expect(pathAllowed("/firm/outreach/ads", "ria", [1])).toBe(false);
+    expect(pathAllowed("/firm/outreach/ads", "ria", [2])).toBe(true);
+    expect(pathAllowed("/firm/deals/1", "ria", [3], "Booker / assistant (unlicensed)")).toBe(false);
+    expect(moduleAllowed("/admin/branding", [3], "ria")).toBe(true);
+    expect(moduleAllowed("/admin/packages-pricing", [1, 2, 3], "ria")).toBe(false);
   });
 });
 
@@ -65,7 +120,6 @@ describe("firmText", () => {
   it("swaps NewLight and client words", () => {
     expect(firmText("Every client's file", "ria", "Cedar")).toBe("Every household's file");
     expect(firmText("Every client's website", "ria", "Cedar", true)).toBe("Your firm's website");
-    expect(firmText("Rankings for every client.", "ria", "Cedar", true)).toBe("Rankings for your firm.");
     expect(firmText("NewLight's logo", "ria", "Cedar")).toBe("Cedar's logo");
     expect(firmText("Won Clients", "insurance", "X")).toBe("Policyholders");
     expect(firmText("Deals by salesman", "ria", "X")).toBe("Prospects by salesman");

@@ -18,7 +18,7 @@ export default function AdminSettings() {
   // In a firm account (Dec 15 2026): only the firm's own settings, in its words; NewLight-only tiles hidden.
   const scope = getAccountScope();
   const sections = scope
-    ? settingSections.filter((x) => x.to === "/account-security" || moduleAllowed(x.to, scope.steps))
+    ? settingSections.filter((x) => x.to === "/account-security" || moduleAllowed(x.to, scope.steps, scope.firmType))
       .map((x) => ({ ...x, desc: firmText(x.desc, scope.firmType, scope.name) }))
     : settingSections;
   const navigate = useNavigate();
