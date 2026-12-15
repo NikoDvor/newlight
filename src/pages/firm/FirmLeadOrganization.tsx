@@ -31,7 +31,7 @@ export default function FirmLeadOrganization() {
     if (error && /does not exist|schema cache/i.test(error.message)) return setMissing(true);
     const saved: Rule[] = data || [];
     // Anyone on the Form 4 team roster without rules yet shows up ready to set.
-    const team = (draft?.form_data?.firm4?.team || []).filter((t: any) => t.email && !/compliance|operations/i.test(t.role || ""));
+    const team = (draft?.form_data?.firm4?.team || []).filter((t: any) => t.email && !/compliance|operations|paraplanner|client service|cco|contracting|commissions|marketing|supervising|customer service/i.test(t.role || ""));
     const extra = team.filter((t: any) => !saved.some((r) => r.rep_email.toLowerCase() === t.email.toLowerCase())).map((t: any) => blank(t.email, t.name));
     setRules([...saved, ...extra]); setPool(p || []); setDirty(new Set());
   }, [firm.id]);

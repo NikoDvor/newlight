@@ -29,3 +29,27 @@ describe("firm Form 4", () => {
     expect(firmTypeFromNiche("Insurance agency")).toBe("insurance");
   });
 });
+
+import { rolesFor, crmOptions, crmSync, emptyFirm4 as empty2, waitingItems as waiting2 } from "@/lib/firmActivation";
+describe("firm roles, software and checklist (Dec 14)", () => {
+  it("roles fit the firm type", () => {
+    expect(rolesFor("insurance")).toContain("Writing agent (producer)");
+    expect(rolesFor("hybrid")).toContain("Broker-dealer supervising principal");
+    expect(rolesFor("ria")).toContain("Paraplanner");
+    expect(rolesFor("")).toEqual(rolesFor("ria"));
+  });
+  it("CRM list and sync level", () => {
+    expect(crmOptions("insurance")).toContain("AgencyBloc");
+    expect(crmOptions("ria")).toContain("Redtail");
+    expect(crmSync("Redtail").level).toBe("native");
+    expect(crmSync("AgencyBloc").level).toBe("zapier");
+    expect(crmSync("Spreadsheet").level).toBe("csv");
+  });
+  it("asks for archiving, BD and upline", () => {
+    const h = { ...empty2(), firm_type: "hybrid" as const, package: "growth" as const };
+    expect(waiting2(h)).toContain("Name the broker-dealer that approves marketing");
+    expect(waiting2(h).some((x) => x.includes("archived"))).toBe(true);
+    const i = { ...empty2(), firm_type: "insurance" as const, package: "growth" as const };
+    expect(waiting2(i)).toContain("Name the FMO / IMO upline");
+  });
+});

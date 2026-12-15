@@ -12,7 +12,7 @@ import { FORM_KINDS, formSlug, type FormKind } from "@/lib/firmForms";
 import { FormFieldsEditor } from "@/components/firm/FormFieldsEditor";
 import {
   emptyFirm4, stagesFor, stepsForPackage, waitingItems, prefillFirm4, payWarning, templatesFor, formsFor,
-  ROLES, PAY_TYPES, type Firm4State, type AccessRow, type StageId, type TeamRow,
+  rolesFor, crmOptions, crmSync, PAY_TYPES, type Firm4State, type AccessRow, type StageId, type TeamRow,
 } from "@/lib/firmActivation";
 import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS } from "@/lib/firmDemoSeed";
 
@@ -253,7 +253,7 @@ export default function FirmActivation() {
                 <Field label="How they're registered"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.registration} onChange={(e) => set("registration", e.target.value)}>
                   {["", "SEC-registered RIA", "State-registered RIA", "Broker-dealer affiliated (FINRA member)", "Dually registered (hybrid)", "Licensed insurance agency"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}
                 </select></Field>
-                <Field label="Broker-dealer or IMO / carrier partners"><Input className={inputCls} value={s.broker_dealer} onChange={(e) => set("broker_dealer", e.target.value)} /></Field>
+                <Field label={s.firm_type === "insurance" ? "Agency / carrier partners" : s.firm_type === "hybrid" ? "Broker-dealer (approves marketing too)" : "Broker-dealer (if any)"}><Input className={inputCls} value={s.broker_dealer} onChange={(e) => set("broker_dealer", e.target.value)} /></Field>
                 <Field label="States they're registered or licensed in"><Input className={inputCls} value={s.license_states} onChange={(e) => set("license_states", e.target.value)} /></Field>
                 <Field label={s.firm_type === "insurance" ? "Annual premium written" : "Assets under management"}><Input className={inputCls} value={s.aum_or_premium} onChange={(e) => set("aum_or_premium", e.target.value)} /></Field>
                 <Field label="Number of clients"><Input className={inputCls} value={s.clients_count} onChange={(e) => set("clients_count", e.target.value)} /></Field>
@@ -262,7 +262,7 @@ export default function FirmActivation() {
             <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Compliance</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Compliance contact"><Input className={inputCls} value={s.compliance_name} onChange={(e) => set("compliance_name", e.target.value)} /></Field>
+                <Field label={s.firm_type === "insurance" ? "Compliance contact" : "Chief compliance officer (CCO)"}><Input className={inputCls} value={s.compliance_name} onChange={(e) => set("compliance_name", e.target.value)} /></Field>
                 <Field label="Compliance email"><Input className={inputCls} value={s.compliance_email} onChange={(e) => set("compliance_email", e.target.value)} /></Field>
                 <Field label="How approvals work (who signs off, through what system)" wide><Input className={inputCls} value={s.approval_process} onChange={(e) => set("approval_process", e.target.value)} /></Field>
                 <Field label="Typical approval time (days)"><Input className={inputCls} value={s.approval_days} onChange={(e) => set("approval_days", e.target.value)} /></Field>
@@ -273,6 +273,28 @@ export default function FirmActivation() {
                 </>}
                 <Field label="Required disclosures (footer, ads)" wide><textarea rows={3} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.disclosures} onChange={(e) => set("disclosures", e.target.value)} /></Field>
               </div>
+            </div>
+            <div className={box}>
+              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/60">Their software</p>
+              <p className="mb-3 text-[11px] text-white/45">Their CRM stays their system of record. We hand off booked meetings, outcomes and notes into it, tagged "Source: NewLight".</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="CRM"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.current_crm} onChange={(e) => set("current_crm", e.target.value)}>{["", ...crmOptions(s.firm_type)].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+                {s.firm_type === "insurance" ? <>
+                  <Field label="FMO / IMO upline"><Input className={inputCls} placeholder="Who handles their carrier contracts" value={s.fmo_upline} onChange={(e) => set("fmo_upline", e.target.value)} /></Field>
+                  <Field label="Main carriers" wide><Input className={inputCls} placeholder="e.g. Humana, Aetna, Mutual of Omaha" value={s.carriers} onChange={(e) => set("carriers", e.target.value)} /></Field>
+                  <Field label="Quoting / enrollment tool"><Input className={inputCls} placeholder="e.g. Sunfire, ConnectureDRX, carrier e-apps" value={s.planning_tool} onChange={(e) => set("planning_tool", e.target.value)} /></Field>
+                </> : <>
+                  <Field label="Custodian(s)"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.custodians} onChange={(e) => set("custodians", e.target.value)}>{["", ...["Schwab", "Fidelity", "Pershing", "Altruist", "LPL", "Raymond James", "Multiple", "Other"]].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+                  <Field label="Portfolio / reporting"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.portfolio_tool} onChange={(e) => set("portfolio_tool", e.target.value)}>{["", ...["Orion", "Black Diamond", "Tamarac", "Addepar", "Advyzon", "Custodian only", "Other"]].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+                  <Field label="Financial planning"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.planning_tool} onChange={(e) => set("planning_tool", e.target.value)}>{["", ...["eMoney", "MoneyGuide", "RightCapital", "Income Lab", "Other", "None"]].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+                </>}
+                <Field label="AI notetaker"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.notetaker} onChange={(e) => set("notetaker", e.target.value)}>{["", ...["Jump", "Zocks", "Finmate", "Zoom AI Companion", "Other", "None"]].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+                <Field label="E-sign / onboarding forms"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.esign_tool} onChange={(e) => set("esign_tool", e.target.value)}>{["", ...["DocuSign", "PreciseFP", "Adobe Sign", "Custodian e-sign", "Other", "None"]].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+                <Field label="Calendar"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.calendar_tool} onChange={(e) => set("calendar_tool", e.target.value)}>{["", ...["Google Calendar", "Outlook / Microsoft 365", "Calendly", "Other"]].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+              </div>
+              {s.current_crm && <p className={`mt-3 rounded-lg border px-3 py-2 text-[11px] ${crmSync(s.current_crm).level === "native" ? "border-emerald-500/30 bg-emerald-500/[0.06] text-emerald-200" : crmSync(s.current_crm).level === "zapier" ? "border-sky-500/30 bg-sky-500/[0.06] text-sky-200" : "border-white/10 bg-white/[0.03] text-white/60"}`}>
+                <b>{crmSync(s.current_crm).level === "native" ? "Direct sync" : crmSync(s.current_crm).level === "zapier" ? "Zapier" : "CSV"}:</b> {crmSync(s.current_crm).note}
+              </p>}
             </div>
             <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Brand</p>
@@ -321,7 +343,7 @@ export default function FirmActivation() {
                     <div className="grid gap-2 sm:grid-cols-4">
                       <Input className={inputCls} placeholder="Name" value={r.name} onChange={(e) => up({ name: e.target.value })} />
                       <Input className={inputCls} placeholder="Email" value={r.email} onChange={(e) => up({ email: e.target.value })} />
-                      <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.role} onChange={(e) => up({ role: e.target.value })}>{ROLES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
+                      <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.role} onChange={(e) => up({ role: e.target.value })}>{[...new Set([...rolesFor(s.firm_type), r.role].filter(Boolean))].map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
                       <Input className={inputCls} placeholder={s.firm_type === "insurance" ? "NPN / license #" : "CRD #"} value={r.license} onChange={(e) => up({ license: e.target.value })} />
                       <Input className={inputCls} placeholder="Licensed states" value={r.states} onChange={(e) => up({ states: e.target.value })} />
                       <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.pay_type} onChange={(e) => up({ pay_type: e.target.value })}>{PAY_TYPES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
@@ -334,7 +356,7 @@ export default function FirmActivation() {
                 );
               })}
             </div>
-            <Button size="sm" variant="outline" className="mt-3 border-white/15 bg-transparent text-white" onClick={() => set("team", [...s.team, { name: "", email: "", role: ROLES[0], license: "", states: "", pay_type: PAY_TYPES[0], pay_amount: "", notes: "" }])}><Plus className="h-3.5 w-3.5 mr-1" /> Add person</Button>
+            <Button size="sm" variant="outline" className="mt-3 border-white/15 bg-transparent text-white" onClick={() => set("team", [...s.team, { name: "", email: "", role: rolesFor(s.firm_type)[0], license: "", states: "", pay_type: PAY_TYPES[0], pay_amount: "", notes: "" }])}><Plus className="h-3.5 w-3.5 mr-1" /> Add person</Button>
             <div className="mt-4 max-w-sm"><Field label="Who approves payouts"><Input className={inputCls} value={s.payout_approver} onChange={(e) => set("payout_approver", e.target.value)} /></Field></div>
           </div>
         )}
@@ -365,7 +387,7 @@ export default function FirmActivation() {
               <Field label="What texts are for"><Input className={inputCls} placeholder="Meeting confirmations and reminders" value={s.text_use} onChange={(e) => set("text_use", e.target.value)} /></Field>
               <Field label="Quiet hours"><Input className={inputCls} value={s.quiet_hours} onChange={(e) => set("quiet_hours", e.target.value)} /></Field>
               <Field label="Email sending domain"><Input className={inputCls} placeholder="e.g. mail.theirfirm.com" value={s.email_domain} onChange={(e) => set("email_domain", e.target.value)} /></Field>
-              <Field label="CRM they use today"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.current_crm} onChange={(e) => set("current_crm", e.target.value)}>{["", "Redtail", "Wealthbox", "Salesforce", "AgencyBloc", "HubSpot", "Spreadsheet", "None"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+              <Field label="CRM they use today"><Input className={inputCls} disabled value={s.current_crm || "Set in Business & compliance → Their software"} /></Field>
               <Field label="Import plan"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.crm_import} onChange={(e) => set("crm_import", e.target.value)}>{["", "Export received", "Firm will export (we sent instructions)", "Start fresh"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
               <Field label="Where their contacts' consent came from" wide><Input className={inputCls} value={s.consent_source} onChange={(e) => set("consent_source", e.target.value)} /></Field>
               <Field label="Do-not-contact list" wide><Input className={inputCls} placeholder="File received / none" value={s.dnc_list} onChange={(e) => set("dnc_list", e.target.value)} /></Field>

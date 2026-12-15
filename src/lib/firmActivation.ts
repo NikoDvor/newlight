@@ -10,7 +10,31 @@ export interface TeamRow { name: string; email: string; role: string; license: s
 
 export const STEP1_ACCESS = ["Google Search Console", "Google Analytics (GA4)", "Google Business Profile", "LinkedIn company page", "Facebook / Instagram", "Domain registrar", "Website hosting / builder"];
 export const STEP2_ACCESS = ["Google Ads", "Meta Business (ads)", "LinkedIn Campaign Manager", "Call tracking"];
-export const ROLES = ["Lead advisor / agent", "Associate advisor / agent", "Sales rep (licensed)", "Booker / assistant (unlicensed)", "Operations / admin", "Compliance"];
+// Real job titles per firm type (research Dec 14 2026: Kitces team studies; insurance FMO/IMO hierarchy).
+const ADVISORY_ROLES = ["Lead / senior advisor", "Associate advisor", "Paraplanner", "Client service associate (CSA)", "Operations / admin", "Chief compliance officer (CCO)", "Marketing", "Sales rep (licensed)", "Booker / assistant (unlicensed)"];
+export const ROLES_BY_TYPE: Record<FirmTypeKey, string[]> = {
+  ria: ADVISORY_ROLES,
+  advisor: ADVISORY_ROLES.map((r) => r === "Chief compliance officer (CCO)" ? "Compliance / supervising principal" : r),
+  hybrid: [...ADVISORY_ROLES, "Broker-dealer supervising principal"],
+  insurance: ["Agency owner / principal", "Writing agent (producer)", "Customer service rep (CSR)", "Contracting & licensing admin", "Commissions admin", "Compliance", "Marketing", "Booker / assistant (unlicensed)"],
+};
+export const rolesFor = (t: FirmTypeKey | "") => ROLES_BY_TYPE[t || "ria"];
+export const ROLES = rolesFor("ria");
+
+// The firm's software (they keep their CRM as the system of record; we sync at the handoff).
+export const CRM_OPTIONS: Record<"advisory" | "insurance", string[]> = {
+  advisory: ["Redtail", "Wealthbox", "Advyzon", "Salesforce Financial Services Cloud", "Practifi", "Tamarac CRM", "HubSpot", "Spreadsheet", "None"],
+  insurance: ["AgencyBloc", "Applied Epic", "AMS360", "EZLynx", "HawkSoft", "NextAgency", "Radius", "HubSpot", "Spreadsheet", "None"],
+};
+export const crmOptions = (t: FirmTypeKey | "") => CRM_OPTIONS[t === "insurance" ? "insurance" : "advisory"];
+/** How we connect to each CRM today. */
+export function crmSync(crm: string): { level: "native" | "zapier" | "csv"; note: string } {
+  if (crm === "Redtail") return { level: "native", note: "API key (firm-only access, free to request) + the user's Redtail sign-in. Two-way sync planned." };
+  if (crm === "Wealthbox") return { level: "native", note: "OAuth sign-in. No instant webhooks, so we sync on a schedule." };
+  if (["Salesforce Financial Services Cloud", "HubSpot"].includes(crm)) return { level: "zapier", note: "Zapier now; native sync later. Bigger firms usually have a Salesforce admin." };
+  if (["AgencyBloc", "Applied Epic", "AMS360", "EZLynx"].includes(crm)) return { level: "zapier", note: "API is partner-gated. Start with CSV export + Zapier." };
+  return { level: "csv", note: "CSV import (Bring your CRM)." };
+}
 export const PAY_TYPES = ["Commission % or split", "Flat per booked meeting", "Hourly", "Salary", "Not tracked in the app"];
 
 export interface Firm4State {
@@ -32,6 +56,9 @@ export interface Firm4State {
   // 7 · Phone, texting & email
   business_phone: string; text_number: string; a2p_owner: string; text_use: string; quiet_hours: string; email_domain: string;
   current_crm: string; crm_import: string; consent_source: string; dnc_list: string;
+  // Their software (Business & compliance stage)
+  custodians: string; portfolio_tool: string; planning_tool: string; notetaker: string; esign_tool: string; calendar_tool: string;
+  fmo_upline: string; carriers: string;
   notes: string;
 }
 
@@ -52,7 +79,8 @@ export function emptyFirm4(): Firm4State {
     team: [], payout_approver: "",
     templates: templatesFor("ria"), forms: formsFor("ria"),
     business_phone: "", text_number: "", a2p_owner: "", text_use: "", quiet_hours: "9 PM – 8 AM their time", email_domain: "",
-    current_crm: "", crm_import: "", consent_source: "", dnc_list: "", notes: "",
+    current_crm: "", crm_import: "", consent_source: "", dnc_list: "",
+    custodians: "", portfolio_tool: "", planning_tool: "", notetaker: "", esign_tool: "", calendar_tool: "", fmo_upline: "", carriers: "", notes: "",
   };
 }
 
@@ -80,6 +108,9 @@ export function waitingItems(s: Firm4State): string[] {
   if (steps.includes(1)) out.push(...acc(s.access1));
   if (steps.includes(2)) { out.push(...acc(s.access2)); if (!s.ad_budget) out.push("Confirm the monthly ad budget"); if (!s.approved_offers) out.push("Get offers and claims approved by compliance"); }
   if (!s.compliance_email) out.push("Name a compliance contact");
+  if (!s.archiving_vendor) out.push("Confirm how emails, texts and social posts are archived (5-year rule)");
+  if (s.firm_type === "hybrid" && !s.broker_dealer) out.push("Name the broker-dealer that approves marketing");
+  if (s.firm_type === "insurance" && !s.fmo_upline) out.push("Name the FMO / IMO upline");
   if (steps.includes(3)) {
     if (!s.team.length) out.push("Add your team");
     if (!s.a2p_owner) out.push("Register business texting (carrier A2P 10DLC)");

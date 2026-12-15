@@ -340,3 +340,39 @@ create policy "firm access" on public.firm_lead_rules for all to authenticated
   using (not private.is_salesman(auth.uid()) and (private.is_admin_or_operator(auth.uid()) or private.user_has_client_access(auth.uid(), client_id)))
   with check (not private.is_salesman(auth.uid()) and (private.is_admin_or_operator(auth.uid()) or private.user_has_client_access(auth.uid(), client_id)));
 grant select, insert, update, delete on public.firm_lead_rules to authenticated;
+
+-- Marketing approval log (Dec 14 2026): every post/ad/page/message, who approved it and when (SEC 204-2 / FINRA 2210 evidence).
+create table if not exists public.firm_marketing_approvals (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  title text not null,
+  channel text not null default 'other',     -- social, ad, website, email, text, print, other
+  link text,
+  submitted_by text,
+  submitted_at timestamptz not null default now(),
+  status text not null default 'in_review' check (status in ('draft','in_review','changes_requested','approved','published','rejected')),
+  reviewer text,                              -- firm compliance officer (CCO)
+  approved_at timestamptz,
+  bd_reviewer text,                           -- hybrid / broker-dealer principal
+  bd_approved_at timestamptz,
+  published_at timestamptz,
+  archived boolean not null default false,
+  notes text,
+  created_by uuid,
+  updated_at timestamptz not null default now()
+);
+create index if not exists firm_mkt_appr_client_idx on public.firm_marketing_approvals(client_id, submitted_at desc);
+alter table public.firm_marketing_approvals enable row level security;
+drop policy if exists "firm access" on public.firm_marketing_approvals;
+create policy "firm access" on public.firm_marketing_approvals for all to authenticated
+  using (not private.is_salesman(auth.uid()) and (private.is_admin_or_operator(auth.uid()) or private.user_has_client_access(auth.uid(), client_id)))
+  with check (not private.is_salesman(auth.uid()) and (private.is_admin_or_operator(auth.uid()) or private.user_has_client_access(auth.uid(), client_id)));
+grant select, insert, update on public.firm_marketing_approvals to authenticated;
+-- Approved/published records are evidence: block deletes (5-year retention).
+create or replace function public.firm_mkt_block_delete() returns trigger language plpgsql as $$
+begin
+  if pg_trigger_depth() > 1 then return old; end if; -- allow removal when the whole firm is deleted
+  raise exception 'Marketing approval records are kept for 5 years and cannot be deleted';
+end $$;
+drop trigger if exists firm_mkt_no_delete on public.firm_marketing_approvals;
+create trigger firm_mkt_no_delete before delete on public.firm_marketing_approvals for each row execute function public.firm_mkt_block_delete();
