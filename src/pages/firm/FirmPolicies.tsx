@@ -21,11 +21,11 @@ export default function FirmPolicies() {
     <div>
       <PageHeader title="Policies" sub="Every policy from quote to in force. Add policies from a client's profile." />
       {policies.length === 0 ? <Empty title="No policies yet" body="Open a client and add a policy under Policies." /> : (
-        <div className="flex gap-3 overflow-x-auto pb-4">
+        <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 sm:mx-0 sm:snap-none sm:px-0">
           {STAGES.map((s) => {
             const col = policies.filter((p) => (STAGES.some((x) => x.k === p.status) ? p.status : "in_force") === s.k);
             return (
-              <div key={s.k} className={`${card} w-60 shrink-0 p-3`}>
+              <div key={s.k} className={`${card} w-[82vw] shrink-0 snap-start p-3 sm:w-60`}>
                 <div className="mb-3 flex justify-between"><p className="text-xs font-bold text-white">{s.l}</p><p className="text-[11px] text-white/45">{col.length}</p></div>
                 <div className="space-y-2">
                   {col.map((p) => (

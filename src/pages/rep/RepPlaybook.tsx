@@ -41,9 +41,9 @@ export default function RepPlaybook() {
   return (
     <div className="mx-auto max-w-5xl space-y-4">
       <PageHeader title="Scripts & Objections" sub="Your firm's call script and answers, with the firm's details filled in. Practice until they're automatic." />
-      <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.04] p-1">
+      <div className="flex max-w-full overflow-x-auto rounded-xl border border-white/10 bg-white/[0.04] p-1 sm:inline-flex">
         {[{ k: "script", l: "Call script" }, { k: "objections", l: `Objections · ${pb.objections.length}` }, { k: "messages", l: `Messages · ${pb.messages.length}` }, { k: "practice", l: `Practice · ${mastered}/${pb.objections.length}` }].map((t) => (
-          <button key={t.k} onClick={() => setTab(t.k as any)} className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${tab === t.k ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>{t.l}</button>
+          <button key={t.k} onClick={() => setTab(t.k as any)} className={`whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-semibold ${tab === t.k ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>{t.l}</button>
         ))}
       </div>
       {tab === "script" ? (

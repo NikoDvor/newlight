@@ -141,7 +141,7 @@ export default function FirmLayout() {
                         <ChevronDown className="h-3 w-3 shrink-0 text-white/40" />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-96 max-h-[70vh] overflow-y-auto">
+                    <DropdownMenuContent align="end" className="w-[min(24rem,calc(100vw-1rem))] max-h-[70vh] overflow-y-auto">
                       {FIRM_TYPES.map((t) => {
                         const list = (firms || []).filter((f) => f.firm_type === t.k);
                         if (!list.length) return null;

@@ -150,7 +150,7 @@ export default function FirmStatistics() {
   // ── Reusable blocks ──
   const funnelBlock = (
     <Panel title="Funnel">
-      <div className="grid grid-cols-5 gap-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {[{ l: "Dials", v: f.dials }, { l: "Conversations", v: f.conversations, r: f.connectRate }, { l: "Booked", v: f.booked, r: f.bookRate }, { l: "Held", v: f.held, r: f.showRate }, { l: "Won", v: f.won, r: f.closeRate }].map((s) => (
           <div key={s.l}>
             <div className="rounded-xl border border-white/10 bg-gradient-to-b from-[hsla(211,96%,60%,.18)] to-transparent p-3 text-center">
@@ -344,7 +344,7 @@ export default function FirmStatistics() {
         <Panel title="Salesmen · this period">{salesmenTable(repRows(cur.C, cur.M))}</Panel>
         <div className="grid gap-5 lg:grid-cols-2">{repRows(cur.C, cur.M).map((r) => (
           <Panel key={r.id || "none"} title={repName(r.id || null)}>
-            <div className="grid grid-cols-5 gap-2 text-center">{[["Dials", r.dials], ["Talks", r.conversations], ["Booked", r.booked], ["Held", r.held], ["Won", r.won]].map(([k, v]) => <div key={k as string} className="rounded-lg border border-white/10 p-2"><p className="text-[9px] uppercase text-white/45">{k}</p><p className="text-lg font-bold text-white">{v}</p></div>)}</div>
+            <div className="grid grid-cols-3 gap-2 text-center sm:grid-cols-5">{[["Dials", r.dials], ["Talks", r.conversations], ["Booked", r.booked], ["Held", r.held], ["Won", r.won]].map(([k, v]) => <div key={k as string} className="rounded-lg border border-white/10 p-2"><p className="text-[9px] uppercase text-white/45">{k}</p><p className="text-lg font-bold text-white">{v}</p></div>)}</div>
             <p className="mt-2 text-[11px] text-white/50">Connect {pctS(r.connectRate)} · book {pctS(r.bookRate)} · show {pctS(r.showRate)} · close {pctS(r.closeRate)}</p>
           </Panel>))}</div>
       </>}

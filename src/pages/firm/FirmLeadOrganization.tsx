@@ -74,7 +74,7 @@ export default function FirmLeadOrganization() {
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Lead Organization" sub="Set where each salesman's leads come from and their territory. They pull and dial from their own accounts." />
-      <div className="grid gap-3 grid-cols-3 mb-4">
+      <div className="grid gap-3 grid-cols-1 sm:grid-cols-3 mb-4">
         <Stat label="Fresh leads in pool" value={stats.fresh} hint={stats.fresh < 50 ? "Running low: widen territories" : undefined} />
         <Stat label="Being worked" value={stats.working} /><Stat label="Booked from pool" value={stats.booked} />
       </div>

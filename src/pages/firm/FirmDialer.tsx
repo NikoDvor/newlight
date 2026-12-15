@@ -117,7 +117,7 @@ export default function FirmDialer() {
         </span>
       </PageHeader>
       {queue === null ? <p className="text-sm text-white/40">Loading…</p> : !lead ? (
-        <Empty title="Queue is empty" body="Pull more leads in Lead Finder, or check back when callbacks come due." />
+        <Empty title="Queue is empty" body={acting.rep ? "Tap Fill my list in Lead Organization (your list also refills every weeknight), or check back when callbacks come due." : "Pull more leads in Lead Finder, or check back when callbacks come due."} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
           <div className="space-y-4">

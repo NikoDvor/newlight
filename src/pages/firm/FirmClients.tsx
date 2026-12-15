@@ -50,7 +50,28 @@ export default function FirmClients() {
       {d.loading ? <p className="text-sm text-white/40">Loading…</p> : list.length === 0 ? (
         <Empty title={`No ${STATUS.find((s) => s.k === tab)?.l.toLowerCase()} yet`} body="Add one, or bring them over from your current CRM." />
       ) : (
-        <div className={`${card} overflow-x-auto`}>
+        <>
+        {/* Phones: one card per ${words.client}; the full table from tablet width up. */}
+        <div className="space-y-2 md:hidden">
+          {list.map((h) => {
+            const due = h.last_review_at && h.review_every_months ? new Date(new Date(h.last_review_at).setMonth(new Date(h.last_review_at).getMonth() + h.review_every_months)) : null;
+            const late = !!due && due < new Date();
+            return (
+              <button key={h.id} onClick={() => setOpenId(h.id)} className={`${card} block w-full p-3 text-left`}>
+                <div className="flex items-start justify-between gap-2">
+                  <span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{h.name}</span><span className="block truncate text-[11px] text-white/45">{[h.city, h.state].filter(Boolean).join(", ") || "—"}</span></span>
+                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold ${pill(h.status)}`}>{h.status === "client" ? words.client : h.stage || h.status}</span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-white/60">
+                  <span className="tabular-nums text-white/85">{money(h.value_amount)}</span>
+                  <span>Last contact {h.last_contact_at ? new Date(h.last_contact_at).toLocaleDateString([], { month: "short", day: "numeric" }) : "never"}</span>
+                  {due && <span className={late ? "text-rose-300" : ""}>Review {due.toLocaleDateString([], { month: "short", day: "numeric" })}{late ? " · overdue" : ""}</span>}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+        <div className={`${card} hidden overflow-x-auto md:block`}>
           <div className="grid min-w-[760px] grid-cols-[minmax(220px,2fr)_1fr_110px_120px_120px_110px] gap-3 border-b border-white/10 px-4 py-2 text-[10px] font-semibold uppercase tracking-wider text-white/40">
             <span>{words.client}</span><span>Contact</span><span className="text-right">{words.value}</span><span>Last contact</span><span>Next review</span><span className="text-right">Stage</span>
           </div>
@@ -75,6 +96,7 @@ export default function FirmClients() {
             );
           })}
         </div>
+        </>
       )}
       <AddHousehold open={adding} onClose={() => setAdding(false)} onSaved={d.reload} />
       <HouseholdSheet h={open} onClose={() => setOpenId(null)} data={d} />
@@ -207,7 +229,7 @@ function HouseholdSheet({ h, onClose, data }: { h: Household | null; onClose: ()
                 <button onClick={() => del("firm_household_members", x.id)} className="text-white/30 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
               </div>
             ))}
-            <div className="grid grid-cols-3 gap-2 pt-2">
+            <div className="grid grid-cols-1 gap-2 pt-2 sm:grid-cols-3">
               <Input className={inputCls} placeholder="Full name" value={m.full_name} onChange={(e) => setM({ ...m, full_name: e.target.value })} />
               <Input className={inputCls} placeholder="Relationship" value={m.relationship} onChange={(e) => setM({ ...m, relationship: e.target.value })} />
               <Input className={inputCls} type="date" value={m.birth_date} onChange={(e) => setM({ ...m, birth_date: e.target.value })} />

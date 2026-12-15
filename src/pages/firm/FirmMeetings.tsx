@@ -124,7 +124,22 @@ export default function FirmMeetings() {
               <input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} className="rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white" aria-label="To" />
               <Button variant="outline" size="sm" className="ml-auto border-white/15 bg-transparent text-white" onClick={csv}><Download className="mr-1 h-3.5 w-3.5" /> CSV</Button>
             </div>
-            <div className="overflow-x-auto">
+            <div className="space-y-2 md:hidden">
+              {vault.slice(0, 150).map((m) => {
+                const isWon = m.outcome === "attended" && m.next_stage === won;
+                const c = isWon ? "hsl(152,62%,50%)" : m.outcome === "attended" ? "hsl(12,92%,63%)" : m.outcome === "no_show" ? "hsl(0,85%,66%)" : m.outcome === "rescheduled" ? "hsl(38,95%,58%)" : "hsla(0,0%,100%,.5)";
+                return (
+                  <div key={m.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs">
+                    <div className="flex items-start justify-between gap-2"><span className="min-w-0"><span className="block truncate text-sm font-semibold text-white">{names[m.household_id || ""] || "Prospect"}</span><span className="text-white/45">{m.kind} · {new Date(m.starts_at).toLocaleDateString([], { month: "short", day: "numeric", year: "2-digit" })}{reps[m.rep_id || ""] ? ` · ${reps[m.rep_id || ""]}` : ""}</span></span>
+                      <span className="shrink-0 font-semibold" style={{ color: c }}>{isWon ? "Won" : OUT.find((o) => o.k === m.outcome)?.l || m.outcome}</span></div>
+                    {!!(m.objections || []).length && <p className="mt-1 text-white/55">Objections: {(m.objections || []).join(", ")}</p>}
+                    {m.notes && <p className="mt-1 text-white/60">{m.notes}</p>}
+                  </div>
+                );
+              })}
+              {!vault.length && <p className="py-4 text-center text-white/40">No meetings match.</p>}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-xs">
                 <thead><tr className="text-left text-[10px] uppercase tracking-wider text-white/40">{["Date", "Client", "Salesman", "Meeting", "Outcome", "Objections", "Notes"].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr></thead>
                 <tbody>

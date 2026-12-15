@@ -81,7 +81,7 @@ export function FirmLiveBelt({ steps, title, control, loading }: { steps: BeltSt
           </div>
           {openStep.rows.length ? (
             <div className="max-h-64 overflow-y-auto">
-              <table className="w-full text-xs"><tbody>
+              <table className="nl-native-table w-full text-xs"><tbody>
                 {openStep.rows.slice(0, 100).map((r, i) => (
                   <tr key={i} className="border-t border-white/[0.06] first:border-0">
                     <td className="py-1.5 pr-3 text-white">{r.primary}</td>

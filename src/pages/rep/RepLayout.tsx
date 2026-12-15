@@ -261,7 +261,7 @@ export default function RepLayout() {
                 <div key={seat.client_id + location.pathname} className="animate-fade-in w-full p-4 pb-24 sm:p-6 md:pb-6 lg:p-10"><Outlet /></div>
               </main>
               {/* Phone: the five things a salesman uses all day, one tap away. */}
-              <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-white/10 bg-[hsla(218,42%,8%,.97)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
+              <nav className="grid-preserve fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-white/10 bg-[hsla(218,42%,8%,.97)] pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
                 {[{ t: "Today", u: "/rep", i: BarChart3 }, { t: "Leads", u: "/rep/leads", i: ClipboardList }, { t: "Dial", u: "/rep/dialer", i: Phone }, { t: "Meetings", u: "/rep/meetings", i: ShieldCheck }, { t: "Scripts", u: "/rep/playbook", i: BookOpen }].map((x) => {
                   const on = x.u === "/rep" ? location.pathname === "/rep" : location.pathname.startsWith(x.u);
                   return (

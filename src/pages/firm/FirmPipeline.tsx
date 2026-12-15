@@ -76,13 +76,13 @@ export default function FirmPipeline() {
         <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-white/35" />
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search prospects`} className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-white/30" />
       </div>
-      <p className="mb-2 text-[11px] text-white/40">Drag a card to another stage, or use the arrows.</p>
-      <div className="flex gap-3 overflow-x-auto pb-4">
+      <p className="mb-2 text-[11px] text-white/40"><span className="hidden sm:inline">Drag a card to another stage, or use the arrows.</span><span className="sm:hidden">Swipe across stages. Use the arrows on a card to move it.</span></p>
+      <div className="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-4 sm:mx-0 sm:snap-none sm:px-0">
         {stages.map((s, si) => {
           const col = prospects.filter((h) => stageOf(h.stage) === s);
           const total = col.reduce((t, h) => t + (h.value_amount || 0), 0);
           return (
-            <div key={s} className={`${card} relative w-64 shrink-0 overflow-hidden p-3 transition-colors`} style={over === s ? { borderColor: zoneColor(si), background: "hsla(211,96%,60%,.08)" } : undefined}
+            <div key={s} className={`${card} relative w-[82vw] shrink-0 snap-start overflow-hidden p-3 transition-colors sm:w-64`} style={over === s ? { borderColor: zoneColor(si), background: "hsla(211,96%,60%,.08)" } : undefined}
               onDragOver={(e) => { e.preventDefault(); setOver(s); }} onDragLeave={() => setOver((o) => (o === s ? null : o))}
               onDrop={(e) => { e.preventDefault(); setOver(null); if (drag) dropTo(drag, s); setDrag(null); }}>
               <div className="absolute inset-x-0 top-0 h-0.5" style={{ background: zoneColor(si) }} />

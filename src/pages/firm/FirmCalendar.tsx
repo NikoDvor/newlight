@@ -69,7 +69,7 @@ export default function FirmCalendar() {
           const items = list.filter((r) => new Date(r.starts_at).toDateString() === d.toDateString());
           const isToday = d.toDateString() === today;
           return (
-            <div key={d.toISOString()} className="min-h-[180px] rounded-2xl border bg-[hsla(222,44%,7%,.88)] p-2 backdrop-blur-xl" style={{ borderColor: isToday ? "hsla(197,92%,68%,.5)" : "hsla(0,0%,100%,.1)" }}>
+            <div key={d.toISOString()} className="min-h-[64px] rounded-2xl border md:min-h-[180px] bg-[hsla(222,44%,7%,.88)] p-2 backdrop-blur-xl" style={{ borderColor: isToday ? "hsla(197,92%,68%,.5)" : "hsla(0,0%,100%,.1)" }}>
               <p className={`mb-2 px-1 text-[11px] font-semibold uppercase tracking-wider ${isToday ? "text-[hsl(197,92%,68%)]" : "text-white/50"}`}>{d.toLocaleDateString([], { weekday: "short" })} <span className="text-white/80">{d.getDate()}</span></p>
               <div className="space-y-1.5">
                 {rows === null ? <p className="px-1 text-[11px] text-white/30">…</p> : items.map((r) => {
