@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, KanbanSquare, BellRing, Vault, ShieldCheck, FileStack, Upload, Megaphone, ScrollText, ArrowLeftRight, LogOut, ClipboardList, Radar, PhoneCall, CalendarCheck2, Trophy } from "lucide-react";
+import { LayoutDashboard, Users, KanbanSquare, BellRing, Vault, ShieldCheck, FileStack, Upload, Megaphone, ScrollText, ArrowLeftRight, LogOut, ClipboardList, Radar, CalendarCheck2, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { FIRM_TYPES } from "@/lib/subAccountPlan";
@@ -67,7 +67,7 @@ export default function FirmLayout() {
   const has3 = steps.includes(3);
   const hasGrowth = steps.includes(1) || steps.includes(2);
   const sections: { label: string; items: { to: string; label: string; icon: any }[] }[] = [
-    { label: "Firm", items: [{ to: "/firm", label: "Overview", icon: LayoutDashboard }] },
+    { label: "Firm", items: [{ to: "/firm", label: "AI Insights", icon: LayoutDashboard }] },
     ...(has3 ? [{ label: "Clients", items: [
       { to: "/firm/clients", label: words.clients, icon: Users },
       { to: "/firm/pipeline", label: "Pipeline", icon: KanbanSquare },
@@ -76,8 +76,8 @@ export default function FirmLayout() {
       { to: "/firm/vault", label: "Client Vault", icon: Vault },
     ] }] : []),
     ...(has3 ? [{ label: "Sales", items: [
-      { to: "/firm/lead-finder", label: "Lead Finder", icon: Radar },
-      { to: "/firm/dialer", label: "Dialer", icon: PhoneCall },
+      // Firm admin = oversight. Lead Finder and Dialer are salesman tools (their own accounts, coming next).
+      { to: "/firm/lead-organization", label: "Lead Organization", icon: Radar },
       { to: "/firm/meetings", label: "Meetings", icon: CalendarCheck2 },
       { to: "/firm/scoreboard", label: "Scoreboard", icon: Trophy },
     ] }] : []),

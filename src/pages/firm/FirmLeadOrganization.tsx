@@ -1,0 +1,100 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Plus, Save, MapPin, Users, Database } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useFirm } from "./FirmLayout";
+import { PageHeader, card, db, inputCls, NotReady, Stat } from "./firmUi";
+
+// Firm admin sets each salesman's lead sources and territory (like NewLight's Lead Organization).
+// Salesmen pull and dial inside these rules from their own accounts; the admin only sets rules and watches supply.
+const SOURCES = [{ k: "npi", l: "Doctors & clinics" }, { k: "sos", l: "New businesses" }, { k: "form_5500", l: "Retirement plans" }, { k: "csv", l: "Uploaded lists" }, { k: "vendor", l: "Lead vendors" }];
+interface Rule { id?: string; rep_email: string; rep_name: string; sources: string[]; cities: string[]; zips: string[]; states: string[]; specialties: string[]; daily_dials: number | null; weekly_meetings: number | null; pull_size: number; active: boolean }
+const blank = (email = "", name = ""): Rule => ({ rep_email: email, rep_name: name, sources: [], cities: [], zips: [], states: [], specialties: [], daily_dials: 60, weekly_meetings: 5, pull_size: 100, active: true });
+const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
+
+export default function FirmLeadOrganization() {
+  const { firm } = useFirm();
+  const { user } = useWorkspace();
+  const [rules, setRules] = useState<Rule[] | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [pool, setPool] = useState<any[]>([]);
+  const [dirty, setDirty] = useState<Set<number>>(new Set());
+
+  const load = useCallback(async () => {
+    const [{ data, error }, { data: draft }, { data: p }] = await Promise.all([
+      db.from("firm_lead_rules").select("*").eq("client_id", firm.id).order("rep_name"),
+      db.from("activation_drafts").select("form_data").eq("client_id", firm.id).eq("draft_name", "firm-form-4").maybeSingle(),
+      db.from("firm_lead_pool").select("status, city, source, assigned_to").eq("client_id", firm.id).limit(20000),
+    ]);
+    if (error && /does not exist|schema cache/i.test(error.message)) return setMissing(true);
+    const saved: Rule[] = data || [];
+    // Anyone on the Form 4 team roster without rules yet shows up ready to set.
+    const team = (draft?.form_data?.firm4?.team || []).filter((t: any) => t.email && !/compliance|operations/i.test(t.role || ""));
+    const extra = team.filter((t: any) => !saved.some((r) => r.rep_email.toLowerCase() === t.email.toLowerCase())).map((t: any) => blank(t.email, t.name));
+    setRules([...saved, ...extra]); setPool(p || []); setDirty(new Set());
+  }, [firm.id]);
+  useEffect(() => { load(); }, [load]);
+
+  const stats = useMemo(() => ({
+    fresh: pool.filter((x) => x.status === "new").length,
+    working: pool.filter((x) => ["working", "callback"].includes(x.status)).length,
+    booked: pool.filter((x) => x.status === "booked").length,
+    byCity: Object.entries(pool.filter((x) => x.status === "new").reduce((a: Record<string, number>, x) => ({ ...a, [x.city || "Unknown"]: (a[x.city || "Unknown"] || 0) + 1 }), {})).sort((a, b) => (b[1] as number) - (a[1] as number)).slice(0, 8),
+  }), [pool]);
+  if (missing) return <><PageHeader title="Lead Organization" /><NotReady /></>;
+
+  const upd = (i: number, p: Partial<Rule>) => { setRules((r) => r && r.map((x, j) => (j === i ? { ...x, ...p } : x))); setDirty((d) => new Set(d).add(i)); };
+  const save = async (i: number) => {
+    const r = rules![i];
+    if (!r.rep_email.trim()) return toast.error("Add the salesman's email");
+    const { id: _id, ...row } = r;
+    const { error } = await db.from("firm_lead_rules").upsert({ ...row, client_id: firm.id, updated_by: user?.id, updated_at: new Date().toISOString() }, { onConflict: "client_id,rep_email" });
+    if (error) return toast.error(error.message);
+    toast.success("Saved"); load();
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader title="Lead Organization" sub="Set where each salesman's leads come from and their territory. They pull and dial from their own accounts." />
+      <div className="grid gap-3 grid-cols-3 mb-4">
+        <Stat label="Fresh leads in pool" value={stats.fresh} hint={stats.fresh < 50 ? "Running low: widen territories" : undefined} />
+        <Stat label="Being worked" value={stats.working} /><Stat label="Booked from pool" value={stats.booked} />
+      </div>
+      {stats.byCity.length > 0 && (
+        <div className={`${card} p-4 mb-4`}><p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/60"><MapPin className="h-3.5 w-3.5" /> Fresh leads by city</p>
+          <div className="flex flex-wrap gap-2">{stats.byCity.map(([c, n]) => <span key={c} className="rounded-full bg-white/[0.06] px-2.5 py-1 text-xs text-white/75">{c} · {n as number}</span>)}</div></div>
+      )}
+      <div className="space-y-3">
+        {rules === null ? <p className="text-sm text-white/40">Loading…</p> : rules.length === 0 && <p className="text-sm text-white/45">No salesmen yet. Add one below, or add them to the team on Form 4.</p>}
+        {rules?.map((r, i) => (
+          <div key={r.id || `${r.rep_email}-${i}`} className={`${card} p-4`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Users className="h-4 w-4 text-white/40" />
+              <Input className={`w-44 ${inputCls}`} placeholder="Name" value={r.rep_name} onChange={(e) => upd(i, { rep_name: e.target.value })} />
+              <Input className={`w-56 ${inputCls}`} placeholder="Email" value={r.rep_email} onChange={(e) => upd(i, { rep_email: e.target.value })} />
+              <label className="ml-auto flex items-center gap-1.5 text-xs text-white/60"><input type="checkbox" checked={r.active} onChange={(e) => upd(i, { active: e.target.checked })} /> Active</label>
+              {!r.id && <span className="text-[10px] rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-300">Not saved</span>}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              <Database className="h-4 w-4 text-white/35 mt-1" />
+              {SOURCES.map((s) => { const on = r.sources.includes(s.k); return <button key={s.k} onClick={() => upd(i, { sources: on ? r.sources.filter((x) => x !== s.k) : [...r.sources, s.k] })} className={`rounded-full border px-2.5 py-1 text-[11px] ${on ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.18)] text-white" : "border-white/10 text-white/55"}`}>{s.l}</button>; })}
+            </div>
+            <div className="mt-3 grid gap-2 sm:grid-cols-4">
+              <label className="text-[11px] text-white/50">States<Input className={`mt-1 ${inputCls}`} placeholder="TX, OK" defaultValue={r.states.join(", ")} onBlur={(e) => upd(i, { states: list(e.target.value.toUpperCase()) })} /></label>
+              <label className="text-[11px] text-white/50">Cities<Input className={`mt-1 ${inputCls}`} placeholder="Austin, Round Rock" defaultValue={r.cities.join(", ")} onBlur={(e) => upd(i, { cities: list(e.target.value) })} /></label>
+              <label className="text-[11px] text-white/50">ZIPs<Input className={`mt-1 ${inputCls}`} placeholder="78701, 78704" defaultValue={r.zips.join(", ")} onBlur={(e) => upd(i, { zips: list(e.target.value) })} /></label>
+              <label className="text-[11px] text-white/50">Specialties / industries<Input className={`mt-1 ${inputCls}`} placeholder="Dentist, Family Medicine" defaultValue={r.specialties.join(", ")} onBlur={(e) => upd(i, { specialties: list(e.target.value) })} /></label>
+              <label className="text-[11px] text-white/50">Suggested dials / day<Input type="number" className={`mt-1 ${inputCls}`} value={r.daily_dials ?? ""} onChange={(e) => upd(i, { daily_dials: e.target.value ? Number(e.target.value) : null })} /></label>
+              <label className="text-[11px] text-white/50">Suggested meetings / week<Input type="number" className={`mt-1 ${inputCls}`} value={r.weekly_meetings ?? ""} onChange={(e) => upd(i, { weekly_meetings: e.target.value ? Number(e.target.value) : null })} /></label>
+              <label className="text-[11px] text-white/50">Leads per pull<Input type="number" className={`mt-1 ${inputCls}`} value={r.pull_size} onChange={(e) => upd(i, { pull_size: Number(e.target.value) || 100 })} /></label>
+              <div className="flex items-end"><Button disabled={!dirty.has(i) && !!r.id} onClick={() => save(i)} className="w-full bg-[hsl(211,96%,55%)]"><Save className="h-4 w-4 mr-1" /> Save</Button></div>
+            </div>
+          </div>
+        ))}
+        <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => setRules((r) => [...(r || []), blank()])}><Plus className="h-4 w-4 mr-1" /> Add salesman</Button>
+      </div>
+    </div>
+  );
+}

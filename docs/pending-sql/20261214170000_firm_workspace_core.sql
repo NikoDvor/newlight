@@ -313,3 +313,30 @@ begin
     execute format('grant select, insert, update, delete on public.%I to authenticated', t);
   end loop;
 end $$;
+
+-- Lead Organization rules (firm admin sets them; salesmen pull and dial within them).
+create table if not exists public.firm_lead_rules (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  rep_email text not null,
+  rep_name text,
+  rep_user_id uuid,
+  sources text[] not null default '{}',     -- npi, sos, csv, form_5500, vendor
+  cities text[] not null default '{}',
+  zips text[] not null default '{}',
+  states text[] not null default '{}',
+  specialties text[] not null default '{}',
+  daily_dials int,                          -- suggested pace
+  weekly_meetings int,
+  pull_size int not null default 100,
+  active boolean not null default true,
+  updated_by uuid,
+  updated_at timestamptz not null default now(),
+  unique (client_id, rep_email)
+);
+alter table public.firm_lead_rules enable row level security;
+drop policy if exists "firm access" on public.firm_lead_rules;
+create policy "firm access" on public.firm_lead_rules for all to authenticated
+  using (not private.is_salesman(auth.uid()) and (private.is_admin_or_operator(auth.uid()) or private.user_has_client_access(auth.uid(), client_id)))
+  with check (not private.is_salesman(auth.uid()) and (private.is_admin_or_operator(auth.uid()) or private.user_has_client_access(auth.uid(), client_id)));
+grant select, insert, update, delete on public.firm_lead_rules to authenticated;
