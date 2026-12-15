@@ -47,7 +47,7 @@ export default function FirmMonitoring() {
   const count = (k: string) => alerts.filter((a) => a.kind === k).length;
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-7xl">
       <PageHeader title="Monitoring" sub={`Every ${words.client.toLowerCase()} who needs a touch: reviews, quiet clients, birthdays, milestones and renewals.`} />
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4 mb-6">
         <Stat label="Reviews due" value={count("review_due")} />

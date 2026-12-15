@@ -77,7 +77,7 @@ export default function FirmCompliance() {
   const shown = rows.filter((r) => filter === "all" || (filter === "open" ? ["in_review", "changes_requested", "draft"].includes(r.status) : ["approved", "published"].includes(r.status)));
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-7xl">
       <div className={`${card} relative overflow-hidden p-6 mb-6`}>
         <div className="absolute -right-16 -top-16 h-48 w-48 rounded-full blur-3xl" style={{ background: "hsla(152,80%,45%,.18)" }} />
         <div className="flex flex-wrap items-start justify-between gap-4">

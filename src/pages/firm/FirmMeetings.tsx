@@ -35,7 +35,7 @@ export default function FirmMeetings() {
   const needs = useMemo(() => (rows || []).filter((m) => !m.outcome && new Date(m.starts_at).getTime() < now), [rows, now]);
   const upcoming = useMemo(() => (rows || []).filter((m) => !m.outcome && new Date(m.starts_at).getTime() >= now).reverse(), [rows, now]);
   const vault = useMemo(() => (rows || []).filter((m) => m.outcome).filter((m) => !q || `${names[m.household_id || ""] || ""} ${m.kind} ${m.outcome}`.toLowerCase().includes(q.toLowerCase())), [rows, q, names]);
-  if (missing) return <><PageHeader title="Meetings" /><NotReady /></>;
+  if (missing) return <><PageHeader title="Meeting Vault" /><NotReady /></>;
 
   const save = async (m: Mtg) => {
     if (!draft.outcome) return toast.error("Pick an outcome");
@@ -78,8 +78,8 @@ export default function FirmMeetings() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl">
-      <PageHeader title="Meetings" sub="Log every meeting's outcome so the pipeline and scoreboard stay right." />
+    <div className="mx-auto max-w-7xl">
+      <PageHeader title="Meeting Vault" sub="Log every meeting's outcome so the pipeline and scoreboard stay right." />
       <div className="mb-4 flex gap-2">
         {[{ k: "open", l: `To do (${needs.length + upcoming.length})` }, { k: "vault", l: "Meeting Vault" }].map((t) => <button key={t.k} onClick={() => setTab(t.k as any)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${tab === t.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{t.l}</button>)}
       </div>

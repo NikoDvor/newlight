@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { NewLightHero } from "@/components/admin/NewLightHero";
 
 export const db = supabase as any;
 export const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
 export const card = "rounded-2xl border border-white/10 bg-[hsla(218,42%,10%,.84)] backdrop-blur-xl shadow-[0_8px_30px_-12px_rgba(0,0,0,.6)]";
 
+/** Firm page header = the NewLight admin hero (same component), so every firm page opens like ours. */
 export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
-  return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 className="text-2xl font-bold text-white">{title}</h1>
-        {sub && <p className="text-sm text-white/50 mt-1">{sub}</p>}
-      </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
-    </div>
-  );
+  return <NewLightHero title={title} subtitle={sub}>{children}</NewLightHero>;
 }
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {

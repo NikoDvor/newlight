@@ -1,79 +1,26 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { MapPin, Star, Phone, Navigation, Globe, Search, Sparkles, Linkedin, Share2, Megaphone, GitBranch, LayoutTemplate, LineChart, Link2, CheckCircle2, Circle, Clock } from "lucide-react";
 import { useFirm } from "./FirmLayout";
 import { PageHeader, card } from "./firmUi";
 
-// Display only for now (Dec 14 2026): the channels NewLight runs for this firm. No data, no backend.
-interface Channel {
-  k: string; step: 1 | 2; l: string; icon: any; hue: number; access: string; tagline: string;
-  kpis: string[]; table: { title: string; cols: string[]; rows: string[][] }; checklist: string[];
-}
+import { CHANNELS } from "@/lib/firmChannels";
 const D = "—";
-const CHANNELS: Channel[] = [
-  { k: "gbp", step: 1, l: "Google Business Profile", icon: MapPin, hue: 140, access: "Manager access to your Business Profile",
-    tagline: "How you show up on Google Maps and local search.",
-    kpis: ["Profile views", "Calls", "Direction requests", "Website clicks", "Average rating", "New reviews"],
-    table: { title: "Latest reviews", cols: ["Reviewer", "Rating", "Review", "Reply"], rows: [[D, D, D, D], [D, D, D, D], [D, D, D, D]] },
-    checklist: ["Verify the listing", "Categories and services", "Hours and service area", "Photos and logo", "Weekly posts", "Review request link (compliance-approved)"] },
-  { k: "search", step: 1, l: "Search Console & SEO", icon: Search, hue: 211, access: "User access to Google Search Console",
-    tagline: "What people search before they find you.",
-    kpis: ["Clicks", "Impressions", "Avg. position", "Pages indexed", "Keywords top 10", "Site health"],
-    table: { title: "Top searches", cols: ["Search term", "Clicks", "Impressions", "Position"], rows: [[D, D, D, D], [D, D, D, D], [D, D, D, D], [D, D, D, D]] },
-    checklist: ["Connect Search Console", "Fix indexing issues", "City + service pages", "Page titles and descriptions", "Internal links", "Monthly ranking report"] },
-  { k: "ai", step: 1, l: "AI Visibility", icon: Sparkles, hue: 265, access: "Nothing needed from you",
-    tagline: "Whether ChatGPT, Gemini and Perplexity recommend you.",
-    kpis: ["Prompts tracked", "Times mentioned", "Share of answers", "Competitors named", "Sources citing you", "Change this month"],
-    table: { title: "Tracked questions", cols: ["Question people ask", "ChatGPT", "Gemini", "Perplexity"], rows: [["\"Best financial advisor near me\"", D, D, D], ["\"Fee-only advisor for retirees\"", D, D, D], ["\"Who helps with 401(k) rollovers\"", D, D, D]] },
-    checklist: ["Baseline prompts", "Structured data on site", "Directory and citation profiles", "FAQ content", "Monthly re-check"] },
-  { k: "website", step: 1, l: "Website", icon: Globe, hue: 197, access: "Domain and hosting access",
-    tagline: "A fast site that turns visitors into booked meetings.",
-    kpis: ["Visitors", "Booking rate", "Load time", "Mobile score", "Form submissions", "Uptime"],
-    table: { title: "Pages", cols: ["Page", "Visitors", "Bookings", "Status"], rows: [["Home", D, D, D], ["About / How we work", D, D, D], ["Services", D, D, D], ["Book a meeting", D, D, D]] },
-    checklist: ["Pages planned", "Copy approved by compliance", "Booking form connected", "Disclosures in footer", "Analytics connected", "Launch"] },
-  { k: "linkedin", step: 1, l: "LinkedIn", icon: Linkedin, hue: 205, access: "Admin access to your company page",
-    tagline: "Your company page and advisors' profiles, kept active every week.",
-    kpis: ["Followers", "Posts this month", "Impressions", "Engagement", "Profile visits", "Inbound messages"],
-    table: { title: "Content calendar", cols: ["Date", "Post", "Approval", "Status"], rows: [[D, D, D, D], [D, D, D, D], [D, D, D, D]] },
-    checklist: ["Company page admin access", "Advisor profiles refreshed", "Monthly themes", "Compliance approval flow", "Posting schedule"] },
-  { k: "social", step: 1, l: "Social Media", icon: Share2, hue: 330, access: "Facebook / Instagram business access",
-    tagline: "Stay in front of your community.",
-    kpis: ["Posts", "Reach", "Engagement", "Followers", "Messages", "Link clicks"],
-    table: { title: "Upcoming posts", cols: ["Date", "Channel", "Post", "Status"], rows: [[D, D, D, D], [D, D, D, D]] },
-    checklist: ["Accounts connected", "Brand kit", "Content calendar", "Approval flow", "Archiving on"] },
-  { k: "ads", step: 2, l: "Ads", icon: Megaphone, hue: 25, access: "Google Ads + Meta Business partner access",
-    tagline: "Ad spend turned into booked meetings.",
-    kpis: ["Spend", "Leads", "Cost per lead", "Meetings booked", "Cost per meeting", "Show rate"],
-    table: { title: "Campaigns", cols: ["Campaign", "Spend", "Leads", "Cost / meeting"], rows: [[D, D, D, D], [D, D, D, D], [D, D, D, D]] },
-    checklist: ["Accounts linked", "Budget set", "Approved offers and claims", "Tracking installed", "Campaigns live", "Weekly optimization"] },
-  { k: "funnels", step: 2, l: "Funnels", icon: GitBranch, hue: 152, access: "Nothing needed from you",
-    tagline: "Every click has a next step, and every step is measured.",
-    kpis: ["Entries", "Form starts", "Form completes", "Meetings booked", "Showed", "Became clients"],
-    table: { title: "Steps", cols: ["Step", "People", "Drop-off", "Conversion"], rows: [["Ad / post click", D, D, D], ["Landing page", D, D, D], ["Booking form", D, D, D], ["Meeting held", D, D, D]] },
-    checklist: ["Offer chosen", "Pages built", "Follow-up emails", "Reminders", "Drop-off report"] },
-  { k: "landing", step: 2, l: "Landing Pages", icon: LayoutTemplate, hue: 45, access: "Subdomain for campaign pages",
-    tagline: "One page, one offer, one button.",
-    kpis: ["Pages live", "Visitors", "Conversion rate", "Bookings", "Tests running", "Best page"],
-    table: { title: "Pages", cols: ["Page", "Visitors", "Conversion", "Status"], rows: [[D, D, D, D], [D, D, D, D]] },
-    checklist: ["Offer", "Draft", "Compliance review", "Live", "A/B test"] },
-  { k: "research", step: 2, l: "Market Research", icon: LineChart, hue: 180, access: "Nothing needed from you",
-    tagline: "Know your market before spending on it.",
-    kpis: ["Competitors tracked", "Cities analyzed", "Search demand", "Avg. competitor rating", "Ad competitors", "Reports"],
-    table: { title: "Competitors", cols: ["Firm", "Rating", "Reviews", "Running ads"], rows: [[D, D, D, D], [D, D, D, D], [D, D, D, D]] },
-    checklist: ["Competitor scan", "Demand by city", "Audience profile", "Focus plan"] },
-];
 
 export default function FirmMarketing() {
   const { steps, firm } = useFirm();
   const list = CHANNELS.filter((c) => steps.includes(c.step));
-  const [k, setK] = useState(list[0]?.k);
+  const [params] = useSearchParams();
+  const [k, setK] = useState(params.get("c") || list[0]?.k);
+  useEffect(() => { const c = params.get("c"); if (c) setK(c); }, [params]);
   const c = list.find((x) => x.k === k) || list[0];
-  if (!c) return <PageHeader title="Growth channels" sub="Not part of this package." />;
+  if (!c) return <PageHeader title="Growth Systems" sub="Not part of this package." />;
   const a = (o: number) => `hsla(${c.hue},85%,62%,${o})`;
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader title="Growth channels" sub="The marketing NewLight runs for you, channel by channel." />
+    <div className="mx-auto max-w-7xl">
+      <PageHeader title="Growth Systems" sub="The marketing NewLight runs for you, channel by channel: Step One gets you found, Step Two fills the calendar." />
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
         {list.map((x) => (
           <button key={x.k} onClick={() => setK(x.k)} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${x.k === c.k ? "text-white" : "border-white/10 text-white/55 hover:text-white"}`}

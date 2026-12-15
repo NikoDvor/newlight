@@ -1,4 +1,7 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Search } from "lucide-react";
+import { ZONE } from "@/components/firm/FirmLiveBelt";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { useFirm } from "./FirmLayout";
@@ -9,15 +12,28 @@ import { stageStats } from "@/lib/firmOutcomeStats";
 export default function FirmPipeline() {
   const { firm, words } = useFirm();
   const d = useFirmData(firm.id);
+  const [q, setQ] = useState("");
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
   const { items: stages } = useFirmTemplate(firm.id, firm.firm_type, "pipeline_stages");
-  if (d.missing) return <><PageHeader title="Pipeline" /><NotReady /></>;
+  if (d.missing) return <><PageHeader title="Deals" /><NotReady /></>;
   const st = stageStats(d.households as any, stages);
   const open = st.slice(0, -1);
   const openValue = open.reduce((t, x) => t + x.value, 0);
   const stale = open.reduce((t, x) => t + x.stale, 0);
   const clientsWon = d.households.filter((h) => h.status === "client").length;
-  if (d.loading) return <><PageHeader title="Pipeline" /><p className="text-sm text-white/40">Loading…</p></>;
-  const prospects = d.households.filter((h) => h.status === "prospect");
+  if (d.loading) return <><PageHeader title="Deals" /><p className="text-sm text-white/40">Loading…</p></>;
+  const prospects = d.households.filter((h) => h.status === "prospect" && (!q || `${h.name} ${h.city || ""}`.toLowerCase().includes(q.toLowerCase())));
+  const zoneColor = (i: number) => { if (i >= stages.length - 1) return ZONE.won; const f = i / Math.max(1, stages.length - 1); return f < 0.34 ? ZONE.cold : f < 0.67 ? ZONE.warm : ZONE.hot; };
+  const quiet = (iso: string | null) => !iso || Date.now() - new Date(iso).getTime() > 30 * 864e5;
+  const dropTo = async (id: string, to: string) => {
+    const h = d.households.find((x) => x.id === id); if (!h || stageOf(h.stage) === to) return;
+    const last = stages.indexOf(to) === stages.length - 1;
+    const { error } = await db.from("firm_households").update({ stage: to, ...(last ? { status: "client" } : {}), updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) return toast.error(error.message);
+    toast.success(last ? `Won: ${h.name} is now a ${words.client.toLowerCase()}` : `${h.name} → ${to}`);
+    d.reload();
+  };
   const stageOf = (s: string | null) => (s && stages.includes(s) ? s : stages[0]);
   const move = async (id: string, cur: string | null, dir: -1 | 1) => {
     const i = stages.indexOf(stageOf(cur));
@@ -32,7 +48,7 @@ export default function FirmPipeline() {
 
   return (
     <div>
-      <PageHeader title="Pipeline" sub="Prospects by stage. Moving one into the last stage makes them a client.">
+      <PageHeader title="Deals" sub={`Every prospect by stage. Moving one into the last stage makes them a ${words.client.toLowerCase()}.`}>
         <Link to="/firm/templates" className="text-xs text-[hsl(197,92%,68%)] hover:underline self-center">Edit stages</Link>
       </PageHeader>
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -55,21 +71,31 @@ export default function FirmPipeline() {
         </div>
         <p className="mt-2 text-[10px] text-white/35">"Reach here" = share of prospects from the stage before that got this far. Quiet = no contact in 30+ days. <Link to="/firm/statistics/funnel" className="text-sky-300 hover:underline">Full outcome stats →</Link></p>
       </div>
+      <div className="mb-3 relative max-w-sm">
+        <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-white/35" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Search prospects`} className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-white/30" />
+      </div>
+      <p className="mb-2 text-[11px] text-white/40">Drag a card to another stage, or use the arrows.</p>
       <div className="flex gap-3 overflow-x-auto pb-4">
-        {stages.map((s) => {
+        {stages.map((s, si) => {
           const col = prospects.filter((h) => stageOf(h.stage) === s);
           const total = col.reduce((t, h) => t + (h.value_amount || 0), 0);
           return (
-            <div key={s} className={`${card} w-64 shrink-0 p-3`}>
+            <div key={s} className={`${card} relative w-64 shrink-0 overflow-hidden p-3 transition-colors`} style={over === s ? { borderColor: zoneColor(si), background: "hsla(211,96%,60%,.08)" } : undefined}
+              onDragOver={(e) => { e.preventDefault(); setOver(s); }} onDragLeave={() => setOver((o) => (o === s ? null : o))}
+              onDrop={(e) => { e.preventDefault(); setOver(null); if (drag) dropTo(drag, s); setDrag(null); }}>
+              <div className="absolute inset-x-0 top-0 h-0.5" style={{ background: zoneColor(si) }} />
               <div className="mb-3 flex items-center justify-between">
-                <p className="text-xs font-bold text-white">{s}</p>
+                <p className="text-xs font-bold" style={{ color: zoneColor(si) }}>{s}</p>
                 <p className="text-[11px] text-white/45">{col.length} · {money(total)}</p>
               </div>
               <div className="space-y-2">
                 {col.map((h) => (
-                  <div key={h.id} className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-                    <p className="text-sm font-semibold text-white truncate">{h.name}</p>
+                  <div key={h.id} draggable onDragStart={() => setDrag(h.id)} onDragEnd={() => setDrag(null)}
+                    className={`cursor-grab rounded-xl border border-white/10 bg-white/[0.04] p-3 active:cursor-grabbing ${drag === h.id ? "opacity-40" : ""}`}>
+                    <Link to={`/firm/clients?open=${h.id}`} className="block text-sm font-semibold text-white truncate hover:underline">{h.name}</Link>
                     <p className="text-[11px] text-white/45">{money(h.value_amount)}{h.city ? ` · ${h.city}` : ""}</p>
+                    <p className={`text-[10px] ${quiet(h.last_contact_at) ? "text-amber-300" : "text-white/35"}`}>{h.last_contact_at ? `Last contact ${new Date(h.last_contact_at).toLocaleDateString([], { month: "short", day: "numeric" })}` : "Never contacted"}{quiet(h.last_contact_at) ? " · quiet" : ""}</p>
                     <div className="mt-2 flex justify-between">
                       <button onClick={() => move(h.id, h.stage, -1)} disabled={stageOf(h.stage) === stages[0]} className="text-white/40 hover:text-white disabled:opacity-20"><ChevronLeft className="h-4 w-4" /></button>
                       <button onClick={() => move(h.id, h.stage, 1)} className="text-white/40 hover:text-white"><ChevronRight className="h-4 w-4" /></button>

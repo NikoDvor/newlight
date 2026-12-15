@@ -1,6 +1,9 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
-import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, KanbanSquare, BellRing, Vault, ShieldCheck, FileStack, Upload, Megaphone, ScrollText, ArrowLeftRight, LogOut, ClipboardList, Radar, CalendarCheck2, Trophy, BarChart3 } from "lucide-react";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { LayoutDashboard, ArrowLeftRight, LogOut, Zap, Building2, ChevronDown, UserCircle, Pencil } from "lucide-react";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { FirmSidebar } from "./FirmSidebar";
 import { supabase } from "@/integrations/supabase/client";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -21,6 +24,7 @@ export default function FirmLayout() {
   const [firm, setFirm] = useState<Firm | null>(null);
   const [firms, setFirms] = useState<Firm[] | null>(null);
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     if (!user) return;
@@ -92,78 +96,87 @@ export default function FirmLayout() {
   }
 
   const words = firmWords(firm.firm_type);
-  const has3 = steps.includes(3);
-  const hasGrowth = steps.includes(1) || steps.includes(2);
-  const sections: { label: string; items: { to: string; label: string; icon: any }[] }[] = [
-    { label: "Firm", items: [{ to: "/firm", label: "AI Insights", icon: LayoutDashboard }, ...(has3 ? [{ to: "/firm/statistics", label: "Statistics", icon: BarChart3 }] : [])] },
-    ...(has3 ? [{ label: "Clients", items: [
-      { to: "/firm/clients", label: words.clients, icon: Users },
-      { to: "/firm/pipeline", label: "Pipeline", icon: KanbanSquare },
-      ...(firm.firm_type === "insurance" || firm.firm_type === "hybrid" ? [{ to: "/firm/policies", label: "Policies", icon: ScrollText }] : []),
-      { to: "/firm/monitoring", label: "Monitoring", icon: BellRing },
-      { to: "/firm/vault", label: "Client Vault", icon: Vault },
-    ] }] : []),
-    ...(has3 ? [{ label: "Sales", items: [
-      // Firm admin = oversight. Lead Finder and Dialer are salesman tools (their own accounts, coming next).
-      { to: "/firm/lead-organization", label: "Lead Organization", icon: Radar },
-      { to: "/firm/meetings", label: "Meetings", icon: CalendarCheck2 },
-      { to: "/firm/scoreboard", label: "Scoreboard", icon: Trophy },
-    ] }] : []),
-    ...(hasGrowth ? [{ label: "Marketing", items: [{ to: "/firm/marketing", label: "Growth channels", icon: Megaphone }] }] : []),
-    { label: "Setup", items: [
-      { to: "/firm/compliance", label: "Compliance Center", icon: ShieldCheck },
-      ...(has3 ? [{ to: "/firm/forms", label: "Forms", icon: ClipboardList }, { to: "/firm/templates", label: "Templates", icon: FileStack }, { to: "/firm/import", label: "Bring your CRM", icon: Upload }] : []),
-    ] },
-  ];
   const typeLabel = FIRM_TYPES.find((t) => t.k === firm.firm_type)?.l || "Firm";
+  const PKG: Record<string, string> = { growth: "Growth", command_center: "Command Center", enterprise: "Enterprise" };
+  const switchTo = (id: string) => { setActiveClientId(id); navigate("/firm"); };
 
   return (
     <Ctx.Provider value={{ firm, steps, words }}>
-      <NeuralBackground />
-      <div className="nl-shell relative z-[1] min-h-screen flex flex-col md:flex-row" style={{ background: BG }}>
-        <aside className="md:w-60 md:sticky md:top-0 md:h-screen md:overflow-y-auto shrink-0 border-b md:border-b-0 md:border-r border-white/10" style={{ background: "hsla(218,42%,8%,.88)", backdropFilter: "blur(24px) saturate(1.5)" }}>
-          <div className="p-4 flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl flex items-center justify-center text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>
-              {firm.business_name.slice(0, 1).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-white truncate">{firm.business_name}</p>
-              <p className="text-[10px] uppercase tracking-wider text-white/45">{typeLabel}</p>
-            </div>
-          </div>
-          <nav className="flex md:block gap-1 overflow-x-auto px-2 pb-2 md:pb-4">
-            {sections.map((s) => (
-              <div key={s.label} className="flex md:block gap-1 md:mb-3">
-                <p className="hidden md:block px-3 pb-1 text-[9px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/70">{s.label}</p>
-                {s.items.map((i) => (
-                  <NavLink key={i.to} to={i.to} end={i.to === "/firm"}
-                    className={({ isActive }) => `flex items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-[13px] transition-colors ${isActive ? "bg-[hsla(211,96%,60%,.16)] text-white" : "text-white/60 hover:text-white hover:bg-white/[0.05]"}`}>
-                    <i.icon className="h-4 w-4 shrink-0" /> {i.label}
-                  </NavLink>
-                ))}
+      <SidebarProvider>
+        <NeuralBackground />
+        <div className="nl-shell relative z-[1] min-h-screen flex w-full" style={{ background: BG }}>
+          <FirmSidebar firm={firm} steps={steps} words={words} />
+          <div className="flex-1 flex flex-col min-w-0">
+            <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b relative z-10" style={{
+              background: "hsla(218,42%,8%,.97)", backdropFilter: "blur(28px) saturate(1.6)",
+              borderColor: "hsla(211,96%,60%,.12)", boxShadow: "0 1px 0 0 hsla(211,96%,60%,.06), 0 4px 20px -4px hsla(0,0%,0%,.3)",
+            }}>
+              <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+                <SidebarTrigger className="shrink-0 h-9 w-9 text-white/60 hover:text-white transition-colors" />
+                <div className="hidden sm:flex items-center gap-2 shrink-0">
+                  <div className="h-6 w-6 rounded-md flex items-center justify-center" style={{ background: "linear-gradient(135deg, hsl(211 96% 56%), hsl(197 92% 68%))", boxShadow: "0 0 14px -2px hsla(211,96%,60%,.4)" }}>
+                    <Zap className="h-3 w-3 text-white" />
+                  </div>
+                  <span className="text-xs font-bold tracking-tight text-white/80">{typeLabel} Admin</span>
+                  <span className="rounded-full border border-sky-400/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold text-sky-200">{PKG[firm.service_package || ""] || "Firm"}</span>
+                </div>
               </div>
-            ))}
-          </nav>
-          <div className="hidden md:block px-2 pb-4 space-y-1">
-            {isAdmin && (
-              <button onClick={() => { setActiveClientId(null); setFirm(null); }} className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[12px] text-white/50 hover:text-white hover:bg-white/[0.05]">
-                <ArrowLeftRight className="h-4 w-4" /> Switch firm
-              </button>
-            )}
-            {isAdmin && (
-              <button onClick={() => navigate("/admin")} className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[12px] text-white/50 hover:text-white hover:bg-white/[0.05]">
-                <LayoutDashboard className="h-4 w-4" /> NewLight admin
-              </button>
-            )}
-            <button onClick={async () => { await signOut(); navigate("/auth"); }} className="w-full flex items-center gap-2.5 rounded-lg px-3 py-2 text-[12px] text-white/50 hover:text-white hover:bg-white/[0.05]">
-              <LogOut className="h-4 w-4" /> Sign out
-            </button>
+              <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+                {isAdmin && (firms?.length || 0) > 1 && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button type="button" className="flex max-w-[220px] items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs text-white/80 hover:bg-white/[0.08]">
+                        <Building2 className="h-3.5 w-3.5 shrink-0 text-[hsl(197,92%,68%)]" />
+                        <span className="truncate">{firm.business_name}</span>
+                        <ChevronDown className="h-3 w-3 shrink-0 text-white/40" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-72 max-h-[70vh] overflow-y-auto">
+                      {FIRM_TYPES.map((t) => {
+                        const list = (firms || []).filter((f) => f.firm_type === t.k);
+                        if (!list.length) return null;
+                        return (
+                          <div key={t.k}>
+                            <DropdownMenuLabel className="text-[10px] uppercase tracking-wider opacity-60">{t.l}</DropdownMenuLabel>
+                            {list.map((f) => (
+                              <DropdownMenuItem key={f.id} onClick={() => switchTo(f.id)} className={f.id === firm.id ? "font-semibold" : ""}>
+                                <span className="truncate flex-1">{f.business_name}</span>
+                                <span className="ml-2 text-[10px] opacity-60">{PKG[f.service_package || ""] || ""}</span>
+                              </DropdownMenuItem>
+                            ))}
+                          </div>
+                        );
+                      })}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={() => { setActiveClientId(null); setFirm(null); }}><ArrowLeftRight className="h-4 w-4 mr-2" /> All firms</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" title="Account" aria-label="Account menu" className="h-8 w-8 rounded-full flex items-center justify-center transition-transform hover:scale-105" style={{ background: "linear-gradient(135deg, hsl(197 92% 68%), hsl(217 90% 58%))", boxShadow: "0 2px 16px -3px hsla(211,96%,56%,.4)" }}>
+                      <span className="text-xs font-bold text-white">{firm.business_name.slice(0, 2).toUpperCase()}</span>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-48">
+                    <DropdownMenuItem onClick={() => navigate("/firm/settings")}><Building2 className="h-4 w-4 mr-2" /> Firm settings</DropdownMenuItem>
+                    {isAdmin && <DropdownMenuItem onClick={() => navigate(`/admin/firm-activation/${firm.id}`)}><Pencil className="h-4 w-4 mr-2" /> Edit activation</DropdownMenuItem>}
+                    {isAdmin && <DropdownMenuItem onClick={() => navigate("/admin")}><LayoutDashboard className="h-4 w-4 mr-2" /> NewLight admin</DropdownMenuItem>}
+                    <DropdownMenuItem onClick={() => navigate("/account-security")}><UserCircle className="h-4 w-4 mr-2" /> My account</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={async () => { await signOut(); navigate("/auth"); }} className="text-red-500 focus:text-red-500"><LogOut className="h-4 w-4 mr-2" /> Sign out</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </header>
+            <main className="flex-1 min-w-0 overflow-auto relative flex flex-col">
+              <div key={firm.id + location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
+                <Outlet />
+              </div>
+            </main>
           </div>
-        </aside>
-        <main className="flex-1 min-w-0 p-4 md:p-8">
-          <Outlet />
-        </main>
-      </div>
+        </div>
+      </SidebarProvider>
     </Ctx.Provider>
   );
 }

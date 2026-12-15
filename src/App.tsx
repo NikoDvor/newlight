@@ -117,6 +117,9 @@ const FirmDialer = lazyP(() => import("./pages/firm/FirmDialer"));
 const FirmMeetings = lazyP(() => import("./pages/firm/FirmMeetings"));
 const FirmScoreboard = lazyP(() => import("./pages/firm/FirmScoreboard"));
 const FirmStatistics = lazyP(() => import("./pages/firm/FirmStatistics"));
+const FirmCalendar = lazyP(() => import("./pages/firm/FirmCalendar"));
+const FirmTeam = lazyP(() => import("./pages/firm/FirmTeam"));
+const FirmSettings = lazyP(() => import("./pages/firm/FirmSettings"));
 const FirmForms = lazyP(() => import("./pages/firm/FirmForms"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const FirmMarketing = lazyP(() => import("./pages/firm/FirmMarketing"));
@@ -577,6 +580,9 @@ const App = () => {
                 <Route path="scoreboard" element={<FirmScoreboard />} />
                 <Route path="statistics" element={<FirmStatistics />} />
                 <Route path="statistics/:tab" element={<FirmStatistics />} />
+                <Route path="calendar" element={<FirmCalendar />} />
+                <Route path="team" element={<FirmTeam />} />
+                <Route path="settings" element={<FirmSettings />} />
                 <Route path="outcomes" element={<Navigate to="/firm/statistics" replace />} />
               </Route>
               <Route path="/f/:slug" element={<FirmFormPublic />} />

@@ -95,7 +95,7 @@ export default function FirmVault() {
   const d = useFirmData(firm.id);
   if (d.missing) return <><PageHeader title="Client Vault" /><NotReady /></>;
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-7xl">
       <PageHeader title="Client Vault" sub={`Private documents for your firm. Files for one ${words.client.toLowerCase()} also live on their profile.`} />
       <div className="mb-3 flex items-center gap-2 text-[11px] text-white/45"><Lock className="h-3.5 w-3.5" /> Private storage. Files on legal hold can't be deleted.</div>
       <VaultList />

@@ -55,7 +55,7 @@ export default function FirmForms() {
   const mine = subs.filter((s) => s.form_id === row?.id);
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-7xl">
       <PageHeader title="Forms" sub="Your booking, discovery and onboarding forms. Each has its own link to share." />
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
         {FORM_KINDS.map((k) => {

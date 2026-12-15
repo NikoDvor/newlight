@@ -52,7 +52,7 @@ export default function FirmImport() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div className="mx-auto max-w-7xl">
       <PageHeader title="Bring your CRM" sub={`Move your ${words.clients.toLowerCase()} over from the CRM you use today. Nothing in your old CRM changes.`} />
       <div className="grid gap-2 sm:grid-cols-3 mb-4">
         {CRM_PROVIDERS.map((c) => (

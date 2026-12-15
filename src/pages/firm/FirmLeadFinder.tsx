@@ -69,7 +69,7 @@ export default function FirmLeadFinder() {
   const counts = (pool || []).reduce((a: Record<string, number>, x) => ({ ...a, [x.status]: (a[x.status] || 0) + 1 }), {});
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-7xl">
       <PageHeader title="Lead Finder" sub="Pull fresh leads from official public data into your lead pool, ready for the dialer." />
       <div className="grid gap-2 sm:grid-cols-5 mb-4">
         {SOURCES.map((s) => (

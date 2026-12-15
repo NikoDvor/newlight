@@ -2,23 +2,20 @@ import { useEffect, useMemo, useState } from "react";
 import { useFirm } from "./FirmLayout";
 import { PageHeader, card, db, NotReady, Stat } from "./firmUi";
 import { useFirmTemplate } from "./firmTemplateHook";
+import { PeriodBar } from "@/components/pipeline/SalesmanTrackingTable";
+import { periodAt, stepPeriod, type Period } from "@/lib/periods";
 import { scoreboard, objectionCounts, type CallRow, type MeetingRow } from "@/lib/firmDialRules";
 
-const PERIODS = [{ k: "today", l: "Today" }, { k: "week", l: "This week" }, { k: "month", l: "This month" }, { k: "all", l: "All time" }] as const;
-const sinceFor = (k: string) => {
-  const d = new Date(); d.setHours(0, 0, 0, 0);
-  if (k === "week") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  if (k === "month") d.setDate(1);
-  if (k === "all") return new Date(0);
-  return d;
-};
+const days = (p: Period) => p.grain === "all" ? 0 : Math.max(1, Math.round((Math.min(p.end.getTime(), Date.now()) - p.start.getTime()) / 864e5));
+const ZC = { cold: "hsl(214,85%,66%)", warm: "hsl(38,95%,58%)", hot: "hsl(12,92%,63%)", won: "hsl(152,62%,50%)" };
 
 export default function FirmScoreboard() {
   const { firm } = useFirm();
   const [calls, setCalls] = useState<CallRow[] | null>(null);
   const [meetings, setMeetings] = useState<(MeetingRow & { objections: string[] })[]>([]);
   const [missing, setMissing] = useState(false);
-  const [period, setPeriod] = useState<string>("week");
+  const [period, setPeriod] = useState<Period>(() => periodAt("week"));
+  const [rules, setRules] = useState<any[]>([]);
   const [reps, setReps] = useState<Record<string, string>>({});
   const stages = useFirmTemplate(firm.id, firm.firm_type, "pipeline_stages").items;
 
@@ -30,31 +27,60 @@ export default function FirmScoreboard() {
       ]);
       if (c.error && /does not exist|schema cache/i.test(c.error.message)) return setMissing(true);
       setCalls(c.data || []); setMeetings(m.data || []);
+      db.from("firm_lead_rules").select("rep_user_id, rep_name, daily_dials, weekly_meetings").eq("client_id", firm.id).then(({ data }: any) => setRules(data || []));
       const ids = [...new Set([...(c.data || []), ...(m.data || [])].map((x: any) => x.rep_id).filter(Boolean))];
       if (ids.length) { const [{ data: p }, { data: lr }] = await Promise.all([db.from("employee_profiles").select("user_id, full_name").in("user_id", ids), db.from("firm_lead_rules").select("rep_user_id, rep_name").eq("client_id", firm.id)]); setReps({ ...Object.fromEntries((lr || []).filter((x: any) => x.rep_user_id).map((x: any) => [x.rep_user_id, x.rep_name])), ...Object.fromEntries((p || []).map((x: any) => [x.user_id, x.full_name])) }); }
     })();
   }, [firm.id]);
 
-  const since = sinceFor(period);
+  const since = period.start;
   const won = stages[stages.length - 1];
-  const total = useMemo(() => scoreboard(calls || [], meetings, won, since), [calls, meetings, won, since]);
+  const inP = (p: Period) => ({ c: (calls || []).filter((x) => new Date(x.called_at) < p.end), m: meetings.filter((x) => new Date(x.starts_at) < p.end) });
+  const total = useMemo(() => { const { c, m } = inP(period); return scoreboard(c, m, won, since); }, [calls, meetings, won, period]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prev = useMemo(() => { if (period.grain === "all") return null; const p = stepPeriod(period, -1); const { c, m } = inP(p); return scoreboard(c, m, won, p.start); }, [calls, meetings, won, period]); // eslint-disable-line react-hooks/exhaustive-deps
   const byRep = useMemo(() => {
+    const { c, m } = inP(period);
     const ids = [...new Set([...(calls || []), ...meetings].map((x) => x.rep_id || "unassigned"))];
-    return ids.map((id) => ({ id, ...scoreboard((calls || []).filter((x) => (x.rep_id || "unassigned") === id), meetings.filter((x) => (x.rep_id || "unassigned") === id), won, since) })).sort((a, b) => b.booked - a.booked);
-  }, [calls, meetings, won, since]);
-  const objs = useMemo(() => objectionCounts((calls || []).filter((x) => new Date(x.called_at) >= since), meetings.filter((x) => new Date(x.starts_at) >= since).map((x) => x.objections || [])), [calls, meetings, since]);
-  if (missing) return <><PageHeader title="Scoreboard" /><NotReady /></>;
+    return ids.map((id) => ({ id, ...scoreboard(c.filter((x) => (x.rep_id || "unassigned") === id), m.filter((x) => (x.rep_id || "unassigned") === id), won, since) })).sort((a, b) => b.booked - a.booked);
+  }, [calls, meetings, won, period]); // eslint-disable-line react-hooks/exhaustive-deps
+  const objs = useMemo(() => objectionCounts((calls || []).filter((x) => new Date(x.called_at) >= since && new Date(x.called_at) < period.end), meetings.filter((x) => new Date(x.starts_at) >= since && new Date(x.starts_at) < period.end).map((x) => x.objections || [])), [calls, meetings, since, period]);
+  if (missing) return <><PageHeader title="Salesmen Performance" /><NotReady /></>;
   const pct = (v: number | null) => (v == null ? "—" : `${v}%`);
 
   return (
-    <div className="mx-auto max-w-6xl">
-      <PageHeader title="Scoreboard" sub="Dials to clients, by rep. Targets are a suggested pace.">
-        <div className="flex gap-1">{PERIODS.map((p) => <button key={p.k} onClick={() => setPeriod(p.k)} className={`rounded-lg border px-3 py-1.5 text-xs ${period === p.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{p.l}</button>)}</div>
-      </PageHeader>
+    <div className="mx-auto max-w-7xl">
+      <PageHeader title="Salesmen Performance" sub="Dials to clients, by salesman, against their pace. Pick any day, week, month, quarter or year." />
+      <div className="mb-4"><PeriodBar value={period} onChange={setPeriod} /></div>
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-6 mb-6">
-        <Stat label="Dials" value={calls ? total.dials : "…"} /><Stat label="Conversations" value={total.conversations} /><Stat label="Booked" value={total.booked} />
-        <Stat label="Held" value={total.held} /><Stat label="Show rate" value={pct(total.showRate)} /><Stat label="Close rate" value={pct(total.closeRate)} hint={`Moved to "${won}"`} />
+        <Stat label="Dials" value={calls ? total.dials : "…"} hint={prev ? `${prev.dials} last period` : undefined} /><Stat label="Conversations" value={total.conversations} hint={prev ? `${prev.conversations} last period` : undefined} /><Stat label="Booked" value={total.booked} hint={prev ? `${prev.booked} last period` : undefined} />
+        <Stat label="Held" value={total.held} hint={prev ? `${prev.held} last period` : undefined} /><Stat label="Show rate" value={pct(total.showRate)} /><Stat label="Close rate" value={pct(total.closeRate)} hint={`Moved to "${won}"`} />
       </div>
+      {rules.some((r) => r.daily_dials || r.weekly_meetings) && period.grain !== "all" && (
+        <div className={`${card} p-5 mb-4`}>
+          <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Pace · {period.label}</p>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {rules.filter((r) => r.rep_user_id).map((r) => {
+              const me = byRep.find((x) => x.id === r.rep_user_id); const dd = days(period);
+              const bars = [
+                { l: "Dials", have: me?.dials || 0, want: r.daily_dials ? Math.round(r.daily_dials * dd * 5 / 7) : null, c: ZC.cold },
+                { l: "Meetings booked", have: me?.booked || 0, want: r.weekly_meetings ? Math.max(1, Math.round(r.weekly_meetings * dd / 7)) : null, c: ZC.warm },
+              ];
+              return (
+                <div key={r.rep_user_id} className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
+                  <p className="mb-2 text-sm font-semibold text-white">{r.rep_name || reps[r.rep_user_id] || "Salesman"}</p>
+                  {bars.map((b) => { const f = b.want ? Math.min(1, b.have / b.want) : 0; return (
+                    <div key={b.l} className="mb-2">
+                      <div className="flex justify-between text-[11px] text-white/65"><span>{b.l}</span><span className="tabular-nums">{b.have}{b.want ? ` / ${b.want}` : ""}</span></div>
+                      <div className="mt-1 h-1.5 rounded-full bg-white/[0.06]"><div className="h-full rounded-full" style={{ width: `${b.want ? f * 100 : 0}%`, background: f >= 1 ? ZC.won : b.c }} /></div>
+                    </div>
+                  ); })}
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-[10px] text-white/35">Targets come from each salesman's lead rules (dials per working day, meetings per week), scaled to the days so far in this period.</p>
+        </div>
+      )}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className={`${card} p-5 lg:col-span-2 overflow-x-auto`}>
           <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">By rep</p>

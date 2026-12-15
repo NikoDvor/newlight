@@ -100,7 +100,7 @@ export default function FirmDialer() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-7xl">
       <PageHeader title="Dialer" sub="Your queue: callbacks due first, then new leads. Every call is checked against calling rules before you dial.">
         <span className="self-center text-xs text-white/50">{queue ? `${Math.max(0, queue.length - idx)} in queue` : ""}</span>
       </PageHeader>

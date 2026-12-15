@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Plus, Search, Phone, Mail, MapPin, CalendarCheck, MessageSquare, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,7 +20,9 @@ export default function FirmClients() {
   const [q, setQ] = useState("");
   const [tab, setTab] = useState("client");
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [params] = useSearchParams();
+  const [openId, setOpenId] = useState<string | null>(params.get("open"));
+  useEffect(() => { const id = params.get("open"); if (id) setOpenId(id); }, [params]);
 
   const list = useMemo(() => d.households
     .filter((h) => h.status === tab)
@@ -29,7 +32,7 @@ export default function FirmClients() {
   const open = d.households.find((h) => h.id === openId) || null;
 
   return (
-    <div className="mx-auto max-w-6xl">
+    <div className="mx-auto max-w-7xl">
       <PageHeader title={words.clients} sub={`Every ${words.client.toLowerCase()}, their people, ${words.holdings.toLowerCase()} and documents.`}>
         <Button onClick={() => setAdding(true)} className="bg-[hsl(211,96%,55%)] hover:bg-[hsl(211,96%,50%)]"><Plus className="h-4 w-4 mr-1" /> Add {words.client.toLowerCase()}</Button>
       </PageHeader>
