@@ -1,0 +1,218 @@
+import { useMemo, useState } from "react";
+import { Plus, Search, Phone, Mail, MapPin, CalendarCheck, MessageSquare, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { toast } from "sonner";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useFirm } from "./FirmLayout";
+import { useFirmData, PageHeader, card, money, db, inputCls, Empty, NotReady, type Household } from "./firmUi";
+import { VaultList } from "./FirmVault";
+
+const STATUS = [{ k: "client", l: "Clients" }, { k: "prospect", l: "Prospects" }, { k: "former", l: "Former" }];
+const pill = (s: string) => s === "client" ? "bg-emerald-500/15 text-emerald-300" : s === "prospect" ? "bg-sky-500/15 text-sky-300" : "bg-white/10 text-white/50";
+
+export default function FirmClients() {
+  const { firm, words } = useFirm();
+  const d = useFirmData(firm.id);
+  const [q, setQ] = useState("");
+  const [tab, setTab] = useState("client");
+  const [adding, setAdding] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+
+  const list = useMemo(() => d.households
+    .filter((h) => h.status === tab)
+    .filter((h) => !q || `${h.name} ${h.primary_email || ""} ${h.city || ""}`.toLowerCase().includes(q.toLowerCase())), [d.households, tab, q]);
+
+  if (d.missing) return <><PageHeader title={words.clients} /><NotReady /></>;
+  const open = d.households.find((h) => h.id === openId) || null;
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader title={words.clients} sub={`Every ${words.client.toLowerCase()}, their people, ${words.holdings.toLowerCase()} and documents.`}>
+        <Button onClick={() => setAdding(true)} className="bg-[hsl(211,96%,55%)] hover:bg-[hsl(211,96%,50%)]"><Plus className="h-4 w-4 mr-1" /> Add {words.client.toLowerCase()}</Button>
+      </PageHeader>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {STATUS.map((s) => (
+          <button key={s.k} onClick={() => setTab(s.k)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold border ${tab === s.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/60 hover:text-white"}`}>
+            {s.l} <span className="text-white/40">{d.households.filter((h) => h.status === s.k).length}</span>
+          </button>
+        ))}
+        <div className="relative ml-auto w-full sm:w-64">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-white/30" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className={`${inputCls} pl-9`} />
+        </div>
+      </div>
+      {d.loading ? <p className="text-sm text-white/40">Loading…</p> : list.length === 0 ? (
+        <Empty title={`No ${STATUS.find((s) => s.k === tab)?.l.toLowerCase()} yet`} body="Add one, or bring them over from your current CRM." />
+      ) : (
+        <div className={`${card} divide-y divide-white/5`}>
+          {list.map((h) => (
+            <button key={h.id} onClick={() => setOpenId(h.id)} className="w-full text-left flex items-center gap-4 px-4 py-3 hover:bg-white/[0.04]">
+              <div className="h-9 w-9 shrink-0 rounded-full bg-white/[0.08] flex items-center justify-center text-xs font-bold text-white">{h.name.slice(0, 2).toUpperCase()}</div>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold text-white truncate">{h.name}</p>
+                <p className="text-[11px] text-white/45 truncate">{[h.city, h.state].filter(Boolean).join(", ") || h.primary_email || "—"}</p>
+              </div>
+              <span className="hidden sm:block text-sm text-white/80 w-24 text-right">{money(h.value_amount)}</span>
+              <span className={`text-[10px] font-semibold rounded-full px-2 py-0.5 ${pill(h.status)}`}>{h.stage || h.status}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      <AddHousehold open={adding} onClose={() => setAdding(false)} onSaved={d.reload} />
+      <HouseholdSheet h={open} onClose={() => setOpenId(null)} data={d} />
+    </div>
+  );
+}
+
+function AddHousehold({ open, onClose, onSaved }: { open: boolean; onClose: () => void; onSaved: () => void }) {
+  const { firm, words } = useFirm();
+  const { user } = useWorkspace();
+  const [f, setF] = useState({ name: "", status: "prospect", primary_email: "", primary_phone: "", city: "", state: "", value_amount: "" });
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (!f.name.trim()) return;
+    setSaving(true);
+    const { error } = await db.from("firm_households").insert({
+      client_id: firm.id, name: f.name.trim(), status: f.status, primary_email: f.primary_email || null, primary_phone: f.primary_phone || null,
+      city: f.city || null, state: f.state || null, value_amount: f.value_amount ? Number(f.value_amount.replace(/[$,]/g, "")) : null, created_by: user?.id,
+    });
+    setSaving(false);
+    if (error) return toast.error(error.message);
+    setF({ name: "", status: "prospect", primary_email: "", primary_phone: "", city: "", state: "", value_amount: "" });
+    onSaved(); onClose(); toast.success("Added");
+  };
+  const set = (k: string, v: string) => setF((p) => ({ ...p, [k]: v }));
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="bg-[hsl(220,35%,12%)] border-white/10 text-white">
+        <DialogHeader><DialogTitle>Add {words.client.toLowerCase()}</DialogTitle></DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <Input className={`${inputCls} col-span-2`} placeholder={`${words.client} name (e.g. The Smith Family)`} value={f.name} onChange={(e) => set("name", e.target.value)} />
+          <div className="col-span-2 flex gap-2">
+            {STATUS.map((s) => <button key={s.k} type="button" onClick={() => set("status", s.k)} className={`flex-1 rounded-lg border px-2 py-1.5 text-xs ${f.status === s.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)]" : "border-white/10 text-white/60"}`}>{s.l.replace(/s$/, "")}</button>)}
+          </div>
+          <Input className={inputCls} placeholder="Email" value={f.primary_email} onChange={(e) => set("primary_email", e.target.value)} />
+          <Input className={inputCls} placeholder="Phone" value={f.primary_phone} onChange={(e) => set("primary_phone", e.target.value)} />
+          <Input className={inputCls} placeholder="City" value={f.city} onChange={(e) => set("city", e.target.value)} />
+          <Input className={inputCls} placeholder="State" value={f.state} onChange={(e) => set("state", e.target.value)} />
+          <Input className={`${inputCls} col-span-2`} placeholder={words.value} value={f.value_amount} onChange={(e) => set("value_amount", e.target.value)} />
+        </div>
+        <Button onClick={save} disabled={saving || !f.name.trim()} className="bg-[hsl(211,96%,55%)]">{saving ? "Saving…" : "Save"}</Button>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function HouseholdSheet({ h, onClose, data }: { h: Household | null; onClose: () => void; data: ReturnType<typeof useFirmData> }) {
+  const { firm, words } = useFirm();
+  const [tab, setTab] = useState("people");
+  const [m, setM] = useState({ full_name: "", relationship: "", birth_date: "" });
+  const [p, setP] = useState({ label: "", provider: "", number_last4: "", value_amount: "", renewal_at: "", kind: firm.firm_type === "insurance" ? "policy" : "account" });
+  const [notes, setNotes] = useState<string | null>(null);
+  if (!h) return null;
+  const members = data.members.filter((x) => x.household_id === h.id);
+  const holdings = data.holdings.filter((x) => x.household_id === h.id);
+  const upd = async (patch: Partial<Household>, msg: string) => {
+    const { error } = await db.from("firm_households").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", h.id);
+    if (error) return toast.error(error.message);
+    toast.success(msg); data.reload();
+  };
+  const addMember = async () => {
+    if (!m.full_name.trim()) return;
+    const { error } = await db.from("firm_household_members").insert({ client_id: firm.id, household_id: h.id, full_name: m.full_name.trim(), relationship: m.relationship || null, birth_date: m.birth_date || null });
+    if (error) return toast.error(error.message);
+    setM({ full_name: "", relationship: "", birth_date: "" }); data.reload();
+  };
+  const addHolding = async () => {
+    if (!p.label.trim()) return;
+    const last4 = p.number_last4.replace(/[^0-9A-Za-z]/g, "").slice(-4);
+    const { error } = await db.from("firm_holdings").insert({
+      client_id: firm.id, household_id: h.id, kind: p.kind, label: p.label.trim(), provider: p.provider || null, number_last4: last4 || null,
+      value_amount: p.value_amount ? Number(p.value_amount.replace(/[$,]/g, "")) : null, renewal_at: p.renewal_at || null, status: p.kind === "policy" ? "in_force" : "active",
+    });
+    if (error) return toast.error(error.message);
+    setP({ ...p, label: "", provider: "", number_last4: "", value_amount: "", renewal_at: "" }); data.reload();
+  };
+  const del = async (table: string, id: string) => { const { error } = await db.from(table).delete().eq("id", id); if (error) toast.error(error.message); else data.reload(); };
+  const tabs = [{ k: "people", l: "People" }, { k: "holdings", l: words.holdings }, { k: "vault", l: "Documents" }, { k: "notes", l: "Notes" }];
+
+  return (
+    <Sheet open={!!h} onOpenChange={(o) => { if (!o) { onClose(); setNotes(null); } }}>
+      <SheetContent className="w-full sm:max-w-xl bg-[hsl(220,35%,11%)] border-white/10 text-white overflow-y-auto">
+        <SheetHeader><SheetTitle className="text-white">{h.name}</SheetTitle></SheetHeader>
+        <div className="mt-2 flex flex-wrap gap-3 text-xs text-white/60">
+          {h.primary_phone && <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{h.primary_phone}</span>}
+          {h.primary_email && <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{h.primary_email}</span>}
+          {(h.city || h.state) && <span className="flex items-center gap-1"><MapPin className="h-3 w-3" />{[h.city, h.state].filter(Boolean).join(", ")}</span>}
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-2">
+          <div className={`${card} p-3`}><p className="text-[10px] uppercase text-white/45">{words.value}</p><p className="text-sm font-bold">{money(h.value_amount)}</p></div>
+          <div className={`${card} p-3`}><p className="text-[10px] uppercase text-white/45">Last contact</p><p className="text-sm font-bold">{h.last_contact_at?.slice(0, 10) || "—"}</p></div>
+          <div className={`${card} p-3`}><p className="text-[10px] uppercase text-white/45">Last review</p><p className="text-sm font-bold">{h.last_review_at?.slice(0, 10) || "—"}</p></div>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => upd({ last_contact_at: new Date().toISOString() }, "Contact logged")}><MessageSquare className="h-3.5 w-3.5 mr-1" /> Log contact</Button>
+          <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => upd({ last_review_at: new Date().toISOString(), last_contact_at: new Date().toISOString() }, "Review logged")}><CalendarCheck className="h-3.5 w-3.5 mr-1" /> Log review</Button>
+          {h.status !== "client" && <Button size="sm" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => upd({ status: "client" }, "Marked as client")}>Mark as client</Button>}
+          {h.status === "client" && <Button size="sm" variant="ghost" className="text-white/50" onClick={() => upd({ status: "former" }, "Marked as former")}>Mark as former</Button>}
+        </div>
+        <div className="mt-5 flex gap-1 border-b border-white/10">
+          {tabs.map((t) => <button key={t.k} onClick={() => setTab(t.k)} className={`px-3 py-2 text-xs font-semibold border-b-2 -mb-px ${tab === t.k ? "border-[hsl(211,96%,60%)] text-white" : "border-transparent text-white/50"}`}>{t.l}</button>)}
+        </div>
+        {tab === "people" && (
+          <div className="mt-4 space-y-2">
+            {members.map((x) => (
+              <div key={x.id} className={`${card} px-3 py-2 flex items-center justify-between`}>
+                <div><p className="text-sm">{x.full_name}</p><p className="text-[11px] text-white/45">{[x.relationship, x.birth_date && `born ${x.birth_date}`].filter(Boolean).join(" · ")}</p></div>
+                <button onClick={() => del("firm_household_members", x.id)} className="text-white/30 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
+              </div>
+            ))}
+            <div className="grid grid-cols-3 gap-2 pt-2">
+              <Input className={inputCls} placeholder="Full name" value={m.full_name} onChange={(e) => setM({ ...m, full_name: e.target.value })} />
+              <Input className={inputCls} placeholder="Relationship" value={m.relationship} onChange={(e) => setM({ ...m, relationship: e.target.value })} />
+              <Input className={inputCls} type="date" value={m.birth_date} onChange={(e) => setM({ ...m, birth_date: e.target.value })} />
+            </div>
+            <Button size="sm" onClick={addMember} disabled={!m.full_name.trim()} className="bg-[hsl(211,96%,55%)]">Add person</Button>
+          </div>
+        )}
+        {tab === "holdings" && (
+          <div className="mt-4 space-y-2">
+            {holdings.map((x) => (
+              <div key={x.id} className={`${card} px-3 py-2 flex items-center justify-between`}>
+                <div>
+                  <p className="text-sm">{x.label} {x.number_last4 && <span className="text-white/40">••{x.number_last4}</span>}</p>
+                  <p className="text-[11px] text-white/45">{[x.kind === "policy" ? "Policy" : "Account", x.provider, x.status.replace("_", " "), x.renewal_at && `renews ${x.renewal_at}`].filter(Boolean).join(" · ")}</p>
+                </div>
+                <div className="flex items-center gap-3"><span className="text-sm">{money(x.value_amount)}</span>
+                  <button onClick={() => del("firm_holdings", x.id)} className="text-white/30 hover:text-red-300"><Trash2 className="h-4 w-4" /></button></div>
+              </div>
+            ))}
+            <div className="grid grid-cols-2 gap-2 pt-2">
+              <div className="col-span-2 flex gap-2">
+                {["account", "policy"].map((k) => <button key={k} type="button" onClick={() => setP({ ...p, kind: k })} className={`flex-1 rounded-lg border px-2 py-1.5 text-xs ${p.kind === k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)]" : "border-white/10 text-white/60"}`}>{k === "account" ? "Account" : "Policy"}</button>)}
+              </div>
+              <Input className={inputCls} placeholder={p.kind === "policy" ? "e.g. 20-yr term life" : "e.g. Joint brokerage"} value={p.label} onChange={(e) => setP({ ...p, label: e.target.value })} />
+              <Input className={inputCls} placeholder={p.kind === "policy" ? "Carrier" : "Custodian"} value={p.provider} onChange={(e) => setP({ ...p, provider: e.target.value })} />
+              <Input className={inputCls} placeholder="Last 4 only" maxLength={4} value={p.number_last4} onChange={(e) => setP({ ...p, number_last4: e.target.value })} />
+              <Input className={inputCls} placeholder={p.kind === "policy" ? "Face amount" : "Balance"} value={p.value_amount} onChange={(e) => setP({ ...p, value_amount: e.target.value })} />
+              {p.kind === "policy" && <Input className={`${inputCls} col-span-2`} type="date" value={p.renewal_at} onChange={(e) => setP({ ...p, renewal_at: e.target.value })} />}
+            </div>
+            <Button size="sm" onClick={addHolding} disabled={!p.label.trim()} className="bg-[hsl(211,96%,55%)]">Add {p.kind}</Button>
+            <p className="text-[11px] text-white/35">Store the last 4 digits only. Never enter full account numbers or SSNs.</p>
+          </div>
+        )}
+        {tab === "vault" && <div className="mt-4"><VaultList householdId={h.id} /></div>}
+        {tab === "notes" && (
+          <div className="mt-4 space-y-2">
+            <textarea value={notes ?? h.notes ?? ""} onChange={(e) => setNotes(e.target.value)} rows={8}
+              className={`w-full rounded-lg border p-3 text-sm ${inputCls}`} placeholder="Notes about this client" />
+            <Button size="sm" disabled={notes === null} onClick={() => upd({ notes }, "Notes saved").then(() => setNotes(null))} className="bg-[hsl(211,96%,55%)]">Save notes</Button>
+          </div>
+        )}
+      </SheetContent>
+    </Sheet>
+  );
+}

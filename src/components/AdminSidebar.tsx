@@ -52,6 +52,7 @@ const adminGroups: NavGroup[] = [
       { title: "Clients", description: "Every client's file: business, people, deal, payments with due-date timers, signed documents, meetings, contact history, app access.", url: "/admin/won-clients", icon: FileText },
       { title: "Billing", description: "Invoices, charges, subscriptions and contracts.", url: "/admin/billing", icon: Wallet },
       { title: "Client Accounts", description: "Sub-accounts, the Prospects vault and the Archive.", url: "/admin/clients", icon: Users },
+      { title: "Firm Workspaces", description: "Open a firm's new sub-account: clients, pipeline, monitoring, vault and templates.", url: "/firm", icon: Building2 },
     ],
   },
   {

@@ -100,6 +100,17 @@ const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
 const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"));
 // NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
+const FirmLayout = lazyP(() => import("./pages/firm/FirmLayout"));
+const FirmOverview = lazyP(() => import("./pages/firm/FirmOverview"));
+const FirmClients = lazyP(() => import("./pages/firm/FirmClients"));
+const FirmPipeline = lazyP(() => import("./pages/firm/FirmPipeline"));
+const FirmPolicies = lazyP(() => import("./pages/firm/FirmPolicies"));
+const FirmMonitoring = lazyP(() => import("./pages/firm/FirmMonitoring"));
+const FirmVault = lazyP(() => import("./pages/firm/FirmVault"));
+const FirmTemplates = lazyP(() => import("./pages/firm/FirmTemplates"));
+const FirmImport = lazyP(() => import("./pages/firm/FirmImport"));
+const FirmCompliance = lazyP(() => import("./pages/firm/FirmCompliance"));
+const FirmMarketing = lazyP(() => import("./pages/firm/FirmMarketing"));
 const AdminOutreach = lazyP(() => import("./pages/admin/AdminOutreach"));
 const AdminBranding = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminBranding })));
 const AdminNotifications = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminNotifications })));
@@ -537,6 +548,19 @@ const App = () => {
               <Route path="/employee/dashboard" element={<Navigate to="/employee/generic" replace />} />
 
               {/* Client Workspace */}
+              {/* New firm sub-account (Dec 14 2026) */}
+              <Route path="/firm" element={<FirmLayout />}>
+                <Route index element={<FirmOverview />} />
+                <Route path="clients" element={<FirmClients />} />
+                <Route path="pipeline" element={<FirmPipeline />} />
+                <Route path="policies" element={<FirmPolicies />} />
+                <Route path="monitoring" element={<FirmMonitoring />} />
+                <Route path="vault" element={<FirmVault />} />
+                <Route path="templates" element={<FirmTemplates />} />
+                <Route path="import" element={<FirmImport />} />
+                <Route path="compliance" element={<FirmCompliance />} />
+                <Route path="marketing" element={<FirmMarketing />} />
+              </Route>
               <Route element={<AppLayout />}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/crm" element={<PermissionGuard moduleKey="crm"><CRM /></PermissionGuard>} />
