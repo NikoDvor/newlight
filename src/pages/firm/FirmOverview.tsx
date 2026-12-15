@@ -260,8 +260,8 @@ export default function FirmOverview() {
             <div className="grid gap-3 lg:grid-cols-[1.3fr_1fr]">
               <div className="rounded-xl p-4" style={{ ...SUB, background: "linear-gradient(135deg, hsla(152,62%,45%,.10), hsla(211,96%,60%,.06))" }}>
                 <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold">Expected from today's open pipeline</p>
-                <p className="mt-2 text-4xl font-bold tabular-nums leading-none" style={{ color: ZONE.won }}>{money(expected)}</p>
-                <p className="mt-1.5 text-[11px] text-white/50">{money(openValue)} open {ins ? "premium" : lc(words.value)} across {prospects.length} prospects × your {Math.round(closeRate * 100)}% close rate after a held meeting{!ins && <> ≈ <b className="text-white/75">{money(toFees(expected))}/yr</b> {feeNote}</>}.</p>
+                <p className="mt-2 text-4xl font-bold tabular-nums leading-none" style={{ color: ZONE.won }}>{d.loading || !loaded ? "—" : money(expected)}</p>
+                <p className={`mt-1.5 text-[11px] text-white/50 ${d.loading || !loaded ? "invisible" : ""}`}>{money(openValue)} open {ins ? "premium" : lc(words.value)} across {prospects.length} prospects × your {Math.round(closeRate * 100)}% close rate after a held meeting{!ins && <> ≈ <b className="text-white/75">{money(toFees(expected))}/yr</b> {feeNote}</>}.</p>
                 <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
                   {[{ l: "Book today", v: money(book), s: `${clients.length} ${words.clients.toLowerCase()}` }, { l: ins ? "Annual premium" : "Est. annual fees", v: money(toFees(book)), s: feeNote }, { l: "Avg. new " + words.client.toLowerCase(), v: money(clients.length ? book / clients.length : null), s: lc(words.value) }].map((x) => (
                     <div key={x.l}><p className="text-[10px] text-white/45">{x.l}</p><p className="text-lg font-bold tabular-nums text-white">{x.v}</p><p className="text-[10px] text-white/35">{x.s}</p></div>

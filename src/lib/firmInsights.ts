@@ -44,7 +44,7 @@ export function firmInsights(x: InputLike): Insight[] {
 
   // Outcomes not logged
   const unlogged = x.meetings.filter((m) => !m.outcome && new Date(m.starts_at).getTime() < now.getTime()).length;
-  if (unlogged) out.push({ key: "unlogged", tone: "warn", title: `${unlogged} meeting${unlogged > 1 ? "s" : ""} need an outcome`, body: "Pipeline and close rates are off until these are logged.", action: "Log outcomes", to: "/firm/meetings" });
+  if (unlogged) out.push({ key: "unlogged", tone: "warn", title: `${unlogged} meeting${unlogged > 1 ? "s need" : " needs"} an outcome`, body: "Pipeline and close rates are off until these are logged.", action: "Log outcomes", to: "/firm/meetings" });
 
   // Top objection
   const objs = new Map<string, number>();
@@ -59,7 +59,7 @@ export function firmInsights(x: InputLike): Insight[] {
   if (stale) out.push({ key: "stale", tone: "warn", title: `${stale} prospect${stale > 1 ? "s" : ""} untouched for 3+ weeks`, body: "Deals cool off fast without a next step.", action: "Open pipeline", to: "/firm/pipeline" });
 
   // Client health
-  if (x.alerts) out.push({ key: "alerts", tone: x.alerts > 10 ? "warn" : "info", title: `${x.alerts} client${x.alerts > 1 ? "s" : ""} need attention`, body: "Reviews due, quiet clients, milestones and renewals.", action: "Open monitoring", to: "/firm/monitoring" });
+  if (x.alerts) out.push({ key: "alerts", tone: x.alerts > 10 ? "warn" : "info", title: `${x.alerts} ${x.alerts > 1 ? "items need" : "item needs"} attention`, body: "Reviews due, quiet clients, milestones and renewals.", action: "Open monitoring", to: "/firm/monitoring" });
 
   // Lead supply
   if (x.poolNew < 50) out.push({ key: "pool-low", tone: x.poolNew < 10 ? "bad" : "warn", title: `Only ${x.poolNew} fresh leads in the pool`, body: "Salesmen run out within days at normal pace.", action: "Widen territories", to: "/firm/lead-organization" });
