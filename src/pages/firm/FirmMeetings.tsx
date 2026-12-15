@@ -17,6 +17,8 @@ export default function FirmMeetings() {
   const [missing, setMissing] = useState(false);
   const [tab, setTab] = useState<"open" | "vault">("open");
   const [q, setQ] = useState("");
+  const [f, setF] = useState({ rep: "", kind: "", outcome: "", from: "", to: "" });
+  const [reps, setReps] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<string | null>(null);
   const [draft, setDraft] = useState<{ outcome: string; next_stage: string; objections: string[]; notes: string; resched: string }>({ outcome: "", next_stage: "", objections: [], notes: "", resched: "" });
   const stages = useFirmTemplate(firm.id, firm.firm_type, "pipeline_stages").items;
@@ -28,13 +30,20 @@ export default function FirmMeetings() {
     setRows(data || []);
     const ids = [...new Set((data || []).map((m: Mtg) => m.household_id).filter(Boolean))];
     if (ids.length) { const { data: hh } = await db.from("firm_households").select("id, name").in("id", ids); setNames(Object.fromEntries((hh || []).map((h: any) => [h.id, h.name]))); }
+    const { data: lr } = await db.from("firm_lead_rules").select("rep_user_id, rep_name").eq("client_id", firm.id);
+    setReps(Object.fromEntries((lr || []).filter((r: any) => r.rep_user_id).map((r: any) => [r.rep_user_id, r.rep_name])));
   }, [firm.id]);
   useEffect(() => { load(); }, [load]);
 
   const now = Date.now();
   const needs = useMemo(() => (rows || []).filter((m) => !m.outcome && new Date(m.starts_at).getTime() < now), [rows, now]);
   const upcoming = useMemo(() => (rows || []).filter((m) => !m.outcome && new Date(m.starts_at).getTime() >= now).reverse(), [rows, now]);
-  const vault = useMemo(() => (rows || []).filter((m) => m.outcome).filter((m) => !q || `${names[m.household_id || ""] || ""} ${m.kind} ${m.outcome}`.toLowerCase().includes(q.toLowerCase())), [rows, q, names]);
+  const won = stages[stages.length - 1];
+  const vault = useMemo(() => (rows || []).filter((m) => m.outcome)
+    .filter((m) => !q || `${names[m.household_id || ""] || ""} ${m.kind} ${m.outcome} ${m.notes || ""} ${(m.objections || []).join(" ")}`.toLowerCase().includes(q.toLowerCase()))
+    .filter((m) => (!f.rep || m.rep_id === f.rep) && (!f.kind || m.kind === f.kind) && (!f.from || m.starts_at.slice(0, 10) >= f.from) && (!f.to || m.starts_at.slice(0, 10) <= f.to))
+    .filter((m) => !f.outcome || (f.outcome === "won" ? m.outcome === "attended" && m.next_stage === won : m.outcome === f.outcome)), [rows, q, names, f, won]);
+  const kinds = useMemo(() => [...new Set((rows || []).map((m) => m.kind))], [rows]);
   if (missing) return <><PageHeader title="Meeting Vault" /><NotReady /></>;
 
   const save = async (m: Mtg) => {
@@ -49,7 +58,7 @@ export default function FirmMeetings() {
     toast.success("Outcome saved"); setOpen(null); load();
   };
   const csv = () => {
-    const lines = [["Date", "Client", "Meeting", "Outcome", "Next stage", "Objections", "Notes"], ...vault.map((m) => [m.starts_at.slice(0, 16).replace("T", " "), names[m.household_id || ""] || "", m.kind, m.outcome || "", m.next_stage || "", m.objections.join("; "), (m.notes || "").replace(/\n/g, " ")])];
+    const lines = [["Date", "Client", "Salesman", "Meeting", "Outcome", "Next stage", "Objections", "Notes"], ...vault.map((m) => [m.starts_at.slice(0, 16).replace("T", " "), names[m.household_id || ""] || "", reps[m.rep_id || ""] || "", m.kind, m.outcome || "", m.next_stage || "", m.objections.join("; "), (m.notes || "").replace(/\n/g, " ")])];
     const blob = new Blob([lines.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n")], { type: "text/csv" });
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "meetings.csv"; a.click();
   };
@@ -79,7 +88,7 @@ export default function FirmMeetings() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Meeting Vault" sub="Log every meeting's outcome so the pipeline and scoreboard stay right." />
+      <PageHeader title="Meeting Vault" sub="Every meeting ever, with its outcome, objections and notes. Log outcomes here so the pipeline and statistics stay right." />
       <div className="mb-4 flex gap-2">
         {[{ k: "open", l: `To do (${needs.length + upcoming.length})` }, { k: "vault", l: "Meeting Vault" }].map((t) => <button key={t.k} onClick={() => setTab(t.k as any)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${tab === t.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{t.l}</button>)}
       </div>
@@ -90,10 +99,52 @@ export default function FirmMeetings() {
           <div className={`${card} p-4`}><p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">Upcoming ({upcoming.length})</p>
             {upcoming.length ? <div className="space-y-2">{upcoming.map((m) => <Row key={m.id} m={m} />)}</div> : <p className="text-sm text-white/45">Nothing booked. Book from the Dialer.</p>}</div>
         </div>
-      ) : vault.length === 0 && !q ? <Empty title="No finished meetings yet" body="Every meeting with an outcome is kept here." /> : (
-        <div className={`${card} p-4`}>
-          <div className="mb-3 flex gap-2"><Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className={inputCls} /><Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={csv}><Download className="h-4 w-4 mr-1" /> CSV</Button></div>
-          <div className="space-y-2">{vault.map((m) => <Row key={m.id} m={m} />)}</div>
+      ) : (
+        <div className="space-y-4">
+          <div className="grid gap-3 grid-cols-2 lg:grid-cols-5">
+            {[{ l: "Meetings", v: vault.length, c: "hsl(197,92%,68%)" }, { l: "Held", v: vault.filter((m) => m.outcome === "attended").length, c: "hsl(12,92%,63%)" },
+              { l: "Won", v: vault.filter((m) => m.outcome === "attended" && m.next_stage === won).length, c: "hsl(152,62%,50%)" },
+              { l: "No-shows", v: vault.filter((m) => m.outcome === "no_show").length, c: "hsl(0,85%,66%)" }, { l: "Rescheduled", v: vault.filter((m) => m.outcome === "rescheduled").length, c: "hsl(38,95%,58%)" }].map((k) => (
+              <div key={k.l} className={`${card} relative overflow-hidden p-4`}><div className="absolute inset-x-0 top-0 h-0.5" style={{ background: k.c }} /><p className="text-[10px] font-bold uppercase tracking-wider" style={{ color: k.c }}>{k.l}</p><p className="mt-1 text-2xl font-bold tabular-nums text-white">{k.v}</p></div>
+            ))}
+          </div>
+          <div className={`${card} p-4`}>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name, notes, objection" className={`max-w-xs ${inputCls}`} />
+              {[{ k: "rep", l: "All salesmen", opts: Object.entries(reps) }, { k: "kind", l: "All meeting types", opts: kinds.map((x) => [x, x]) }, { k: "outcome", l: "All outcomes", opts: [["won", "Won"], ...OUT.map((o) => [o.k, o.l])] }].map((s) => (
+                <select key={s.k} value={(f as any)[s.k]} onChange={(e) => setF({ ...f, [s.k]: e.target.value })} className="rounded-md border border-white/10 bg-white/5 px-2.5 py-2 text-xs text-white">
+                  <option value="" className="bg-[hsl(220,35%,12%)]">{s.l}</option>{s.opts.map(([v, l]) => <option key={v} value={v} className="bg-[hsl(220,35%,12%)]">{l}</option>)}
+                </select>
+              ))}
+              <input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} className="rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white" aria-label="From" />
+              <input type="date" value={f.to} onChange={(e) => setF({ ...f, to: e.target.value })} className="rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white" aria-label="To" />
+              <Button variant="outline" size="sm" className="ml-auto border-white/15 bg-transparent text-white" onClick={csv}><Download className="mr-1 h-3.5 w-3.5" /> CSV</Button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead><tr className="text-left text-[10px] uppercase tracking-wider text-white/40">{["Date", "Client", "Salesman", "Meeting", "Outcome", "Objections", "Notes"].map((h) => <th key={h} className="px-3 py-2 font-semibold">{h}</th>)}</tr></thead>
+                <tbody>
+                  {vault.slice(0, 300).map((m) => {
+                    const isWon = m.outcome === "attended" && m.next_stage === won;
+                    const c = isWon ? "hsl(152,62%,50%)" : m.outcome === "attended" ? "hsl(12,92%,63%)" : m.outcome === "no_show" ? "hsl(0,85%,66%)" : m.outcome === "rescheduled" ? "hsl(38,95%,58%)" : "hsla(0,0%,100%,.5)";
+                    return (
+                      <tr key={m.id} className="border-t border-white/[0.06] align-top hover:bg-white/[0.03]">
+                        <td className="px-3 py-2 whitespace-nowrap text-white/70">{new Date(m.starts_at).toLocaleDateString([], { month: "short", day: "numeric", year: "2-digit" })}</td>
+                        <td className="px-3 py-2 text-white">{names[m.household_id || ""] || "Prospect"}</td>
+                        <td className="px-3 py-2 text-white/70">{reps[m.rep_id || ""] || "—"}</td>
+                        <td className="px-3 py-2 text-white/70">{m.kind}</td>
+                        <td className="px-3 py-2 whitespace-nowrap font-semibold" style={{ color: c }}>{isWon ? "Won" : OUT.find((o) => o.k === m.outcome)?.l || m.outcome}{m.next_stage && !isWon ? <span className="block text-[10px] font-normal text-white/45">→ {m.next_stage}</span> : null}</td>
+                        <td className="px-3 py-2 text-white/60">{(m.objections || []).join(", ") || "—"}</td>
+                        <td className="px-3 py-2 max-w-[260px] text-white/55">{m.notes || ""}</td>
+                      </tr>
+                    );
+                  })}
+                  {!vault.length && <tr><td colSpan={7} className="px-3 py-6 text-center text-white/40">No meetings match.</td></tr>}
+                </tbody>
+              </table>
+              {vault.length > 300 && <p className="pt-2 text-[11px] text-white/40">Showing 300 of {vault.length}. Narrow the filters or download the CSV.</p>}
+            </div>
+          </div>
         </div>
       )}
     </div>
