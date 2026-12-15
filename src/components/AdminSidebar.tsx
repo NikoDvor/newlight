@@ -14,8 +14,8 @@ import { OUTREACH_MODULES } from "@/lib/outreachModules";
 const outreachItem = (m: (typeof OUTREACH_MODULES)[number]): NavItem => ({ title: m.title, description: m.description, url: `/admin/outreach/${m.slug}`, icon: m.icon });
 const outreachSections = (["Step One", "Step Two"] as const).map((step) => ({ label: step, items: OUTREACH_MODULES.filter((m) => m.step === step).map(outreachItem) }));
 
-interface NavItem { title: string; description: string; url: string; icon: any }
-interface NavGroup {
+export interface NavItem { title: string; description: string; url: string; icon: any }
+export interface NavGroup {
   label: string;
   ungrouped?: boolean;
   workspace?: boolean;
@@ -23,7 +23,7 @@ interface NavGroup {
   sections?: { label: string; items: NavItem[] }[];
 }
 
-const adminGroups: NavGroup[] = [
+export const adminGroups: NavGroup[] = [
   {
     label: "Dashboard",
     ungrouped: true,
@@ -83,7 +83,10 @@ const adminGroups: NavGroup[] = [
   },
 ];
 
-export function AdminSidebar() {
+/** Optional overrides let a firm account reuse this sidebar (Dec 15 2026). With no props it is NewLight's admin. */
+export interface AdminSidebarProps { groups?: NavGroup[]; root?: string; brandTitle?: string; brandSubtitle?: string }
+
+export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle = "NewLight", brandSubtitle = "Admin Portal" }: AdminSidebarProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const { state, toggleSidebar } = useSidebar();
@@ -92,12 +95,12 @@ export function AdminSidebar() {
 
   const isActive = (path: string) => {
     // The Dashboard has its own tabs (Pipeline, Service, Calendar), so all of them keep "Dashboard" lit.
-    if (path === "/admin") return location.pathname === "/admin" || location.pathname.startsWith("/admin/pipeline");
+    if (path === root) return location.pathname === root || location.pathname.startsWith(root + "/pipeline");
     // Exact page or its sub-pages ("/admin/salesmen" must not light up for "/admin/salesmen-performance").
     return location.pathname === path || location.pathname.startsWith(path + "/");
   };
 
-  const allGroups = adminGroups;
+  const allGroups = groups;
   const openGroupsInit = (g: NavGroup) => (g.workspace ? true : g.items.some((i) => isActive(i.url)));
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const init: Record<string, boolean> = {};
@@ -203,8 +206,8 @@ export function AdminSidebar() {
                 <Zap className="h-4 w-4 text-[hsl(var(--nl-neon))] drop-shadow-[0_0_6px_hsla(211,96%,60%,.6)]" />
               </div>
               <div>
-                <span className="font-bold text-[13px] tracking-tight text-white drop-shadow-[0_1px_2px_hsla(0,0%,0%,.15)]">NewLight</span>
-                <span className="block text-[10px] text-white/40 font-medium">Admin Portal</span>
+                <span className="block max-w-[11rem] truncate font-bold text-[13px] tracking-tight text-white drop-shadow-[0_1px_2px_hsla(0,0%,0%,.15)]">{brandTitle}</span>
+                <span className="block text-[10px] text-white/40 font-medium">{brandSubtitle}</span>
               </div>
             </div>
           ) : (
@@ -219,15 +222,15 @@ export function AdminSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="px-2 relative z-10 overflow-y-auto max-h-screen overscroll-contain">
-        {adminGroups.map(renderGroup)}
+        {groups.map(renderGroup)}
       </SidebarContent>
 
       {/* Footer (Dec 10 2026, Jordan): Settings gear bottom-left, collapse arrow bottom-right — icons only.
           Sign out is in the NL account menu at the top right. */}
       <SidebarFooter className="px-3 pb-3 relative z-10">
         <div className={`flex items-center border-t border-white/10 pt-2 ${collapsed ? "flex-col gap-1" : "justify-between"}`}>
-          <Link to="/admin/settings" title="Settings" aria-label="Settings"
-            className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${location.pathname.startsWith("/admin/settings") ? "bg-[hsla(211,96%,60%,.18)] text-white shadow-[inset_0_0_0_1px_hsla(211,96%,60%,.25)]" : "text-white/60 hover:text-white hover:bg-white/[0.08]"}`}>
+          <Link to={`${root}/settings`} title="Settings" aria-label="Settings"
+            className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all duration-200 ${location.pathname.startsWith(`${root}/settings`) ? "bg-[hsla(211,96%,60%,.18)] text-white shadow-[inset_0_0_0_1px_hsla(211,96%,60%,.25)]" : "text-white/60 hover:text-white hover:bg-white/[0.08]"}`}>
             <SettingsIcon className="h-4 w-4" />
           </Link>
           <button type="button" onClick={toggleSidebar} title={collapsed ? "Expand" : "Collapse"} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}

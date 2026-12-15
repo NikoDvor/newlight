@@ -9,12 +9,17 @@ import { BUILD_TAG } from "./buildTag";
 import { installChunkErrorHandler } from "./components/ChunkErrorBoundary";
 import { installFastAuth } from "./lib/fastAuth";
 import { installDbHealthWatch } from "./lib/dbHealth";
+import { installAccountScope } from "./lib/accountScope";
+import { supabase } from "./integrations/supabase/client";
 
 // "Who is logged in" from the saved session instead of a server round trip (see lib/fastAuth).
 installFastAuth();
 
 // Notice when the database stops answering so pages can say so (see lib/dbHealth).
 installDbHealthWatch();
+
+// Firm accounts run the admin pages limited to one firm's data (see lib/accountScope). Inert elsewhere.
+installAccountScope(supabase);
 
 // Recover from stale lazy-chunk requests after a deploy (outside React render).
 installChunkErrorHandler();

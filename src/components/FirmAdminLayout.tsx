@@ -1,0 +1,175 @@
+// Firm account (Dec 15 2026 restart): NewLight's admin layout, sidebar and pages, limited to one firm.
+// The firm's package (Form 4) decides which admin modules show; its firm type decides the wording.
+// Data scoping is done once, in src/lib/accountScope.ts — pages render only after the scope is set.
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Building2, ChevronDown, LogOut, ShieldCheck, UserCircle, Zap } from "lucide-react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AdminSidebar, adminGroups } from "@/components/AdminSidebar";
+import NeuralBackground from "@/components/fx/NeuralBackground";
+import { DbDownBanner } from "@/components/DbDownBanner";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { supabase } from "@/integrations/supabase/client";
+import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
+import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
+import { getAccountScope, setAccountScope, VIEW_ONLY_MESSAGE, type AccountScope } from "@/lib/accountScope";
+
+interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null }
+const LAST = "nl-firm-last";
+const typeLabel = (t: string | null) => FIRM_TYPES.find((x) => x.k === t)?.l || "Firm";
+const pkgLabel = (p: string | null) => PACKAGES.find((x) => x.k === p)?.l || "";
+
+export default function FirmAdminLayout() {
+  const { user, isAdmin, isSessionLoading, signOut } = useWorkspace();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [firms, setFirms] = useState<FirmRow[] | null>(null);
+  const [firmId, setFirmId] = useState<string | null>(() => { try { return sessionStorage.getItem(LAST); } catch { return null; } });
+
+  // The firm list is read once on arrival, before a firm is open (scope is null until firms load).
+  // RLS limits non-admins to their own firm.
+  useEffect(() => {
+    if (!user) return;
+    (supabase as any).from("clients").select("id, business_name, firm_type, service_package, active_steps")
+      .not("firm_type", "is", null).order("business_name")
+      .then(({ data }: any) => setFirms((data || []) as FirmRow[]));
+  }, [user]);
+
+  const firm = useMemo(() => {
+    if (!firms) return null;
+    return firms.find((f) => f.id === firmId) || (!isAdmin && firms.length === 1 ? firms[0] : null);
+  }, [firms, firmId, isAdmin]);
+  const firmType = (firm?.firm_type || "ria") as FirmTypeKey;
+  const steps = useMemo(() => firmSteps(firm?.active_steps, firm?.service_package), [firm]);
+
+  // The scope is set during render (before any page below renders or fetches) and cleared when the firm
+  // account closes. Pages render only once it exists.
+  const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: true } : null), [firm, firmType, steps]);
+  if (scope && getAccountScope() !== scope) setAccountScope(scope);
+  useLayoutEffect(() => {
+    setAccountScope(scope);
+    if (scope) { try { sessionStorage.setItem(LAST, scope.clientId); } catch { /* storage off */ } }
+    return () => setAccountScope(null);
+  }, [scope]);
+
+  // Each firm gets its own query cache, so nothing cached on an admin page can show here.
+  const queryClient = useMemo(() => new QueryClient(), [scope]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => (firm ? firmNavGroups(adminGroups, steps, firmType, firm.business_name) : []), [firm, steps, firmType]);
+
+  if (isSessionLoading) return null;
+  if (!user || !user.email_confirmed_at) return <Navigate to="/auth" replace />;
+
+  if (!firm) {
+    return (
+      <><NeuralBackground />
+        <div className="nl-shell relative z-[1] min-h-screen p-4 sm:p-10">
+          <div className="mx-auto max-w-4xl">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[hsl(197,92%,68%)]/80">Firm accounts</p>
+                <h1 className="text-2xl font-bold text-white">Open a firm</h1>
+                <p className="mt-1 text-sm text-white/50">Each firm sees NewLight's admin, trimmed to its package.</p>
+              </div>
+              {isAdmin && <div className="flex gap-2">
+                <button onClick={() => navigate("/admin/firm-activation")} className="rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>+ Activate a firm</button>
+                <button onClick={() => navigate("/admin")} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70">NewLight admin</button>
+              </div>}
+            </div>
+            {firms === null && <p className="text-sm text-white/40">Loading…</p>}
+            {firms?.length === 0 && <p className="text-sm text-white/40">{isAdmin ? "No firms yet. Activate one on Form 4 with a firm type." : "Your account isn't linked to a firm yet. Ask your NewLight contact."}</p>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(firms || []).map((f) => (
+                <button key={f.id} onClick={() => setFirmId(f.id)} className="rounded-xl border border-white/10 p-4 text-left transition-colors hover:border-[hsl(211,96%,60%)]/50" style={{ background: "hsla(218,42%,10%,.75)" }}>
+                  <p className="font-semibold text-white">{f.business_name}</p>
+                  <p className="mt-1 text-xs text-white/50">{typeLabel(f.firm_type)} · {pkgLabel(f.service_package) || "No package"}</p>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  }
+
+  const allowed = moduleAllowed(location.pathname, steps);
+
+  return (
+    <SidebarProvider>
+      <NeuralBackground />
+      <div className="nl-shell relative z-[1] min-h-screen flex w-full">
+        <AdminSidebar groups={groups} root="/firm" brandTitle={firm.business_name} brandSubtitle={`${typeLabel(firm.firm_type)} · ${pkgLabel(firm.service_package)}`} />
+        <div className="flex-1 flex flex-col min-w-0">
+          <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b relative z-10" style={{
+            background: "hsla(218,42%,8%,.97)", backdropFilter: "blur(28px) saturate(1.6)",
+            borderColor: "hsla(211,96%,60%,.12)", boxShadow: "0 1px 0 0 hsla(211,96%,60%,.06), 0 4px 20px -4px hsla(0,0%,0%,.3)",
+          }}>
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
+              <SidebarTrigger className="shrink-0 h-9 w-9 text-white/60 hover:text-white transition-colors" />
+              <div className="flex min-w-0 items-center gap-2">
+                <div className="hidden sm:flex h-6 w-6 shrink-0 rounded-md items-center justify-center" style={{ background: "linear-gradient(135deg, hsl(211 96% 56%), hsl(197 92% 68%))", boxShadow: "0 0 14px -2px hsla(211,96%,60%,.4)" }}>
+                  <Zap className="h-3 w-3 text-white" />
+                </div>
+                <span className="truncate text-xs font-bold tracking-tight text-white/80">{firm.business_name}</span>
+              </div>
+            </div>
+            <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+              {(isAdmin || (firms?.length || 0) > 1) && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className="flex items-center gap-1.5 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-white/70 hover:text-white">
+                      <Building2 className="h-3.5 w-3.5" /><span className="hidden sm:inline">Switch firm</span><ChevronDown className="h-3 w-3" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
+                    <DropdownMenuLabel>Firms</DropdownMenuLabel>
+                    {(firms || []).map((f) => (
+                      <DropdownMenuItem key={f.id} onClick={() => { setFirmId(f.id); navigate("/firm"); }}>
+                        <span className="truncate">{f.business_name}</span><span className="ml-auto pl-2 text-[10px] text-muted-foreground">{typeLabel(f.firm_type)}</span>
+                      </DropdownMenuItem>
+                    ))}
+                    {isAdmin && <><DropdownMenuSeparator /><DropdownMenuItem onClick={() => { setAccountScope(null); navigate("/admin"); }}><ShieldCheck className="h-4 w-4 mr-2" /> NewLight admin</DropdownMenuItem></>}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" title="Account" aria-label="Account menu" className="h-8 w-8 rounded-full flex items-center justify-center transition-transform hover:scale-105" style={{ background: "linear-gradient(135deg, hsl(197 92% 68%), hsl(217 90% 58%))", boxShadow: "0 2px 16px -3px hsla(211,96%,56%,.4)" }}>
+                    <span className="text-xs font-bold text-white">{firm.business_name.slice(0, 2).toUpperCase()}</span>
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuItem onClick={() => navigate("/account-security")}><UserCircle className="h-4 w-4 mr-2" /> My account</DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={signOut} className="text-red-500 focus:text-red-500"><LogOut className="h-4 w-4 mr-2" /> Sign out</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </header>
+          <DbDownBanner />
+          <div className="border-b border-amber-400/20 bg-amber-400/10 px-4 py-1.5 text-center text-[11px] text-amber-200/90">{VIEW_ONLY_MESSAGE}</div>
+          <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
+            <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
+              {scope && (
+                allowed
+                  ? <QueryClientProvider client={queryClient}><Outlet key={firm.id} /></QueryClientProvider>
+                  : <NotInPackage pkg={pkgLabel(firm.service_package)} onHome={() => navigate("/firm")} />
+              )}
+            </div>
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
+
+function NotInPackage({ pkg, onHome }: { pkg: string; onHome: () => void }) {
+  return (
+    <div className="mx-auto mt-16 max-w-md rounded-2xl border border-white/10 p-6 text-center" style={{ background: "hsla(218,42%,10%,.75)" }}>
+      <p className="text-lg font-semibold text-white">Not in your package</p>
+      <p className="mt-2 text-sm text-white/55">This module isn't part of {pkg || "your package"}. Talk to your NewLight contact to add it.</p>
+      <button onClick={onHome} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Back to dashboard</button>
+    </div>
+  );
+}

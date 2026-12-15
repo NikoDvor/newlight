@@ -1,4 +1,6 @@
 import { motion } from "framer-motion";
+import { getAccountScope } from "@/lib/accountScope";
+import { firmText, isMarketingPath } from "@/lib/firmAdminNav";
 
 interface NewLightHeroProps {
   title: string;
@@ -6,7 +8,12 @@ interface NewLightHeroProps {
   children?: React.ReactNode;
 }
 
-export function NewLightHero({ title, subtitle, children }: NewLightHeroProps) {
+export function NewLightHero({ title: rawTitle, subtitle: rawSubtitle, children }: NewLightHeroProps) {
+  // Inside a firm account the same header speaks the firm's words (Dec 15 2026).
+  const scope = getAccountScope();
+  const marketing = typeof window !== "undefined" && isMarketingPath(window.location.pathname);
+  const title = scope ? firmText(rawTitle, scope.firmType, scope.name, marketing) : rawTitle;
+  const subtitle = scope && rawSubtitle ? firmText(rawSubtitle, scope.firmType, scope.name, marketing) : rawSubtitle;
   return (
     <motion.div
       className="relative overflow-hidden rounded-2xl mb-8"

@@ -100,6 +100,7 @@ const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
 const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"));
 // NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
+const FirmAdminLayout = lazyP(() => import("@/components/FirmAdminLayout"));
 const FirmActivation = lazyP(() => import("./pages/admin/FirmActivation"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const AdminOutreach = lazyP(() => import("./pages/admin/AdminOutreach"));
@@ -539,7 +540,34 @@ const App = () => {
               <Route path="/employee/dashboard" element={<Navigate to="/employee/generic" replace />} />
 
               {/* Client Workspace */}
-              {/* FIRM_ROUTES */}
+              {/* Firm accounts (Dec 15 2026 restart): NewLight's admin pages, scoped to one firm and trimmed to its package. */}
+              <Route path="/firm" element={<FirmAdminLayout />}>
+                <Route index element={<AdminPipeline />} />
+                <Route path="pipeline/:tab" element={<AdminPipeline />} />
+                <Route path="growth" element={<AdminGrowthSystems />} />
+                <Route path="statistics" element={<AdminStatistics />} />
+                <Route path="statistics/:tab" element={<AdminStatistics />} />
+                <Route path="sales-pipeline" element={<AdminDeals />} />
+                <Route path="deals/:dealId" element={<AdminDealDetail />} />
+                <Route path="lead-organization" element={<AdminLeadOrganization />} />
+                <Route path="lead-organization/:tab" element={<AdminLeadOrganization />} />
+                <Route path="outreach-stats" element={<AdminOutreachStats />} />
+                <Route path="meeting-vault" element={<AdminMeetingVault />} />
+                <Route path="meetings/:meetingId" element={<AdminMeetingDetail />} />
+                <Route path="won-clients" element={<AdminClientHub />} />
+                <Route path="won-clients/:clientId" element={<AdminClientHub />} />
+                <Route path="staff-calendars" element={<AdminStaffCalendars />} />
+                <Route path="staff-calendars/:calendarId" element={<AdminStaffCalendarView />} />
+                <Route path="salesmen" element={<AdminSalesmen />} />
+                <Route path="salesmen/:userId" element={<AdminSalesmen />} />
+                <Route path="salesmen-performance" element={<AdminSalesPerformance />} />
+                <Route path="team" element={<AdminTeam />} />
+                <Route path="recordings" element={<AdminRecordings />} />
+                <Route path="outreach/:slug" element={<AdminOutreach />} />
+                <Route path="branding" element={<AdminBranding />} />
+                <Route path="settings" element={<AdminSettings />} />
+                <Route path="*" element={<Navigate to="/firm" replace />} />
+              </Route>
               <Route path="/f/:slug" element={<FirmFormPublic />} />
               <Route path="/admin/firm-activation" element={<FirmActivation />} />
               <Route path="/admin/firm-activation/:clientId" element={<FirmActivation />} />

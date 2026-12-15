@@ -3,6 +3,8 @@ import { Button } from "@/components/ui/button";
 import { UserCog, Shield, Play, Sparkles, CheckCircle2, Palette, DollarSign } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import { getAccountScope } from "@/lib/accountScope";
+import { firmText, moduleAllowed } from "@/lib/firmAdminNav";
 
 // Dec 9 2026: only settings that open something. General / Security / Database / Domains were cards that went nowhere.
 const settingSections = [
@@ -13,6 +15,12 @@ const settingSections = [
 ];
 
 export default function AdminSettings() {
+  // In a firm account (Dec 15 2026): only the firm's own settings, in its words; NewLight-only tiles hidden.
+  const scope = getAccountScope();
+  const sections = scope
+    ? settingSections.filter((x) => x.to === "/account-security" || moduleAllowed(x.to, scope.steps))
+      .map((x) => ({ ...x, desc: firmText(x.desc, scope.firmType, scope.name) }))
+    : settingSections;
   const navigate = useNavigate();
 
   return (
@@ -23,7 +31,7 @@ export default function AdminSettings() {
       </div>
 
       <div className="grid sm:grid-cols-2 gap-4">
-        {settingSections.map((s, i) => (
+        {sections.map((s, i) => (
           <motion.div key={s.title} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>
             <Card onClick={() => (s as { to?: string }).to && navigate((s as { to?: string }).to!)} className="border-0 bg-white/[0.04] backdrop-blur-sm hover:bg-white/[0.06] transition-colors cursor-pointer" style={{ borderColor: "hsla(211,96%,60%,.08)" }}>
               <CardContent className="p-5 flex items-center gap-4">
@@ -41,7 +49,7 @@ export default function AdminSettings() {
       </div>
 
       {/* Intro Video Section */}
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+      {!scope && <><motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
         <Card className="border-0 bg-white/[0.04] backdrop-blur-sm" style={{ borderColor: "hsla(211,96%,60%,.08)" }}>
           <CardContent className="p-6 space-y-4">
             <div className="flex items-center gap-3">
@@ -100,7 +108,7 @@ export default function AdminSettings() {
         Records:{" "}
         <button type="button" onClick={() => navigate("/admin/meeting-vault?tab=archive")} className="underline underline-offset-2 hover:text-white/70" data-testid="settings-lead-archive">Lead archive</button>
         {" "}— released leads and their full history.
-      </p>
+      </p></>}
     </div>
   );
 }
