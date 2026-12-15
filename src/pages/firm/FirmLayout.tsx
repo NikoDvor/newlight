@@ -122,7 +122,7 @@ export default function FirmLayout() {
     <Ctx.Provider value={{ firm, steps, words }}>
       <NeuralBackground />
       <div className="nl-shell relative z-[1] min-h-screen flex flex-col md:flex-row" style={{ background: BG }}>
-        <aside className="md:w-60 md:min-h-screen shrink-0 border-b md:border-b-0 md:border-r border-white/10" style={{ background: "hsla(218,42%,8%,.88)", backdropFilter: "blur(24px) saturate(1.5)" }}>
+        <aside className="md:w-60 md:sticky md:top-0 md:h-screen md:overflow-y-auto shrink-0 border-b md:border-b-0 md:border-r border-white/10" style={{ background: "hsla(218,42%,8%,.88)", backdropFilter: "blur(24px) saturate(1.5)" }}>
           <div className="p-4 flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl flex items-center justify-center text-sm font-bold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>
               {firm.business_name.slice(0, 1).toUpperCase()}

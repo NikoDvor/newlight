@@ -15,7 +15,8 @@ export default function FirmPipeline() {
   const open = st.slice(0, -1);
   const openValue = open.reduce((t, x) => t + x.value, 0);
   const stale = open.reduce((t, x) => t + x.stale, 0);
-  const winRate = st.length > 1 && st[1].reachRate != null ? Math.round(st.slice(1).reduce((r, x) => r * ((x.reachRate ?? 100) / 100), 1) * 100) : null;
+  const clientsWon = d.households.filter((h) => h.status === "client").length;
+  if (d.loading) return <><PageHeader title="Pipeline" /><p className="text-sm text-white/40">Loading…</p></>;
   const prospects = d.households.filter((h) => h.status === "prospect");
   const stageOf = (s: string | null) => (s && stages.includes(s) ? s : stages[0]);
   const move = async (id: string, cur: string | null, dir: -1 | 1) => {
@@ -35,16 +36,16 @@ export default function FirmPipeline() {
         <Link to="/firm/templates" className="text-xs text-[hsl(197,92%,68%)] hover:underline self-center">Edit stages</Link>
       </PageHeader>
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[{ l: "Open prospects", v: open.reduce((t, x) => t + x.count, 0) }, { l: `Open ${words.value.toLowerCase()}`, v: money(openValue) }, { l: "Quiet 30+ days", v: stale }, { l: "First stage → won", v: winRate == null ? "—" : `${winRate}%` }].map((k) => (
+        {[{ l: "Open prospects", v: open.reduce((t, x) => t + x.count, 0) }, { l: `Open ${words.value.toLowerCase()}`, v: money(openValue) }, { l: "Quiet 30+ days", v: stale }, { l: `${words.clients} won`, v: clientsWon }].map((k) => (
           <div key={k.l} className={`${card} p-4`}><p className="text-[10px] font-bold uppercase tracking-wider text-white/45">{k.l}</p><p className="mt-1.5 text-2xl font-bold text-white">{k.v}</p></div>
         ))}
       </div>
       <div className={`${card} mb-4 p-4`}>
         <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Stage stats</p>
         <div className="flex items-end gap-2 overflow-x-auto">
-          {st.map((x, i) => { const max = Math.max(1, ...st.map((y) => y.count)); return (
+          {st.map((x, i) => { const max = Math.max(1, ...open.map((y) => y.count)); return (
             <div key={x.stage} className="min-w-[110px] flex-1">
-              <div className="flex h-24 items-end"><div className="w-full rounded-t-lg" style={{ height: `${Math.max(6, (x.count / max) * 100)}%`, background: i === st.length - 1 ? "linear-gradient(180deg,hsl(152 70% 48%),hsl(152 70% 30%))" : "linear-gradient(180deg,hsl(211 96% 60%),hsl(211 96% 35%))" }} /></div>
+              <div className="flex h-24 items-end"><div className="w-full rounded-t-lg" style={{ height: `${Math.min(100, Math.max(6, (x.count / max) * 100))}%`, background: i === st.length - 1 ? "linear-gradient(180deg,hsl(152 70% 48%),hsl(152 70% 30%))" : "linear-gradient(180deg,hsl(211 96% 60%),hsl(211 96% 35%))" }} /></div>
               <p className="mt-1.5 truncate text-[11px] font-semibold text-white">{x.stage}</p>
               <p className="text-[10px] text-white/50">{x.count} · {money(x.value)}</p>
               <p className="text-[10px] text-white/40">{x.avgDays == null ? "—" : `avg ${x.avgDays}d`}{x.stale ? <span className="text-amber-300"> · {x.stale} quiet</span> : null}</p>

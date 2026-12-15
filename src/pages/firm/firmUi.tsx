@@ -3,7 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const db = supabase as any;
 export const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
-export const card = "rounded-2xl border border-white/10 bg-[hsla(218,42%,10%,.72)] backdrop-blur-xl shadow-[0_8px_30px_-12px_rgba(0,0,0,.6)]";
+export const card = "rounded-2xl border border-white/10 bg-[hsla(218,42%,10%,.84)] backdrop-blur-xl shadow-[0_8px_30px_-12px_rgba(0,0,0,.6)]";
 
 export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
   return (
