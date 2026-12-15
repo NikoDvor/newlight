@@ -53,3 +53,17 @@ export async function claimLeads(firmId: string, me: string, rules: RepRules | n
   if (error) throw error;
   return (got || []).length;
 }
+
+/**
+ * Fill my list now: runs the lead autopilot for me (claims matching unclaimed leads, then pulls fresh registry leads).
+ * If the autopilot isn't switched on yet, falls back to claiming from the pool.
+ */
+export async function refillMyList(firmId: string, me: string, rules: RepRules | null, n: number): Promise<{ claimed: number; pulled: number; note?: string }> {
+  const { supabase } = await import("@/integrations/supabase/client");
+  const { data, error } = await supabase.functions.invoke("firm-lead-autopilot", { body: { client_id: firmId, force: true } });
+  if (!error && data && !data.error) {
+    const r = (data.report || [])[0] || {};
+    return { claimed: data.claimed || 0, pulled: data.pulled || 0, note: (r.notes || [])[0] };
+  }
+  return { claimed: await claimLeads(firmId, me, rules, n), pulled: 0 };
+}

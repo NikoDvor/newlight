@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Plus, Save, MapPin, Users, Database } from "lucide-react";
+import { Plus, Save, MapPin, Users, Database, Bot } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -10,7 +11,7 @@ import { PageHeader, card, db, inputCls, NotReady, Stat } from "./firmUi";
 // Firm admin sets each salesman's lead sources and territory (like NewLight's Lead Organization).
 // Salesmen pull and dial inside these rules from their own accounts; the admin only sets rules and watches supply.
 const SOURCES = [{ k: "npi", l: "Doctors & clinics" }, { k: "sos", l: "New businesses" }, { k: "form_5500", l: "Retirement plans" }, { k: "csv", l: "Uploaded lists" }, { k: "vendor", l: "Lead vendors" }];
-interface Rule { rep_user_id?: string | null; id?: string; rep_email: string; rep_name: string; sources: string[]; cities: string[]; zips: string[]; states: string[]; specialties: string[]; daily_dials: number | null; weekly_meetings: number | null; pull_size: number; active: boolean }
+interface Rule { auto_refill?: boolean; refill_below?: number | null; rep_user_id?: string | null; id?: string; rep_email: string; rep_name: string; sources: string[]; cities: string[]; zips: string[]; states: string[]; specialties: string[]; daily_dials: number | null; weekly_meetings: number | null; pull_size: number; active: boolean }
 const blank = (email = "", name = ""): Rule => ({ rep_email: email, rep_name: name, sources: [], cities: [], zips: [], states: [], specialties: [], daily_dials: 60, weekly_meetings: 5, pull_size: 100, active: true });
 const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
 
@@ -21,6 +22,16 @@ export default function FirmLeadOrganization() {
   const [missing, setMissing] = useState(false);
   const [pool, setPool] = useState<any[]>([]);
   const [dirty, setDirty] = useState<Set<number>>(new Set());
+  const [running, setRunning] = useState(false);
+  const [lastRun, setLastRun] = useState<{ claimed: number; pulled: number; report: any[] } | null>(null);
+  /** Run the lead autopilot for this firm now (the same top-up that runs every weeknight at 4 AM Pacific). */
+  const runAutopilot = async () => {
+    setRunning(true);
+    const { data, error } = await supabase.functions.invoke("firm-lead-autopilot", { body: { client_id: firm.id } });
+    setRunning(false);
+    if (error || data?.error) return toast.error(/not found|404|Failed to send/i.test(String(error?.message || data?.error)) ? "Autopilot isn't switched on yet." : String(data?.error || error?.message));
+    setLastRun(data); toast.success(`Autopilot: ${data.claimed} claimed, ${data.pulled} new leads pulled`); load();
+  };
 
   const load = useCallback(async () => {
     const [{ data, error }, { data: draft }, { data: p }] = await Promise.all([
@@ -86,6 +97,22 @@ export default function FirmLeadOrganization() {
           </div>
         </div>
       )}
+      <div className={`${card} mb-4 p-4`}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="max-w-2xl">
+            <p className="flex items-center gap-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/70"><Bot className="h-3.5 w-3.5 text-[hsl(152,62%,55%)]" /> Lead autopilot</p>
+            <p className="mt-1 text-sm text-white/75">Every weeknight at 4 AM Pacific, each salesman whose list is low gets topped back up to their leads-per-pull: first from unclaimed leads in their territory, then fresh ones from public registries for their sources (doctors and clinics nationwide; new businesses in Colorado and Connecticut). Nobody has to pull leads by hand.</p>
+            <p className="mt-1 text-[11px] text-white/45">A list counts as low below about two days of dialing. Salesmen need a state set for registry pulls. Turn it off per salesman below.</p>
+          </div>
+          <Button onClick={runAutopilot} disabled={running} className="bg-[hsl(152,62%,42%)] text-white hover:bg-[hsl(152,62%,38%)]">{running ? "Running…" : "Run now"}</Button>
+        </div>
+        {lastRun && (
+          <div className="mt-3 space-y-1 border-t border-white/[0.06] pt-3 text-[12px]">
+            {lastRun.report.map((x, k) => <p key={k} className="text-white/70"><b className="text-white">{x.rep}</b>: {x.error ? <span className="text-rose-300">{x.error}</span> : x.need ? `${x.claimed} claimed, ${x.pulled} pulled (had ${x.fresh})` : `list is full (${x.fresh} fresh)`}{x.notes?.length ? <span className="text-amber-300"> · {x.notes.join("; ")}</span> : null}</p>)}
+            {!lastRun.report.length && <p className="text-white/50">No active salesmen with a portal login yet.</p>}
+          </div>
+        )}
+      </div>
       <div className="space-y-3">
         {rules === null ? <p className="text-sm text-white/40">Loading…</p> : rules.length === 0 && <p className="text-sm text-white/45">No salesmen yet. Add one below, or add them to the team on Form 4.</p>}
         {rules?.map((r, i) => (
@@ -94,7 +121,8 @@ export default function FirmLeadOrganization() {
               <Users className="h-4 w-4 text-white/40" />
               <Input className={`w-44 ${inputCls}`} placeholder="Name" value={r.rep_name} onChange={(e) => upd(i, { rep_name: e.target.value })} />
               <Input className={`w-56 ${inputCls}`} placeholder="Email" value={r.rep_email} onChange={(e) => upd(i, { rep_email: e.target.value })} />
-              <label className="ml-auto flex items-center gap-1.5 text-xs text-white/60"><input type="checkbox" checked={r.active} onChange={(e) => upd(i, { active: e.target.checked })} /> Active</label>
+              {"auto_refill" in r && <label className="ml-auto flex items-center gap-1.5 text-xs text-white/60" title="Nightly top-up of this salesman's list"><input type="checkbox" checked={r.auto_refill !== false} onChange={(e) => upd(i, { auto_refill: e.target.checked })} /> Autopilot</label>}
+              <label className={`${"auto_refill" in r ? "" : "ml-auto "}flex items-center gap-1.5 text-xs text-white/60`}><input type="checkbox" checked={r.active} onChange={(e) => upd(i, { active: e.target.checked })} /> Active</label>
               {!r.id && <span className="text-[10px] rounded-full bg-amber-500/15 px-2 py-0.5 text-amber-300">Not saved</span>}
             </div>
             {r.rep_user_id && (() => { const mine = pool.filter((x) => x.assigned_to === r.rep_user_id); return (

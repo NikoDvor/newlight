@@ -13,7 +13,7 @@ import { PeriodBar } from "@/components/pipeline/SalesmanTrackingTable";
 import { periodAt, type Period } from "@/lib/periods";
 import { useActingUser } from "./repContext";
 import { pace, topObjection } from "@/lib/repMetrics";
-import { useRepWork, claimLeads } from "./repData";
+import { useRepWork, refillMyList } from "./repData";
 
 /**
  * Salesman "My Pipeline" (Dec 15 2026), like NewLight's salesman home: today's belt (my list → won), what to do now
@@ -78,7 +78,12 @@ export default function RepHome() {
   const pull = async () => {
     if (acting.readOnly) return toast.info("Preview only.");
     setClaiming(true);
-    try { const n = await claimLeads(firm.id, acting.id, w.rules, w.rules?.pull_size || 50); toast[n ? "success" : "info"](n ? `${n} leads added to your list` : "No unclaimed leads match your rules. Try Lead Sourcing."); w.reload(); }
+    try {
+      const r = await refillMyList(firm.id, acting.id, w.rules, w.rules?.pull_size || 50);
+      const n = r.claimed + r.pulled;
+      toast[n ? "success" : "info"](n ? `${n} leads added to your list` : r.note || "Your list is full, or nothing matches your rules. Try Lead Sourcing.");
+      w.reload();
+    }
     catch (e: any) { toast.error(e.message || "Couldn't claim leads"); } finally { setClaiming(false); }
   };
 
@@ -88,7 +93,7 @@ export default function RepHome() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           <Link to="/rep/dialer" className="inline-flex items-center gap-2 rounded-xl bg-[hsl(152,62%,42%)] px-4 py-2 text-sm font-semibold text-white hover:bg-[hsl(152,62%,38%)]"><Phone className="h-4 w-4" /> Start dialing</Link>
-          <button onClick={pull} disabled={claiming} className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-white/85 hover:bg-white/[0.1] disabled:opacity-50"><PhoneCall className="h-4 w-4" /> {claiming ? "Claiming…" : `Claim ${w.rules?.pull_size || 50} leads`}</button>
+          <button onClick={pull} disabled={claiming} className="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/[0.05] px-4 py-2 text-sm font-semibold text-white/85 hover:bg-white/[0.1] disabled:opacity-50"><PhoneCall className="h-4 w-4" /> {claiming ? "Filling…" : "Fill my list"}</button>
         </div>
         <button type="button" role="switch" aria-checked={today} onClick={() => setToday((v) => !v)} className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold text-white ${today ? "border-[hsla(197,100%,60%,.5)] bg-[hsla(197,100%,55%,.15)]" : "border-white/10 bg-white/5"}`}>
           <span className={`relative h-3.5 w-6 rounded-full ${today ? "bg-[hsl(197,100%,45%)]" : "bg-white/20"}`}><span className={`absolute top-0.5 h-2.5 w-2.5 rounded-full bg-white transition-all ${today ? "left-[12px]" : "left-0.5"}`} /></span> Today

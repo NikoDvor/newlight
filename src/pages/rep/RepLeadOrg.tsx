@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useFirm } from "@/pages/firm/FirmLayout";
 import { PageHeader, card, db } from "@/pages/firm/firmUi";
 import { useActingUser } from "./repContext";
-import { useRepWork, claimLeads } from "./repData";
+import { useRepWork, refillMyList } from "./repData";
 
 /**
  * Salesman Lead Organization (Dec 15 2026), like NewLight's: my rules (set by the firm), my list by city, and how many
@@ -34,7 +34,12 @@ export default function RepLeadOrg() {
   const claim = async () => {
     if (acting.readOnly) return toast.info("Preview only.");
     setBusy(true);
-    try { const got = await claimLeads(firm.id, acting.id, w.rules, n); toast[got ? "success" : "info"](got ? `${got} leads added to your list` : "Nothing to claim right now."); w.reload(); }
+    try {
+      const r = await refillMyList(firm.id, acting.id, w.rules, n);
+      const got = r.claimed + r.pulled;
+      toast[got ? "success" : "info"](got ? `${got} leads added to your list${r.pulled ? ` (${r.pulled} fresh from public registries)` : ""}` : r.note || "Your list is full, or nothing matches your rules right now.");
+      w.reload();
+    }
     catch (e: any) { toast.error(e.message || "Couldn't claim"); } finally { setBusy(false); }
   };
   const chips = (l: string[] | null | undefined) => (l?.length ? l.map((x) => <span key={x} className="mr-1 mb-1 inline-block rounded-full border border-white/15 px-2 py-0.5 text-[11px] text-white/75">{x}</span>) : <span className="text-[12px] text-white/35">Any</span>);
@@ -60,10 +65,10 @@ export default function RepLeadOrg() {
         <div className={`${card} p-5`}>
           <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/60"><PhoneCall className="h-3.5 w-3.5" /> Claim leads</p>
           <p className="text-3xl font-bold tabular-nums text-white">{open ?? "—"}</p>
-          <p className="text-[12px] text-white/50">unclaimed leads match your rules</p>
+          <p className="text-[12px] text-white/50">unclaimed leads match your rules. Your list also refills itself every weeknight at 4 AM Pacific.</p>
           <div className="mt-4 flex items-center gap-2">
             <input type="number" min={1} max={500} value={n} onChange={(e) => setN(Math.max(1, Math.min(500, Number(e.target.value) || 1)))} className="w-24 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm text-white" />
-            <button onClick={claim} disabled={busy || !open} className="rounded-lg bg-[hsl(152,62%,42%)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Claiming…" : "Claim"}</button>
+            <button onClick={claim} disabled={busy} className="rounded-lg bg-[hsl(152,62%,42%)] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">{busy ? "Filling…" : "Fill my list"}</button>
           </div>
           <Link to="/rep/lead-sourcing" className="mt-3 inline-flex items-center gap-1.5 text-xs text-[hsl(197,100%,68%)] hover:underline"><Search className="h-3 w-3" /> Pull new leads from public registries</Link>
         </div>

@@ -27,6 +27,9 @@ project_id = "irvrmkshjcyabjubihmp"
     verify_jwt = false
   [functions.site-speed-check]
     verify_jwt = false
+
+  [functions.firm-lead-autopilot]
+    verify_jwt = false
   [functions.site-track]
     verify_jwt = false
   [functions.stripe-webhook]
