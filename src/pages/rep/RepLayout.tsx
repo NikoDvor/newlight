@@ -11,6 +11,7 @@ import {
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import NeuralBackground from "@/components/fx/NeuralBackground";
+import { DbDownBanner } from "@/components/DbDownBanner";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { FirmCtxProvider } from "@/pages/firm/FirmLayout";
@@ -255,6 +256,7 @@ export default function RepLayout() {
                   </DropdownMenu>
                 </div>
               </header>
+              <DbDownBanner />
               <main className="flex-1 min-w-0 overflow-auto">
                 <div key={seat.client_id + location.pathname} className="animate-fade-in w-full p-4 pb-24 sm:p-6 md:pb-6 lg:p-10"><Outlet /></div>
               </main>

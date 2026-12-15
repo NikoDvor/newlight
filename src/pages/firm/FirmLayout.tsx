@@ -7,6 +7,7 @@ import { FirmSidebar } from "./FirmSidebar";
 import { FirmBell, FirmSearch } from "./FirmHeaderTools";
 import { supabase } from "@/integrations/supabase/client";
 import NeuralBackground from "@/components/fx/NeuralBackground";
+import { DbDownBanner } from "@/components/DbDownBanner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { FIRM_TYPES } from "@/lib/subAccountPlan";
 import { firmWords } from "@/lib/firmWorkspace";
@@ -179,6 +180,7 @@ export default function FirmLayout() {
                 </DropdownMenu>
               </div>
             </header>
+            <DbDownBanner />
             <main className="flex-1 min-w-0 overflow-auto relative flex flex-col">
               <div key={firm.id + location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
                 <Outlet />
