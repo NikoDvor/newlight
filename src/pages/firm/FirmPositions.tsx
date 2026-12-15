@@ -53,7 +53,7 @@ export default function FirmPositions() {
     if (!validEmail(email)) { toast.error("Enter a valid email"); return; }
     if (!p.role) { toast.error("Pick a position"); return; }
     setBusy("add");
-    const { error } = await db.from("firm_team_members").insert({ full_name: (p.name || "").trim() || null, email, position: p.role, license: p.license || null, states: p.states || null });
+    const { error } = await db.from("firm_team_members").insert({ full_name: (p.name || "").trim() || null, email, phone: (p.phone || "").trim() || null, position: p.role, license: p.license || null, states: p.states || null });
     setBusy(null);
     if (error) { toast.error(/duplicate|unique/i.test(error.message) ? "That email is already on the team" : error.message); return; }
     toast.success(`${p.name || email} added as ${p.role}`);
@@ -75,7 +75,7 @@ export default function FirmPositions() {
   const invite = async (m: TeamMember) => {
     setBusy(m.id);
     const { data, error } = await supabase.functions.invoke("invite-user", {
-      body: { email: m.email, role: inviteRoleFor(m.position), full_name: m.full_name || undefined, position: m.position },
+      body: { email: m.email, role: inviteRoleFor(m.position), full_name: m.full_name || undefined, position: m.position, phone: m.phone || undefined },
     });
     if (error || data?.error) { setBusy(null); toast.error(data?.error || error?.message || "Invite failed"); return; }
     await db.from("firm_team_members").update({
@@ -83,7 +83,8 @@ export default function FirmPositions() {
       user_id: data?.user_id || m.user_id || null, updated_at: new Date().toISOString(),
     }).eq("id", m.id);
     setBusy(null);
-    toast.success(data?.invite_email_sent === false ? "Account ready, but the email didn't send. Use Resend." : `Invite sent to ${m.email}`);
+    const text = data?.sms_status === "sent" ? " and texted" : data?.sms_status && data.sms_status !== "sent" ? ` (text: ${data.sms_status})` : "";
+    toast.success(data?.invite_email_sent === false ? `Account ready, but the email didn't send${text}. Use Resend.` : `Invite emailed to ${m.email}${text}`);
     load();
   };
 
@@ -106,6 +107,7 @@ export default function FirmPositions() {
           <div className="grid gap-3 sm:grid-cols-2">
             <input className={input} placeholder="Full name" value={adding.name || ""} onChange={(e) => setAdding({ ...adding, name: e.target.value })} />
             <input className={input} placeholder="Email" type="email" value={adding.email || ""} onChange={(e) => setAdding({ ...adding, email: e.target.value })} />
+            <input className={input} placeholder="Mobile, for the invite text (optional)" type="tel" value={adding.phone || ""} onChange={(e) => setAdding({ ...adding, phone: e.target.value })} />
             <select className={input} value={adding.role || ""} onChange={(e) => setAdding({ ...adding, role: e.target.value })}>
               <option value="">Position…</option>
               {positions.map((p) => <option key={p} value={p}>{p}</option>)}
@@ -135,7 +137,7 @@ export default function FirmPositions() {
               <div key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
                 <div className="min-w-0 flex-1 basis-48">
                   <p className="truncate text-sm text-white">{m.full_name || m.email}</p>
-                  <p className="truncate text-xs text-white/45">{[m.email, m.license, m.states].filter(Boolean).join(" · ")}</p>
+                  <p className="truncate text-xs text-white/45">{[m.email, m.phone, m.license, m.states].filter(Boolean).join(" · ")}</p>
                 </div>
                 {canManageTeam ? (
                   <select aria-label={`Position for ${m.full_name || m.email}`} value={m.position} onChange={(e) => setPosition(m, e.target.value)} className="max-w-[14rem] rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-xs text-white/80">

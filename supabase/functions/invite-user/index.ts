@@ -1,5 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { targetIsPrivileged, securityAudit } from "../_shared/privileged.ts";
+import { deliverSms } from "../_shared/sendLog.ts";
+import { inviteSms } from "../_shared/inviteText.ts";
+import { e164 } from "../_shared/meetingMessageRules.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -59,7 +62,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { email, role, client_id, replace_roles, full_name: givenName, position } = await req.json();
+    const { email, role, client_id, replace_roles, full_name: givenName, position, phone } = await req.json();
     // Dec 10 2026: branded invite emails show who it's for, their role, who invited them and when (also keeps
     // Gmail from folding a re-sent invite into "•••" because each email's text is different).
     const inviteeName = String(givenName || "").trim() || email.split("@")[0];
@@ -266,9 +269,29 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Dec 15 2026: optional text that the invite is coming (logged through deliverSms; the setup link stays in the email).
+    let smsStatus: string | null = null;
+    const smsTo = e164(phone);
+    if (phone && !smsTo) smsStatus = "invalid phone";
+    else if (smsTo) {
+      let account: string | null = null;
+      if (targetClientId) {
+        const { data: c } = await adminClient.from("clients").select("business_name").eq("id", targetClientId).maybeSingle();
+        account = c?.business_name || null;
+      }
+      const meta = await inviteMeta();
+      const sent = await deliverSms({
+        to: smsTo, template: "app-invite",
+        body: inviteSms({ name: inviteeName, inviter: meta.invited_by_name, account, position: positionLabel || meta.invited_role_label, email, site: siteUrl }),
+        meta: { user_id: userId, role, client_id: targetClientId },
+      });
+      smsStatus = sent.status;
+    }
+
     return new Response(
       JSON.stringify({
         success: true,
+        sms_status: smsStatus,
         user_id: userId,
         invite_email_sent: inviteEmailSent,
         setup_link: setupLink,

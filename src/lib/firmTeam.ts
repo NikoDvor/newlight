@@ -6,7 +6,7 @@ export interface TeamMember {
   license?: string | null; states?: string | null; user_id?: string | null;
   status: "added" | "invited" | "active" | "removed"; invited_at?: string | null;
 }
-export interface RosterPerson { name?: string; email?: string; role?: string; license?: string; states?: string }
+export interface RosterPerson { name?: string; email?: string; phone?: string; role?: string; license?: string; states?: string }
 
 const MANAGER = /(owner|operations|lead \/ senior)/i;
 /** Positions that may change the firm's team (matches private.firm_can_manage_team). */
