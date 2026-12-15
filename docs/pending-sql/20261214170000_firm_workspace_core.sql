@@ -98,7 +98,7 @@ create index if not exists firm_vault_client_idx on public.firm_vault_items(clie
 create table if not exists public.firm_templates (
   id uuid primary key default gen_random_uuid(),
   client_id uuid not null references public.clients(id) on delete cascade,
-  kind text not null check (kind in ('pipeline_stages','booking_questions','meeting_types','objections','scripts')),
+  kind text not null check (kind in ('pipeline_stages','booking_questions','meeting_types','meeting_agendas','objections','scripts')),
   content jsonb not null default '[]'::jsonb,
   updated_by uuid,
   updated_at timestamptz not null default now(),
@@ -118,6 +118,73 @@ create table if not exists public.firm_crm_imports (
   created_at timestamptz not null default now()
 );
 
+-- Demo firms (Dec 14 2026): sample accounts for sales calls; never billed or emailed.
+alter table public.clients add column if not exists is_demo boolean not null default false;
+
+-- Firm forms: booking (public, prospects), discovery questionnaire, new-client onboarding.
+create table if not exists public.firm_forms (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  kind text not null check (kind in ('booking','discovery','onboarding')),
+  title text not null,
+  intro text,
+  slug text not null unique,
+  fields jsonb not null default '[]'::jsonb,   -- [{id,label,type,required,options,help}]
+  active boolean not null default true,
+  updated_by uuid,
+  updated_at timestamptz not null default now(),
+  unique (client_id, kind)
+);
+
+create table if not exists public.firm_form_submissions (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  form_id uuid not null references public.firm_forms(id) on delete cascade,
+  household_id uuid references public.firm_households(id) on delete set null,
+  contact_name text,
+  email text,
+  phone text,
+  answers jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists firm_form_sub_client_idx on public.firm_form_submissions(client_id, created_at desc);
+
+-- Public: read an active form by its link.
+create or replace function public.firm_form_public(p_slug text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('kind', f.kind, 'title', f.title, 'intro', f.intro, 'fields', f.fields, 'firm', c.business_name)
+  from public.firm_forms f join public.clients c on c.id = f.client_id
+  where f.slug = p_slug and f.active;
+$$;
+
+-- Public: submit a form. Booking creates a prospect; the others attach to the household with that email (or create one).
+create or replace function public.firm_form_submit(p_slug text, p_name text, p_email text, p_phone text, p_answers jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare f public.firm_forms; hh uuid; sid uuid;
+begin
+  select * into f from public.firm_forms where slug = p_slug and active;
+  if f.id is null then raise exception 'Form not found'; end if;
+  if coalesce(length(trim(p_name)), 0) = 0 or length(p_name) > 200 then raise exception 'Name is required'; end if;
+  if length(coalesce(p_email,'')) > 200 or length(coalesce(p_phone,'')) > 40 then raise exception 'Invalid contact details'; end if;
+  if p_answers is null or jsonb_typeof(p_answers) <> 'object' or length(p_answers::text) > 20000 then raise exception 'Invalid answers'; end if;
+  if nullif(trim(p_email), '') is not null then
+    select id into hh from public.firm_households where client_id = f.client_id and lower(primary_email) = lower(trim(p_email)) limit 1;
+  end if;
+  if hh is null then
+    insert into public.firm_households (client_id, name, status, primary_email, primary_phone, source)
+    values (f.client_id, trim(p_name), 'prospect', nullif(trim(p_email), ''), nullif(trim(p_phone), ''), f.kind || ' form')
+    returning id into hh;
+  end if;
+  insert into public.firm_form_submissions (client_id, form_id, household_id, contact_name, email, phone, answers)
+  values (f.client_id, f.id, hh, trim(p_name), nullif(trim(p_email), ''), nullif(trim(p_phone), ''), p_answers)
+  returning id into sid;
+  return sid;
+end $$;
+revoke all on function public.firm_form_public(text) from public;
+revoke all on function public.firm_form_submit(text, text, text, text, jsonb) from public;
+grant execute on function public.firm_form_public(text) to anon, authenticated;
+grant execute on function public.firm_form_submit(text, text, text, text, jsonb) to anon, authenticated;
+
 -- Vault blocks deletes of held items.
 create or replace function public.firm_vault_block_held_delete() returns trigger language plpgsql as $$
 begin
@@ -131,7 +198,7 @@ create trigger firm_vault_held before delete on public.firm_vault_items for each
 do $$
 declare t text;
 begin
-  foreach t in array array['firm_households','firm_household_members','firm_holdings','firm_monitor_items','firm_vault_items','firm_templates','firm_crm_imports'] loop
+  foreach t in array array['firm_households','firm_household_members','firm_holdings','firm_monitor_items','firm_vault_items','firm_templates','firm_crm_imports','firm_forms','firm_form_submissions'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('drop policy if exists "firm access" on public.%I', t);
     execute format('create policy "firm access" on public.%I for all to authenticated
