@@ -7388,11 +7388,13 @@ export type Database = {
       firm_lead_rules: {
         Row: {
           active: boolean
+          auto_refill: boolean
           cities: string[]
           client_id: string
           daily_dials: number | null
           id: string
           pull_size: number
+          refill_below: number | null
           rep_email: string
           rep_name: string | null
           rep_user_id: string | null
@@ -7407,11 +7409,13 @@ export type Database = {
         ComputedFields: never
         Insert: {
           active?: boolean
+          auto_refill?: boolean
           cities?: string[]
           client_id: string
           daily_dials?: number | null
           id?: string
           pull_size?: number
+          refill_below?: number | null
           rep_email: string
           rep_name?: string | null
           rep_user_id?: string | null
@@ -7425,11 +7429,13 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          auto_refill?: boolean
           cities?: string[]
           client_id?: string
           daily_dials?: number | null
           id?: string
           pull_size?: number
+          refill_below?: number | null
           rep_email?: string
           rep_name?: string | null
           rep_user_id?: string | null

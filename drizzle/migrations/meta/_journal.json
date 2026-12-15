@@ -330,6 +330,13 @@
       "when": 1797370882973,
       "tag": "0046_firm_rep_portal",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797370954099,
+      "tag": "0047_firm_lead_autopilot_columns",
+      "breakpoints": true
     }
   ]
 }
