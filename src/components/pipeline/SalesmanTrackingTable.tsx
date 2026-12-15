@@ -73,7 +73,7 @@ export default function SalesmanTrackingTable({ range, control, repUserId, tick 
     setMen(list); setRows(t); setUrls(u); setLoading(false);
   }, [period.start.getTime(), period.end.getTime(), repUserId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (tick) load(); }, [tick]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); const i = setInterval(load, 120_000); return () => clearInterval(i); }, [load]);
+  useEffect(() => { load(); const i = setInterval(() => { if (!document.hidden) load(); }, 120_000); return () => clearInterval(i); }, [load]);
 
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03]">

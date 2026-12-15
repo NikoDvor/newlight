@@ -37,7 +37,7 @@ export function FirmBell({ firm, steps }: { firm: Firm; steps: number[] }) {
       if (t.count) out.push({ k: "t", icon: BellRing, color: "hsl(197,92%,68%)", title: `${t.count} task${t.count > 1 ? "s" : ""} past due`, body: "Reviews, follow-ups and client touches.", to: "/firm/monitoring" });
       setAlerts(out);
     };
-    load(); const i = setInterval(load, 120_000);
+    load(); const i = setInterval(() => { if (!document.hidden) load(); }, 300_000);
     return () => { live = false; clearInterval(i); };
   }, [firm.id, has3]);
   const n = alerts?.length || 0;

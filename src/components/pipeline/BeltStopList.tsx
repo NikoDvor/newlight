@@ -30,7 +30,7 @@ export default function BeltStopList({ stop, title, color, repUserId, jumpTo, on
   }, [stop, repUserId]);
   // Live: re-read within seconds of a change to the sales data (realtime).
   useLiveRefresh(load, ["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "nl_billing_schedule", "nl_bdr_dial_log"], { fallbackMs: 600_000 });
-  useEffect(() => { setRows(null); load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { setRows(null); load(); const t = setInterval(() => { if (!document.hidden) load(); }, 120_000); return () => clearInterval(t); }, [load]);
 
   const late = rows?.filter((r) => r.tone === "late").length || 0;
   const empty = stop === "handoff"

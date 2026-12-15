@@ -47,7 +47,7 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
       .then((d) => { if (n === seq.current) { setData(d); setFailed(false); } })
       .catch(() => { if (n === seq.current) setFailed(true); });
   }, [repUserId, periodMode, range?.start.getTime(), range?.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setData(null); setFailed(false); load(); const t = setInterval(load, 120_000); return () => clearInterval(t); }, [load]);
+  useEffect(() => { setData(null); setFailed(false); load(); const t = setInterval(() => { if (!document.hidden) load(); }, 120_000); return () => clearInterval(t); }, [load]);
 
   const stops = PIPELINE;
   // Dec 9 2026 (Niko): the belt starts as four colors — Cold · Warm · Hot · Won — one circle each.

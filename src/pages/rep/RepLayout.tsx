@@ -126,7 +126,7 @@ function RepBell({ firmId, me }: { firmId: string; me: string }) {
       if (mo.count) out.push({ k: "mo", t: `${mo.count} meeting outcome${mo.count > 1 ? "s" : ""} to log`, to: "/rep/meetings" });
       setItems(out);
     };
-    load(); const i = setInterval(load, 120_000);
+    load(); const i = setInterval(() => { if (!document.hidden) load(); }, 300_000);
     return () => { live = false; clearInterval(i); };
   }, [firmId, me]);
   return (

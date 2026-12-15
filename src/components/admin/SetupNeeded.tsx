@@ -46,7 +46,7 @@ export default function SetupNeeded() {
   useEffect(() => {
     const run = () => findGaps().then((g) => { setGaps(g); setFailed(false); }).catch(() => setFailed(true));
     run();
-    const t = setInterval(run, 60_000);
+    const t = setInterval(() => { if (!document.hidden) run(); }, 120_000);
     window.addEventListener("focus", run);
     return () => { clearInterval(t); window.removeEventListener("focus", run); };
   }, []);
