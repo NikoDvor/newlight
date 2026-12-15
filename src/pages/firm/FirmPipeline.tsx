@@ -25,7 +25,8 @@ export default function FirmPipeline() {
   if (d.loading) return <><PageHeader title="Deals" /><p className="text-sm text-white/40">Loading…</p></>;
   const prospects = d.households.filter((h) => h.status === "prospect" && (!q || `${h.name} ${h.city || ""}`.toLowerCase().includes(q.toLowerCase())));
   const zoneColor = (i: number) => { if (i >= stages.length - 1) return ZONE.won; const f = i / Math.max(1, stages.length - 1); return f < 0.34 ? ZONE.cold : f < 0.67 ? ZONE.warm : ZONE.hot; };
-  const quiet = (iso: string | null) => !iso || Date.now() - new Date(iso).getTime() > 30 * 864e5;
+  const quiet = (iso: string | null) => !!iso && Date.now() - new Date(iso).getTime() > 30 * 864e5;
+  const day = (iso: string) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
   const dropTo = async (id: string, to: string) => {
     const h = d.households.find((x) => x.id === id); if (!h || stageOf(h.stage) === to) return;
     const last = stages.indexOf(to) === stages.length - 1;
@@ -59,9 +60,9 @@ export default function FirmPipeline() {
       <div className={`${card} mb-4 p-4`}>
         <p className="mb-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Stage stats</p>
         <div className="flex items-end gap-2 overflow-x-auto">
-          {st.map((x, i) => { const max = Math.max(1, ...open.map((y) => y.count)); return (
+          {st.map((x, i) => { const max = Math.max(1, ...st.map((y) => y.count)); return (
             <div key={x.stage} className="min-w-[110px] flex-1">
-              <div className="flex h-24 items-end"><div className="w-full rounded-t-lg" style={{ height: `${Math.min(100, Math.max(6, (x.count / max) * 100))}%`, background: i === st.length - 1 ? "linear-gradient(180deg,hsl(152 70% 48%),hsl(152 70% 30%))" : "linear-gradient(180deg,hsl(211 96% 60%),hsl(211 96% 35%))" }} /></div>
+              <div className="flex h-24 items-end"><div className="w-full rounded-t-lg" style={{ height: `${x.count ? Math.max(8, Math.sqrt(x.count / Math.max(max, x.count)) * 100) : 3}%`, background: `linear-gradient(180deg, ${zoneColor(i)}, transparent 140%)`, opacity: x.count ? 1 : 0.35 }} /></div>
               <p className="mt-1.5 truncate text-[11px] font-semibold text-white">{x.stage}</p>
               <p className="text-[10px] text-white/50">{x.count} · {money(x.value)}</p>
               <p className="text-[10px] text-white/40">{x.avgDays == null ? "—" : `avg ${x.avgDays}d`}{x.stale ? <span className="text-amber-300"> · {x.stale} quiet</span> : null}</p>
@@ -95,7 +96,7 @@ export default function FirmPipeline() {
                     className={`cursor-grab rounded-xl border border-white/10 bg-white/[0.04] p-3 active:cursor-grabbing ${drag === h.id ? "opacity-40" : ""}`}>
                     <Link to={`/firm/clients?open=${h.id}`} className="block text-sm font-semibold text-white truncate hover:underline">{h.name}</Link>
                     <p className="text-[11px] text-white/45">{money(h.value_amount)}{h.city ? ` · ${h.city}` : ""}</p>
-                    <p className={`text-[10px] ${quiet(h.last_contact_at) ? "text-amber-300" : "text-white/35"}`}>{h.last_contact_at ? `Last contact ${new Date(h.last_contact_at).toLocaleDateString([], { month: "short", day: "numeric" })}` : "Never contacted"}{quiet(h.last_contact_at) ? " · quiet" : ""}</p>
+                    <p className={`text-[10px] ${quiet(h.last_contact_at || h.created_at) ? "text-amber-300" : "text-white/35"}`}>{h.last_contact_at ? `Last contact ${day(h.last_contact_at)}` : `Added ${day(h.created_at)}`}{quiet(h.last_contact_at || h.created_at) ? " · quiet 30+ days" : ""}</p>
                     <div className="mt-2 flex justify-between">
                       <button onClick={() => move(h.id, h.stage, -1)} disabled={stageOf(h.stage) === stages[0]} className="text-white/40 hover:text-white disabled:opacity-20"><ChevronLeft className="h-4 w-4" /></button>
                       <button onClick={() => move(h.id, h.stage, 1)} className="text-white/40 hover:text-white"><ChevronRight className="h-4 w-4" /></button>

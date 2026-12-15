@@ -10,6 +10,7 @@ import { scoreboard } from "@/lib/firmDialRules";
 import { firmInsights } from "@/lib/firmInsights";
 import { PeriodBar, PeriodSelect } from "@/components/pipeline/SalesmanTrackingTable";
 import { periodAt, type Period } from "@/lib/periods";
+import { CHANNELS } from "@/lib/firmChannels";
 import { FirmLiveBelt, ZONE, RED, type BeltStep, type Zone } from "@/components/firm/FirmLiveBelt";
 
 /**
@@ -25,7 +26,7 @@ const TALK = ["talked", "callback", "booked", "not_interested"];
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" });
 const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) : null);
-const PANEL = "rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.62)] backdrop-blur-xl";
+const PANEL = "rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,7%,.8)] backdrop-blur-xl";
 const SUB = { background: "hsla(0,0%,100%,.03)", border: "1px solid hsla(0,0%,100%,.08)" };
 
 function Panel({ title, icon: Icon, control, children, accent = "hsl(197,92%,68%)", right }: { title: string; icon?: any; control?: ReactNode; children: ReactNode; accent?: string; right?: ReactNode }) {
@@ -115,6 +116,7 @@ export default function FirmOverview() {
   const won = stages[stages.length - 1];
   const clients = d.households.filter((h) => h.status === "client");
   const prospects = d.households.filter((h) => h.status === "prospect");
+  const lc = (w: string) => (w === w.toUpperCase() ? w : w.toLowerCase());
   const label = (p: Period) => (todayMode ? "today" : p.grain === "all" ? "all time" : p.label);
 
   // ── Live belt: the firm's steps, Cold → Warm → Hot → Won ──
@@ -229,14 +231,38 @@ export default function FirmOverview() {
             </Link>
           )}
 
-          <Panel title="Revenue opportunity" icon={TrendingUp} right={<Link to="/firm/statistics/revenue" className="text-[11px] text-[hsl(197,100%,68%)] hover:underline">Statistics</Link>}>
+          {!has3 && (
+            <Panel title="Your growth channels" icon={TrendingUp} right={<Link to="/firm/marketing?view=live" className="text-[11px] text-[hsl(197,100%,68%)] hover:underline">Live modules</Link>}>
+              {([1, 2] as const).filter((n) => steps.includes(n)).map((n) => (
+                <div key={n} className="mb-3 last:mb-0">
+                  <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">{n === 1 ? "Step One · Get found" : "Step Two · Fill the calendar"}</p>
+                  <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    {CHANNELS.filter((c) => c.step === n).map((c) => (
+                      <Link key={c.k} to={`/firm/marketing?c=${c.k}`} className="group flex items-start gap-3 rounded-xl p-3 transition-colors hover:bg-white/[0.06]" style={SUB}>
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg" style={{ background: `hsla(${c.hue},85%,62%,.14)`, boxShadow: `inset 0 0 0 1px hsla(${c.hue},85%,62%,.35)` }}><c.icon className="h-4 w-4" style={{ color: `hsl(${c.hue},85%,62%)` }} /></span>
+                        <span className="min-w-0"><span className="block text-sm font-semibold text-white">{c.l}</span><span className="block text-[11px] leading-snug text-white/45">{c.tagline}</span></span>
+                        <span className="ml-auto shrink-0 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">Setting up</span>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              <div className="mt-3 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
+                {[{ l: "Book today", v: money(book), s: `${clients.length} ${words.clients.toLowerCase()}` }, { l: ins ? "Annual premium" : "Est. annual fees", v: money(toFees(book)), s: feeNote }, { l: "Prospects", v: prospects.length, s: money(openValue) + " open" }].map((x) => (
+                  <div key={x.l}><p className="text-[10px] text-white/45">{x.l}</p><p className="text-lg font-bold tabular-nums text-white">{x.v}</p><p className="text-[10px] text-white/35">{x.s}</p></div>
+                ))}
+              </div>
+            </Panel>
+          )}
+
+          {has3 && <Panel title="Revenue opportunity" icon={TrendingUp} right={<Link to="/firm/statistics/revenue" className="text-[11px] text-[hsl(197,100%,68%)] hover:underline">Statistics</Link>}>
             <div className="grid gap-3 lg:grid-cols-[1.3fr_1fr]">
               <div className="rounded-xl p-4" style={{ ...SUB, background: "linear-gradient(135deg, hsla(152,62%,45%,.10), hsla(211,96%,60%,.06))" }}>
                 <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold">Expected from today's open pipeline</p>
                 <p className="mt-2 text-4xl font-bold tabular-nums leading-none" style={{ color: ZONE.won }}>{money(expected)}</p>
-                <p className="mt-1.5 text-[11px] text-white/50">{money(openValue)} open {ins ? "premium" : words.value.toLowerCase()} across {prospects.length} prospects × your {Math.round(closeRate * 100)}% close rate after a held meeting{!ins && <> ≈ <b className="text-white/75">{money(toFees(expected))}/yr</b> {feeNote}</>}.</p>
+                <p className="mt-1.5 text-[11px] text-white/50">{money(openValue)} open {ins ? "premium" : lc(words.value)} across {prospects.length} prospects × your {Math.round(closeRate * 100)}% close rate after a held meeting{!ins && <> ≈ <b className="text-white/75">{money(toFees(expected))}/yr</b> {feeNote}</>}.</p>
                 <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.06] pt-3">
-                  {[{ l: "Book today", v: money(book), s: `${clients.length} ${words.clients.toLowerCase()}` }, { l: ins ? "Annual premium" : "Est. annual fees", v: money(toFees(book)), s: feeNote }, { l: "Avg. new " + words.client.toLowerCase(), v: money(clients.length ? book / clients.length : null), s: words.value.toLowerCase() }].map((x) => (
+                  {[{ l: "Book today", v: money(book), s: `${clients.length} ${words.clients.toLowerCase()}` }, { l: ins ? "Annual premium" : "Est. annual fees", v: money(toFees(book)), s: feeNote }, { l: "Avg. new " + words.client.toLowerCase(), v: money(clients.length ? book / clients.length : null), s: lc(words.value) }].map((x) => (
                     <div key={x.l}><p className="text-[10px] text-white/45">{x.l}</p><p className="text-lg font-bold tabular-nums text-white">{x.v}</p><p className="text-[10px] text-white/35">{x.s}</p></div>
                   ))}
                 </div>
@@ -248,7 +274,7 @@ export default function FirmOverview() {
                 <Rate label="Reach rate" a={allTalks.length} b={C.length} caption="Dials that reached a person" accent={ZONE.cold} />
               </div>
             </div>
-          </Panel>
+          </Panel>}
 
           <div>
             <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
@@ -306,7 +332,7 @@ export default function FirmOverview() {
                 const Mt = META[z]; const active = zoneOpen === z; const list = zoneList(z);
                 return (
                   <button key={z} type="button" onClick={() => setZoneOpen(active ? null : z)}
-                    className={`group relative text-left rounded-2xl p-4 border transition-all overflow-hidden backdrop-blur-xl ${active ? "bg-white/[0.07]" : "bg-[hsla(222,44%,6%,.62)] hover:bg-white/[0.05]"}`}
+                    className={`group relative text-left rounded-2xl p-4 border transition-all overflow-hidden backdrop-blur-xl ${active ? "bg-white/[0.07]" : "bg-[hsla(222,44%,7%,.8)] hover:bg-white/[0.05]"}`}
                     style={{ borderColor: active ? ZONE[z] : "hsla(0,0%,100%,.1)" }}>
                     <div className="absolute inset-x-0 top-0 h-0.5" style={{ background: ZONE[z], opacity: active ? 1 : 0.5 }} />
                     <div className="flex items-center justify-between">

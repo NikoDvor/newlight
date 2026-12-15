@@ -107,7 +107,7 @@ export default function FirmLayout() {
         <div className="nl-shell relative z-[1] min-h-screen flex w-full" style={{ background: BG }}>
           <FirmSidebar firm={firm} steps={steps} words={words} />
           <div className="flex-1 flex flex-col min-w-0">
-            <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b relative z-10" style={{
+            <header className="sticky top-0 z-20 h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b" style={{
               background: "hsla(218,42%,8%,.97)", backdropFilter: "blur(28px) saturate(1.6)",
               borderColor: "hsla(211,96%,60%,.12)", boxShadow: "0 1px 0 0 hsla(211,96%,60%,.06), 0 4px 20px -4px hsla(0,0%,0%,.3)",
             }}>
@@ -131,7 +131,7 @@ export default function FirmLayout() {
                         <ChevronDown className="h-3 w-3 shrink-0 text-white/40" />
                       </button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-72 max-h-[70vh] overflow-y-auto">
+                    <DropdownMenuContent align="end" className="w-96 max-h-[70vh] overflow-y-auto">
                       {FIRM_TYPES.map((t) => {
                         const list = (firms || []).filter((f) => f.firm_type === t.k);
                         if (!list.length) return null;

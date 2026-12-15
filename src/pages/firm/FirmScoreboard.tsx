@@ -6,7 +6,14 @@ import { PeriodBar } from "@/components/pipeline/SalesmanTrackingTable";
 import { periodAt, stepPeriod, type Period } from "@/lib/periods";
 import { scoreboard, objectionCounts, type CallRow, type MeetingRow } from "@/lib/firmDialRules";
 
-const days = (p: Period) => p.grain === "all" ? 0 : Math.max(1, Math.round((Math.min(p.end.getTime(), Date.now()) - p.start.getTime()) / 864e5));
+/** Working days (Mon–Fri) from the period start through today (or the period end), counting today. */
+const workdays = (p: Period) => {
+  if (p.grain === "all") return 0;
+  let n = 0; const end = Math.min(p.end.getTime(), Date.now());
+  for (let t = p.start.getTime() + 12 * 3600e3; t < end + 12 * 3600e3 && t < p.end.getTime(); t += 864e5) { const wd = new Date(t).getDay(); if (wd > 0 && wd < 6) n++; }
+  return Math.max(1, n);
+};
+const calDays = (p: Period) => p.grain === "all" ? 0 : Math.max(1, Math.ceil((Math.min(p.end.getTime(), Date.now()) - p.start.getTime()) / 864e5));
 const ZC = { cold: "hsl(214,85%,66%)", warm: "hsl(38,95%,58%)", hot: "hsl(12,92%,63%)", won: "hsl(152,62%,50%)" };
 
 export default function FirmScoreboard() {
@@ -60,10 +67,10 @@ export default function FirmScoreboard() {
           <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Pace · {period.label}</p>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {rules.filter((r) => r.rep_user_id).map((r) => {
-              const me = byRep.find((x) => x.id === r.rep_user_id); const dd = days(period);
+              const me = byRep.find((x) => x.id === r.rep_user_id); const wd = workdays(period); const cd = calDays(period);
               const bars = [
-                { l: "Dials", have: me?.dials || 0, want: r.daily_dials ? Math.round(r.daily_dials * dd * 5 / 7) : null, c: ZC.cold },
-                { l: "Meetings booked", have: me?.booked || 0, want: r.weekly_meetings ? Math.max(1, Math.round(r.weekly_meetings * dd / 7)) : null, c: ZC.warm },
+                { l: "Dials", have: me?.dials || 0, want: r.daily_dials ? r.daily_dials * wd : null, c: ZC.cold },
+                { l: "Meetings booked", have: me?.booked || 0, want: r.weekly_meetings ? Math.max(1, Math.round(r.weekly_meetings * cd / 7)) : null, c: ZC.warm },
               ];
               return (
                 <div key={r.rep_user_id} className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
@@ -83,9 +90,9 @@ export default function FirmScoreboard() {
       )}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className={`${card} p-5 lg:col-span-2 overflow-x-auto`}>
-          <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">By rep</p>
+          <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">By salesman</p>
           <table className="w-full text-sm">
-            <thead><tr>{["Rep", "Dials", "Talks", "Booked", "Held", "Won", "Show", "Close"].map((h) => <th key={h} className="pb-2 text-left text-[11px] font-semibold text-white/45">{h}</th>)}</tr></thead>
+            <thead><tr>{["Salesman", "Dials", "Talks", "Booked", "Held", "Won", "Show", "Close"].map((h) => <th key={h} className="pb-2 text-left text-[11px] font-semibold text-white/45">{h}</th>)}</tr></thead>
             <tbody>{byRep.map((r) => <tr key={r.id} className="border-t border-white/5 text-white/80"><td className="py-2">{reps[r.id] || (r.id === "unassigned" ? "Unassigned" : "Rep")}</td><td>{r.dials}</td><td>{r.conversations}</td><td>{r.booked}</td><td>{r.held}</td><td>{r.won}</td><td>{pct(r.showRate)}</td><td>{pct(r.closeRate)}</td></tr>)}</tbody>
           </table>
           {!byRep.length && <p className="text-sm text-white/45">No calls yet.</p>}
