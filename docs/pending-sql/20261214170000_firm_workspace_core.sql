@@ -209,7 +209,7 @@ begin
 end $$;
 
 -- Private storage bucket; paths start with the firm's client_id.
-insert into storage.buckets (id, name, public) values ('firm-vault', 'firm-vault', false) on conflict (id) do nothing;
+-- The private bucket 'firm-vault' is created with Lovable's storage tool (not SQL).
 drop policy if exists "firm vault objects" on storage.objects;
 -- CASE keeps the uuid cast away from other buckets' paths.
 create policy "firm vault objects" on storage.objects for all to authenticated

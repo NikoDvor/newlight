@@ -1,13 +1,14 @@
 // Firm workspace (new sub-account build, Dec 14 2026): pure rules, tested in src/test/firmWorkspace.test.ts.
 import type { FirmTypeKey } from "@/lib/subAccountPlan";
 
-export type TemplateKind = "pipeline_stages" | "booking_questions" | "meeting_types" | "objections" | "scripts";
+export type TemplateKind = "pipeline_stages" | "booking_questions" | "meeting_types" | "meeting_agendas" | "objections" | "scripts";
 export const TEMPLATE_KINDS: { k: TemplateKind; l: string; hint: string }[] = [
-  { k: "pipeline_stages", l: "Pipeline stages", hint: "The steps a prospect moves through, in order." },
-  { k: "booking_questions", l: "Booking questions", hint: "Asked when a prospect books a first meeting." },
-  { k: "meeting_types", l: "Meeting types", hint: "The meetings your team holds." },
+  { k: "pipeline_stages", l: "Pipeline stages", hint: "The steps a prospect moves through, in order. The last stage means won." },
+  { k: "meeting_types", l: "Meeting types", hint: "The meetings your team holds, with their usual length." },
+  { k: "meeting_agendas", l: "Meeting agendas", hint: "What happens in each meeting. Format: Meeting name: agenda." },
   { k: "objections", l: "Objections", hint: "What prospects push back with, logged after calls." },
-  { k: "scripts", l: "Scripts", hint: "Talk tracks your team uses." },
+  { k: "scripts", l: "Scripts", hint: "Talk tracks for responding to each objection or moment." },
+  { k: "booking_questions", l: "Quick qualifying questions", hint: "Asked on the phone before booking a first meeting." },
 ];
 
 export const FIRM_WORDS: Record<FirmTypeKey, { clients: string; client: string; value: string; holdings: string }> = {
@@ -18,34 +19,76 @@ export const FIRM_WORDS: Record<FirmTypeKey, { clients: string; client: string; 
 };
 export const firmWords = (t?: string | null) => FIRM_WORDS[(t as FirmTypeKey) in FIRM_WORDS ? (t as FirmTypeKey) : "ria"];
 
+// Researched Dec 14 2026: most advisors run 2–4 prospect meetings (intro/"learn more" call, discovery, plan presentation,
+// implementation); insurance runs fact-finder → quote → application → underwriting → delivery. Firms edit their own copy.
+const ADVISORY_OBJECTIONS = ["The fee seems high / I can do it myself or use a robo", "I already have an advisor", "I need to think about it", "Now isn't a good time with the markets", "I need to talk to my spouse first", "Moving accounts sounds like a hassle (or a tax hit)"];
+const ADVISORY_SCRIPTS = [
+  "Already have an advisor: \"That's great, it means you take this seriously. What do you like most about working with them? ... Many people we meet just want a second set of eyes on the plan.\"",
+  "Fees: \"Let's put the fee in dollars and compare it with what the plan is designed to do for you: taxes, income, and avoiding costly mistakes. Does that seem like a fair trade?\" (Match Form CRS / ADV wording.)",
+  "Think about it: \"Of course. So I can help, what part are you still weighing: the fit, the cost, or the timing?\"",
+  "Spouse: \"That makes sense. Should we set a short call with both of you so all the questions get answered at once?\"",
+];
 export const DEFAULT_TEMPLATES: Record<FirmTypeKey, Record<TemplateKind, string[]>> = {
   ria: {
-    pipeline_stages: ["Inquiry", "Intro call", "Discovery", "Plan presented", "Agreement signed", "Assets transferred"],
+    pipeline_stages: ["Inquiry", "Intro call", "Discovery", "Plan presented", "Agreement signed", "Accounts transferred"],
+    meeting_types: ["Intro call (15–20 min)", "Discovery (60–90 min)", "Plan presentation (60 min)", "Implementation / onboarding (45 min)", "90-day check-in", "Annual review"],
+    meeting_agendas: [
+      "Intro call: confirm what prompted them, explain how the firm works and how it's paid (Form CRS), check fit, book discovery.",
+      "Discovery: goals and values, what success looks like, family, accounts, taxes, estate, risk comfort; list documents needed; book plan meeting.",
+      "Plan presentation: recap goals, recommendations, fee in dollars, questions; ask for the decision; deliver ADV Part 2 if not yet.",
+      "Implementation: sign agreement, open accounts, start transfers, trusted contact, beneficiaries, set the review schedule.",
+      "Annual review: progress vs plan, life changes, beneficiaries, tax moves, next year's priorities.",
+    ],
+    objections: ADVISORY_OBJECTIONS,
+    scripts: ADVISORY_SCRIPTS,
     booking_questions: ["Roughly how much are you looking to have managed?", "What's prompting you to look now?", "Do you work with an advisor today?", "What matters most: retirement, taxes, estate, or something else?"],
-    meeting_types: ["Intro call", "Discovery", "Plan presentation", "Onboarding", "Annual review"],
-    objections: ["Fees are too high", "I already have an advisor", "Worried about the markets", "Not the right time", "Need to talk to spouse"],
-    scripts: ["Intro: thank them, confirm what prompted the call, explain how the firm works and how it's paid (match Form CRS).", "Discovery: goals, timeline, current accounts, taxes, estate, family.", "Close: recap the plan, the fee in dollars, next steps to transfer."],
   },
   advisor: {
     pipeline_stages: ["Inquiry", "Intro call", "Fact-find", "Recommendation", "Account opened", "Funded"],
+    meeting_types: ["Intro call (15 min)", "Fact-find (60 min)", "Recommendation (45 min)", "Account opening (30 min)", "Annual review"],
+    meeting_agendas: [
+      "Intro call: what prompted the call, how the advisor and broker-dealer work, book the fact-find.",
+      "Fact-find: accounts, income, goals, time horizon, risk tolerance, liquidity needs, life events.",
+      "Recommendation: options, costs and conflicts (Form CRS, Reg BI), why it fits; ask for the decision.",
+      "Account opening: paperwork, ID, trusted contact (FINRA 4512), beneficiaries, funding.",
+      "Annual review: performance, suitability update, life changes, beneficiaries.",
+    ],
+    objections: ["Costs and commissions", "Just looking / gathering information", "Not sure the product fits me", "Never met you before (trust)", "I need to talk to my spouse", "I already have an advisor"],
+    scripts: ADVISORY_SCRIPTS,
     booking_questions: ["What accounts do you have today?", "Any recent life events (retirement, inheritance, new job)?", "What would you like help with first?"],
-    meeting_types: ["Intro call", "Fact-find", "Recommendation", "Account review"],
-    objections: ["Costs", "Just looking", "Not sure the product fits", "Trust / never met before", "Need to talk to spouse"],
-    scripts: ["Intro: confirm their situation and what prompted the call.", "Fact-find: accounts, income, goals, risk comfort.", "Recommendation: options, costs, why it fits (approved by the broker-dealer)."],
   },
   hybrid: {
-    pipeline_stages: ["Inquiry", "Discovery", "Plan + products", "Paperwork", "Onboarded"],
+    pipeline_stages: ["Inquiry", "Discovery", "Plan + recommendations", "Paperwork", "Funded / policy issued", "Onboarded"],
+    meeting_types: ["Intro call (15–20 min)", "Discovery (60–90 min)", "Plan + product review (60 min)", "Paperwork (30–45 min)", "Annual review"],
+    meeting_agendas: [
+      "Intro call: what prompted them; explain fee-based vs commission plainly (Form CRS); book discovery.",
+      "Discovery: goals, assets, income, protection gaps (life, disability, long-term care), risk comfort.",
+      "Plan + products: advisory recommendations and any insurance/annuity, total cost, conflicts, decision.",
+      "Paperwork: advisory agreement and/or applications, trusted contact, beneficiaries, transfers.",
+      "Annual review: plan progress, coverage check, beneficiaries, life changes.",
+    ],
+    objections: ["How exactly are you paid?", "Conflicts of interest", "Fees and commissions", "I already have an advisor", "I'll think about it", "I need to talk to my spouse"],
+    scripts: [...ADVISORY_SCRIPTS, "How you're paid: \"Great question. For planning and investments we charge X; if insurance makes sense, the carrier pays a commission. We'll always show you both before you decide.\""],
     booking_questions: ["Do you prefer an ongoing fee or paying per product?", "Roughly how much are you investing?", "Any insurance needs (life, disability, long-term care)?"],
-    meeting_types: ["Discovery", "Plan presentation", "Product review", "Annual review"],
-    objections: ["How are you paid?", "Conflicts of interest", "Fees", "Already have an advisor"],
-    scripts: ["Intro: explain fee vs commission plainly (match Form CRS).", "Discovery: goals, assets, protection gaps.", "Close: plan, products, total cost, next steps."],
   },
   insurance: {
     pipeline_stages: ["Lead", "Needs analysis", "Quote", "Application", "Underwriting", "Policy issued"],
+    meeting_types: ["Needs analysis (30–45 min)", "Quote review (30 min)", "Application (30 min)", "Policy delivery (20 min)", "Annual review"],
+    meeting_agendas: [
+      "Needs analysis: family, income to replace, debts and mortgage, current coverage (work vs personal), health basics, budget.",
+      "Quote review: options side by side, premium, what's covered and what isn't; for annuities, best-interest disclosures.",
+      "Application: complete application, beneficiaries, payment mode, schedule exam if needed.",
+      "Policy delivery: walk through the policy, confirm beneficiaries, set next review, ask for referrals.",
+      "Annual review: life changes, coverage gaps, beneficiaries, conversions or renewals.",
+    ],
+    objections: ["It's too expensive", "I have coverage through work", "I'm young and healthy", "I need to think about it", "I need to talk to my spouse", "I'm not interested"],
+    scripts: [
+      "Coverage through work: \"Good that you have something. Work coverage is often around one or two times salary and usually ends if you leave the job. Want to see whether that would be enough?\"",
+      "Too expensive: \"Let's find a number that fits. What monthly amount would feel comfortable, and we'll see how much protection that buys.\"",
+      "Young and healthy: \"That's exactly when coverage costs the least and is easiest to qualify for.\"",
+      "Think about it: \"Of course. What part would you like to think over: the amount, the cost, or the company?\"",
+    ],
     booking_questions: ["What coverage do you have today?", "Who depends on your income?", "What's prompting you to look now?", "What monthly budget feels comfortable?"],
-    meeting_types: ["Needs analysis", "Quote review", "Application", "Policy delivery", "Annual review"],
-    objections: ["Too expensive", "Covered through work", "Health concerns", "Need to talk to spouse", "Will think about it"],
-    scripts: ["Needs analysis: family, income, debts, current coverage.", "Quote review: options side by side, premium, what's covered.", "Delivery: walk through the policy, beneficiaries, next review date."],
   },
 };
 export const defaultTemplate = (firmType: string | null | undefined, kind: TemplateKind) =>

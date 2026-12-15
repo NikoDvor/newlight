@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, KanbanSquare, BellRing, Vault, ShieldCheck, FileStack, Upload, Megaphone, ScrollText, ArrowLeftRight, LogOut } from "lucide-react";
+import { LayoutDashboard, Users, KanbanSquare, BellRing, Vault, ShieldCheck, FileStack, Upload, Megaphone, ScrollText, ArrowLeftRight, LogOut, ClipboardList } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { FIRM_TYPES } from "@/lib/subAccountPlan";
@@ -78,7 +78,7 @@ export default function FirmLayout() {
     ...(hasGrowth ? [{ label: "Marketing", items: [{ to: "/firm/marketing", label: "Growth channels", icon: Megaphone }] }] : []),
     { label: "Setup", items: [
       { to: "/firm/compliance", label: "Compliance Center", icon: ShieldCheck },
-      ...(has3 ? [{ to: "/firm/templates", label: "Templates", icon: FileStack }, { to: "/firm/import", label: "Bring your CRM", icon: Upload }] : []),
+      ...(has3 ? [{ to: "/firm/forms", label: "Forms", icon: ClipboardList }, { to: "/firm/templates", label: "Templates", icon: FileStack }, { to: "/firm/import", label: "Bring your CRM", icon: Upload }] : []),
     ] },
   ];
   const typeLabel = FIRM_TYPES.find((t) => t.k === firm.firm_type)?.l || "Firm";
