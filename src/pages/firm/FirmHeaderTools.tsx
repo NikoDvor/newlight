@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, Search, AlertTriangle, ShieldCheck, CalendarClock, BellRing, User } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { db } from "./firmUi";
 import { firmNav } from "./FirmSidebar";
 import type { Firm } from "./FirmLayout";
@@ -66,6 +67,7 @@ export function FirmBell({ firm, steps }: { firm: Firm; steps: number[] }) {
 export function FirmSearch({ firm, steps, words }: { firm: Firm; steps: number[]; words: ReturnType<typeof firmWords> }) {
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
   const [people, setPeople] = useState<{ id: string; name: string; status: string; city: string | null }[]>([]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); } };
@@ -76,35 +78,43 @@ export function FirmSearch({ firm, steps, words }: { firm: Firm; steps: number[]
     db.from("firm_households").select("id, name, status, city").eq("client_id", firm.id).order("name").limit(2000).then(({ data }: any) => setPeople(data || []));
   }, [open, firm.id, steps]);
   const pages = useMemo(() => firmNav(firm, steps, words).flatMap((g) => g.items.map((i) => ({ ...i, group: g.label }))), [firm, steps, words]);
-  const go = (to: string) => { setOpen(false); navigate(to); };
+  const go = (to: string) => { setOpen(false); setQ(""); navigate(to); };
+  // Plain substring match (cmdk's fuzzy match let "harp" hit "…Family · prospect").
+  const has = (t: string) => !q.trim() || t.toLowerCase().includes(q.trim().toLowerCase());
+  const pageHits = pages.filter((p) => has(`${p.title} ${p.group}`));
+  const peopleHits = people.filter((h) => has(`${h.name} ${h.city || ""}`)).slice(0, 50);
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} className="hidden md:flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-xs text-white/50 hover:text-white">
         <Search className="h-3.5 w-3.5" /> Search <kbd className="rounded border border-white/15 px-1 text-[10px]">⌘K</kbd>
       </button>
       <button type="button" onClick={() => setOpen(true)} aria-label="Search" className="md:hidden grid h-9 w-9 place-items-center rounded-lg text-white/60 hover:text-white"><Search className="h-4 w-4" /></button>
-      <CommandDialog open={open} onOpenChange={setOpen}>
-        <CommandInput placeholder={`Search pages${steps.includes(3) ? ` and ${words.clients.toLowerCase()}` : ""}…`} />
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="overflow-hidden p-0 shadow-lg">
+        <Command shouldFilter={false} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-2.5">
+        <CommandInput value={q} onValueChange={setQ} placeholder={`Search pages${steps.includes(3) ? ` and ${words.clients.toLowerCase()}` : ""}…`} />
         <CommandList>
           <CommandEmpty>Nothing found.</CommandEmpty>
-          <CommandGroup heading="Pages">
-            {pages.map((p) => (
-              <CommandItem key={p.url + p.title} value={`${p.title} ${p.group} ${p.description}`} onSelect={() => go(p.url)}>
+          {!!pageHits.length && <CommandGroup heading="Pages">
+            {pageHits.map((p) => (
+              <CommandItem key={p.url + p.title} value={p.url + p.title} onSelect={() => go(p.url)}>
                 <p.icon className="mr-2 h-4 w-4 opacity-70" /><span>{p.title}</span><span className="ml-auto text-[10px] opacity-50">{p.group}</span>
               </CommandItem>
             ))}
-          </CommandGroup>
-          {!!people.length && (
+          </CommandGroup>}
+          {!!peopleHits.length && (
             <CommandGroup heading={words.clients}>
-              {people.map((h) => (
-                <CommandItem key={h.id} value={`${h.name} ${h.city || ""} ${h.status}`} onSelect={() => go(`/firm/clients?open=${h.id}`)}>
+              {peopleHits.map((h) => (
+                <CommandItem key={h.id} value={h.id} onSelect={() => go(`/firm/clients?open=${h.id}`)}>
                   <User className="mr-2 h-4 w-4 opacity-70" /><span>{h.name}</span><span className="ml-auto text-[10px] opacity-50">{h.status === "client" ? words.client : h.status}{h.city ? ` · ${h.city}` : ""}</span>
                 </CommandItem>
               ))}
             </CommandGroup>
           )}
         </CommandList>
-      </CommandDialog>
+        </Command>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

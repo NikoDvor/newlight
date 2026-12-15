@@ -36,7 +36,7 @@ export default function FirmLayout() {
         setFirms(list);
         // Reopen the last firm after a reload (admin), unless they chose "All firms".
         let last: string | null = null; try { last = sessionStorage.getItem(LAST); } catch { /* storage off */ }
-        const pick = list.find((f) => f.id === activeClientId) || (!activeClientId && last ? list.find((f) => f.id === last) : undefined) || (!isAdmin && list.length === 1 ? list[0] : undefined) || null;
+        const pick = list.find((f) => f.id === activeClientId) || (last ? list.find((f) => f.id === last) : undefined) || (!isAdmin && list.length === 1 ? list[0] : undefined) || null;
         if (pick && pick.id !== activeClientId) setActiveClientId(pick.id);
         setFirm(pick);
       });
