@@ -1,0 +1,429 @@
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Check, ChevronLeft, ChevronRight, Plus, Trash2, AlertTriangle, Rocket, Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { FIRM_TYPES, PACKAGES, ACCOUNT_AREAS, areaIncluded } from "@/lib/subAccountPlan";
+import { TEMPLATE_KINDS } from "@/lib/firmWorkspace";
+import { FORM_KINDS, formSlug, type FormKind } from "@/lib/firmForms";
+import { FormFieldsEditor } from "@/components/firm/FormFieldsEditor";
+import {
+  emptyFirm4, stagesFor, stepsForPackage, waitingItems, prefillFirm4, payWarning, templatesFor, formsFor,
+  ROLES, PAY_TYPES, type Firm4State, type AccessRow, type StageId, type TeamRow,
+} from "@/lib/firmActivation";
+import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS } from "@/lib/firmDemoSeed";
+
+const db = supabase as any;
+const DRAFT = "firm-form-4";
+const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
+const BG = "linear-gradient(135deg, hsl(218 35% 9%) 0%, hsl(220 40% 14%) 50%, hsl(218 35% 9%) 100%)";
+const box = "rounded-2xl border border-white/10 bg-white/[0.04] p-5";
+
+function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+  return <label className={`block ${wide ? "sm:col-span-2" : ""}`}><span className="mb-1 block text-[11px] text-white/50">{label}</span>{children}</label>;
+}
+function Choice<T extends string>({ value, options, onChange }: { value: T | ""; options: { k: T; l: string; d?: string }[]; onChange: (v: T) => void }) {
+  return (
+    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+      {options.map((o) => (
+        <button key={o.k} type="button" onClick={() => onChange(o.k)}
+          className={`text-left rounded-xl border p-3 transition-colors ${value === o.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
+          <p className="text-sm font-semibold text-white">{value === o.k ? "✓ " : ""}{o.l}</p>{o.d && <p className="text-[11px] text-white/45 mt-0.5">{o.d}</p>}
+        </button>
+      ))}
+    </div>
+  );
+}
+function AccessTable({ rows, onChange }: { rows: Record<string, AccessRow>; onChange: (r: Record<string, AccessRow>) => void }) {
+  const set = (k: string, p: Partial<AccessRow>) => onChange({ ...rows, [k]: { ...rows[k], ...p } });
+  const ST: { k: AccessRow["status"]; l: string }[] = [{ k: "", l: "Not started" }, { k: "requested", l: "Requested" }, { k: "granted", l: "Granted" }, { k: "na", l: "Don't have it" }];
+  return (
+    <div className="space-y-2">
+      {Object.entries(rows).map(([k, r]) => (
+        <div key={k} className="grid gap-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 sm:grid-cols-[1.3fr_1fr_1fr_1fr] items-center">
+          <p className="text-sm text-white">{k}</p>
+          <select value={r.status} onChange={(e) => set(k, { status: e.target.value as AccessRow["status"], date: e.target.value === "granted" && !r.date ? new Date().toISOString().slice(0, 10) : r.date })}
+            className={`rounded-md border px-2 py-2 text-xs ${r.status === "granted" ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-200" : "border-white/10 bg-white/[0.06] text-white"}`}>
+            {ST.map((s) => <option key={s.k} value={s.k} className="bg-[hsl(220,35%,12%)]">{s.l}</option>)}
+          </select>
+          <Input value={r.by} onChange={(e) => set(k, { by: e.target.value })} placeholder="Granted by" className={`text-xs ${inputCls}`} />
+          <Input value={r.note} onChange={(e) => set(k, { note: e.target.value })} placeholder="Note" className={`text-xs ${inputCls}`} />
+        </div>
+      ))}
+      <p className="text-[11px] text-white/40">The firm adds NewLight as a user or partner. Never type passwords here.</p>
+    </div>
+  );
+}
+function ListEditor({ items, onChange, long }: { items: string[]; onChange: (v: string[]) => void; long?: boolean }) {
+  return (
+    <div className="space-y-1.5">
+      {items.map((x, i) => (
+        <div key={i} className="flex gap-2">
+          {long ? <textarea rows={2} value={x} onChange={(e) => onChange(items.map((y, j) => (j === i ? e.target.value : y)))} className={`flex-1 rounded-md border px-3 py-2 text-sm ${inputCls}`} />
+            : <Input value={x} onChange={(e) => onChange(items.map((y, j) => (j === i ? e.target.value : y)))} className={`flex-1 ${inputCls}`} />}
+          <button type="button" onClick={() => onChange(items.filter((_, j) => j !== i))} className="text-white/30 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
+        </div>
+      ))}
+      <Button type="button" size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => onChange([...items, ""])}><Plus className="h-3.5 w-3.5 mr-1" /> Add</Button>
+    </div>
+  );
+}
+
+export default function FirmActivation() {
+  const { clientId: routeId } = useParams();
+  const navigate = useNavigate();
+  const { user, setActiveClientId, isAdmin, isSessionLoading } = useWorkspace();
+  const [clientId, setClientId] = useState<string | null>(routeId || null);
+  const [s, setS] = useState<Firm4State>(emptyFirm4());
+  const [stage, setStage] = useState<StageId>("confirm");
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [doneMsg, setDoneMsg] = useState<string | null>(null);
+  const [tplKind, setTplKind] = useState(TEMPLATE_KINDS[0].k);
+  const [formKind, setFormKind] = useState<FormKind>("booking");
+  const set = <K extends keyof Firm4State>(k: K, v: Firm4State[K]) => setS((p) => ({ ...p, [k]: v }));
+
+  // Load: saved Form 4 draft, else prefill from client + Forms 1–3 (lead and deal).
+  useEffect(() => {
+    if (!routeId) return;
+    (async () => {
+      const [{ data: c }, { data: d }] = await Promise.all([
+        db.from("clients").select("*").eq("id", routeId).maybeSingle(),
+        db.from("activation_drafts").select("id, form_data").eq("client_id", routeId).eq("draft_name", DRAFT).maybeSingle(),
+      ]);
+      if (d?.form_data?.firm4) { setDraftId(d.id); setS({ ...emptyFirm4(), ...d.form_data.firm4 }); return; }
+      const { data: deal } = await db.from("crm_deals").select("package, client_is_finra_member, provisioned_client_id, client_id").or(`provisioned_client_id.eq.${routeId},client_id.eq.${routeId}`).order("created_at", { ascending: false }).limit(1).maybeSingle();
+      const { data: lead } = await db.from("nl_bdr_leads").select("business_name, owner_name, phone, owner_direct_phone, email, website, city, state, crd, niche").eq("provisioned_client_id", routeId).limit(1).maybeSingle();
+      const base = prefillFirm4(emptyFirm4(), { client: c, lead, deal });
+      if (base.firm_type) { base.templates = templatesFor(base.firm_type); base.forms = formsFor(base.firm_type); }
+      setS(base);
+    })();
+  }, [routeId]);
+
+  const stages = useMemo(() => stagesFor(s.package), [s.package]);
+  const idx = Math.max(0, stages.findIndex((x) => x.id === stage));
+  const steps = stepsForPackage(s.package);
+  const waiting = waitingItems(s);
+  const pickType = (t: Firm4State["firm_type"]) => { if (!t) return; setS((p) => ({ ...p, firm_type: t, templates: templatesFor(t), forms: formsFor(t) })); };
+
+  const ensureClient = async (): Promise<string | null> => {
+    if (clientId) return clientId;
+    const slugBase = s.business_name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "firm";
+    let slug = slugBase;
+    for (let n = 2; n < 60; n++) { const { data } = await db.from("clients").select("id").eq("workspace_slug", slug).maybeSingle(); if (!data) break; slug = `${slugBase}-${n}`; }
+    const { data, error } = await db.from("clients").insert({
+      business_name: s.business_name, workspace_slug: slug, timezone: "America/Los_Angeles", service_package: s.package, active_steps: steps,
+      firm_type: s.firm_type, is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null,
+      website_url: s.website || null, industry: "Financial services", primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, status: "onboarding",
+    }).select("id").single();
+    if (error) { toast.error(error.message); return null; }
+    setClientId(data.id);
+    navigate(`/admin/firm-activation/${data.id}`, { replace: true });
+    return data.id;
+  };
+  const saveDraft = async (id: string, status = "in_progress") => {
+    const payload = { client_id: id, draft_name: DRAFT, form_data: { firm4: s }, draft_status: status, current_step: idx + 1, created_by: user?.id };
+    if (draftId) await db.from("activation_drafts").update(payload).eq("id", draftId);
+    else { const { data } = await db.from("activation_drafts").insert(payload).select("id").single(); if (data) setDraftId(data.id); }
+  };
+  const go = async (d: number) => {
+    if (stage === "confirm" && d > 0 && (!s.business_name.trim() || !s.firm_type || !s.package)) return toast.error("Add the firm name, firm type and package first.");
+    setBusy(true);
+    const id = await ensureClient();
+    if (id) await saveDraft(id);
+    setBusy(false);
+    const next = stages[idx + d]; if (next) { setStage(next.id); window.scrollTo(0, 0); }
+  };
+
+  const activate = async () => {
+    setBusy(true);
+    try {
+      const id = await ensureClient(); if (!id) return;
+      const { error: ce } = await db.from("clients").update({
+        business_name: s.business_name, legal_business_name: s.legal_name || null, firm_type: s.firm_type, service_package: s.package, active_steps: steps,
+        is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null, website_url: s.website || null,
+        primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, has_sales_team: s.team.length > 1, status: "active",
+      }).eq("id", id);
+      if (ce) throw ce;
+      if (steps.includes(3)) {
+        for (const k of TEMPLATE_KINDS) {
+          const { error } = await db.from("firm_templates").upsert({ client_id: id, kind: k.k, content: s.templates[k.k].filter((x) => x.trim()), updated_by: user?.id, updated_at: new Date().toISOString() }, { onConflict: "client_id,kind" });
+          if (error) throw error;
+        }
+        const { data: existing } = await db.from("firm_forms").select("id, kind").eq("client_id", id);
+        for (const k of FORM_KINDS) {
+          const f = s.forms[k.k]; const row = existing?.find((x: any) => x.kind === k.k);
+          const payload = { client_id: id, kind: k.k, title: f.title, intro: f.intro, fields: f.fields, updated_by: user?.id, updated_at: new Date().toISOString() };
+          const { error } = row ? await db.from("firm_forms").update(payload).eq("id", row.id) : await db.from("firm_forms").insert({ ...payload, slug: formSlug(s.business_name, k.k) });
+          if (error) throw error;
+        }
+      }
+      await db.from("firm_monitor_items").delete().eq("client_id", id).eq("kind", "setup").eq("status", "open");
+      if (waiting.length) await db.from("firm_monitor_items").insert(waiting.map((t) => ({ client_id: id, kind: "setup", title: t })));
+      let seeded = "";
+      if (s.is_demo && s.firm_type) seeded = await seedDemo(id, s);
+      await saveDraft(id, "activated");
+      setDoneMsg(`${s.business_name} is live.${seeded}`);
+    } catch (e: any) {
+      toast.error(e.message || "Activation failed");
+    } finally { setBusy(false); }
+  };
+
+  if (isSessionLoading) return null;
+  if (!user) return <Navigate to="/auth" replace />;
+  if (!isAdmin) return <Navigate to="/" replace />;
+
+  if (doneMsg) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6" style={{ background: BG }}>
+        <div className={`${box} max-w-md text-center`}>
+          <Rocket className="mx-auto h-10 w-10 text-[hsl(197,92%,68%)]" />
+          <p className="mt-3 text-lg font-bold text-white">{doneMsg}</p>
+          <p className="text-sm text-white/50 mt-1">{waiting.length} setup items are on their checklist.</p>
+          <div className="mt-5 flex justify-center gap-2">
+            <Button className="bg-[hsl(211,96%,55%)]" onClick={() => { setActiveClientId(clientId); navigate("/firm"); }}>Open their workspace</Button>
+            <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => navigate("/admin/firm-activation")}>Activate another</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const typeLabel = FIRM_TYPES.find((t) => t.k === s.firm_type)?.l;
+  return (
+    <div className="min-h-screen p-4 md:p-8" style={{ background: BG }}>
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">Form 4 · Activation meeting</p>
+            <h1 className="text-2xl font-bold text-white">{s.business_name || "New firm"}</h1>
+            <p className="text-sm text-white/50">{[typeLabel, PACKAGES.find((p) => p.k === s.package)?.l, s.is_demo && "Demo"].filter(Boolean).join(" · ") || "Fill this in with the firm on the call."}</p>
+          </div>
+          <Button variant="ghost" className="text-white/50" onClick={() => navigate("/admin")}>Exit</Button>
+        </div>
+        <div className="mb-6 flex gap-1.5 overflow-x-auto pb-1">
+          {stages.map((x, i) => (
+            <button key={x.id} onClick={() => (clientId || i === 0) && setStage(x.id)} className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${x.id === stage ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.16)] text-white" : i < idx ? "border-emerald-500/30 text-emerald-300" : "border-white/10 text-white/45"}`}>
+              {i < idx ? <Check className="h-3 w-3" /> : <span>{i + 1}</span>} {x.l}
+            </button>
+          ))}
+        </div>
+
+        {stage === "confirm" && (
+          <div className="space-y-4">
+            <div className={box}>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">The firm · filled from Forms 1–3 where we have it</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Firm name *"><Input className={inputCls} value={s.business_name} onChange={(e) => set("business_name", e.target.value)} /></Field>
+                <Field label="Legal name"><Input className={inputCls} value={s.legal_name} onChange={(e) => set("legal_name", e.target.value)} /></Field>
+                <Field label="Owner / main contact"><Input className={inputCls} value={s.owner_name} onChange={(e) => set("owner_name", e.target.value)} /></Field>
+                <Field label="Owner email (leave blank for demos: no invites go out)"><Input className={inputCls} value={s.owner_email} onChange={(e) => set("owner_email", e.target.value)} /></Field>
+                <Field label="Owner phone"><Input className={inputCls} value={s.owner_phone} onChange={(e) => set("owner_phone", e.target.value)} /></Field>
+                <Field label="Website"><Input className={inputCls} value={s.website} onChange={(e) => set("website", e.target.value)} /></Field>
+                <Field label="City"><Input className={inputCls} value={s.city} onChange={(e) => set("city", e.target.value)} /></Field>
+                <Field label="State"><Input className={inputCls} value={s.state} onChange={(e) => set("state", e.target.value)} /></Field>
+                <Field label="CRD / NPN"><Input className={inputCls} value={s.crd} onChange={(e) => set("crd", e.target.value)} /></Field>
+              </div>
+            </div>
+            <div className={box}>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Firm type · loads their template</p>
+              <Choice value={s.firm_type} options={FIRM_TYPES.map((t) => ({ k: t.k, l: t.l, d: t.blurb }))} onChange={pickType} />
+            </div>
+            <div className={box}>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Package · trims this form and their workspace</p>
+              <Choice value={s.package} options={PACKAGES.map((p) => ({ k: p.k, l: p.l, d: p.blurb }))} onChange={(v) => set("package", v)} />
+              {s.package && (
+                <ul className="mt-4 grid gap-1 sm:grid-cols-2">
+                  {ACCOUNT_AREAS.map((a) => { const inc = areaIncluded(a.step, steps); return <li key={a.label} className={`text-[11px] ${inc ? "text-white/80" : "text-white/30 line-through"}`}>{inc ? "✓" : "–"} {a.label}</li>; })}
+                </ul>
+              )}
+              <label className="mt-4 flex items-center gap-2 text-sm text-white/70"><input type="checkbox" checked={s.is_demo} onChange={(e) => set("is_demo", e.target.checked)} /> Demo firm (fills in sample clients, never billed)</label>
+            </div>
+          </div>
+        )}
+
+        {stage === "business" && (
+          <div className="space-y-4">
+            <div className={box}>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Registration</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="How they're registered"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.registration} onChange={(e) => set("registration", e.target.value)}>
+                  {["", "SEC-registered RIA", "State-registered RIA", "Broker-dealer affiliated (FINRA member)", "Dually registered (hybrid)", "Licensed insurance agency"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}
+                </select></Field>
+                <Field label="Broker-dealer or IMO / carrier partners"><Input className={inputCls} value={s.broker_dealer} onChange={(e) => set("broker_dealer", e.target.value)} /></Field>
+                <Field label="States they're registered or licensed in"><Input className={inputCls} value={s.license_states} onChange={(e) => set("license_states", e.target.value)} /></Field>
+                <Field label={s.firm_type === "insurance" ? "Annual premium written" : "Assets under management"}><Input className={inputCls} value={s.aum_or_premium} onChange={(e) => set("aum_or_premium", e.target.value)} /></Field>
+                <Field label="Number of clients"><Input className={inputCls} value={s.clients_count} onChange={(e) => set("clients_count", e.target.value)} /></Field>
+              </div>
+            </div>
+            <div className={box}>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Compliance</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Compliance contact"><Input className={inputCls} value={s.compliance_name} onChange={(e) => set("compliance_name", e.target.value)} /></Field>
+                <Field label="Compliance email"><Input className={inputCls} value={s.compliance_email} onChange={(e) => set("compliance_email", e.target.value)} /></Field>
+                <Field label="How approvals work (who signs off, through what system)" wide><Input className={inputCls} value={s.approval_process} onChange={(e) => set("approval_process", e.target.value)} /></Field>
+                <Field label="Typical approval time (days)"><Input className={inputCls} value={s.approval_days} onChange={(e) => set("approval_days", e.target.value)} /></Field>
+                <Field label="Email/text archiving vendor"><Input className={inputCls} placeholder="e.g. Smarsh, Global Relay, none" value={s.archiving_vendor} onChange={(e) => set("archiving_vendor", e.target.value)} /></Field>
+                {s.firm_type !== "insurance" && <>
+                  <Field label="Form ADV link"><Input className={inputCls} value={s.adv_link} onChange={(e) => set("adv_link", e.target.value)} /></Field>
+                  <Field label="Form CRS link"><Input className={inputCls} value={s.crs_link} onChange={(e) => set("crs_link", e.target.value)} /></Field>
+                </>}
+                <Field label="Required disclosures (footer, ads)" wide><textarea rows={3} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.disclosures} onChange={(e) => set("disclosures", e.target.value)} /></Field>
+              </div>
+            </div>
+            <div className={box}>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Brand</p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Brand colors"><Input className={inputCls} placeholder="#0B3D91, #F2A900" value={s.brand_colors} onChange={(e) => set("brand_colors", e.target.value)} /></Field>
+                <Field label="Logo link"><Input className={inputCls} value={s.logo_url} onChange={(e) => set("logo_url", e.target.value)} /></Field>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {stage === "found" && (
+          <div className="space-y-4">
+            <div className={box}><p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Account access · Step 1</p><AccessTable rows={s.access1} onChange={(r) => set("access1", r)} /></div>
+            <div className={box}><div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Target cities / service area"><Input className={inputCls} value={s.target_cities} onChange={(e) => set("target_cities", e.target.value)} /></Field>
+              <Field label="Ideal clients (e.g. retirees, physicians, business owners)"><Input className={inputCls} value={s.audiences} onChange={(e) => set("audiences", e.target.value)} /></Field>
+              <Field label="Review and directory sites compliance allows" wide><Input className={inputCls} value={s.review_sites} onChange={(e) => set("review_sites", e.target.value)} /></Field>
+            </div></div>
+          </div>
+        )}
+
+        {stage === "ads" && (
+          <div className="space-y-4">
+            <div className={box}><p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Account access · Step 2</p><AccessTable rows={s.access2} onChange={(r) => set("access2", r)} /></div>
+            <div className={box}><div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Monthly ad budget"><Input className={inputCls} value={s.ad_budget} onChange={(e) => set("ad_budget", e.target.value)} /></Field>
+              <Field label="Who pays the ad accounts"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.ad_payer} onChange={(e) => set("ad_payer", e.target.value)}>{["", "Firm's card on the ad account", "NewLight bills it back"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+              <Field label="Offers and claims compliance approved" wide><textarea rows={2} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.approved_offers} onChange={(e) => set("approved_offers", e.target.value)} /></Field>
+              <Field label="Landing page domain"><Input className={inputCls} value={s.landing_domain} onChange={(e) => set("landing_domain", e.target.value)} /></Field>
+              <Field label="Who gets new leads"><Input className={inputCls} value={s.lead_routing} onChange={(e) => set("lead_routing", e.target.value)} /></Field>
+            </div></div>
+          </div>
+        )}
+
+        {stage === "team" && (
+          <div className={box}>
+            <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/60">Team & pay</p>
+            <p className="mb-3 text-[11px] text-white/45">Pay is entered by hand and never calculated. Their logins come later.</p>
+            <div className="space-y-3">
+              {s.team.map((r, i) => {
+                const up = (p: Partial<TeamRow>) => set("team", s.team.map((x, j) => (j === i ? { ...x, ...p } : x)));
+                const warn = payWarning(r);
+                return (
+                  <div key={i} className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
+                    <div className="grid gap-2 sm:grid-cols-4">
+                      <Input className={inputCls} placeholder="Name" value={r.name} onChange={(e) => up({ name: e.target.value })} />
+                      <Input className={inputCls} placeholder="Email" value={r.email} onChange={(e) => up({ email: e.target.value })} />
+                      <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.role} onChange={(e) => up({ role: e.target.value })}>{ROLES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
+                      <Input className={inputCls} placeholder={s.firm_type === "insurance" ? "NPN / license #" : "CRD #"} value={r.license} onChange={(e) => up({ license: e.target.value })} />
+                      <Input className={inputCls} placeholder="Licensed states" value={r.states} onChange={(e) => up({ states: e.target.value })} />
+                      <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.pay_type} onChange={(e) => up({ pay_type: e.target.value })}>{PAY_TYPES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
+                      <Input className={inputCls} placeholder="Amount (e.g. 40% split, $75/meeting)" value={r.pay_amount} onChange={(e) => up({ pay_amount: e.target.value })} />
+                      <div className="flex gap-2"><Input className={inputCls} placeholder="Notes" value={r.notes} onChange={(e) => up({ notes: e.target.value })} />
+                        <button onClick={() => set("team", s.team.filter((_, j) => j !== i))} className="text-white/30 hover:text-red-300"><Trash2 className="h-4 w-4" /></button></div>
+                    </div>
+                    {warn && <p className="mt-2 flex items-start gap-1.5 text-[11px] text-amber-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {warn}</p>}
+                  </div>
+                );
+              })}
+            </div>
+            <Button size="sm" variant="outline" className="mt-3 border-white/15 bg-transparent text-white" onClick={() => set("team", [...s.team, { name: "", email: "", role: ROLES[0], license: "", states: "", pay_type: PAY_TYPES[0], pay_amount: "", notes: "" }])}><Plus className="h-3.5 w-3.5 mr-1" /> Add person</Button>
+            <div className="mt-4 max-w-sm"><Field label="Who approves payouts"><Input className={inputCls} value={s.payout_approver} onChange={(e) => set("payout_approver", e.target.value)} /></Field></div>
+          </div>
+        )}
+
+        {stage === "templates" && (
+          <div className="space-y-4">
+            <div className={box}>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60 flex items-center gap-2"><Sparkles className="h-3.5 w-3.5" /> Sales templates · from the {typeLabel} template, edit live with the firm</p>
+              <div className="mb-3 flex flex-wrap gap-2">{TEMPLATE_KINDS.map((t) => <button key={t.k} onClick={() => setTplKind(t.k)} className={`rounded-lg border px-3 py-1.5 text-xs ${tplKind === t.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{t.l}</button>)}</div>
+              <p className="mb-2 text-[11px] text-white/45">{TEMPLATE_KINDS.find((t) => t.k === tplKind)?.hint}</p>
+              <ListEditor key={tplKind} long={tplKind === "scripts" || tplKind === "meeting_agendas"} items={s.templates[tplKind]} onChange={(v) => set("templates", { ...s.templates, [tplKind]: v })} />
+            </div>
+            <div className={box}>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Their forms</p>
+              <div className="mb-3 flex flex-wrap gap-2">{FORM_KINDS.map((k) => <button key={k.k} onClick={() => setFormKind(k.k)} className={`rounded-lg border px-3 py-1.5 text-xs ${formKind === k.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/55"}`}>{k.l}</button>)}</div>
+              <Input className={`mb-2 font-semibold ${inputCls}`} value={s.forms[formKind].title} onChange={(e) => set("forms", { ...s.forms, [formKind]: { ...s.forms[formKind], title: e.target.value } })} />
+              <FormFieldsEditor key={formKind} compact fields={s.forms[formKind].fields} onChange={(fields) => set("forms", { ...s.forms, [formKind]: { ...s.forms[formKind], fields } })} />
+            </div>
+          </div>
+        )}
+
+        {stage === "phone" && (
+          <div className={box}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Main business phone"><Input className={inputCls} value={s.business_phone} onChange={(e) => set("business_phone", e.target.value)} /></Field>
+              <Field label="Texting number"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.text_number} onChange={(e) => set("text_number", e.target.value)}>{["", "New local number", "Move (port) their existing number", "No texting yet"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+              <Field label="Who registers business texting with carriers (A2P 10DLC)"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.a2p_owner} onChange={(e) => set("a2p_owner", e.target.value)}>{["", "NewLight registers on their behalf", "The firm registers"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+              <Field label="What texts are for"><Input className={inputCls} placeholder="Meeting confirmations and reminders" value={s.text_use} onChange={(e) => set("text_use", e.target.value)} /></Field>
+              <Field label="Quiet hours"><Input className={inputCls} value={s.quiet_hours} onChange={(e) => set("quiet_hours", e.target.value)} /></Field>
+              <Field label="Email sending domain"><Input className={inputCls} placeholder="e.g. mail.theirfirm.com" value={s.email_domain} onChange={(e) => set("email_domain", e.target.value)} /></Field>
+              <Field label="CRM they use today"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.current_crm} onChange={(e) => set("current_crm", e.target.value)}>{["", "Redtail", "Wealthbox", "Salesforce", "AgencyBloc", "HubSpot", "Spreadsheet", "None"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+              <Field label="Import plan"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.crm_import} onChange={(e) => set("crm_import", e.target.value)}>{["", "Export received", "Firm will export (we sent instructions)", "Start fresh"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+              <Field label="Where their contacts' consent came from" wide><Input className={inputCls} value={s.consent_source} onChange={(e) => set("consent_source", e.target.value)} /></Field>
+              <Field label="Do-not-contact list" wide><Input className={inputCls} placeholder="File received / none" value={s.dnc_list} onChange={(e) => set("dnc_list", e.target.value)} /></Field>
+            </div>
+          </div>
+        )}
+
+        {stage === "review" && (
+          <div className="space-y-4">
+            <div className={box}>
+              <p className="text-sm font-bold text-white">{s.business_name}</p>
+              <p className="text-xs text-white/50">{[typeLabel, PACKAGES.find((p) => p.k === s.package)?.l, s.is_demo && "Demo"].filter(Boolean).join(" · ")}</p>
+              <div className="mt-3 grid gap-2 sm:grid-cols-3 text-xs text-white/70">
+                <p>Team: {s.team.length}</p><p>Compliance: {s.compliance_email || "—"}</p><p>Texting: {s.a2p_owner || "—"}</p>
+              </div>
+            </div>
+            <div className={box}>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">Waiting on the firm ({waiting.length}) · goes on their setup checklist</p>
+              {waiting.length === 0 ? <p className="text-sm text-emerald-300">Nothing outstanding.</p> : <ul className="space-y-1">{waiting.map((w) => <li key={w} className="text-sm text-white/75">• {w}</li>)}</ul>}
+            </div>
+            <Button disabled={busy} onClick={activate} className="w-full bg-emerald-600 hover:bg-emerald-700 h-11 text-base">{busy ? "Activating…" : "Activate their workspace"}</Button>
+          </div>
+        )}
+
+        {stage !== "review" && (
+          <div className="mt-6 flex justify-between">
+            <Button variant="ghost" className="text-white/60" disabled={idx === 0 || busy} onClick={() => go(-1)}><ChevronLeft className="h-4 w-4 mr-1" /> Back</Button>
+            <Button className="bg-[hsl(211,96%,55%)]" disabled={busy} onClick={() => go(1)}>{busy ? "Saving…" : "Next"} <ChevronRight className="h-4 w-4 ml-1" /></Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+async function seedDemo(id: string, s: Firm4State): Promise<string> {
+  const { count } = await db.from("firm_households").select("id", { count: "exact", head: true }).eq("client_id", id);
+  if (count) return "";
+  const t = s.firm_type as NonNullable<Firm4State["firm_type"]> & string;
+  const { households } = demoRows(id, t as any, s.templates.pipeline_stages);
+  const { data: hh, error } = await db.from("firm_households").insert(households).select("id, name, status");
+  if (error) throw error;
+  const { members, holdings, monitor } = demoChildRows(id, t as any, hh);
+  await db.from("firm_household_members").insert(members);
+  if (holdings.length) await db.from("firm_holdings").insert(holdings);
+  await db.from("firm_monitor_items").insert(monitor.filter((m) => m.household_id));
+  const docs = t === "insurance" ? DEMO_INSURANCE_DOCS : DEMO_DOCS;
+  for (const [i, d] of docs.entries()) {
+    const target = hh[i % 3];
+    const path = `${id}/${target.id}/${Date.now()}-${i}.txt`;
+    const up = await db.storage.from("firm-vault").upload(path, new Blob([d.body], { type: "text/plain" }));
+    if (!up.error) await db.from("firm_vault_items").insert({ client_id: id, household_id: target.id, title: d.title, category: d.category, storage_path: path, mime_type: "text/plain", size_bytes: d.body.length });
+  }
+  const { data: booking } = await db.from("firm_forms").select("id").eq("client_id", id).eq("kind", "booking").maybeSingle();
+  if (booking) {
+    const pros = hh.filter((h: any) => h.status === "prospect").slice(0, 2);
+    await db.from("firm_form_submissions").insert(pros.map((h: any) => ({ client_id: id, form_id: booking.id, household_id: h.id, contact_name: h.name.replace(/^The | Family$/g, ""), email: "sample@example.com",
+      answers: { a: { q: "What would you like help with?", a: ["Retirement planning"] }, b: { q: "Best days and times for you", a: "Weekday mornings" } } })));
+  }
+  return ` Sample data loaded: ${hh.length} ${t === "insurance" ? "policyholders" : "households"}.`;
+}

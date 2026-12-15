@@ -110,6 +110,7 @@ const FirmVault = lazyP(() => import("./pages/firm/FirmVault"));
 const FirmTemplates = lazyP(() => import("./pages/firm/FirmTemplates"));
 const FirmImport = lazyP(() => import("./pages/firm/FirmImport"));
 const FirmCompliance = lazyP(() => import("./pages/firm/FirmCompliance"));
+const FirmActivation = lazyP(() => import("./pages/admin/FirmActivation"));
 const FirmForms = lazyP(() => import("./pages/firm/FirmForms"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const FirmMarketing = lazyP(() => import("./pages/firm/FirmMarketing"));
@@ -565,6 +566,8 @@ const App = () => {
                 <Route path="forms" element={<FirmForms />} />
               </Route>
               <Route path="/f/:slug" element={<FirmFormPublic />} />
+              <Route path="/admin/firm-activation" element={<FirmActivation />} />
+              <Route path="/admin/firm-activation/:clientId" element={<FirmActivation />} />
               <Route element={<AppLayout />}>
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/crm" element={<PermissionGuard moduleKey="crm"><CRM /></PermissionGuard>} />
