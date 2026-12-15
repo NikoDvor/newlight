@@ -219,3 +219,97 @@ create policy "firm vault objects" on storage.objects for all to authenticated
   with check (case when bucket_id = 'firm-vault' and split_part(name, '/', 1) ~ '^[0-9a-f-]{36}$'
     then not private.is_salesman(auth.uid()) and (private.is_admin_or_operator(auth.uid())
          or private.user_has_client_access(auth.uid(), split_part(name, '/', 1)::uuid)) else false end);
+
+-- ── Firm sales system (Dec 14 2026): lead pool, Lead Finder sources, dialer calls, DNC list, meetings. ──
+create table if not exists public.firm_lead_pool (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  source text not null,                 -- npi, sos_ny, sos_co, sos_ct, form_5500, csv, vendor, manual
+  external_id text,
+  business_name text,
+  contact_name text,
+  title text,
+  phone text,
+  phone_normalized text,
+  email text,
+  address text, city text, state text, zip text,
+  is_business boolean not null default true,
+  medicare_flag boolean not null default false,
+  consent_source text,                  -- where consent to contact came from (vendor, form, none)
+  dnc_checked_at date,                  -- national registry scrub date (consumers)
+  data jsonb not null default '{}'::jsonb,
+  status text not null default 'new' check (status in ('new','working','callback','booked','not_interested','dnc','dead')),
+  assigned_to uuid,
+  attempts int not null default 0,
+  last_called_at timestamptz,
+  callback_at timestamptz,
+  household_id uuid references public.firm_households(id) on delete set null,
+  created_by uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create unique index if not exists firm_pool_ext_uq on public.firm_lead_pool(client_id, source, external_id) where external_id is not null;
+create index if not exists firm_pool_queue_idx on public.firm_lead_pool(client_id, status, assigned_to);
+
+create table if not exists public.firm_calls (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  lead_id uuid references public.firm_lead_pool(id) on delete set null,
+  household_id uuid references public.firm_households(id) on delete set null,
+  rep_id uuid,
+  phone text,
+  outcome text not null check (outcome in ('talked','no_answer','voicemail','callback','booked','not_interested','do_not_call','wrong_number')),
+  objection text,
+  notes text,
+  called_at timestamptz not null default now()
+);
+create index if not exists firm_calls_client_idx on public.firm_calls(client_id, called_at desc);
+create index if not exists firm_calls_rep_idx on public.firm_calls(client_id, rep_id, called_at desc);
+
+create table if not exists public.firm_dnc (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  phone_normalized text not null,
+  reason text,
+  added_by uuid,
+  created_at timestamptz not null default now(),
+  unique (client_id, phone_normalized)
+);
+
+create table if not exists public.firm_meetings (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  household_id uuid references public.firm_households(id) on delete set null,
+  lead_id uuid references public.firm_lead_pool(id) on delete set null,
+  rep_id uuid,
+  kind text not null,                   -- from the firm's meeting types
+  starts_at timestamptz not null,
+  outcome text check (outcome in ('attended','no_show','rescheduled','cancelled')),
+  next_stage text,
+  objections text[] not null default '{}',
+  notes text,
+  outcome_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists firm_meetings_client_idx on public.firm_meetings(client_id, starts_at desc);
+
+-- Call and DNC records are kept (no deletes) for the 5-year telemarketing record rule.
+create or replace function public.firm_block_delete() returns trigger language plpgsql as $$
+begin raise exception 'Call and do-not-call records are kept for 5 years.' using errcode = '42501'; end $$;
+drop trigger if exists firm_calls_keep on public.firm_calls;
+create trigger firm_calls_keep before delete on public.firm_calls for each row execute function public.firm_block_delete();
+drop trigger if exists firm_dnc_keep on public.firm_dnc;
+create trigger firm_dnc_keep before delete on public.firm_dnc for each row execute function public.firm_block_delete();
+
+do $$
+declare t text;
+begin
+  foreach t in array array['firm_lead_pool','firm_calls','firm_dnc','firm_meetings'] loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists "firm access" on public.%I', t);
+    execute format('create policy "firm access" on public.%I for all to authenticated
+      using (not private.is_salesman(auth.uid()) and (private.is_admin_or_operator(auth.uid()) or private.user_has_client_access(auth.uid(), client_id)))
+      with check (not private.is_salesman(auth.uid()) and (private.is_admin_or_operator(auth.uid()) or private.user_has_client_access(auth.uid(), client_id)))', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
+  end loop;
+end $$;

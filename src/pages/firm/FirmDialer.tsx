@@ -1,0 +1,163 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Phone, ShieldAlert, ShieldCheck, SkipForward, CalendarPlus, BookOpen, Clock } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useFirm } from "./FirmLayout";
+import { PageHeader, card, db, inputCls, NotReady, Empty } from "./firmUi";
+import { useFirmTemplate } from "./firmTemplateHook";
+import { canDial, normalizePhone, OUTCOMES } from "@/lib/firmDialRules";
+
+interface Lead { id: string; business_name: string; contact_name: string | null; title: string | null; phone: string | null; phone_normalized: string | null; email: string | null; address: string | null; city: string | null; state: string | null; source: string; status: string; attempts: number; last_called_at: string | null; callback_at: string | null; is_business: boolean; medicare_flag: boolean; consent_source: string | null; dnc_checked_at: string | null; assigned_to: string | null; data: any }
+const TONE: Record<string, string> = { sky: "bg-sky-600 hover:bg-sky-700", slate: "bg-white/10 hover:bg-white/20", amber: "bg-amber-600 hover:bg-amber-700", emerald: "bg-emerald-600 hover:bg-emerald-700", rose: "bg-rose-700 hover:bg-rose-800" };
+
+export default function FirmDialer() {
+  const { firm } = useFirm();
+  const { user } = useWorkspace();
+  const me = user?.id as string;
+  const [queue, setQueue] = useState<Lead[] | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [dnc, setDnc] = useState<Set<string>>(new Set());
+  const [recent, setRecent] = useState<Record<string, number>>({});
+  const [idx, setIdx] = useState(0);
+  const [notes, setNotes] = useState("");
+  const [objection, setObjection] = useState("");
+  const [cb, setCb] = useState("");
+  const [book, setBook] = useState<{ kind: string; at: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const objections = useFirmTemplate(firm.id, firm.firm_type, "objections").items;
+  const scripts = useFirmTemplate(firm.id, firm.firm_type, "scripts").items;
+  const meetingTypes = useFirmTemplate(firm.id, firm.firm_type, "meeting_types").items;
+  const stages = useFirmTemplate(firm.id, firm.firm_type, "pipeline_stages").items;
+
+  const load = useCallback(async () => {
+    const { data, error } = await db.from("firm_lead_pool").select("*").eq("client_id", firm.id).in("status", ["new", "working", "callback"]).or(`assigned_to.is.null,assigned_to.eq.${me},last_called_at.lt.${new Date(Date.now() - 14 * 86400000).toISOString()}`).limit(500); // untouched 14+ days = back in the pool
+    if (error && /does not exist|schema cache/i.test(error.message)) return setMissing(true);
+    const now = Date.now();
+    const rank = (l: Lead) => l.status === "callback" ? (l.callback_at && new Date(l.callback_at).getTime() <= now ? 0 : 3) : l.status === "new" ? 1 : 2;
+    const sorted = (data || []).sort((a: Lead, b: Lead) => rank(a) - rank(b) || (a.last_called_at || "").localeCompare(b.last_called_at || ""));
+    setQueue(sorted); setIdx(0);
+    const [{ data: d }, { data: c }] = await Promise.all([
+      db.from("firm_dnc").select("phone_normalized").eq("client_id", firm.id),
+      db.from("firm_calls").select("lead_id").eq("client_id", firm.id).gte("called_at", new Date(now - 86400000).toISOString()),
+    ]);
+    setDnc(new Set((d || []).map((x: any) => x.phone_normalized)));
+    setRecent((c || []).reduce((a: Record<string, number>, x: any) => (x.lead_id ? { ...a, [x.lead_id]: (a[x.lead_id] || 0) + 1 } : a), {}));
+  }, [firm.id, me]);
+  useEffect(() => { if (me) load(); }, [load, me]);
+
+  const lead = queue?.[idx];
+  const check = useMemo(() => lead ? canDial({
+    phone: lead.phone, state: lead.state, isBusiness: lead.is_business, medicare: lead.medicare_flag, onFirmDnc: dnc.has(normalizePhone(lead.phone)),
+    dncCheckedAt: lead.dnc_checked_at, callsLast24h: recent[lead.id] || 0, consentSource: lead.consent_source,
+  }) : null, [lead, dnc, recent]);
+
+  if (missing) return <><PageHeader title="Dialer" /><NotReady /></>;
+  const next = () => { setNotes(""); setObjection(""); setCb(""); setBook(null); setIdx((i) => i + 1); };
+  const patchLead = async (patch: Partial<Lead>) => {
+    if (!lead) return;
+    await db.from("firm_lead_pool").update({ ...patch, updated_at: new Date().toISOString() }).eq("id", lead.id);
+    setQueue((q) => q && q.map((x) => (x.id === lead.id ? { ...x, ...patch } : x)));
+  };
+
+  const log = async (outcome: string) => {
+    if (!lead) return;
+    if (outcome === "callback" && !cb) return toast.error("Pick a callback time");
+    if (outcome === "booked" && !(book?.kind && book.at)) return setBook({ kind: book?.kind || meetingTypes[0] || "Intro call", at: book?.at || "" });
+    setSaving(true);
+    try {
+      let householdId: string | null = null;
+      if (outcome === "booked" && book) {
+        const { data: hh, error: he } = await db.from("firm_households").insert({
+          client_id: firm.id, name: lead.business_name, kind: lead.is_business ? "business" : "household", status: "prospect", stage: stages[1] || stages[0],
+          primary_phone: lead.phone, primary_email: lead.email, city: lead.city, state: lead.state, source: `Dialer · ${lead.source}`, last_contact_at: new Date().toISOString(), created_by: me,
+        }).select("id").single();
+        if (he) throw he;
+        householdId = hh.id;
+        const { error: me1 } = await db.from("firm_meetings").insert({ client_id: firm.id, household_id: hh.id, lead_id: lead.id, rep_id: me, kind: book.kind, starts_at: new Date(book.at).toISOString() });
+        if (me1) throw me1;
+      }
+      const { error } = await db.from("firm_calls").insert({ client_id: firm.id, lead_id: lead.id, household_id: householdId, rep_id: me, phone: lead.phone, outcome, objection: objection || null, notes: notes || null });
+      if (error) throw error;
+      if (outcome === "do_not_call" && lead.phone) await db.from("firm_dnc").insert({ client_id: firm.id, phone_normalized: normalizePhone(lead.phone), reason: "Asked during call", added_by: me });
+      const status = OUTCOMES.find((o) => o.k === outcome)!.status;
+      await db.from("firm_lead_pool").update({
+        status, attempts: lead.attempts + 1, last_called_at: new Date().toISOString(), assigned_to: me, callback_at: outcome === "callback" ? new Date(cb).toISOString() : null,
+        household_id: householdId, updated_at: new Date().toISOString(),
+      }).eq("id", lead.id);
+      setRecent((r) => ({ ...r, [lead.id]: (r[lead.id] || 0) + 1 }));
+      toast.success(OUTCOMES.find((o) => o.k === outcome)!.l);
+      next();
+    } catch (e: any) { toast.error(e.message || "Couldn't save"); } finally { setSaving(false); }
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl">
+      <PageHeader title="Dialer" sub="Your queue: callbacks due first, then new leads. Every call is checked against calling rules before you dial.">
+        <span className="self-center text-xs text-white/50">{queue ? `${Math.max(0, queue.length - idx)} in queue` : ""}</span>
+      </PageHeader>
+      {queue === null ? <p className="text-sm text-white/40">Loading…</p> : !lead ? (
+        <Empty title="Queue is empty" body="Pull more leads in Lead Finder, or check back when callbacks come due." />
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[1.4fr_1fr]">
+          <div className="space-y-4">
+            <div className={`${card} p-5`}>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <p className="text-xl font-bold text-white">{lead.business_name}</p>
+                  <p className="text-sm text-white/55">{[lead.contact_name, lead.title].filter(Boolean).join(" · ")}</p>
+                  <p className="text-xs text-white/40 mt-1">{[lead.address, lead.city, lead.state].filter(Boolean).join(", ")} · {lead.source.toUpperCase()} · {lead.attempts} attempts</p>
+                  {lead.status === "callback" && lead.callback_at && <p className="mt-1 flex items-center gap-1 text-xs text-amber-300"><Clock className="h-3 w-3" /> Callback {new Date(lead.callback_at).toLocaleString()}</p>}
+                </div>
+                <a href={check?.ok && lead.phone ? `tel:${normalizePhone(lead.phone)}` : undefined} onClick={(e) => { if (!check?.ok) e.preventDefault(); }}
+                  className={`flex items-center gap-2 rounded-xl px-5 py-3 text-base font-bold text-white ${check?.ok ? "bg-emerald-600 hover:bg-emerald-700" : "bg-white/10 text-white/40 cursor-not-allowed"}`}>
+                  <Phone className="h-5 w-5" /> {lead.phone || "No phone"}
+                </a>
+              </div>
+              <div className={`mt-4 rounded-xl border p-3 ${check?.ok ? "border-emerald-500/30 bg-emerald-500/[0.06]" : "border-rose-500/30 bg-rose-500/[0.06]"}`}>
+                <p className={`flex items-center gap-1.5 text-xs font-semibold ${check?.ok ? "text-emerald-300" : "text-rose-300"}`}>{check?.ok ? <ShieldCheck className="h-4 w-4" /> : <ShieldAlert className="h-4 w-4" />} {check?.ok ? `OK to call · ${check.window}` : "Don't call yet"}</p>
+                {!check?.ok && <ul className="mt-1 space-y-0.5">{check?.reasons.map((r) => <li key={r} className="text-[11px] text-rose-200/80">• {r}</li>)}</ul>}
+                <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-white/55">
+                  <label className="flex items-center gap-1"><input type="checkbox" checked={lead.is_business} onChange={(e) => patchLead({ is_business: e.target.checked })} /> Business line</label>
+                  <label className="flex items-center gap-1"><input type="checkbox" checked={lead.medicare_flag} onChange={(e) => patchLead({ medicare_flag: e.target.checked })} /> Medicare-eligible</label>
+                  {!lead.is_business && !lead.consent_source && <button className="underline" onClick={() => patchLead({ dnc_checked_at: new Date().toISOString().slice(0, 10) })}>I checked the national registry today</button>}
+                </div>
+              </div>
+            </div>
+            <div className={`${card} p-5`}>
+              <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">Objection raised (optional)</p>
+              <div className="flex flex-wrap gap-1.5">
+                {objections.map((o) => <button key={o} onClick={() => setObjection(objection === o ? "" : o)} className={`rounded-full border px-2.5 py-1 text-[11px] ${objection === o ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.18)] text-white" : "border-white/10 text-white/60"}`}>{o}</button>)}
+              </div>
+              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Notes" className={`mt-3 w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} />
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                <label className="text-[11px] text-white/50">Callback time<Input type="datetime-local" value={cb} onChange={(e) => setCb(e.target.value)} className={`mt-1 ${inputCls}`} /></label>
+                {book && (
+                  <div className="text-[11px] text-white/50">Meeting
+                    <div className="mt-1 flex gap-2">
+                      <select value={book.kind} onChange={(e) => setBook({ ...book, kind: e.target.value })} className={`rounded-md border px-2 text-xs ${inputCls}`}>{meetingTypes.map((m) => <option key={m} className="bg-[hsl(220,35%,12%)]">{m}</option>)}</select>
+                      <Input type="datetime-local" value={book.at} onChange={(e) => setBook({ ...book, at: e.target.value })} className={inputCls} />
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {OUTCOMES.map((o) => (
+                  <button key={o.k} disabled={saving} onClick={() => log(o.k)} className={`rounded-lg px-3 py-2.5 text-xs font-semibold text-white ${TONE[o.tone]} disabled:opacity-50`}>
+                    {o.k === "booked" && <CalendarPlus className="inline h-3.5 w-3.5 mr-1" />}{o.k === "booked" && book ? "Confirm booking" : o.l}
+                  </button>
+                ))}
+              </div>
+              <Button variant="ghost" size="sm" className="mt-2 text-white/50" onClick={next}><SkipForward className="h-3.5 w-3.5 mr-1" /> Skip</Button>
+            </div>
+          </div>
+          <div className={`${card} p-5 h-fit`}>
+            <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-white/60"><BookOpen className="h-3.5 w-3.5" /> Talk tracks</p>
+            <ul className="space-y-3">{scripts.map((s, i) => <li key={i} className="text-[13px] leading-5 text-white/75">{s}</li>)}</ul>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -111,6 +111,10 @@ const FirmTemplates = lazyP(() => import("./pages/firm/FirmTemplates"));
 const FirmImport = lazyP(() => import("./pages/firm/FirmImport"));
 const FirmCompliance = lazyP(() => import("./pages/firm/FirmCompliance"));
 const FirmActivation = lazyP(() => import("./pages/admin/FirmActivation"));
+const FirmLeadFinder = lazyP(() => import("./pages/firm/FirmLeadFinder"));
+const FirmDialer = lazyP(() => import("./pages/firm/FirmDialer"));
+const FirmMeetings = lazyP(() => import("./pages/firm/FirmMeetings"));
+const FirmScoreboard = lazyP(() => import("./pages/firm/FirmScoreboard"));
 const FirmForms = lazyP(() => import("./pages/firm/FirmForms"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const FirmMarketing = lazyP(() => import("./pages/firm/FirmMarketing"));
@@ -564,6 +568,10 @@ const App = () => {
                 <Route path="compliance" element={<FirmCompliance />} />
                 <Route path="marketing" element={<FirmMarketing />} />
                 <Route path="forms" element={<FirmForms />} />
+                <Route path="lead-finder" element={<FirmLeadFinder />} />
+                <Route path="dialer" element={<FirmDialer />} />
+                <Route path="meetings" element={<FirmMeetings />} />
+                <Route path="scoreboard" element={<FirmScoreboard />} />
               </Route>
               <Route path="/f/:slug" element={<FirmFormPublic />} />
               <Route path="/admin/firm-activation" element={<FirmActivation />} />

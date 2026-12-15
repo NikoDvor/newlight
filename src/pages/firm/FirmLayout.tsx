@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { Navigate, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, KanbanSquare, BellRing, Vault, ShieldCheck, FileStack, Upload, Megaphone, ScrollText, ArrowLeftRight, LogOut, ClipboardList } from "lucide-react";
+import { LayoutDashboard, Users, KanbanSquare, BellRing, Vault, ShieldCheck, FileStack, Upload, Megaphone, ScrollText, ArrowLeftRight, LogOut, ClipboardList, Radar, PhoneCall, CalendarCheck2, Trophy } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { FIRM_TYPES } from "@/lib/subAccountPlan";
@@ -74,6 +74,12 @@ export default function FirmLayout() {
       ...(firm.firm_type === "insurance" || firm.firm_type === "hybrid" ? [{ to: "/firm/policies", label: "Policies", icon: ScrollText }] : []),
       { to: "/firm/monitoring", label: "Monitoring", icon: BellRing },
       { to: "/firm/vault", label: "Client Vault", icon: Vault },
+    ] }] : []),
+    ...(has3 ? [{ label: "Sales", items: [
+      { to: "/firm/lead-finder", label: "Lead Finder", icon: Radar },
+      { to: "/firm/dialer", label: "Dialer", icon: PhoneCall },
+      { to: "/firm/meetings", label: "Meetings", icon: CalendarCheck2 },
+      { to: "/firm/scoreboard", label: "Scoreboard", icon: Trophy },
     ] }] : []),
     ...(hasGrowth ? [{ label: "Marketing", items: [{ to: "/firm/marketing", label: "Growth channels", icon: Megaphone }] }] : []),
     { label: "Setup", items: [
