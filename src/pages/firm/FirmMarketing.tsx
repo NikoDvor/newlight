@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { MapPin, Star, Phone, Navigation, Globe, Search, Sparkles, Linkedin, Share2, Megaphone, GitBranch, LayoutTemplate, LineChart, Link2, CheckCircle2, Circle, Clock } from "lucide-react";
@@ -7,20 +7,65 @@ import { PageHeader, card } from "./firmUi";
 
 import { CHANNELS } from "@/lib/firmChannels";
 const D = "—";
+// Live modules: the same pages NewLight's admin Growth Systems uses, reading the active workspace (this firm).
+const Website = lazy(() => import("@/pages/Website"));
+const SEO = lazy(() => import("@/pages/SEO"));
+const AIVisibility = lazy(() => import("@/pages/AIVisibility"));
+const PaidAds = lazy(() => import("@/pages/PaidAds"));
+const SocialMedia = lazy(() => import("@/pages/SocialMedia"));
+const TrackingAttribution = lazy(() => import("@/pages/TrackingAttribution"));
+const LIVE = [
+  { k: "website", l: "Website", step: 1, C: Website }, { k: "seo", l: "SEO", step: 1, C: SEO }, { k: "ai", l: "AI Visibility", step: 1, C: AIVisibility },
+  { k: "linkedin", l: "LinkedIn", step: 1, C: SocialMedia }, { k: "ads", l: "Ads & Funnels", step: 2, C: PaidAds }, { k: "results", l: "Results", step: 0, C: TrackingAttribution },
+];
 
 export default function FirmMarketing() {
   const { steps, firm } = useFirm();
   const list = CHANNELS.filter((c) => steps.includes(c.step));
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const view = params.get("view") === "live" ? "live" : "plan";
+  const liveTabs = LIVE.filter((t) => !t.step || steps.includes(t.step));
+  const live = liveTabs.find((t) => t.k === params.get("m")) || liveTabs[0];
+  const setView = (v: string, m?: string) => { const p = new URLSearchParams(params); p.set("view", v); if (m) p.set("m", m); p.delete("c"); setParams(p, { replace: true }); };
   const [k, setK] = useState(params.get("c") || list[0]?.k);
   useEffect(() => { const c = params.get("c"); if (c) setK(c); }, [params]);
   const c = list.find((x) => x.k === k) || list[0];
   if (!c) return <PageHeader title="Growth Systems" sub="Not part of this package." />;
   const a = (o: number) => `hsla(${c.hue},85%,62%,${o})`;
+  const viewBar = (
+    <div className="mb-4 flex flex-wrap items-center gap-3">
+      <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">
+        {[{ k: "plan", l: "Channel plan" }, { k: "live", l: "Live modules" }].map((t) => (
+          <button key={t.k} onClick={() => setView(t.k)} className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold ${view === t.k ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>{t.l}</button>
+        ))}
+      </div>
+      {view === "live" && (
+        <div className="inline-flex flex-wrap rounded-xl p-1 bg-white/[0.04] border border-white/10">
+          {liveTabs.map((t) => (
+            <button key={t.k} onClick={() => setView("live", t.k)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold ${live?.k === t.k ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>{t.l}</button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  if (view === "live" && live) {
+    const C = live.C;
+    return (
+      <div className="mx-auto max-w-7xl">
+        <PageHeader title="Growth Systems" sub="The same live modules NewLight works in: website, search, AI visibility, LinkedIn, ads and results." />
+        {viewBar}
+        <div key={`${firm.id}-${live.k}`} className="rounded-2xl bg-background text-foreground p-3 sm:p-5">
+          <Suspense fallback={<p className="text-sm text-muted-foreground py-10 text-center">Loading…</p>}><C /></Suspense>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Growth Systems" sub="The marketing NewLight runs for you, channel by channel: Step One gets you found, Step Two fills the calendar." />
+      {viewBar}
       <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
         {list.map((x) => (
           <button key={x.k} onClick={() => setK(x.k)} className={`flex shrink-0 items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${x.k === c.k ? "text-white" : "border-white/10 text-white/55 hover:text-white"}`}
