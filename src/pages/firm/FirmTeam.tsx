@@ -31,6 +31,8 @@ export default function FirmTeam() {
   const [missing, setMissing] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "sales" | "staff">("all");
+  const [adding, setAdding] = useState<{ name: string; email: string; portal: boolean } | null>(null);
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -44,7 +46,7 @@ export default function FirmTeam() {
       setRules(r.data || []); setCalls(c.data || []); setMeetings(m.data || []);
       loadSeats();
     })();
-  }, [firm.id]);
+  }, [firm.id, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const people = useMemo<Person[]>(() => {
     const out: Person[] = [];
@@ -98,7 +100,30 @@ export default function FirmTeam() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Salesmen" sub="Everyone on your team: role, license, pay, lead rules and this month's numbers." />
+      <PageHeader title="Salesmen" sub="Everyone on your team: role, license, pay, lead rules and this month's numbers.">
+        <button onClick={() => setAdding({ name: "", email: "", portal: true })} className="rounded-lg bg-[hsl(211,96%,55%)] px-3 py-2 text-xs font-semibold text-white">+ Add salesman</button>
+      </PageHeader>
+      {adding && (
+        <div className="rounded-2xl border border-white/10 bg-[hsla(222,44%,7%,.9)] p-4 backdrop-blur-xl">
+          <p className="mb-2 text-sm font-semibold text-white">Add a salesman</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="text-[11px] text-white/50">Full name<input value={adding.name} onChange={(e) => setAdding({ ...adding, name: e.target.value })} className="mt-1 block w-52 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm text-white" /></label>
+            <label className="text-[11px] text-white/50">Work email<input type="email" value={adding.email} onChange={(e) => setAdding({ ...adding, email: e.target.value })} className="mt-1 block w-64 rounded-md border border-white/10 bg-white/5 px-2.5 py-1.5 text-sm text-white" /></label>
+            <label className="flex items-center gap-1.5 pb-2 text-[12px] text-white/70"><input type="checkbox" checked={adding.portal} onChange={(e) => setAdding({ ...adding, portal: e.target.checked })} /> Give salesman portal access</label>
+            <button onClick={async () => {
+              const name = adding.name.trim(); const email = adding.email.trim().toLowerCase();
+              if (!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return toast.error("Add a name and a valid email");
+              if ((rules || []).some((r) => (r.rep_email || "").toLowerCase() === email)) return toast.error("That email is already on the team");
+              const { error } = await db.from("firm_lead_rules").insert({ client_id: firm.id, rep_name: name, rep_email: email, active: true, daily_dials: 60, weekly_meetings: 5, pull_size: 100 });
+              if (error) return toast.error(error.message);
+              if (adding.portal && seats !== null) { const { error: se } = await db.from("firm_reps").insert({ client_id: firm.id, email, full_name: name, role: "Sales rep" }); if (se) toast.error(`Added, but portal access failed: ${se.message}`); }
+              toast.success(`${name} added. Set their territory in Lead Organization.`); setAdding(null); setTick((t) => t + 1);
+            }} className="mb-0.5 rounded-md bg-[hsl(152,62%,42%)] px-3 py-1.5 text-xs font-semibold text-white">Add</button>
+            <button onClick={() => setAdding(null)} className="mb-0.5 rounded-md border border-white/15 px-3 py-1.5 text-xs text-white/70">Cancel</button>
+          </div>
+          <p className="mt-2 text-[11px] text-white/40">Starts at 60 dials a day and 5 meetings a week; change it in Lead Organization.{seats === null ? " Portal access turns on once the salesman portal finishes setting up." : ""}</p>
+        </div>
+      )}
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Stat label="Team" value={people.length} hint={`${sales.length} in sales`} />
         <Stat label="Dials this month" value={tot.d.toLocaleString()} />
