@@ -4358,6 +4358,7 @@ export type Database = {
           implementation_status: string
           industry: string | null
           invite_status: string | null
+          is_demo: boolean
           last_handoff_sent_at: string | null
           legal_business_name: string | null
           notes: string | null
@@ -4419,6 +4420,7 @@ export type Database = {
           implementation_status?: string
           industry?: string | null
           invite_status?: string | null
+          is_demo?: boolean
           last_handoff_sent_at?: string | null
           legal_business_name?: string | null
           notes?: string | null
@@ -4479,6 +4481,7 @@ export type Database = {
           implementation_status?: string
           industry?: string | null
           invite_status?: string | null
+          is_demo?: boolean
           last_handoff_sent_at?: string | null
           legal_business_name?: string | null
           notes?: string | null
@@ -6807,6 +6810,941 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_calls: {
+        Row: {
+          called_at: string
+          client_id: string
+          household_id: string | null
+          id: string
+          lead_id: string | null
+          notes: string | null
+          objection: string | null
+          outcome: string
+          phone: string | null
+          rep_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          called_at?: string
+          client_id: string
+          household_id?: string | null
+          id?: string
+          lead_id?: string | null
+          notes?: string | null
+          objection?: string | null
+          outcome: string
+          phone?: string | null
+          rep_id?: string | null
+        }
+        Update: {
+          called_at?: string
+          client_id?: string
+          household_id?: string | null
+          id?: string
+          lead_id?: string | null
+          notes?: string | null
+          objection?: string | null
+          outcome?: string
+          phone?: string | null
+          rep_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_calls_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_calls_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "firm_households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_calls_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "firm_lead_pool"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_crm_imports: {
+        Row: {
+          client_id: string
+          created_at: string
+          created_by: string | null
+          file_name: string | null
+          id: string
+          mapping: Json | null
+          provider: string
+          rows_imported: number
+          rows_skipped: number
+          rows_total: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string | null
+          id?: string
+          mapping?: Json | null
+          provider: string
+          rows_imported?: number
+          rows_skipped?: number
+          rows_total?: number
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          file_name?: string | null
+          id?: string
+          mapping?: Json | null
+          provider?: string
+          rows_imported?: number
+          rows_skipped?: number
+          rows_total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_crm_imports_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_dnc: {
+        Row: {
+          added_by: string | null
+          client_id: string
+          created_at: string
+          id: string
+          phone_normalized: string
+          reason: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          added_by?: string | null
+          client_id: string
+          created_at?: string
+          id?: string
+          phone_normalized: string
+          reason?: string | null
+        }
+        Update: {
+          added_by?: string | null
+          client_id?: string
+          created_at?: string
+          id?: string
+          phone_normalized?: string
+          reason?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_dnc_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_form_submissions: {
+        Row: {
+          answers: NonNullable<Json>
+          client_id: string
+          contact_name: string | null
+          created_at: string
+          email: string | null
+          form_id: string
+          household_id: string | null
+          id: string
+          phone: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          answers?: NonNullable<Json>
+          client_id: string
+          contact_name?: string | null
+          created_at?: string
+          email?: string | null
+          form_id: string
+          household_id?: string | null
+          id?: string
+          phone?: string | null
+        }
+        Update: {
+          answers?: NonNullable<Json>
+          client_id?: string
+          contact_name?: string | null
+          created_at?: string
+          email?: string | null
+          form_id?: string
+          household_id?: string | null
+          id?: string
+          phone?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_form_submissions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_form_submissions_form_id_fkey"
+            columns: ["form_id"]
+            isOneToOne: false
+            referencedRelation: "firm_forms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_form_submissions_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "firm_households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_forms: {
+        Row: {
+          active: boolean
+          client_id: string
+          fields: NonNullable<Json>
+          id: string
+          intro: string | null
+          kind: string
+          slug: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          client_id: string
+          fields?: NonNullable<Json>
+          id?: string
+          intro?: string | null
+          kind: string
+          slug: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          client_id?: string
+          fields?: NonNullable<Json>
+          id?: string
+          intro?: string | null
+          kind?: string
+          slug?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_forms_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_holdings: {
+        Row: {
+          client_id: string
+          created_at: string
+          household_id: string
+          id: string
+          kind: string
+          label: string
+          notes: string | null
+          number_last4: string | null
+          opened_at: string | null
+          premium_amount: number | null
+          provider: string | null
+          renewal_at: string | null
+          status: string
+          updated_at: string
+          value_amount: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          household_id: string
+          id?: string
+          kind: string
+          label: string
+          notes?: string | null
+          number_last4?: string | null
+          opened_at?: string | null
+          premium_amount?: number | null
+          provider?: string | null
+          renewal_at?: string | null
+          status?: string
+          updated_at?: string
+          value_amount?: number | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          household_id?: string
+          id?: string
+          kind?: string
+          label?: string
+          notes?: string | null
+          number_last4?: string | null
+          opened_at?: string | null
+          premium_amount?: number | null
+          provider?: string | null
+          renewal_at?: string | null
+          status?: string
+          updated_at?: string
+          value_amount?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_holdings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_holdings_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "firm_households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_household_members: {
+        Row: {
+          birth_date: string | null
+          client_id: string
+          created_at: string
+          email: string | null
+          full_name: string
+          household_id: string
+          id: string
+          phone: string | null
+          relationship: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          birth_date?: string | null
+          client_id: string
+          created_at?: string
+          email?: string | null
+          full_name: string
+          household_id: string
+          id?: string
+          phone?: string | null
+          relationship?: string | null
+        }
+        Update: {
+          birth_date?: string | null
+          client_id?: string
+          created_at?: string
+          email?: string | null
+          full_name?: string
+          household_id?: string
+          id?: string
+          phone?: string | null
+          relationship?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_household_members_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_household_members_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "firm_households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_households: {
+        Row: {
+          advisor_user_id: string | null
+          city: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          external_id: string | null
+          external_source: string | null
+          id: string
+          kind: string
+          last_contact_at: string | null
+          last_review_at: string | null
+          name: string
+          notes: string | null
+          primary_email: string | null
+          primary_phone: string | null
+          review_every_months: number | null
+          source: string | null
+          stage: string | null
+          state: string | null
+          status: string
+          tags: string[]
+          updated_at: string
+          value_amount: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          advisor_user_id?: string | null
+          city?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          external_id?: string | null
+          external_source?: string | null
+          id?: string
+          kind?: string
+          last_contact_at?: string | null
+          last_review_at?: string | null
+          name: string
+          notes?: string | null
+          primary_email?: string | null
+          primary_phone?: string | null
+          review_every_months?: number | null
+          source?: string | null
+          stage?: string | null
+          state?: string | null
+          status?: string
+          tags?: string[]
+          updated_at?: string
+          value_amount?: number | null
+        }
+        Update: {
+          advisor_user_id?: string | null
+          city?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          external_id?: string | null
+          external_source?: string | null
+          id?: string
+          kind?: string
+          last_contact_at?: string | null
+          last_review_at?: string | null
+          name?: string
+          notes?: string | null
+          primary_email?: string | null
+          primary_phone?: string | null
+          review_every_months?: number | null
+          source?: string | null
+          stage?: string | null
+          state?: string | null
+          status?: string
+          tags?: string[]
+          updated_at?: string
+          value_amount?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_households_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_lead_pool: {
+        Row: {
+          address: string | null
+          assigned_to: string | null
+          attempts: number
+          business_name: string | null
+          callback_at: string | null
+          city: string | null
+          client_id: string
+          consent_source: string | null
+          contact_name: string | null
+          created_at: string
+          created_by: string | null
+          data: NonNullable<Json>
+          dnc_checked_at: string | null
+          email: string | null
+          external_id: string | null
+          household_id: string | null
+          id: string
+          is_business: boolean
+          last_called_at: string | null
+          medicare_flag: boolean
+          phone: string | null
+          phone_normalized: string | null
+          source: string
+          state: string | null
+          status: string
+          title: string | null
+          updated_at: string
+          zip: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string | null
+          assigned_to?: string | null
+          attempts?: number
+          business_name?: string | null
+          callback_at?: string | null
+          city?: string | null
+          client_id: string
+          consent_source?: string | null
+          contact_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          data?: NonNullable<Json>
+          dnc_checked_at?: string | null
+          email?: string | null
+          external_id?: string | null
+          household_id?: string | null
+          id?: string
+          is_business?: boolean
+          last_called_at?: string | null
+          medicare_flag?: boolean
+          phone?: string | null
+          phone_normalized?: string | null
+          source: string
+          state?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          zip?: string | null
+        }
+        Update: {
+          address?: string | null
+          assigned_to?: string | null
+          attempts?: number
+          business_name?: string | null
+          callback_at?: string | null
+          city?: string | null
+          client_id?: string
+          consent_source?: string | null
+          contact_name?: string | null
+          created_at?: string
+          created_by?: string | null
+          data?: NonNullable<Json>
+          dnc_checked_at?: string | null
+          email?: string | null
+          external_id?: string | null
+          household_id?: string | null
+          id?: string
+          is_business?: boolean
+          last_called_at?: string | null
+          medicare_flag?: boolean
+          phone?: string | null
+          phone_normalized?: string | null
+          source?: string
+          state?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          zip?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_lead_pool_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_lead_pool_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "firm_households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_lead_rules: {
+        Row: {
+          active: boolean
+          cities: string[]
+          client_id: string
+          daily_dials: number | null
+          id: string
+          pull_size: number
+          rep_email: string
+          rep_name: string | null
+          rep_user_id: string | null
+          sources: string[]
+          specialties: string[]
+          states: string[]
+          updated_at: string
+          updated_by: string | null
+          weekly_meetings: number | null
+          zips: string[]
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          cities?: string[]
+          client_id: string
+          daily_dials?: number | null
+          id?: string
+          pull_size?: number
+          rep_email: string
+          rep_name?: string | null
+          rep_user_id?: string | null
+          sources?: string[]
+          specialties?: string[]
+          states?: string[]
+          updated_at?: string
+          updated_by?: string | null
+          weekly_meetings?: number | null
+          zips?: string[]
+        }
+        Update: {
+          active?: boolean
+          cities?: string[]
+          client_id?: string
+          daily_dials?: number | null
+          id?: string
+          pull_size?: number
+          rep_email?: string
+          rep_name?: string | null
+          rep_user_id?: string | null
+          sources?: string[]
+          specialties?: string[]
+          states?: string[]
+          updated_at?: string
+          updated_by?: string | null
+          weekly_meetings?: number | null
+          zips?: string[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_lead_rules_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_marketing_approvals: {
+        Row: {
+          approved_at: string | null
+          archived: boolean
+          bd_approved_at: string | null
+          bd_reviewer: string | null
+          channel: string
+          client_id: string
+          created_by: string | null
+          id: string
+          link: string | null
+          notes: string | null
+          published_at: string | null
+          reviewer: string | null
+          status: string
+          submitted_at: string
+          submitted_by: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approved_at?: string | null
+          archived?: boolean
+          bd_approved_at?: string | null
+          bd_reviewer?: string | null
+          channel?: string
+          client_id: string
+          created_by?: string | null
+          id?: string
+          link?: string | null
+          notes?: string | null
+          published_at?: string | null
+          reviewer?: string | null
+          status?: string
+          submitted_at?: string
+          submitted_by?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          approved_at?: string | null
+          archived?: boolean
+          bd_approved_at?: string | null
+          bd_reviewer?: string | null
+          channel?: string
+          client_id?: string
+          created_by?: string | null
+          id?: string
+          link?: string | null
+          notes?: string | null
+          published_at?: string | null
+          reviewer?: string | null
+          status?: string
+          submitted_at?: string
+          submitted_by?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_marketing_approvals_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_meetings: {
+        Row: {
+          client_id: string
+          created_at: string
+          household_id: string | null
+          id: string
+          kind: string
+          lead_id: string | null
+          next_stage: string | null
+          notes: string | null
+          objections: string[]
+          outcome: string | null
+          outcome_at: string | null
+          rep_id: string | null
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          household_id?: string | null
+          id?: string
+          kind: string
+          lead_id?: string | null
+          next_stage?: string | null
+          notes?: string | null
+          objections?: string[]
+          outcome?: string | null
+          outcome_at?: string | null
+          rep_id?: string | null
+          starts_at: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          household_id?: string | null
+          id?: string
+          kind?: string
+          lead_id?: string | null
+          next_stage?: string | null
+          notes?: string | null
+          objections?: string[]
+          outcome?: string | null
+          outcome_at?: string | null
+          rep_id?: string | null
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_meetings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_meetings_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "firm_households"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_meetings_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "firm_lead_pool"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_monitor_items: {
+        Row: {
+          client_id: string
+          created_at: string
+          done_at: string | null
+          done_by: string | null
+          due_at: string | null
+          household_id: string | null
+          id: string
+          kind: string
+          note: string | null
+          snoozed_until: string | null
+          status: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          due_at?: string | null
+          household_id?: string | null
+          id?: string
+          kind: string
+          note?: string | null
+          snoozed_until?: string | null
+          status?: string
+          title: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          done_at?: string | null
+          done_by?: string | null
+          due_at?: string | null
+          household_id?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          snoozed_until?: string | null
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_monitor_items_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_monitor_items_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "firm_households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_templates: {
+        Row: {
+          client_id: string
+          content: NonNullable<Json>
+          id: string
+          kind: string
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          content?: NonNullable<Json>
+          id?: string
+          kind: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          content?: NonNullable<Json>
+          id?: string
+          kind?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_templates_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_vault_items: {
+        Row: {
+          category: string
+          client_id: string
+          created_at: string
+          household_id: string | null
+          id: string
+          legal_hold: boolean
+          mime_type: string | null
+          retain_until: string | null
+          size_bytes: number | null
+          storage_path: string
+          title: string
+          uploaded_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string
+          client_id: string
+          created_at?: string
+          household_id?: string | null
+          id?: string
+          legal_hold?: boolean
+          mime_type?: string | null
+          retain_until?: string | null
+          size_bytes?: number | null
+          storage_path: string
+          title: string
+          uploaded_by?: string | null
+        }
+        Update: {
+          category?: string
+          client_id?: string
+          created_at?: string
+          household_id?: string | null
+          id?: string
+          legal_hold?: boolean
+          mime_type?: string | null
+          retain_until?: string | null
+          size_bytes?: number | null
+          storage_path?: string
+          title?: string
+          uploaded_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_vault_items_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_vault_items_household_id_fkey"
+            columns: ["household_id"]
+            isOneToOne: false
+            referencedRelation: "firm_households"
             referencedColumns: ["id"]
           },
         ]
@@ -19146,6 +20084,17 @@ export type Database = {
       expire_stale_pipeline_leads: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      firm_form_public: { Args: { p_slug: string }; Returns: Json }
+      firm_form_submit: {
+        Args: {
+          p_answers: Json
+          p_email: string
+          p_name: string
+          p_phone: string
+          p_slug: string
+        }
+        Returns: string
       }
       get_client_oauth_connection_status: {
         Args: { _client_id: string; _integration_type: string }
