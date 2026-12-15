@@ -32,13 +32,6 @@ import NeuralBackground from "@/components/fx/NeuralBackground";
 export function AppLayout() {
   const location = useLocation();
   const { activeClientName, isAdmin, branding, activeClientId, signOut, user, userRole, employeeProfile, setViewMode, setActiveClientId, isSessionLoading, sessionExpired } = useWorkspace();
-  // A firm salesman (seat in firm_reps, no workspace of their own) belongs in the salesman portal at /rep.
-  const noWorkspace = !isSessionLoading && !!user && !isAdmin && !activeClientId && !!userRole && !["marketing_staff", "support_staff"].includes(userRole);
-  const [repSeat, setRepSeat] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!noWorkspace) return;
-    (supabase as any).rpc("my_firm_rep_seats").then(({ data }: any) => setRepSeat(!!(data || []).length), () => setRepSeat(false));
-  }, [noWorkspace]);
   const navigate = useNavigate();
   useClientManifest();
 
@@ -100,9 +93,6 @@ export function AppLayout() {
     const dest = getEmployeeRoute(userRole, employeeProfile?.job_title) || "/employee/generic";
     return <Navigate to={dest} replace />;
   }
-
-  if (noWorkspace && repSeat === null) return null;
-  if (noWorkspace && repSeat) return <Navigate to="/rep" replace />;
 
   // Block client users without an assigned workspace
   if (!isAdmin && !activeClientId && userRole) {

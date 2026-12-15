@@ -100,38 +100,8 @@ const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
 const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"));
 // NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
-const FirmLayout = lazyP(() => import("./pages/firm/FirmLayout"));
-const FirmOverview = lazyP(() => import("./pages/firm/FirmOverview"));
-const FirmClients = lazyP(() => import("./pages/firm/FirmClients"));
-const FirmPipeline = lazyP(() => import("./pages/firm/FirmPipeline"));
-const FirmPolicies = lazyP(() => import("./pages/firm/FirmPolicies"));
-const FirmMonitoring = lazyP(() => import("./pages/firm/FirmMonitoring"));
-const FirmVault = lazyP(() => import("./pages/firm/FirmVault"));
-const FirmTemplates = lazyP(() => import("./pages/firm/FirmTemplates"));
-const FirmImport = lazyP(() => import("./pages/firm/FirmImport"));
-const FirmCompliance = lazyP(() => import("./pages/firm/FirmCompliance"));
 const FirmActivation = lazyP(() => import("./pages/admin/FirmActivation"));
-const FirmLeadOrganization = lazyP(() => import("./pages/firm/FirmLeadOrganization"));
-const FirmLeadFinder = lazyP(() => import("./pages/firm/FirmLeadFinder"));
-const FirmDialer = lazyP(() => import("./pages/firm/FirmDialer"));
-const FirmMeetings = lazyP(() => import("./pages/firm/FirmMeetings"));
-const FirmScoreboard = lazyP(() => import("./pages/firm/FirmScoreboard"));
-const FirmStatistics = lazyP(() => import("./pages/firm/FirmStatistics"));
-const FirmCalendar = lazyP(() => import("./pages/firm/FirmCalendar"));
-const FirmTeam = lazyP(() => import("./pages/firm/FirmTeam"));
-const FirmSettings = lazyP(() => import("./pages/firm/FirmSettings"));
-const RepLayout = lazyP(() => import("./pages/rep/RepLayout"));
-const RepHome = lazyP(() => import("./pages/rep/RepHome"));
-const RepLeads = lazyP(() => import("./pages/rep/RepLeads"));
-const RepLeadOrg = lazyP(() => import("./pages/rep/RepLeadOrg"));
-const RepStats = lazyP(() => import("./pages/rep/RepStats"));
-const RepPlaybook = lazyP(() => import("./pages/rep/RepPlaybook"));
-const RepTraining = lazyP(() => import("./pages/rep/RepTraining"));
-const RepProfile = lazyP(() => import("./pages/rep/RepProfile"));
-const RepProspects = lazyP(() => import("./pages/rep/RepProspects"));
-const FirmForms = lazyP(() => import("./pages/firm/FirmForms"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
-const FirmMarketing = lazyP(() => import("./pages/firm/FirmMarketing"));
 const AdminOutreach = lazyP(() => import("./pages/admin/AdminOutreach"));
 const AdminBranding = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminBranding })));
 const AdminNotifications = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminNotifications })));
@@ -569,47 +539,7 @@ const App = () => {
               <Route path="/employee/dashboard" element={<Navigate to="/employee/generic" replace />} />
 
               {/* Client Workspace */}
-              {/* New firm sub-account (Dec 14 2026) */}
-              {/* Firm salesman portal (Dec 15 2026): a firm's salesmen see only their own leads, calls and meetings. */}
-              <Route path="/rep" element={<RepLayout />}>
-                <Route index element={<RepHome />} />
-                <Route path="lead-organization" element={<RepLeadOrg />} />
-                <Route path="stats" element={<RepStats />} />
-                <Route path="leads" element={<RepLeads />} />
-                <Route path="prospects" element={<RepProspects />} />
-                <Route path="lead-sourcing" element={<FirmLeadFinder />} />
-                <Route path="dialer" element={<FirmDialer />} />
-                <Route path="playbook" element={<RepPlaybook />} />
-                <Route path="meetings" element={<FirmMeetings />} />
-                <Route path="calendar" element={<FirmCalendar />} />
-                <Route path="training" element={<RepTraining />} />
-                <Route path="profile" element={<RepProfile />} />
-                <Route path="*" element={<Navigate to="/rep" replace />} />
-              </Route>
-              <Route path="/firm" element={<FirmLayout />}>
-                <Route index element={<FirmOverview />} />
-                <Route path="clients" element={<FirmClients />} />
-                <Route path="pipeline" element={<FirmPipeline />} />
-                <Route path="policies" element={<FirmPolicies />} />
-                <Route path="monitoring" element={<FirmMonitoring />} />
-                <Route path="vault" element={<FirmVault />} />
-                <Route path="templates" element={<FirmTemplates />} />
-                <Route path="import" element={<FirmImport />} />
-                <Route path="compliance" element={<FirmCompliance />} />
-                <Route path="marketing" element={<FirmMarketing />} />
-                <Route path="forms" element={<FirmForms />} />
-                <Route path="lead-finder" element={<FirmLeadFinder />} />
-                <Route path="lead-organization" element={<FirmLeadOrganization />} />
-                <Route path="dialer" element={<FirmDialer />} />
-                <Route path="meetings" element={<FirmMeetings />} />
-                <Route path="scoreboard" element={<FirmScoreboard />} />
-                <Route path="statistics" element={<FirmStatistics />} />
-                <Route path="statistics/:tab" element={<FirmStatistics />} />
-                <Route path="calendar" element={<FirmCalendar />} />
-                <Route path="team" element={<FirmTeam />} />
-                <Route path="settings" element={<FirmSettings />} />
-                <Route path="outcomes" element={<Navigate to="/firm/statistics" replace />} />
-              </Route>
+              {/* FIRM_ROUTES */}
               <Route path="/f/:slug" element={<FirmFormPublic />} />
               <Route path="/admin/firm-activation" element={<FirmActivation />} />
               <Route path="/admin/firm-activation/:clientId" element={<FirmActivation />} />
