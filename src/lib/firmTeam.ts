@@ -1,0 +1,44 @@
+// Firm team by position (Dec 15 2026). Pure; tested in src/test/firmTeam.test.ts.
+import { createContext, useContext } from "react";
+
+export interface TeamMember {
+  id: string; client_id: string; full_name: string | null; email: string; phone?: string | null; position: string;
+  license?: string | null; states?: string | null; user_id?: string | null;
+  status: "added" | "invited" | "active" | "removed"; invited_at?: string | null;
+}
+export interface RosterPerson { name?: string; email?: string; role?: string; license?: string; states?: string }
+
+const MANAGER = /(owner|operations|lead \/ senior)/i;
+/** Positions that may change the firm's team (matches private.firm_can_manage_team). */
+export const managesTeam = (position: string | null | undefined) => !!position && MANAGER.test(position);
+/** The app role an invite gives: owners get client_owner, everyone else client_team. */
+export const inviteRoleFor = (position: string) => (/owner/i.test(position) ? "client_owner" : "client_team");
+export const emailKey = (e: string | null | undefined) => (e || "").trim().toLowerCase();
+export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
+
+/** Form 4 people who aren't on the team yet (matched by email). */
+export function rosterNotAdded(roster: RosterPerson[], members: Pick<TeamMember, "email" | "status">[]): RosterPerson[] {
+  const have = new Set(members.filter((m) => m.status !== "removed").map((m) => emailKey(m.email)));
+  const seen = new Set<string>();
+  return roster.filter((p) => {
+    const k = emailKey(p.email);
+    if (!k || have.has(k) || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+/** Who is using the firm account: their own position (null = sees everything) and whether they manage the team. */
+export interface FirmSession { position: string | null; myPosition: string | null; canManageTeam: boolean; previewing: boolean }
+export const FirmSessionContext = createContext<FirmSession>({ position: null, myPosition: null, canManageTeam: false, previewing: false });
+export const useFirmSession = () => useContext(FirmSessionContext);
+
+/**
+ * The position that limits the app. NewLight admins see everything unless previewing; firm users get their own
+ * position; a firm owner with no team row yet sees everything; anyone else with no row sees the dashboard only.
+ */
+export function effectivePosition(opts: { isAdmin: boolean; preview: string | null; myPosition: string | null; isOwnerRole: boolean }): string | null {
+  if (opts.isAdmin) return opts.preview;
+  if (opts.myPosition) return opts.myPosition;
+  return opts.isOwnerRole ? null : "No position yet";
+}

@@ -16,6 +16,7 @@ import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
 import { firmPositions } from "@/lib/firmModules";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
+import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
 import { getAccountScope, setAccountScope, type AccountScope } from "@/lib/accountScope";
 
 interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null }
@@ -24,7 +25,7 @@ const typeLabel = (t: string | null) => FIRM_TYPES.find((x) => x.k === t)?.l || 
 const pkgLabel = (p: string | null) => PACKAGES.find((x) => x.k === p)?.l || "";
 
 export default function FirmAdminLayout() {
-  const { user, isAdmin, isSessionLoading, signOut } = useWorkspace();
+  const { user, isAdmin, isSessionLoading, signOut, userRole } = useWorkspace();
   const navigate = useNavigate();
   const location = useLocation();
   const [firms, setFirms] = useState<FirmRow[] | null>(null);
@@ -58,10 +59,21 @@ export default function FirmAdminLayout() {
 
   // Each firm gets its own query cache, so nothing cached on an admin page can show here.
   const queryClient = useMemo(() => new QueryClient(), [scope]); // eslint-disable-line react-hooks/exhaustive-deps
-  // "View as" a position (admins): the sidebar and access that position gets.
+  // Whose access limits the app: a firm user's own position (Positions & Access), or for NewLight admins a
+  // "View as" preview. The scope is set above, so this read is limited to the firm.
   const viewAs = useViewAs();
   const positions = useMemo(() => firmPositions(firmType), [firmType]);
-  const position = viewAs && positions.includes(viewAs) ? viewAs : null;
+  const [me, setMe] = useState<{ firm: string; position: string | null } | null>(null);
+  useEffect(() => {
+    if (!scope || !user?.email) return;
+    let live = true;
+    (supabase as any).from("firm_team_members").select("position, status").ilike("email", user.email).neq("status", "removed").maybeSingle()
+      .then(({ data }: any) => { if (live) setMe({ firm: scope.clientId, position: data?.position || null }); });
+    return () => { live = false; };
+  }, [scope, user?.email]);
+  const myPosition = me && me.firm === firm?.id ? me.position : null;
+  const position = effectivePosition({ isAdmin, preview: viewAs && positions.includes(viewAs) ? viewAs : null, myPosition, isOwnerRole: userRole === "client_owner" });
+  const session = useMemo<FirmSession>(() => ({ position, myPosition, previewing: isAdmin && !!position, canManageTeam: isAdmin || managesTeam(myPosition) || (!myPosition && userRole === "client_owner") }), [position, myPosition, isAdmin, userRole]);
   const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position) : []), [firm, steps, firmType, position]);
 
   if (isSessionLoading) return null;
@@ -173,7 +185,8 @@ export default function FirmAdminLayout() {
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
               {scope && (
                 allowed
-                  ? <QueryClientProvider client={queryClient}><Outlet key={firm.id} /></QueryClientProvider>
+                  ? <QueryClientProvider client={queryClient}><FirmSessionContext.Provider value={session}><Outlet key={firm.id} /></FirmSessionContext.Provider></QueryClientProvider>
+                  : (!isAdmin && me === null) ? null
                   : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} onHome={() => navigate("/firm")} />
               )}
             </div>
@@ -188,7 +201,7 @@ function NotInPackage({ pkg, position, onHome }: { pkg: string; position: string
   return (
     <div className="mx-auto mt-16 max-w-md rounded-2xl border border-white/10 p-6 text-center" style={{ background: "hsla(218,42%,10%,.75)" }}>
       <p className="text-lg font-semibold text-white">{position ? "Not open to this position" : "Not in your package"}</p>
-      <p className="mt-2 text-sm text-white/55">{position ? `${position} can't open this module. Change it in Positions & Access.` : `This module isn't part of ${pkg || "your package"}. Talk to your NewLight contact to add it.`}</p>
+      <p className="mt-2 text-sm text-white/55">{position === "No position yet" ? "Your account doesn't have a position yet. Ask your firm's owner or your NewLight contact." : position ? `${position} can't open this module. Change it in Positions & Access.` : `This module isn't part of ${pkg || "your package"}. Talk to your NewLight contact to add it.`}</p>
       <button onClick={onHome} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Back to dashboard</button>
     </div>
   );

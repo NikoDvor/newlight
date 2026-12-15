@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { scopedFrom, setAccountScope, scopePath, rewriteUrl, stubQuery, firmSelect, VIEW_ONLY_MESSAGE, NOT_READY_MESSAGE, NOT_SAVABLE_MESSAGE, type AccountScope } from "@/lib/accountScope";
+import { firmFunctionBody, scopedFrom, setAccountScope, scopePath, rewriteUrl, stubQuery, firmSelect, VIEW_ONLY_MESSAGE, NOT_READY_MESSAGE, NOT_SAVABLE_MESSAGE, type AccountScope } from "@/lib/accountScope";
 
 const FIRM = "f0000000-0000-4000-8000-000000000001";
 const scope: AccountScope = { clientId: FIRM, name: "Cedar Point", firmType: "ria", steps: [1, 2, 3], readOnly: true };
@@ -105,5 +105,15 @@ describe("stubQuery", () => {
   it("resolves the fixed result through any chain", async () => {
     const r = await stubQuery({ data: [1], error: null, count: 0, status: 200, statusText: "OK" }).select().in("a", []).range(0, 9);
     expect(r.data).toEqual([1]);
+  });
+});
+
+describe("firm edge functions", () => {
+  it("only invites the firm's own people, always into the firm", () => {
+    expect(firmFunctionBody(scope, "invite-user", { email: "a@b.c", role: "client_team", client_id: "other" })).toEqual({ email: "a@b.c", role: "client_team", client_id: FIRM });
+    expect(firmFunctionBody(scope, "invite-user", { email: "a@b.c", role: "admin" })).toBeNull();
+    expect(firmFunctionBody(scope, "invite-user", { email: "a@b.c", role: "marketing_staff" })).toBeNull();
+    expect(firmFunctionBody(scope, "invite-user", { email: "a@b.c", role: "client_team", replace_roles: true })).toBeNull();
+    expect(firmFunctionBody(scope, "nl-billing", {})).toBeNull();
   });
 });

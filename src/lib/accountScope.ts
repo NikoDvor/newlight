@@ -38,7 +38,7 @@ export const FIRM_TABLES: Readonly<Record<string, string>> = Object.fromEntries(
     "nl_bdr_dial_log", "nl_bdr_objections", "nl_discovery_numbers", "crm_deals", "crm_tasks", "sales_rep_days_off"].map((t) => [t, `firm_${t}`]),
 );
 /** Shared client tables a firm may also write to (its own rows only). */
-export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>(["client_branding"]);
+export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>(["client_branding", "firm_team_members"]);
 
 const MAPPED = Object.keys(FIRM_TABLES).sort((a, b) => b.length - a.length).join("|");
 const EMBED = new RegExp(`(^|[\\s,(:])(${MAPPED})(?=\\s*[(!])`, "g");
@@ -53,7 +53,19 @@ export function firmSelect(columns: unknown): unknown {
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
 export const FIRM_RPCS: ReadonlySet<string> = new Set<string>([]);
-export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>([]);
+export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user"]);
+/** Roles a firm account may invite: the firm's own people only, never NewLight staff or admins. */
+export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_owner", "client_team"]);
+
+/** The body an edge function gets from a firm account, or null if the call isn't allowed. Exported for tests. */
+export function firmFunctionBody(scope: AccountScope, name: string, body: any): Record<string, unknown> | null {
+  if (!FIRM_FUNCTIONS.has(name)) return null;
+  const b = { ...(body || {}), client_id: scope.clientId };
+  if (name === "invite-user") {
+    if (!FIRM_INVITE_ROLES.has(b.role) || b.replace_roles) return null;
+  }
+  return b;
+}
 
 export const VIEW_ONLY_MESSAGE = "This firm account is view-only while its data is being connected.";
 export const NOT_SAVABLE_MESSAGE = "This can't be changed from a firm account yet.";
@@ -138,7 +150,8 @@ export function installAccountScope(client: any) {
   const invoke = fns.invoke.bind(fns);
   fns.invoke = (name: string, opts?: any) => {
     if (!current) return invoke(name, opts);
-    if (!FIRM_FUNCTIONS.has(name)) return Promise.resolve({ data: null, error: { message: NOT_READY_MESSAGE } });
-    return invoke(name, { ...(opts || {}), body: { ...((opts && opts.body) || {}), client_id: current.clientId } });
+    const body = firmFunctionBody(current, name, opts && opts.body);
+    if (!body) return Promise.resolve({ data: null, error: { message: NOT_READY_MESSAGE } });
+    return invoke(name, { ...(opts || {}), body });
   };
 }

@@ -34,6 +34,15 @@ export function AppLayout() {
   const { activeClientName, isAdmin, branding, activeClientId, signOut, user, userRole, employeeProfile, setViewMode, setActiveClientId, isSessionLoading, sessionExpired } = useWorkspace();
   const navigate = useNavigate();
   useClientManifest();
+  // A financial firm's people use the firm account (/firm), not the regular client workspace (Dec 15 2026).
+  const [firmClient, setFirmClient] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (isAdmin || !activeClientId) { setFirmClient(false); return; }
+    let live = true;
+    (supabase as any).from("clients").select("firm_type").eq("id", activeClientId).maybeSingle()
+      .then(({ data }: any) => { if (live) setFirmClient(!!data?.firm_type); }, () => { if (live) setFirmClient(false); });
+    return () => { live = false; };
+  }, [isAdmin, activeClientId]);
 
   // Apply dynamic branding CSS variables when a client workspace is active
   const brandStyle = useMemo(() => {
@@ -93,6 +102,9 @@ export function AppLayout() {
     const dest = getEmployeeRoute(userRole, employeeProfile?.job_title) || "/employee/generic";
     return <Navigate to={dest} replace />;
   }
+
+  if (!isAdmin && activeClientId && firmClient === null) return null;
+  if (!isAdmin && firmClient) return <Navigate to="/firm" replace />;
 
   // Block client users without an assigned workspace
   if (!isAdmin && !activeClientId && userRole) {
