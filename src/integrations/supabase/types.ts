@@ -7652,6 +7652,54 @@ export type Database = {
           },
         ]
       }
+      firm_reps: {
+        Row: {
+          active: boolean
+          client_id: string
+          created_at: string
+          created_by: string | null
+          email: string
+          full_name: string | null
+          id: string
+          role: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          email: string
+          full_name?: string | null
+          id?: string
+          role?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          full_name?: string | null
+          id?: string
+          role?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_reps_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_templates: {
         Row: {
           client_id: string
@@ -20192,6 +20240,18 @@ export type Database = {
           source_queue: string
         }
         Returns: number
+      }
+      my_firm_rep_seats: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active_steps: number[]
+          business_name: string
+          client_id: string
+          firm_type: string
+          full_name: string
+          role: string
+          service_package: string
+        }[]
       }
       my_zoom_connection: { Args: Record<PropertyKey, never>; Returns: Json }
       nl_add_business_days: {
