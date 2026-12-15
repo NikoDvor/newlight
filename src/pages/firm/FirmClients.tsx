@@ -127,6 +127,17 @@ function HouseholdSheet({ h, onClose, data }: { h: Household | null; onClose: ()
   const [m, setM] = useState({ full_name: "", relationship: "", birth_date: "" });
   const [p, setP] = useState({ label: "", provider: "", number_last4: "", value_amount: "", renewal_at: "", kind: firm.firm_type === "insurance" ? "policy" : "account" });
   const [notes, setNotes] = useState<string | null>(null);
+  const [edit, setEdit] = useState<Record<string, string> | null>(null);
+  const [activity, setActivity] = useState<{ meetings: any[]; items: any[] } | null>(null);
+  const hid = h?.id;
+  useEffect(() => {
+    setEdit(null); setActivity(null);
+    if (!hid) return;
+    Promise.all([
+      db.from("firm_meetings").select("id, kind, starts_at, outcome, next_stage, objections, notes").eq("household_id", hid).order("starts_at", { ascending: false }).limit(50),
+      db.from("firm_monitor_items").select("id, kind, title, due_at, status, created_at").eq("household_id", hid).order("created_at", { ascending: false }).limit(50),
+    ]).then(([m, i]: any[]) => setActivity({ meetings: m.data || [], items: i.data || [] }));
+  }, [hid]);
   if (!h) return null;
   const members = data.members.filter((x) => x.household_id === h.id);
   const holdings = data.holdings.filter((x) => x.household_id === h.id);
@@ -152,7 +163,18 @@ function HouseholdSheet({ h, onClose, data }: { h: Household | null; onClose: ()
     setP({ ...p, label: "", provider: "", number_last4: "", value_amount: "", renewal_at: "" }); data.reload();
   };
   const del = async (table: string, id: string) => { const { error } = await db.from(table).delete().eq("id", id); if (error) toast.error(error.message); else data.reload(); };
-  const tabs = [{ k: "people", l: "People" }, { k: "holdings", l: words.holdings }, { k: "vault", l: "Documents" }, { k: "notes", l: "Notes" }];
+  const tabs = [{ k: "people", l: "People" }, { k: "holdings", l: words.holdings }, { k: "activity", l: "Activity" }, { k: "details", l: "Details" }, { k: "vault", l: "Documents" }, { k: "notes", l: "Notes" }];
+  const FIELDS: { k: keyof Household; l: string; type?: string }[] = [
+    { k: "name", l: "Name" }, { k: "primary_email", l: "Email" }, { k: "primary_phone", l: "Phone" }, { k: "city", l: "City" }, { k: "state", l: "State" },
+    { k: "source", l: "Source" }, { k: "value_amount", l: words.value, type: "number" }, { k: "review_every_months", l: "Review every (months)", type: "number" },
+  ];
+  const saveEdit = async () => {
+    if (!edit) return;
+    const patch: Record<string, any> = {};
+    for (const f of FIELDS) { const v = (edit[f.k as string] ?? "").trim(); patch[f.k as string] = f.type === "number" ? (v ? Number(v.replace(/[$,]/g, "")) : null) : (v || null); }
+    if (!patch.name) return toast.error("Name can't be empty");
+    await upd(patch as Partial<Household>, "Details saved"); setEdit(null);
+  };
 
   return (
     <Sheet open={!!h} onOpenChange={(o) => { if (!o) { onClose(); setNotes(null); } }}>
@@ -220,6 +242,42 @@ function HouseholdSheet({ h, onClose, data }: { h: Household | null; onClose: ()
           </div>
         )}
         {tab === "vault" && <div className="mt-4"><VaultList householdId={h.id} /></div>}
+        {tab === "details" && (
+          <div className="mt-4 space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              {FIELDS.map((f) => (
+                <label key={f.k as string} className="text-[11px] text-white/50">{f.l}
+                  {edit ? <Input type={f.type || "text"} value={edit[f.k as string] ?? ""} onChange={(e) => setEdit({ ...edit, [f.k as string]: e.target.value })} className={`mt-1 ${inputCls}`} />
+                    : <p className="mt-1 text-sm text-white/85">{f.k === "value_amount" ? money(h.value_amount) : String(h[f.k] ?? "") || "—"}</p>}
+                </label>
+              ))}
+            </div>
+            {edit ? (
+              <div className="flex gap-2"><Button size="sm" onClick={saveEdit} className="bg-[hsl(211,96%,55%)]">Save</Button><Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => setEdit(null)}>Cancel</Button></div>
+            ) : <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => setEdit(Object.fromEntries(FIELDS.map((f) => [f.k, h[f.k] == null ? "" : String(h[f.k])])))}>Edit details</Button>}
+          </div>
+        )}
+        {tab === "activity" && (
+          <div className="mt-4 space-y-2">
+            {!activity ? <p className="text-sm text-white/40">Loading…</p> : !activity.meetings.length && !activity.items.length ? <p className="text-sm text-white/45">No meetings or tasks yet.</p> : (
+              [...activity.meetings.map((m) => ({ at: m.starts_at, kind: "meeting", m })), ...activity.items.map((i) => ({ at: i.due_at || i.created_at, kind: "item", i }))]
+                .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+                .map((e: any) => e.kind === "meeting" ? (
+                  <div key={e.m.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+                    <div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">{e.m.kind}</p><p className="text-[11px] text-white/45">{new Date(e.m.starts_at).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}</p></div>
+                    <p className="text-[12px] text-white/60">{e.m.outcome ? e.m.outcome.replace("_", "-") : new Date(e.m.starts_at) < new Date() ? "Outcome not logged" : "Upcoming"}{e.m.next_stage ? ` → ${e.m.next_stage}` : ""}</p>
+                    {!!(e.m.objections || []).length && <p className="text-[11px] text-white/45">Objections: {e.m.objections.join(", ")}</p>}
+                    {e.m.notes && <p className="mt-1 text-[12px] text-white/70">{e.m.notes}</p>}
+                  </div>
+                ) : (
+                  <div key={e.i.id} className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
+                    <p className="text-[13px] text-white/80">{e.i.title}</p>
+                    <span className={`text-[10px] ${e.i.status === "open" ? "text-amber-300" : "text-white/40"}`}>{e.i.status}{e.i.due_at ? ` · ${e.i.due_at}` : ""}</span>
+                  </div>
+                ))
+            )}
+          </div>
+        )}
         {tab === "notes" && (
           <div className="mt-4 space-y-2">
             <textarea value={notes ?? h.notes ?? ""} onChange={(e) => setNotes(e.target.value)} rows={8}

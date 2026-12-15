@@ -9,7 +9,6 @@ import NeuralBackground from "@/components/fx/NeuralBackground";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { FIRM_TYPES } from "@/lib/subAccountPlan";
 import { firmWords } from "@/lib/firmWorkspace";
-import newlightLogo from "@/assets/newlight-logo.jpg";
 
 // New sub-account ("firm workspace", Dec 14 2026). Admin account first; employee accounts come later.
 export interface Firm { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null }
@@ -17,6 +16,7 @@ interface FirmCtx { firm: Firm; steps: number[]; words: ReturnType<typeof firmWo
 const Ctx = createContext<FirmCtx | null>(null);
 export const useFirm = () => { const c = useContext(Ctx); if (!c) throw new Error("useFirm outside FirmLayout"); return c; };
 
+const LAST = "nl-firm-last";
 const BG = "transparent"; // the 3D NeuralBackground shows through (same as the NewLight admin)
 
 export default function FirmLayout() {
@@ -33,9 +33,14 @@ export default function FirmLayout() {
       .then(({ data }: any) => {
         const list = (data || []) as Firm[];
         setFirms(list);
-        setFirm(list.find((f) => f.id === activeClientId) || (!isAdmin && list.length === 1 ? list[0] : null));
+        // Reopen the last firm after a reload (admin), unless they chose "All firms".
+        let last: string | null = null; try { last = sessionStorage.getItem(LAST); } catch { /* storage off */ }
+        const pick = list.find((f) => f.id === activeClientId) || (!activeClientId && last ? list.find((f) => f.id === last) : undefined) || (!isAdmin && list.length === 1 ? list[0] : undefined) || null;
+        if (pick && pick.id !== activeClientId) setActiveClientId(pick.id);
+        setFirm(pick);
       });
-  }, [user, activeClientId, isAdmin]);
+  }, [user, activeClientId, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { try { if (firm) sessionStorage.setItem(LAST, firm.id); } catch { /* storage off */ } }, [firm]);
 
   const steps = useMemo(() => {
     const s = firm?.active_steps || [];
@@ -53,7 +58,7 @@ export default function FirmLayout() {
         <div className="mx-auto max-w-5xl">
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <img src={newlightLogo} alt="NewLight" className="h-9 w-auto mb-3 object-contain" />
+              <div className="mb-3 flex items-center gap-2"><div className="h-8 w-8 rounded-lg flex items-center justify-center" style={{ background: "linear-gradient(135deg, hsl(211 96% 56%), hsl(197 92% 68%))", boxShadow: "0 0 14px -2px hsla(211,96%,60%,.4)" }}><Zap className="h-4 w-4 text-white" /></div><span className="text-sm font-bold text-white/85">NewLight</span></div>
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[hsl(197,92%,68%)]/80">Firm workspaces</p>
               <h1 className="text-2xl font-bold text-white">Open a firm</h1>
               <p className="text-sm text-white/50 mt-1">Every firm activated on Form 4, by firm type and package.</p>
@@ -148,7 +153,7 @@ export default function FirmLayout() {
                         );
                       })}
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem onClick={() => { setActiveClientId(null); setFirm(null); }}><ArrowLeftRight className="h-4 w-4 mr-2" /> All firms</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => { try { sessionStorage.removeItem(LAST); } catch { /* storage off */ } setActiveClientId(null); setFirm(null); }}><ArrowLeftRight className="h-4 w-4 mr-2" /> All firms</DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
                 )}
