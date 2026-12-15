@@ -130,3 +130,68 @@ export function logCsv(rows: { at: string; rep: string; lead: string; outcome: s
   const esc = (v: string) => `"${(v || "").replace(/"/g, '""')}"`;
   return [["When", "Salesman", "Lead", "Outcome", "Objection", "Notes"].map(esc).join(","), ...rows.map((r) => [r.at, r.rep, r.lead, r.outcome, r.objection, r.notes].map(esc).join(","))].join("\n");
 }
+
+// ── Statistics tabs (Dec 15 2026): Revenue, Close Rates, Losses, Scorecard, built like NewLight's Statistics. ──
+export interface SHouseholdV extends SHousehold { name?: string }
+
+/** Won = an attended meeting that moved the household into the last stage; its value counts on the meeting date. */
+export function wonDeals(meetings: SMeeting[], households: SHouseholdV[], wonStage: string) {
+  const byId = new Map(households.map((h) => [h.id, h]));
+  return meetings.filter((m) => m.outcome === "attended" && m.next_stage === wonStage)
+    .map((m) => ({ at: m.starts_at, rep_id: m.rep_id, household_id: m.household_id || null, name: byId.get(m.household_id || "")?.name || "—", value: byId.get(m.household_id || "")?.value_amount || 0 }));
+}
+
+export function revenueStats(households: SHouseholdV[], meetings: SMeeting[], wonStage: string, months = 6, now = new Date()) {
+  const clients = households.filter((h) => h.status === "client");
+  const prospects = households.filter((h) => h.status === "prospect");
+  const won = wonDeals(meetings, households, wonStage);
+  const key = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }).slice(0, 7);
+  const monthsList = Array.from({ length: months }, (_, i) => { const d = new Date(now.getFullYear(), now.getMonth() - (months - 1 - i), 15); return key(d); });
+  const byMonth = monthsList.map((m) => { const w = won.filter((x) => key(new Date(x.at)) === m); return { month: m, deals: w.length, value: w.reduce((t, x) => t + x.value, 0) }; });
+  const total = clients.reduce((t, h) => t + (h.value_amount || 0), 0);
+  return {
+    clients: clients.length, clientValue: total, avgClient: clients.length ? Math.round(total / clients.length) : 0,
+    pipelineValue: prospects.reduce((t, h) => t + (h.value_amount || 0), 0), prospects: prospects.length,
+    former: households.filter((h) => h.status === "former").length,
+    wonAllTime: won.length, wonValueAllTime: won.reduce((t, x) => t + x.value, 0), byMonth, recentWins: won.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8),
+  };
+}
+
+/** Close rates by month: meetings held in the month, won, close rate; plus booked from calls. */
+export function closeByMonth(calls: SCall[], meetings: SMeeting[], wonStage: string, months = 6, now = new Date()) {
+  const key = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }).slice(0, 7);
+  const list = Array.from({ length: months }, (_, i) => new Date(now.getFullYear(), now.getMonth() - (months - 1 - i), 15).toLocaleDateString("en-CA", { timeZone: "America/Los_Angeles" }).slice(0, 7));
+  return list.map((m) => {
+    const C = calls.filter((c) => key(c.called_at) === m); const M = meetings.filter((x) => key(x.starts_at) === m);
+    const f = funnel(C, M, wonStage);
+    return { month: m, booked: f.booked, held: f.held, won: f.won, closeRate: f.closeRate, showRate: f.showRate };
+  });
+}
+
+/** Where deals are lost: not-interested calls, no-shows, former clients, dead numbers. */
+export function lossStats(calls: SCall[], meetings: SMeeting[], households: SHouseholdV[]) {
+  const ni = calls.filter((c) => c.outcome === "not_interested");
+  const reasons = new Map<string, number>();
+  for (const c of ni) reasons.set(c.objection || "No reason logged", (reasons.get(c.objection || "No reason logged") || 0) + 1);
+  const noShows = meetings.filter((m) => m.outcome === "no_show");
+  const byType = new Map<string, number>(); for (const m of noShows) byType.set(m.kind, (byType.get(m.kind) || 0) + 1);
+  return {
+    notInterested: ni.length, reasons: [...reasons.entries()].map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
+    noShows: noShows.length, noShowByType: [...byType.entries()].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count),
+    cancelled: meetings.filter((m) => m.outcome === "cancelled").length,
+    deadNumbers: calls.filter((c) => c.outcome === "wrong_number" || c.outcome === "do_not_call").length,
+    formerClients: households.filter((h) => h.status === "former").length,
+  };
+}
+
+/** Coaching notes for the scorecard, from each salesman's numbers vs the team. */
+export function coachNotes(r: ReturnType<typeof funnel>, team: ReturnType<typeof funnel>): string[] {
+  const out: string[] = [];
+  if (r.dials < 20) out.push("Low activity: not enough dials to judge yet.");
+  if (r.connectRate != null && team.connectRate != null && r.connectRate < team.connectRate - 5) out.push("Reaches fewer people than the team: try the best call times on Statistics → Cold Outreach.");
+  if (r.bookRate != null && team.bookRate != null && r.bookRate < team.bookRate - 5) out.push("Talks but books less: practice the objection answers in the playbook.");
+  if (r.showRate != null && r.showRate < 70) out.push("Under 70% show rate: confirm the day before and send the reminder text.");
+  if (r.closeRate != null && team.closeRate != null && r.closeRate < team.closeRate - 10) out.push("Holds meetings but closes less: review the meeting agenda and ask for the decision.");
+  if (!out.length && r.booked > 0) out.push("On or above team pace. Keep it up.");
+  return out;
+}

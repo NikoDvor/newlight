@@ -95,7 +95,7 @@ export default function FirmLayout() {
   const has3 = steps.includes(3);
   const hasGrowth = steps.includes(1) || steps.includes(2);
   const sections: { label: string; items: { to: string; label: string; icon: any }[] }[] = [
-    { label: "Firm", items: [{ to: "/firm", label: "AI Insights", icon: LayoutDashboard }] },
+    { label: "Firm", items: [{ to: "/firm", label: "AI Insights", icon: LayoutDashboard }, ...(has3 ? [{ to: "/firm/statistics", label: "Statistics", icon: BarChart3 }] : [])] },
     ...(has3 ? [{ label: "Clients", items: [
       { to: "/firm/clients", label: words.clients, icon: Users },
       { to: "/firm/pipeline", label: "Pipeline", icon: KanbanSquare },
@@ -106,7 +106,6 @@ export default function FirmLayout() {
     ...(has3 ? [{ label: "Sales", items: [
       // Firm admin = oversight. Lead Finder and Dialer are salesman tools (their own accounts, coming next).
       { to: "/firm/lead-organization", label: "Lead Organization", icon: Radar },
-      { to: "/firm/outcomes", label: "Outcome Stats", icon: BarChart3 },
       { to: "/firm/meetings", label: "Meetings", icon: CalendarCheck2 },
       { to: "/firm/scoreboard", label: "Scoreboard", icon: Trophy },
     ] }] : []),

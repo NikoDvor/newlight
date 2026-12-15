@@ -49,3 +49,23 @@ describe("firm outcome stats", () => {
     expect(logCsv([{ at: "x", rep: "A", lead: "B \"Co\"", outcome: "talked", objection: "", notes: "" }])).toContain('"B ""Co"""');
   });
 });
+import { wonDeals, revenueStats, closeByMonth, lossStats, coachNotes } from "@/lib/firmOutcomeStats";
+describe("firm statistics tabs", () => {
+  const hh = [{ id: "h1", status: "client", stage: null, value_amount: 500, created_at: "2026-01-01T00:00:00Z", name: "A" }, { id: "h2", status: "prospect", stage: "Lead", value_amount: 200, created_at: "2026-01-01T00:00:00Z" }, { id: "h3", status: "former", stage: null, value_amount: 0, created_at: "2026-01-01T00:00:00Z" }];
+  const ms = [{ rep_id: "a", household_id: "h1", kind: "Intro", starts_at: "2026-12-10T19:00:00Z", outcome: "attended", next_stage: "Won" }, { rep_id: "a", household_id: "h2", kind: "Intro", starts_at: "2026-12-11T19:00:00Z", outcome: "no_show" }];
+  it("revenue and wins", () => {
+    expect(wonDeals(ms, hh, "Won")[0]).toMatchObject({ name: "A", value: 500 });
+    const r = revenueStats(hh, ms, "Won", 3, new Date("2026-12-15T12:00:00Z"));
+    expect(r).toMatchObject({ clients: 1, clientValue: 500, pipelineValue: 200, former: 1, wonAllTime: 1 });
+    expect(r.byMonth.at(-1)).toMatchObject({ month: "2026-12", deals: 1, value: 500 });
+  });
+  it("close by month, losses, coaching", () => {
+    const c = closeByMonth([{ rep_id: "a", outcome: "booked", called_at: "2026-12-05T19:00:00Z" }], ms, "Won", 2, new Date("2026-12-15T12:00:00Z"));
+    expect(c[1]).toMatchObject({ month: "2026-12", booked: 1, held: 1, won: 1, closeRate: 100, showRate: 50 });
+    const l = lossStats([{ rep_id: "a", outcome: "not_interested", called_at: "x", objection: "Fees" }, { rep_id: "a", outcome: "wrong_number", called_at: "x" }], ms, hh);
+    expect(l).toMatchObject({ notInterested: 1, noShows: 1, deadNumbers: 1, formerClients: 1 });
+    expect(l.reasons[0]).toEqual({ reason: "Fees", count: 1 });
+    const team = { dials: 100, conversations: 50, booked: 10, held: 8, won: 4, noShows: 2, connectRate: 50, bookRate: 20, showRate: 80, closeRate: 50, dialsPerBooking: 10 };
+    expect(coachNotes({ ...team, showRate: 60 }, team).some((n) => n.includes("show rate"))).toBe(true);
+  });
+});

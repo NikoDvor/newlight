@@ -53,7 +53,7 @@ export default function FirmPipeline() {
             </div>
           ); })}
         </div>
-        <p className="mt-2 text-[10px] text-white/35">"Reach here" = share of prospects from the stage before that got this far. Quiet = no contact in 30+ days. <Link to="/firm/outcomes" className="text-sky-300 hover:underline">Full outcome stats →</Link></p>
+        <p className="mt-2 text-[10px] text-white/35">"Reach here" = share of prospects from the stage before that got this far. Quiet = no contact in 30+ days. <Link to="/firm/statistics/funnel" className="text-sky-300 hover:underline">Full outcome stats →</Link></p>
       </div>
       <div className="flex gap-3 overflow-x-auto pb-4">
         {stages.map((s) => {
