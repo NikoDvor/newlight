@@ -5,8 +5,9 @@
 // edge function returns nothing. That is the guarantee: NewLight's own data never shows inside a firm account,
 // even on admin pages that were written before sub-accounts existed. Outside a firm account nothing changes.
 //
-// Writes stay locked (readOnly) until the database side is ready: firm rows must not land in the shared
-// sales tables before NewLight's own reminders, texts and stats know to skip them.
+// NewLight's sales tables are swapped for the firm's own copies (FIRM_TABLES), which have none of NewLight's
+// triggers or jobs, so a firm's saves can never set off NewLight's reminders, texts, Zoom, pool moves or stats.
+// Firms save only to those copies (plus FIRM_WRITABLE_SHARED); every other table stays read-only for them.
 import type { FirmTypeKey } from "@/lib/subAccountPlan";
 import { TENANT_TABLES } from "@/lib/tenantTables.generated";
 
@@ -28,6 +29,26 @@ export function scopePath<T extends string>(path: T): T {
   return (path === "/admin" || path.startsWith("/admin/") || path.startsWith("/admin?") ? "/firm" + path.slice(6) : path) as T;
 }
 
+/**
+ * NewLight's sales tables → the firm's own copies (docs/pending-sql/20261215150000_firm_sales_copies.sql).
+ * Same columns, no NewLight triggers or jobs: nothing a firm saves can reach NewLight's texts, Zoom, pool or stats.
+ */
+export const FIRM_TABLES: Readonly<Record<string, string>> = Object.fromEntries(
+  ["nl_bdr_leads", "bdr_calendars", "bdr_calendar_events", "bdr_meeting_outcomes", "bdr_call_outcomes", "bdr_meeting_attendees",
+    "nl_bdr_dial_log", "nl_bdr_objections", "nl_discovery_numbers", "crm_deals", "crm_tasks", "sales_rep_days_off"].map((t) => [t, `firm_${t}`]),
+);
+/** Shared client tables a firm may also write to (its own rows only). */
+export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>(["client_branding"]);
+
+const MAPPED = Object.keys(FIRM_TABLES).sort((a, b) => b.length - a.length).join("|");
+const EMBED = new RegExp(`(^|[\\s,(:])(${MAPPED})(?=\\s*[(!])`, "g");
+const HINT = new RegExp(`!((${MAPPED})_[a-z0-9_]+)`, "g");
+/** Joins inside a select ("lead:nl_bdr_leads(...)", "!bdr_..._fkey") follow the firm copies too. */
+export function firmSelect(columns: unknown): unknown {
+  if (typeof columns !== "string") return columns;
+  return columns.replace(HINT, "!firm_$1").replace(EMBED, (_m, pre, name) => pre + FIRM_TABLES[name]);
+}
+
 /** Tables with no customer data that firm accounts may read unfiltered. Empty on purpose: add only after review. */
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
@@ -35,6 +56,7 @@ export const FIRM_RPCS: ReadonlySet<string> = new Set<string>([]);
 export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>([]);
 
 export const VIEW_ONLY_MESSAGE = "This firm account is view-only while its data is being connected.";
+export const NOT_SAVABLE_MESSAGE = "This can't be changed from a firm account yet.";
 export const NOT_READY_MESSAGE = "Not connected for firm accounts yet.";
 
 type Result = { data: unknown; error: { message: string } | null; count: number | null; status: number; statusText: string };
@@ -59,22 +81,25 @@ export function stubQuery(result: Result): any {
 const withClient = (rows: any, clientId: string) =>
   Array.isArray(rows) ? rows.map((r) => ({ ...r, client_id: clientId })) : { ...rows, client_id: clientId };
 
-/** What `from(table)` gives a firm account. Exported for tests. */
-export function scopedFrom(scope: AccountScope, table: string, real: () => any): any {
+/** What `from(table)` gives a firm account. Exported for tests. `real(name)` is the unpatched from(). */
+export function scopedFrom(scope: AccountScope, table: string, real: (name: string) => any): any {
   const isClients = table === "clients";
-  if (!isClients && !TENANT_TABLES.has(table) && !SHARED_TABLES.has(table)) {
+  const copy = FIRM_TABLES[table];
+  if (!copy && !isClients && !TENANT_TABLES.has(table) && !SHARED_TABLES.has(table)) {
     return { select: () => stubQuery(ok([])), insert: () => stubQuery(fail(NOT_READY_MESSAGE)), upsert: () => stubQuery(fail(NOT_READY_MESSAGE)), update: () => stubQuery(fail(NOT_READY_MESSAGE)), delete: () => stubQuery(fail(NOT_READY_MESSAGE)) };
   }
-  const qb = real();
-  const locked = () => stubQuery(fail(VIEW_ONLY_MESSAGE));
+  const qb = real(copy || table);
+  const locked = () => stubQuery(fail(scope.readOnly ? VIEW_ONLY_MESSAGE : NOT_SAVABLE_MESSAGE));
   if (SHARED_TABLES.has(table)) return { select: (...a: any[]) => qb.select(...a), insert: locked, upsert: locked, update: locked, delete: locked };
   const col = isClients ? "id" : "client_id";
+  // Writes: only the firm's own copies (and a few reviewed shared tables), never while view-only, never clients.
+  const canWrite = !scope.readOnly && !isClients && (!!copy || FIRM_WRITABLE_SHARED.has(table));
   return {
-    select: (...a: any[]) => qb.select(...a).eq(col, scope.clientId),
-    insert: (rows: any, o?: any) => (scope.readOnly || isClients ? locked() : qb.insert(withClient(rows, scope.clientId), o)),
-    upsert: (rows: any, o?: any) => (scope.readOnly || isClients ? locked() : qb.upsert(withClient(rows, scope.clientId), o)),
-    update: (v: any, o?: any) => (scope.readOnly ? locked() : qb.update(v, o).eq(col, scope.clientId)),
-    delete: (o?: any) => (scope.readOnly || isClients ? locked() : qb.delete(o).eq(col, scope.clientId)),
+    select: (cols?: any, o?: any) => qb.select(copy ? firmSelect(cols) : cols, o).eq(col, scope.clientId),
+    insert: (rows: any, o?: any) => (canWrite ? qb.insert(withClient(rows, scope.clientId), o) : locked()),
+    upsert: (rows: any, o?: any) => (canWrite ? qb.upsert(withClient(rows, scope.clientId), o) : locked()),
+    update: (v: any, o?: any) => (canWrite ? qb.update(v, o).eq(col, scope.clientId) : locked()),
+    delete: (o?: any) => (canWrite ? qb.delete(o).eq(col, scope.clientId) : locked()),
   };
 }
 
@@ -96,7 +121,7 @@ export function installAccountScope(client: any) {
   installed = true;
   const from = client.from.bind(client);
   const rpc = client.rpc.bind(client);
-  client.from = (table: string) => (current ? scopedFrom(current, table, () => from(table)) : from(table));
+  client.from = (table: string) => (current ? scopedFrom(current, table, from) : from(table));
   client.rpc = (fn: string, args?: Record<string, unknown>, opts?: unknown) => {
     if (!current) return rpc(fn, args, opts);
     if (!FIRM_RPCS.has(fn)) return stubQuery(ok(null));

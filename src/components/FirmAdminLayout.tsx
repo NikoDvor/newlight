@@ -14,7 +14,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
-import { getAccountScope, setAccountScope, VIEW_ONLY_MESSAGE, type AccountScope } from "@/lib/accountScope";
+import { getAccountScope, setAccountScope, type AccountScope } from "@/lib/accountScope";
 
 interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null }
 const LAST = "nl-firm-last";
@@ -46,7 +46,7 @@ export default function FirmAdminLayout() {
 
   // The scope is set during render (before any page below renders or fetches) and cleared when the firm
   // account closes. Pages render only once it exists.
-  const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: true } : null), [firm, firmType, steps]);
+  const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: false } : null), [firm, firmType, steps]);
   if (scope && getAccountScope() !== scope) setAccountScope(scope);
   useLayoutEffect(() => {
     setAccountScope(scope);
@@ -148,7 +148,6 @@ export default function FirmAdminLayout() {
             </div>
           </header>
           <DbDownBanner />
-          <div className="border-b border-amber-400/20 bg-amber-400/10 px-4 py-1.5 text-center text-[11px] text-amber-200/90">{VIEW_ONLY_MESSAGE}</div>
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
               {scope && (

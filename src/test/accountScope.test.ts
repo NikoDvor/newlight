@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { scopedFrom, setAccountScope, scopePath, rewriteUrl, stubQuery, VIEW_ONLY_MESSAGE, NOT_READY_MESSAGE, type AccountScope } from "@/lib/accountScope";
+import { scopedFrom, setAccountScope, scopePath, rewriteUrl, stubQuery, firmSelect, VIEW_ONLY_MESSAGE, NOT_READY_MESSAGE, NOT_SAVABLE_MESSAGE, type AccountScope } from "@/lib/accountScope";
 
 const FIRM = "f0000000-0000-4000-8000-000000000001";
 const scope: AccountScope = { clientId: FIRM, name: "Cedar Point", firmType: "ria", steps: [1, 2, 3], readOnly: true };
@@ -14,10 +14,28 @@ function fakeBuilder() {
 afterEach(() => setAccountScope(null));
 
 describe("scopedFrom", () => {
-  it("filters reads on tables with client_id to the firm", () => {
+  it("reads NewLight's sales tables from the firm's own copies, filtered to the firm", () => {
     const { b, calls } = fakeBuilder();
-    scopedFrom(scope, "nl_bdr_leads", () => b).select("id");
-    expect(calls).toEqual([["select", "id"], ["eq", "client_id", FIRM]]);
+    let used = "";
+    scopedFrom(scope, "nl_bdr_leads", (n) => { used = n; return b; }).select("id");
+    expect(used).toBe("firm_nl_bdr_leads");
+    expect(calls).toEqual([["select", "id", undefined], ["eq", "client_id", FIRM]]);
+  });
+
+  it("filters other client tables to the firm without renaming", () => {
+    const { b, calls } = fakeBuilder();
+    let used = "";
+    scopedFrom(scope, "crm_contacts", (n) => { used = n; return b; }).select("*");
+    expect(used).toBe("crm_contacts");
+    expect(calls[1]).toEqual(["eq", "client_id", FIRM]);
+  });
+
+  it("renames joins inside a select to the copies", () => {
+    expect(firmSelect("*, lead:nl_bdr_leads(id, business_name)")).toBe("*, lead:firm_nl_bdr_leads(id, business_name)");
+    expect(firmSelect("*, next_event:bdr_calendar_events!bdr_meeting_outcomes_next_event_id_fkey(id)"))
+      .toBe("*, next_event:firm_bdr_calendar_events!firm_bdr_meeting_outcomes_next_event_id_fkey(id)");
+    expect(firmSelect("*, crm_contacts(full_name), crm_deals(deal_name)")).toBe("*, crm_contacts(full_name), firm_crm_deals(deal_name)");
+    expect(firmSelect("id, crm_deal_id, nl_bdr_leads_count")).toBe("id, crm_deal_id, nl_bdr_leads_count");
   });
 
   it("limits the clients table to the firm itself", () => {
@@ -28,7 +46,7 @@ describe("scopedFrom", () => {
 
   it("returns nothing from tables without client_id, without touching the database", async () => {
     let touched = false;
-    const q = scopedFrom(scope, "nl_bdr_dial_log", () => { touched = true; return {}; });
+    const q = scopedFrom(scope, "nl_text_leads", () => { touched = true; return {}; });
     const r = await q.select("*").eq("x", 1).order("y").limit(5);
     expect(touched).toBe(false);
     expect(r.data).toEqual([]);
@@ -45,7 +63,14 @@ describe("scopedFrom", () => {
     expect(calls).toEqual([]);
   });
 
-  it("stamps and filters writes once writable", () => {
+  it("keeps shared client tables read-only even when the firm can save", async () => {
+    const { b, calls } = fakeBuilder();
+    const q = scopedFrom({ ...scope, readOnly: false }, "crm_contacts", () => b);
+    expect((await q.insert({ a: 1 })).error?.message).toBe(NOT_SAVABLE_MESSAGE);
+    expect(calls).toEqual([]);
+  });
+
+  it("stamps and filters writes on the copies once writable", () => {
     const { b, calls } = fakeBuilder();
     const q = scopedFrom({ ...scope, readOnly: false }, "nl_bdr_leads", () => b);
     q.insert([{ a: 1 }]);
@@ -57,8 +82,8 @@ describe("scopedFrom", () => {
   it("never lets a firm create or delete client records", async () => {
     const { b } = fakeBuilder();
     const q = scopedFrom({ ...scope, readOnly: false }, "clients", () => b);
-    expect((await q.insert({ business_name: "x" })).error?.message).toBe(VIEW_ONLY_MESSAGE);
-    expect((await q.delete()).error?.message).toBe(VIEW_ONLY_MESSAGE);
+    expect((await q.insert({ business_name: "x" })).error?.message).toBe(NOT_SAVABLE_MESSAGE);
+    expect((await q.delete()).error?.message).toBe(NOT_SAVABLE_MESSAGE);
   });
 });
 
