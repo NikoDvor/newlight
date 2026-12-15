@@ -9083,6 +9083,66 @@ export type Database = {
           },
         ]
       }
+      firm_team_members: {
+        Row: {
+          client_id: string
+          created_at: string
+          email: string
+          full_name: string | null
+          id: string
+          invited_at: string | null
+          invited_by: string | null
+          license: string | null
+          phone: string | null
+          position: string
+          states: string | null
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          email: string
+          full_name?: string | null
+          id?: string
+          invited_at?: string | null
+          invited_by?: string | null
+          license?: string | null
+          phone?: string | null
+          position: string
+          states?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          email?: string
+          full_name?: string | null
+          id?: string
+          invited_at?: string | null
+          invited_by?: string | null
+          license?: string | null
+          phone?: string | null
+          position?: string
+          states?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_team_members_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_templates: {
         Row: {
           client_id: string
