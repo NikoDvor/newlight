@@ -20,7 +20,7 @@ export type ModuleKey =
   | "growth" | "website" | "seo" | "ai-visibility" | "gbp" | "linkedin" | "social"
   | "ads" | "funnels" | "landing-pages" | "market-research" | "results"
   | "prospects" | "lead-org" | "text-linkedin" | "meeting-vault" | "forms"
-  | "households" | "accounts" | "health" | "referrals" | "crm-import"
+  | "households" | "accounts" | "health" | "referrals" | "crm-import" | "vault"
   | "positions" | "salesmen" | "performance" | "calendars" | "recordings" | "training"
   | "branding" | "settings"
   | "my-today" | "my-leads" | "my-lead-org" | "my-dialer" | "my-calendar" | "my-stats" | "my-get-leads"
@@ -133,20 +133,20 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
       m("lead-org", "lead-organization", "Lead Organization", "Every lead, meeting and follow-up by salesman, plus territories, sourcing and imports.", Globe, [3], true),
       m("text-linkedin", "outreach-stats", "Text & LinkedIn", "Approved messages sent, replies and response rates by salesman.", MessageSquare, [3], true),
       m("meeting-vault", "meeting-vault", "Meeting Vault", "Every sales meeting ever, cancelled and no-shows too. Search, filter, export.", ShieldCheck, [3], true),
-      m("forms", "sales/forms", "Forms & Booking", "Booking, discovery and onboarding forms, tied to your calendars.", ClipboardList, [3], false, [
+      m("forms", "sales/forms", "Forms & Booking", "Booking, discovery and onboarding forms, tied to your calendars.", ClipboardList, [3], true, [
         "Booking form with qualifying questions",
         ins ? "Needs analysis before the quote call" : "Discovery questionnaire sent before discovery",
         "Onboarding form: trusted contact, beneficiaries",
       ]),
     ] },
     { label: w.clients, steps: [3], modules: [
-      m("households", "won-clients", w.clients, `Every ${w.client.toLowerCase()}'s file: people, ${holdings.toLowerCase()}, meetings, documents and contact history.`, Users, [3], true),
-      m("accounts", "clients/holdings", holdings, ins ? "Every policy: carrier, premium, renewal and lapse dates, underwriting status." : `Every account${firmType === "hybrid" ? " and policy" : ""}, its value and who manages it.`, Wallet, [3], false, [
+      m("households", "clients/households", w.clients, `Every ${w.client.toLowerCase()}'s file: people, ${holdings.toLowerCase()}, meetings, documents and contact history.`, Users, [3], true),
+      m("accounts", "clients/holdings", holdings, ins ? "Every policy: carrier, premium, renewal and lapse dates, underwriting status." : `Every account${firmType === "hybrid" ? " and policy" : ""}, its value and who manages it.`, Wallet, [3], true, [
         ins ? "Policies by carrier, premium and renewal date" : "Accounts by custodian and value (" + w.value + ")",
         ins ? "Lapse and renewal alerts" : "Fee and billing basis",
         "Imported from your CRM, not typed twice",
       ]),
-      m("health", "clients/health", "Health & Reviews", "Reviews due, quiet " + w.clients.toLowerCase() + ", birthdays and life events.", HeartPulse, [3], false, [
+      m("health", "clients/health", "Health & Reviews", "Reviews due, quiet " + w.clients.toLowerCase() + ", birthdays and life events.", HeartPulse, [3], true, [
         "Annual review due and 90-day quiet alerts",
         ins ? "Renewals, lapses and beneficiary checks" : "RMD at 73, birthdays, beneficiary checks",
         "Each alert assigned to a person with a due date",
@@ -156,7 +156,8 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
         "Referral partners (CPAs, attorneys) and what they sent",
         ins ? "Referral pay as a fixed fee only (NAIC 880)" : "Promoter rules checked before any referral pay",
       ]),
-      m("crm-import", "clients/crm", "Bring your CRM", "Import from Redtail, Wealthbox, Salesforce or AgencyBloc; sync later.", Upload, [3], false, [
+      m("vault", "clients/documents", "Documents", `Signed agreements, statements and forms for each ${w.client.toLowerCase()}, kept with a retention date.`, FileCheck2, [3], true),
+      m("crm-import", "clients/crm", "Bring your CRM", "Import from Redtail, Wealthbox, Salesforce or AgencyBloc; sync later.", Upload, [3], true, [
         "CSV import with column matching",
         "Redtail native sync; Wealthbox, Salesforce, AgencyBloc on a schedule",
         "Your CRM stays the record; no double entry",
@@ -187,7 +188,7 @@ export type Access = ModuleKey[] | typeof ALL_ACCESS;
 const COMPLIANCE: ModuleKey[] = ["approvals", "library", "disclosures", "contact-rules", "reviews-policy", "exam-export"];
 const MY_WORK: ModuleKey[] = ["my-today", "my-leads", "my-get-leads", "my-dialer", "my-calendar", "my-lead-org", "my-stats"];
 const MARKETING: ModuleKey[] = ["growth", "website", "seo", "ai-visibility", "gbp", "linkedin", "social", "ads", "funnels", "landing-pages", "market-research", "results"];
-const CLIENT_SIDE: ModuleKey[] = ["households", "accounts", "health", "referrals", "crm-import"];
+const CLIENT_SIDE: ModuleKey[] = ["households", "accounts", "health", "referrals", "crm-import", "vault"];
 const RULES: { test: RegExp; access: Access; why: string }[] = [
   { test: /owner|lead \/ senior/i, access: ALL_ACCESS, why: "Runs the firm: sees everything." },
   { test: /compliance|cco|supervising/i, access: ["insights", "statistics", ...COMPLIANCE, "meeting-vault", "recordings", "text-linkedin", "households", "positions"], why: "Approves what goes out and checks the records." },
@@ -223,12 +224,15 @@ export const isSalesperson = (position: string | null | undefined) => !!position
 
 /** Detail pages that open with a module. */
 const DETAIL: Record<string, ModuleKey> = { pipeline: "insights", deals: "prospects", meetings: "meeting-vault", "lead-organization": "lead-org", "staff-calendars": "calendars", salesmen: "salesmen", statistics: "statistics", "won-clients": "households" };
+/** Firm pages with a sub-page (e.g. one household's file) open with their module. */
+const DETAIL_PREFIX: [string, ModuleKey][] = [["clients/households/", "households"]];
 /** The module a /firm path belongs to, if any. */
 export function moduleForPath(path: string, firmType: FirmTypeKey): FirmModule | null {
   const rest = path.replace(/^\/(firm|admin)\/?/, "").split(/[?#]/)[0].replace(/\/$/, "");
   const all = firmGroups(firmType).flatMap((g) => g.modules);
   const exact = all.find((x) => x.path === rest);
   if (exact) return exact;
+  for (const [pre, key] of DETAIL_PREFIX) if (rest.startsWith(pre)) return all.find((x) => x.key === key) || null;
   if (rest === "my/generic" || rest.startsWith("my/close-prep") || rest.startsWith("my/profile")) return all.find((x) => x.key === "my-today") || null;
   const first = rest.split("/")[0];
   const k = DETAIL[first];

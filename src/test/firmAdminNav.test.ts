@@ -55,7 +55,7 @@ describe("firm sidebar by package", () => {
     const groups = firmNavGroups("insurance", [1, 2, 3]);
     expect(groups.map((g) => g.label)).toContain("Policyholders");
     const items = groups.flatMap((g) => g.items);
-    expect(items.find((i) => i.url === "/firm/won-clients")?.title).toBe("Policyholders");
+    expect(items.find((i) => i.url === "/firm/clients/households")?.title).toBe("Policyholders");
     expect(items.find((i) => i.url === "/firm/clients/holdings")?.title).toBe("Policies & Renewals");
     expect(items.every((i) => !/NewLight/.test(i.title + i.description))).toBe(true);
   });

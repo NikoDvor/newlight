@@ -7,6 +7,12 @@ import { moduleForPath } from "@/lib/firmModules";
 import FirmPositions from "./FirmPositions";
 import FirmLeadSourcing from "./FirmLeadSourcing";
 import FirmGetLeads from "./FirmGetLeads";
+import FirmClients from "./FirmClients";
+import FirmAccounts from "./FirmAccounts";
+import FirmMonitoring from "./FirmMonitoring";
+import FirmImport from "./FirmImport";
+import FirmVault from "./FirmVault";
+import FirmForms from "./FirmForms";
 import { ApprovalQueue, ApprovedLibrary, ContactRules, Disclosures, ExamExport, ReviewsPolicy } from "./FirmCompliance";
 
 export default function FirmModulePage() {
@@ -19,6 +25,12 @@ export default function FirmModulePage() {
   if (mod.key === "positions") return <FirmPositions />;
   if (mod.key === "lead-sourcing") return <FirmLeadSourcing />;
   if (mod.key === "my-get-leads") return <FirmGetLeads />;
+  if (mod.key === "households") return <FirmClients />;
+  if (mod.key === "accounts") return <FirmAccounts />;
+  if (mod.key === "health") return <FirmMonitoring />;
+  if (mod.key === "crm-import") return <FirmImport />;
+  if (mod.key === "vault") return <FirmVault />;
+  if (mod.key === "forms") return <FirmForms />;
   if (mod.key === "approvals") return <ApprovalQueue />;
   if (mod.key === "library") return <ApprovedLibrary />;
   if (mod.key === "disclosures") return <Disclosures />;
