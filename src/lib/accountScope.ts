@@ -90,6 +90,8 @@ export function firmFunctionBody(scope: AccountScope, name: string, body: any): 
 export const VIEW_ONLY_MESSAGE = "This firm account is view-only while its data is being connected.";
 export const NOT_SAVABLE_MESSAGE = "This can't be changed from a firm account yet.";
 export const NOT_READY_MESSAGE = "Not connected for firm accounts yet.";
+/** A NewLight-side action (service tools, NewLight billing, NewLight messages) pressed inside a firm account. */
+export const NEWLIGHT_RUNS_IT = "NewLight's team runs this for your firm.";
 
 type Result = { data: unknown; error: { message: string } | null; count: number | null; status: number; statusText: string };
 const ok = (data: unknown): Result => ({ data, error: null, count: 0, status: 200, statusText: "OK" });
@@ -208,7 +210,7 @@ export function installAccountScope(client: any) {
       fns.invoke = (name: string, opts?: any) => {
         if (!current) return invoke(name, opts);
         const body = firmFunctionBody(current, name, opts && opts.body);
-        if (!body) return Promise.resolve({ data: null, error: { message: NOT_READY_MESSAGE } });
+        if (!body) return Promise.resolve({ data: null, error: { message: NEWLIGHT_RUNS_IT } });
         return invoke(name, { ...(opts || {}), body });
       };
       return fns;

@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { firmFilters, firmFunctionBody, scopedFrom, setAccountScope, scopePath, rewriteUrl, stubQuery, firmSelect, VIEW_ONLY_MESSAGE, NOT_READY_MESSAGE, NOT_SAVABLE_MESSAGE, type AccountScope } from "@/lib/accountScope";
+import { firmFilters, firmFunctionBody, scopedFrom, setAccountScope, scopePath, rewriteUrl, stubQuery, firmSelect, VIEW_ONLY_MESSAGE, NOT_READY_MESSAGE, NEWLIGHT_RUNS_IT, NOT_SAVABLE_MESSAGE, type AccountScope } from "@/lib/accountScope";
 
 const FIRM = "f0000000-0000-4000-8000-000000000001";
 const scope: AccountScope = { clientId: FIRM, name: "Cedar Point", firmType: "ria", steps: [1, 2, 3], readOnly: true };
@@ -140,7 +140,7 @@ describe("installAccountScope on a real supabase-js client", () => {
     await c.functions.invoke("nl-billing", { body: {} });
     expect(sent.map((x) => x.url.split("/").pop())).toEqual(["invite-user", "nl-billing"]);
     expect(sent[0].body.client_id).toBe(FIRM);
-    expect(blocked.error?.message).toBe(NOT_READY_MESSAGE);
+    expect(blocked.error?.message).toBe(NEWLIGHT_RUNS_IT);
   });
 
   it("turns NewLight's own-row filters into the firm's rows", () => {
