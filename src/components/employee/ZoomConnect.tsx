@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,7 +43,9 @@ function useConnect() {
 }
 
 /** Profile → Zoom. Connect your own Zoom so meetings are hosted there; otherwise the company Zoom is used. */
-export function ZoomConnectCard() {
+/** Firm accounts don't host on Zoom (NewLight's company Zoom is NewLight's only): no Zoom setup there. */
+export function ZoomConnectCard() { return getAccountScope() ? null : <ZoomConnectCardInner />; }
+function ZoomConnectCardInner() {
   const { user } = useWorkspace();
   const qc = useQueryClient();
   const { data, isLoading, isError } = useMyZoomConnection(user?.id);
@@ -95,7 +98,8 @@ export function ZoomConnectCard() {
  * Account setup, optional step: "Connect your Zoom" with Connect and Skip for now.
  * Shown on the salesman's home until they connect or skip. It never blocks dialing or selling.
  */
-export function ZoomSetupStep() {
+export function ZoomSetupStep() { return getAccountScope() ? null : <ZoomSetupStepInner />; }
+function ZoomSetupStepInner() {
   const { user } = useWorkspace();
   const qc = useQueryClient();
   const conn = useMyZoomConnection(user?.id);

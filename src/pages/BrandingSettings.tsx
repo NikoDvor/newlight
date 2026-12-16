@@ -162,7 +162,7 @@ export default function BrandingSettings() {
         </div>
       )}
 
-      <div className="flex items-center gap-3 mb-6">
+      <div className="flex flex-wrap items-center gap-3 mb-6">
         <Button onClick={handleSave} disabled={saving} className="btn-gradient h-9 px-5 rounded-xl text-xs font-semibold">
           <Save className="h-3.5 w-3.5 mr-1.5" /> {saving ? "Saving…" : "Save All Branding"}
         </Button>

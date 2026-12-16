@@ -16,6 +16,7 @@ import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
 import { firmPositions, isSalesperson } from "@/lib/firmModules";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
+import { watchFirmWords } from "@/lib/firmWords";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
 import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
@@ -61,7 +62,11 @@ export default function FirmAdminLayout() {
   }, [scope]);
 
   // Each firm gets its own query cache, so nothing cached on an admin page can show here.
-  const queryClient = useMemo(() => new QueryClient(), [scope]); // eslint-disable-line react-hooks/exhaustive-deps
+  const queryClient = useMemo(() => new QueryClient(), [scope]);
+  // Shared sales pages say "Form 1", "Pay & Sign": plain steps for a firm (NewLight Account keeps NewLight's words).
+  const [mainEl, mainRef] = useState<HTMLElement | null>(null);
+  const plainWords = !!scope && scope.firmType !== "agency";
+  useEffect(() => { if (plainWords && mainEl) return watchFirmWords(mainEl); }, [plainWords, mainEl, scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Whose access limits the app: a firm user's own position (Positions & Access), or for NewLight admins a
   // "View as" preview. The scope is set above, so this read is limited to the firm.
   const viewAs = useViewAs();
@@ -219,7 +224,7 @@ export default function FirmAdminLayout() {
             <QueryClientProvider client={queryClient}><PaymentDueBand /></QueryClientProvider>
           )}
           <DbDownBanner />
-          <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
+          <main ref={mainRef} className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
               {scope && (
                 allowed

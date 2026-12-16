@@ -430,7 +430,7 @@ export default function SEO() {
           </> as any
         }
       >
-        <div className="flex gap-2 items-center">
+        <div className="flex flex-wrap gap-2 items-center">
           {clientType === "financial_firm" && (
             <span className="flex items-center gap-1 text-xs font-medium px-2 py-1 rounded-md bg-blue-950 text-blue-300 border border-blue-800">
               <Shield className="h-3 w-3" /> Compliance mode
