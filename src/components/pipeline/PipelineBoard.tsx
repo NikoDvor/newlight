@@ -1,3 +1,4 @@
+import { scopedText } from "@/lib/firmAdminNav";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -20,7 +21,7 @@ import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 type StageKey = "cold" | "warm" | "hot" | "won" | "expired_no_close_prep";
 const BOARD: { key: StageKey; label: string; color: string; hint: string }[] = [
   { key: "warm", label: "Warm", color: "hsl(38,92%,55%)", hint: "Form 1 booked" },
-  { key: "hot", label: "Hot", color: "hsl(14,90%,58%)", hint: "Form 2 done" },
+  { key: "hot", label: "Hot", color: "hsl(14,90%,58%)", get hint() { return scopedText("Form 2 done"); } },
   { key: "won", label: "Won", color: "hsl(142,72%,42%)", hint: "Paid + signed" },
 ];
 const EXPIRED = { key: "expired_no_close_prep" as StageKey, label: "Expired — No Form 2", color: "hsl(215,12%,55%)", hint: "Form 1 but no Form 2 in time" };

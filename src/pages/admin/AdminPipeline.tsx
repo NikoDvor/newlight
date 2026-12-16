@@ -8,6 +8,7 @@ import LiveBelt from "@/components/pipeline/LiveBelt";
 import { PeriodBar, PeriodSelect } from "@/components/pipeline/SalesmanTrackingTable";
 import { periodAt, type Period } from "@/lib/periods";
 import SetupNeeded from "@/components/admin/SetupNeeded";
+import { getAccountScope } from "@/lib/accountScope";
 import StageWidgets from "@/components/pipeline/StageWidgets";
 import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
 import TaskBox from "@/components/pipeline/TaskBox";
@@ -141,7 +142,7 @@ export default function AdminPipeline() {
           <div id="dash-noshows" className="scroll-mt-4"><NoShowsFollowUpsWidget repUserId={rep || undefined} repNames={repNames} range={rangeOf("noshows")} control={controlOf("noshows")} tick={tick} /></div>
           <div id="dash-salesmen" className="scroll-mt-4"><SalesmanTrackingTable range={rangeOf("salesmen")} control={controlOf("salesmen")} repUserId={rep || undefined} tick={tick} /></div>
           {/* Settings only the owner can fill that something already depends on — last, so the day's work comes first. */}
-          <SetupNeeded />
+          {!getAccountScope() && <SetupNeeded />}
         </>
       )}
       {tab === "service" && <ServiceDashboard />}

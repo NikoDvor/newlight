@@ -13,6 +13,7 @@ import FirmMonitoring from "./FirmMonitoring";
 import FirmImport from "./FirmImport";
 import FirmVault from "./FirmVault";
 import FirmForms from "./FirmForms";
+import { ChannelProfiles, Referrals, Results, Training } from "./FirmGrowth";
 import { ApprovalQueue, ApprovedLibrary, ContactRules, Disclosures, ExamExport, ReviewsPolicy } from "./FirmCompliance";
 
 export default function FirmModulePage() {
@@ -37,6 +38,11 @@ export default function FirmModulePage() {
   if (mod.key === "contact-rules") return <ContactRules />;
   if (mod.key === "reviews-policy") return <ReviewsPolicy />;
   if (mod.key === "exam-export") return <ExamExport />;
+  if (mod.key === "gbp") return <ChannelProfiles key="gbp" channel="gbp" />;
+  if (mod.key === "linkedin") return <ChannelProfiles key="linkedin" channel="linkedin" />;
+  if (mod.key === "results") return <Results />;
+  if (mod.key === "referrals") return <Referrals />;
+  if (mod.key === "training") return <Training />;
 
   return (
     <div className="space-y-6">

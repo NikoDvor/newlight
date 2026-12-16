@@ -5,6 +5,10 @@ import type { NavGroup } from "@/components/AdminSidebar";
 import { firmWords } from "@/lib/firmWorkspace";
 import { PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNav, pathAllowed } from "@/lib/firmModules";
+import { getAccountScope } from "@/lib/accountScope";
+
+/** firmText when a firm account is open; unchanged for NewLight. */
+export const scopedText = (text: string) => { const s = getAccountScope(); return s ? firmText(text, s.firmType, s.name) : text; };
 
 /** Steps a firm has: Form 4's active_steps, else its package's steps, else all three. */
 export function firmSteps(activeSteps: number[] | null | undefined, servicePackage: string | null | undefined): number[] {
@@ -32,6 +36,9 @@ export function firmText(text: string, firmType: FirmTypeKey, firmName: string, 
       .replace(/\b(Each|Every) client\b/g, "Your firm").replace(/\b(each|every) client\b/g, "your firm")
     : text;
   return t
+    .replace(/\s*\(Form [1-4]\)/g, "")
+    .replace(/\bForm 1 booked\b/g, "First meeting booked")
+    .replace(/\bForm 2 done\b/g, "Second meeting done")
     .replace(/\bNewLight's\b/g, `${firmName}'s`)
     .replace(/\bNewLight\b/g, firmName)
     .replace(/\bWon Clients\b/g, w.clients)

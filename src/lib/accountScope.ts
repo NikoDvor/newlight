@@ -47,7 +47,7 @@ export const FIRM_TABLES: Readonly<Record<string, string>> = Object.fromEntries(
 export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>([
   "client_branding", "firm_team_members", "firm_lead_pool", "firm_lead_rules", "firm_dnc", "firm_templates", "firm_marketing_approvals",
   "firm_compliance_settings", "firm_households", "firm_household_members", "firm_holdings", "firm_monitor_items", "firm_forms",
-  "firm_form_submissions", "firm_vault_items", "firm_crm_imports",
+  "firm_form_submissions", "firm_vault_items", "firm_crm_imports", "firm_channel_profiles", "firm_channel_spend", "firm_referral_sources", "firm_referrals", "firm_training_items", "firm_training_done",
 ]);
 
 const MAPPED = Object.keys(FIRM_TABLES).sort((a, b) => b.length - a.length).join("|");
