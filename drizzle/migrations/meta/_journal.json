@@ -386,6 +386,13 @@
       "when": 1797445001490,
       "tag": "0054_newlight_account_agency",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797446516579,
+      "tag": "0055_firm_rls_speed",
+      "breakpoints": true
     }
   ]
 }
