@@ -379,6 +379,13 @@
       "when": 1797383342991,
       "tag": "0053_firm_team_logins",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797445001490,
+      "tag": "0054_newlight_account_agency",
+      "breakpoints": true
     }
   ]
 }

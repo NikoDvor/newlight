@@ -8003,6 +8003,69 @@ export type Database = {
           },
         ]
       }
+      firm_employee_profiles: {
+        Row: {
+          avatar_url: string | null
+          client_id: string
+          commission_eligible: boolean
+          created_at: string
+          daily_call_target: number
+          department: string | null
+          email: string
+          employee_role: Database["public"]["Enums"]["app_role"]
+          full_name: string
+          id: string
+          job_title: string | null
+          show_on_sales_board: boolean
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          client_id: string
+          commission_eligible?: boolean
+          created_at?: string
+          daily_call_target?: number
+          department?: string | null
+          email: string
+          employee_role: Database["public"]["Enums"]["app_role"]
+          full_name: string
+          id?: string
+          job_title?: string | null
+          show_on_sales_board?: boolean
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          avatar_url?: string | null
+          client_id?: string
+          commission_eligible?: boolean
+          created_at?: string
+          daily_call_target?: number
+          department?: string | null
+          email?: string
+          employee_role?: Database["public"]["Enums"]["app_role"]
+          full_name?: string
+          id?: string
+          job_title?: string | null
+          show_on_sales_board?: boolean
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_employee_profiles_client_fk"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_form_submissions: {
         Row: {
           answers: NonNullable<Json>
