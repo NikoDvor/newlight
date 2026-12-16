@@ -2,7 +2,7 @@
 // (steps from Form 4) and by position (what each job needs). Admin pages are reused where they exist ("live");
 // new firm-only modules show their plan until built ("soon"). Pure; tested in src/test/firmModules.test.ts.
 import {
-  Phone, ListChecks, CalendarDays, Target, Sun,
+  Phone, ListChecks, CalendarDays, Target, Sun, Download, Database,
   Archive, BarChart3, Building2, Calendar, ClipboardCheck, ClipboardList, FileCheck2,
   Film, Gift, Globe, GraduationCap, HeartPulse, LayoutDashboard, Library, LineChart, MapPin, Megaphone,
   MessageSquare, Palette, PhoneOff, Rocket, Search, Settings, Share2, ShieldCheck, Sparkles, Star, TrendingUp,
@@ -23,7 +23,8 @@ export type ModuleKey =
   | "households" | "accounts" | "health" | "referrals" | "crm-import"
   | "positions" | "salesmen" | "performance" | "calendars" | "recordings" | "training"
   | "branding" | "settings"
-  | "my-today" | "my-leads" | "my-lead-org" | "my-dialer" | "my-calendar" | "my-stats";
+  | "my-today" | "my-leads" | "my-lead-org" | "my-dialer" | "my-calendar" | "my-stats" | "my-get-leads"
+  | "lead-sourcing";
 
 export interface FirmModule {
   key: ModuleKey;
@@ -58,6 +59,7 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
     { label: "My Work", steps: [3], modules: [
       { ...m("my-today", "my", "My Pipeline", "Your day: callbacks due, meetings today and your numbers.", Sun, [3], true), salesOnly: true },
       { ...m("my-leads", "my/leads", "My Leads", "Every lead you own, by stage.", ListChecks, [3], true), salesOnly: true },
+      { ...m("my-get-leads", "my/get-leads", "Get Leads", "Claim leads from your firm's pool into your list.", Download, [3], true), salesOnly: true },
       { ...m("my-dialer", "my/dialer", "Dialer", "Your call list, with calling hours and do-not-call checked.", Phone, [3], true), salesOnly: true },
       { ...m("my-calendar", "my/calendar", "My Calendar", "Your meetings; log how each one went.", CalendarDays, [3], true), salesOnly: true },
       { ...m("my-lead-org", "my/lead-organization", "Lead Organization", "Your leads by city, follow-ups and what's next.", Globe, [3], true), salesOnly: true },
@@ -127,6 +129,7 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
     ] },
     { label: "Sales", steps: [3], modules: [
       m("prospects", "sales-pipeline", "Prospects", ins ? "Every prospect from needs analysis to policy issued, by salesman." : "Every prospect from first call to " + w.client.toLowerCase() + " won, by salesman.", Briefcase, [3], true),
+      m("lead-sourcing", "sales/lead-sourcing", "Lead Sourcing", "Load the lead pool from public registries or your list, and hand leads to salespeople.", Database, [3], true),
       m("lead-org", "lead-organization", "Lead Organization", "Every lead, meeting and follow-up by salesman, plus territories, sourcing and imports.", Globe, [3], true),
       m("text-linkedin", "outreach-stats", "Text & LinkedIn", "Approved messages sent, replies and response rates by salesman.", MessageSquare, [3], true),
       m("meeting-vault", "meeting-vault", "Meeting Vault", "Every sales meeting ever, cancelled and no-shows too. Search, filter, export.", ShieldCheck, [3], true),
@@ -182,7 +185,7 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
 export const ALL_ACCESS = "all" as const;
 export type Access = ModuleKey[] | typeof ALL_ACCESS;
 const COMPLIANCE: ModuleKey[] = ["approvals", "library", "disclosures", "contact-rules", "reviews-policy", "exam-export"];
-const MY_WORK: ModuleKey[] = ["my-today", "my-leads", "my-dialer", "my-calendar", "my-lead-org", "my-stats"];
+const MY_WORK: ModuleKey[] = ["my-today", "my-leads", "my-get-leads", "my-dialer", "my-calendar", "my-lead-org", "my-stats"];
 const MARKETING: ModuleKey[] = ["growth", "website", "seo", "ai-visibility", "gbp", "linkedin", "social", "ads", "funnels", "landing-pages", "market-research", "results"];
 const CLIENT_SIDE: ModuleKey[] = ["households", "accounts", "health", "referrals", "crm-import"];
 const RULES: { test: RegExp; access: Access; why: string }[] = [
@@ -192,7 +195,7 @@ const RULES: { test: RegExp; access: Access; why: string }[] = [
   { test: /booker|assistant/i, access: [...MY_WORK, "library", "training", "forms", "contact-rules"], why: "Books meetings from their own lead list; no advice." },
   { test: /associate advisor|paraplanner/i, access: ["insights", "prospects", "meeting-vault", "calendars", "recordings", "training", ...CLIENT_SIDE], why: "Prepares plans and meetings for clients." },
   { test: /marketing/i, access: ["insights", "statistics", ...MARKETING, "approvals", "library", "disclosures", "reviews-policy", "branding"], why: "Runs content and campaigns; submits for approval." },
-  { test: /client service|customer service|csr|csa|operations|admin|contracting|commissions/i, access: ["insights", "calendars", "forms", "training", "library", ...CLIENT_SIDE, "positions", "settings"], why: "Keeps client files, paperwork and service moving." },
+  { test: /client service|customer service|csr|csa|operations|admin|contracting|commissions/i, access: ["insights", "calendars", "forms", "training", "library", ...CLIENT_SIDE, "positions", "settings", "lead-sourcing"], why: "Keeps client files, paperwork and service moving." },
 ];
 /** What a position can open, and why. Unknown titles get the dashboard only. */
 export function positionAccess(position: string): { access: Access; why: string } {

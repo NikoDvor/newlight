@@ -5,6 +5,8 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { getAccountScope } from "@/lib/accountScope";
 import { moduleForPath } from "@/lib/firmModules";
 import FirmPositions from "./FirmPositions";
+import FirmLeadSourcing from "./FirmLeadSourcing";
+import FirmGetLeads from "./FirmGetLeads";
 
 export default function FirmModulePage() {
   const location = useLocation();
@@ -14,6 +16,8 @@ export default function FirmModulePage() {
   const mod = moduleForPath(location.pathname, scope.firmType);
   if (!mod) return <Navigate to="/firm" replace />;
   if (mod.key === "positions") return <FirmPositions />;
+  if (mod.key === "lead-sourcing") return <FirmLeadSourcing />;
+  if (mod.key === "my-get-leads") return <FirmGetLeads />;
 
   return (
     <div className="space-y-6">

@@ -63,7 +63,7 @@ export function firmSelect(columns: unknown): unknown {
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
 export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads"]);
-export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user"]);
+export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder"]);
 /** Roles a firm account may invite: the firm's own people only, never NewLight staff or admins. */
 export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_owner", "client_team"]);
 
