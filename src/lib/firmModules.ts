@@ -2,6 +2,7 @@
 // (steps from Form 4) and by position (what each job needs). Admin pages are reused where they exist ("live");
 // new firm-only modules show their plan until built ("soon"). Pure; tested in src/test/firmModules.test.ts.
 import {
+  Phone, ListChecks, CalendarDays, Target, Sun,
   Archive, BarChart3, Building2, Calendar, ClipboardCheck, ClipboardList, FileCheck2,
   Film, Gift, Globe, GraduationCap, HeartPulse, LayoutDashboard, Library, LineChart, MapPin, Megaphone,
   MessageSquare, Palette, PhoneOff, Rocket, Search, Settings, Share2, ShieldCheck, Sparkles, Star, TrendingUp,
@@ -21,7 +22,8 @@ export type ModuleKey =
   | "prospects" | "lead-org" | "text-linkedin" | "meeting-vault" | "forms"
   | "households" | "accounts" | "health" | "referrals" | "crm-import"
   | "positions" | "salesmen" | "performance" | "calendars" | "recordings" | "training"
-  | "branding" | "settings";
+  | "branding" | "settings"
+  | "my-today" | "my-leads" | "my-lead-org" | "my-dialer" | "my-calendar" | "my-stats";
 
 export interface FirmModule {
   key: ModuleKey;
@@ -32,6 +34,7 @@ export interface FirmModule {
   steps: StepRule;
   live: boolean;           // true = an admin page runs it today
   plan?: string[];         // what a "soon" module will do
+  salesOnly?: boolean;     // a salesperson's own work: never shown to managers' "everything" access
 }
 export interface FirmGroup { label: string; ungrouped?: boolean; steps: StepRule; modules: FirmModule[] }
 
@@ -50,6 +53,15 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
     { label: "Dashboard", ungrouped: true, steps: "all", modules: [
       m("insights", "", "AI Insights", "Your day: what's moving, what's late and who's on it.", LayoutDashboard, "all", true),
       m("statistics", "statistics", "Statistics", "Every number for any day, week, month, quarter or year, compared and trended.", BarChart3, "all", true),
+    ] },
+    // A salesperson's own work: NewLight's salesman pages, run on the firm's copies and their own leads.
+    { label: "My Work", steps: [3], modules: [
+      { ...m("my-today", "my", "My Pipeline", "Your day: callbacks due, meetings today and your numbers.", Sun, [3], true), salesOnly: true },
+      { ...m("my-leads", "my/leads", "My Leads", "Every lead you own, by stage.", ListChecks, [3], true), salesOnly: true },
+      { ...m("my-dialer", "my/dialer", "Dialer", "Your call list, with calling hours and do-not-call checked.", Phone, [3], true), salesOnly: true },
+      { ...m("my-calendar", "my/calendar", "My Calendar", "Your meetings; log how each one went.", CalendarDays, [3], true), salesOnly: true },
+      { ...m("my-lead-org", "my/lead-organization", "Lead Organization", "Your leads by city, follow-ups and what's next.", Globe, [3], true), salesOnly: true },
+      { ...m("my-stats", "my/my-stats", "My Stats", "Your dials, conversations, meetings and closes for any period.", Target, [3], true), salesOnly: true },
     ] },
     { label: "Compliance", steps: "all", modules: [
       m("approvals", "compliance/approvals", "Approval Queue", `Every ad, page, post and message waits here for compliance${bd ? " and the broker-dealer" : ""} before it goes out.`, ClipboardCheck, "all", false, [
@@ -170,13 +182,14 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
 export const ALL_ACCESS = "all" as const;
 export type Access = ModuleKey[] | typeof ALL_ACCESS;
 const COMPLIANCE: ModuleKey[] = ["approvals", "library", "disclosures", "contact-rules", "reviews-policy", "exam-export"];
+const MY_WORK: ModuleKey[] = ["my-today", "my-leads", "my-dialer", "my-calendar", "my-lead-org", "my-stats"];
 const MARKETING: ModuleKey[] = ["growth", "website", "seo", "ai-visibility", "gbp", "linkedin", "social", "ads", "funnels", "landing-pages", "market-research", "results"];
 const CLIENT_SIDE: ModuleKey[] = ["households", "accounts", "health", "referrals", "crm-import"];
 const RULES: { test: RegExp; access: Access; why: string }[] = [
   { test: /owner|lead \/ senior/i, access: ALL_ACCESS, why: "Runs the firm: sees everything." },
   { test: /compliance|cco|supervising/i, access: ["insights", "statistics", ...COMPLIANCE, "meeting-vault", "recordings", "text-linkedin", "households", "positions"], why: "Approves what goes out and checks the records." },
-  { test: /sales rep|writing agent|producer/i, access: ["insights", "prospects", "lead-org", "text-linkedin", "meeting-vault", "forms", "calendars", "training", "library", "households"], why: "Works leads and meetings; uses approved scripts." },
-  { test: /booker|assistant/i, access: ["insights", "lead-org", "calendars", "forms", "training", "library"], why: "Books meetings from the lead list; no advice." },
+  { test: /sales rep|writing agent|producer/i, access: [...MY_WORK, "library", "training", "forms", "households", "contact-rules"], why: "Works their own leads and meetings; uses approved scripts." },
+  { test: /booker|assistant/i, access: [...MY_WORK, "library", "training", "forms", "contact-rules"], why: "Books meetings from their own lead list; no advice." },
   { test: /associate advisor|paraplanner/i, access: ["insights", "prospects", "meeting-vault", "calendars", "recordings", "training", ...CLIENT_SIDE], why: "Prepares plans and meetings for clients." },
   { test: /marketing/i, access: ["insights", "statistics", ...MARKETING, "approvals", "library", "disclosures", "reviews-policy", "branding"], why: "Runs content and campaigns; submits for approval." },
   { test: /client service|customer service|csr|csa|operations|admin|contracting|commissions/i, access: ["insights", "calendars", "forms", "training", "library", ...CLIENT_SIDE, "positions", "settings"], why: "Keeps client files, paperwork and service moving." },
@@ -195,12 +208,15 @@ export function firmPositions(firmType: FirmTypeKey): string[] {
 /** The sidebar a firm sees: its package, then (optionally) one position's access. Empty groups drop out. */
 export function firmNav(firmType: FirmTypeKey, steps: number[], position?: string | null): FirmGroup[] {
   const access = position ? positionAccess(position).access : ALL_ACCESS;
-  const can = (k: ModuleKey) => access === ALL_ACCESS || access.includes(k);
+  const can = (x: FirmModule) => (access === ALL_ACCESS ? !x.salesOnly : access.includes(x.key));
   return firmGroups(firmType)
     .filter((g) => stepsAllow(g.steps, steps))
-    .map((g) => ({ ...g, modules: g.modules.filter((x) => stepsAllow(x.steps, steps) && can(x.key)) }))
+    .map((g) => ({ ...g, modules: g.modules.filter((x) => stepsAllow(x.steps, steps) && can(x)) }))
     .filter((g) => g.modules.length);
 }
+
+/** Positions that work their own leads (My Work) instead of managing the firm's. */
+export const isSalesperson = (position: string | null | undefined) => !!position && /(sales rep|writing agent|producer|booker|assistant)/i.test(position);
 
 /** Detail pages that open with a module. */
 const DETAIL: Record<string, ModuleKey> = { pipeline: "insights", deals: "prospects", meetings: "meeting-vault", "lead-organization": "lead-org", "staff-calendars": "calendars", salesmen: "salesmen", statistics: "statistics", "won-clients": "households" };
@@ -210,6 +226,7 @@ export function moduleForPath(path: string, firmType: FirmTypeKey): FirmModule |
   const all = firmGroups(firmType).flatMap((g) => g.modules);
   const exact = all.find((x) => x.path === rest);
   if (exact) return exact;
+  if (rest === "my/generic" || rest.startsWith("my/close-prep") || rest.startsWith("my/profile")) return all.find((x) => x.key === "my-today") || null;
   const first = rest.split("/")[0];
   const k = DETAIL[first];
   return k ? all.find((x) => x.key === k) || null : null;

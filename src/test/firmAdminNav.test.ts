@@ -76,7 +76,9 @@ describe("positions", () => {
   it("each position opens only what the job needs", () => {
     expect(positionAccess("Owner / principal").access).toBe("all");
     const booker = urls([1, 2, 3], "ria", "Booker / assistant (unlicensed)");
-    expect(booker).toContain("/firm/lead-organization");
+    expect(booker).toContain("/firm/my/dialer");
+    expect(booker).toContain("/firm/my/lead-organization");
+    expect(booker).not.toContain("/firm/lead-organization");
     expect(booker).not.toContain("/firm/statistics");
     expect(booker).not.toContain("/firm/compliance/approvals");
     const cco = urls([1, 2, 3], "ria", "Chief compliance officer (CCO)");
@@ -86,6 +88,15 @@ describe("positions", () => {
     const mkt = urls([1, 2, 3], "ria", "Marketing");
     expect(mkt).toContain("/firm/outreach/ads");
     expect(mkt).not.toContain("/firm/won-clients");
+  });
+
+  it("My Work is for salespeople only, never part of an owner's 'everything'", () => {
+    expect(urls([3], "ria")).not.toContain("/firm/my");
+    expect(urls([3], "ria", "Owner / principal")).not.toContain("/firm/my/dialer");
+    expect(urls([3], "ria", "Sales rep (licensed)")).toContain("/firm/my");
+    expect(pathAllowed("/firm/my/dialer", "ria", [3], "Sales rep (licensed)")).toBe(true);
+    expect(pathAllowed("/firm/my/generic", "ria", [3], "Sales rep (licensed)")).toBe(true);
+    expect(pathAllowed("/firm/my/dialer", "ria", [1, 2], "Sales rep (licensed)")).toBe(false);
   });
 
   it("the broker-dealer supervising principal is a compliance position, not an owner", () => {

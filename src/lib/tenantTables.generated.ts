@@ -102,6 +102,7 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   "firm_bdr_meeting_attendees",
   "firm_bdr_meeting_outcomes",
   "firm_calls",
+  "firm_compliance_settings",
   "firm_crm_deals",
   "firm_crm_imports",
   "firm_crm_tasks",

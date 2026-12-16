@@ -566,6 +566,15 @@ const App = () => {
                 <Route path="outreach/:slug" element={<AdminOutreach />} />
                 <Route path="branding" element={<AdminBranding />} />
                 <Route path="settings" element={<AdminSettings />} />
+                {/* My Work: NewLight's salesman pages on the firm's copies and the salesperson's own leads. */}
+                <Route path="my" element={<GenericEmployeeDashboard />} />
+                <Route path="my/generic" element={<Navigate to="/firm/my" replace />} />
+                <Route path="my/leads" element={<BDRMyLeads />} />
+                <Route path="my/lead-organization" element={<LeadOrganization />} />
+                <Route path="my/my-stats" element={<BDRMyStats />} />
+                <Route path="my/dialer" element={<BDRDialer />} />
+                <Route path="my/calendar" element={<BDRCalendar />} />
+                <Route path="my/profile" element={<MyProfilePage />} />
                 {/* Positions & Access and firm-only modules (built or planned): src/lib/firmModules.ts */}
                 <Route path="*" element={<FirmModulePage />} />
               </Route>

@@ -14,7 +14,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
-import { firmPositions } from "@/lib/firmModules";
+import { firmPositions, isSalesperson } from "@/lib/firmModules";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
 import { getAccountScope, setAccountScope, type AccountScope } from "@/lib/accountScope";
@@ -112,6 +112,8 @@ export default function FirmAdminLayout() {
   }
 
   const allowed = moduleAllowed(location.pathname, steps, firmType, position);
+  // Salespeople start on their own pipeline, not the firm's dashboard.
+  if (isSalesperson(position) && (location.pathname === "/firm" || location.pathname === "/firm/")) return <Navigate to="/firm/my" replace />;
 
   return (
     <SidebarProvider>

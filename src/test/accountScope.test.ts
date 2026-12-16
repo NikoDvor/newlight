@@ -97,6 +97,10 @@ describe("links", () => {
     expect(scopePath("/administrator")).toBe("/administrator");
     expect(rewriteUrl("/admin/statistics?tab=a#b")).toBe("/firm/statistics?tab=a#b");
     expect(rewriteUrl("/dashboard")).toBe("/dashboard");
+    expect(scopePath("/employee")).toBe("/firm/my");
+    expect(scopePath("/employee/generic")).toBe("/firm/my");
+    expect(scopePath("/employee/dialer")).toBe("/firm/my/dialer");
+    expect(rewriteUrl("/employee/leads?x=1")).toBe("/firm/my/leads?x=1");
     expect(rewriteUrl("https://example.com/admin")).toBe("https://example.com/admin");
   });
 });

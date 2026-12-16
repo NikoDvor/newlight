@@ -23,10 +23,16 @@ let current: AccountScope | null = null;
 export const getAccountScope = () => current;
 export function setAccountScope(scope: AccountScope | null) { current = scope; }
 
-/** "/admin/x" becomes "/firm/x" inside a firm account, so admin pages link within the firm. */
+/**
+ * Inside a firm account, admin links ("/admin/x") become "/firm/x" and salesman links ("/employee/x") become
+ * "/firm/my/x", so NewLight's own pages link within the firm.
+ */
 export function scopePath<T extends string>(path: T): T {
   if (!current || typeof path !== "string") return path;
-  return (path === "/admin" || path.startsWith("/admin/") || path.startsWith("/admin?") ? "/firm" + path.slice(6) : path) as T;
+  if (path === "/admin" || path.startsWith("/admin/") || path.startsWith("/admin?")) return ("/firm" + path.slice(6)) as T;
+  if (path === "/employee" || path === "/employee/generic" || path.startsWith("/employee?")) return ("/firm/my" + path.slice(path.indexOf("?") >= 0 ? path.indexOf("?") : path.length)) as T;
+  if (path.startsWith("/employee/")) return ("/firm/my/" + path.slice(10)) as T;
+  return path;
 }
 
 /**
@@ -38,7 +44,11 @@ export const FIRM_TABLES: Readonly<Record<string, string>> = Object.fromEntries(
     "nl_bdr_dial_log", "nl_bdr_objections", "nl_discovery_numbers", "crm_deals", "crm_tasks", "sales_rep_days_off"].map((t) => [t, `firm_${t}`]),
 );
 /** Shared client tables a firm may also write to (its own rows only). */
-export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>(["client_branding", "firm_team_members"]);
+export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>([
+  "client_branding", "firm_team_members", "firm_lead_pool", "firm_lead_rules", "firm_dnc", "firm_templates", "firm_marketing_approvals",
+  "firm_compliance_settings", "firm_households", "firm_household_members", "firm_holdings", "firm_monitor_items", "firm_forms",
+  "firm_form_submissions", "firm_vault_items", "firm_crm_imports",
+]);
 
 const MAPPED = Object.keys(FIRM_TABLES).sort((a, b) => b.length - a.length).join("|");
 const EMBED = new RegExp(`(^|[\\s,(:])(${MAPPED})(?=\\s*[(!])`, "g");
@@ -52,7 +62,7 @@ export function firmSelect(columns: unknown): unknown {
 /** Tables with no customer data that firm accounts may read unfiltered. Empty on purpose: add only after review. */
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
-export const FIRM_RPCS: ReadonlySet<string> = new Set<string>([]);
+export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads"]);
 export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user"]);
 /** Roles a firm account may invite: the firm's own people only, never NewLight staff or admins. */
 export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_owner", "client_team"]);
