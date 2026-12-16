@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
 
 /** Lead form → CRM contact (deduped by email, then phone), note with the message, activity log. */
 async function saveLead(
-  sb: ReturnType<typeof createClient>,
+  sb: any,
   clientId: string,
   b: Record<string, unknown>,
   ctx: { channel: string; path: string; visitorId: string | null; form: string | null },
