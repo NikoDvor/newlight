@@ -37,7 +37,7 @@ export function AppLayout() {
   // A financial firm's people use the firm account (/firm), not the regular client workspace (Dec 15 2026).
   const [firmClient, setFirmClient] = useState<boolean | null>(null);
   useEffect(() => {
-    if (isAdmin || !activeClientId) { setFirmClient(false); return; }
+    if (!activeClientId) { setFirmClient(false); return; }
     let live = true;
     (supabase as any).from("clients").select("firm_type").eq("id", activeClientId).maybeSingle()
       .then(({ data }: any) => { if (live) setFirmClient(!!data?.firm_type); }, () => { if (live) setFirmClient(false); });
@@ -103,8 +103,12 @@ export function AppLayout() {
     return <Navigate to={dest} replace />;
   }
 
-  if (!isAdmin && activeClientId && firmClient === null) return null;
-  if (!isAdmin && firmClient) return <Navigate to="/firm" replace />;
+  if (activeClientId && firmClient === null) return null;
+  // Firm accounts (incl. NewLight Account) only exist as the admin copy now: the old client view opens it (Dec 16 2026).
+  if (firmClient) {
+    try { sessionStorage.setItem("nl-firm-last", activeClientId!); } catch { /* storage off */ }
+    return <Navigate to="/firm" replace />;
+  }
 
   // Block client users without an assigned workspace
   if (!isAdmin && !activeClientId && userRole) {
