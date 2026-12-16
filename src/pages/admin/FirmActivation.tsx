@@ -173,6 +173,12 @@ export default function FirmActivation() {
       // Form 4 team → Positions & Access (added, not invited; invites are sent from Positions).
       const roster = s.team.filter((r) => r.name.trim() && /\S+@\S+\.\S+/.test(r.email.trim()))
         .map((r) => ({ client_id: id, full_name: r.name.trim(), email: r.email.trim().toLowerCase(), position: r.role, license: r.license || null, states: r.states || null, status: "added" }));
+      // The owner from stage 1 is on the team too (as owner), even if Form 4's team list leaves them out.
+      const ownerEmail = s.owner_email.trim().toLowerCase();
+      if (/\S+@\S+\.\S+/.test(ownerEmail) && !roster.some((r) => r.email === ownerEmail)) {
+        const ownerRole = rolesFor(s.firm_type).find((r) => /owner/i.test(r)) || "Owner / principal";
+        roster.unshift({ client_id: id, full_name: s.owner_name.trim() || ownerEmail, email: ownerEmail, position: ownerRole, license: null, states: s.state || null, status: "added" });
+      }
       if (roster.length) {
         const { data: have } = await db.from("firm_team_members").select("email").eq("client_id", id);
         const known = new Set((have || []).map((m: any) => String(m.email).toLowerCase()));
@@ -200,7 +206,8 @@ export default function FirmActivation() {
           <p className="mt-3 text-lg font-bold text-white">{doneMsg}</p>
           <p className="text-sm text-white/50 mt-1">{waiting.length} setup items are on their checklist.</p>
           <div className="mt-5 flex justify-center gap-2">
-            <Button className="bg-[hsl(211,96%,55%)]" onClick={() => { setActiveClientId(clientId); navigate("/firm"); }}>Open their workspace</Button>
+            <Button className="bg-[hsl(211,96%,55%)]" onClick={() => { setActiveClientId(clientId); try { sessionStorage.setItem("nl-firm-last", clientId!); } catch { /* storage off */ } navigate("/firm"); }}>Open their workspace</Button>
+            <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { try { sessionStorage.setItem("nl-firm-last", clientId!); } catch { /* storage off */ } navigate("/firm/positions"); }}>Invite their team</Button>
             <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => navigate("/admin/firm-activation")}>Activate another</Button>
           </div>
         </div>
