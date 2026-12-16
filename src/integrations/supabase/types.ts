@@ -21973,6 +21973,7 @@ export type Database = {
       }
     }
     Functions: {
+      admin_firm_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_reassign_lead: {
         Args: { _lead_id: string; _new_user: string }
         Returns: undefined
