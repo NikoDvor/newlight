@@ -1,10 +1,42 @@
+import { lazy, Suspense, useEffect } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
+import { getAccountScope } from "@/lib/accountScope";
+import { firmText } from "@/lib/firmAdminNav";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { motion } from "framer-motion";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { OUTREACH_MODULES, outreachModule } from "@/lib/outreachModules";
 
 // Display only: no data, no backend, no actions.
+// Inside a firm account (Dec 16 2026) each Outreach page shows the firm's real results: the same module pages
+// NewLight's service team works in from admin Growth Systems, read on the firm's own rows (view only here).
+const LIVE: Record<string, React.LazyExoticComponent<() => JSX.Element>> = {
+  seo: lazy(() => import("@/pages/SEO")),
+  "ai-visibility": lazy(() => import("@/pages/AIVisibility")),
+  website: lazy(() => import("@/pages/Website")),
+  "social-media": lazy(() => import("@/pages/SocialMedia")),
+  ads: lazy(() => import("@/pages/PaidAds")),
+  funnels: lazy(() => import("@/pages/TrackingAttribution")),
+};
+
+function FirmResults({ slug }: { slug: string }) {
+  const scope = getAccountScope();
+  const { activeClientId, setActiveClientId } = useWorkspace();
+  // The module pages read the active client; point it at this firm (same as admin Growth Systems' picker).
+  useEffect(() => { if (scope && activeClientId !== scope.clientId) setActiveClientId(scope.clientId); }, [scope, activeClientId, setActiveClientId]);
+  const Page = LIVE[slug];
+  if (!scope || !Page || activeClientId !== scope.clientId) return null;
+  return (
+    <div className="mb-6">
+      <p className="mb-2 text-[11px] text-white/45">Kept up to date by NewLight's service team.</p>
+      <div className="rounded-2xl bg-background p-3 text-foreground sm:p-5">
+        <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>}><Page /></Suspense>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminOutreach() {
   const { slug } = useParams();
   const m = outreachModule(slug);
@@ -34,7 +66,7 @@ export default function AdminOutreach() {
         })}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      {getAccountScope() && LIVE[m.slug] ? <FirmResults slug={m.slug} /> : <div className="grid gap-4 sm:grid-cols-3">
         {m.kpis.map((k, i) => (
           <motion.div key={k} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}
             className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5">
@@ -46,7 +78,7 @@ export default function AdminOutreach() {
             </div>
           </motion.div>
         ))}
-      </div>
+      </div>}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 lg:col-span-2">
@@ -77,7 +109,7 @@ export default function AdminOutreach() {
               </li>
             ))}
           </ul>
-          <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-5 text-white/45">{m.description}</p>
+          <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-5 text-white/45">{(() => { const sc = getAccountScope(); return sc ? firmText(m.description, sc.firmType, sc.name, true) : m.description; })()}</p>
         </div>
       </div>
     </div>

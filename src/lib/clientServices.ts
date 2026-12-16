@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { supabase } from "@/integrations/supabase/client";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 
@@ -50,8 +51,9 @@ export interface ServiceClient { id: string; business_name: string; service_pack
 
 /** Client workspaces NewLight serves (not NewLight Internal, not the training demo). */
 export async function loadServiceClients(): Promise<ServiceClient[]> {
-  const { data } = await (supabase as any).from("clients").select("id, business_name, service_package, status, active_steps")
-    .neq("id", NEWLIGHT_INTERNAL_CLIENT_ID).neq("id", DEMO_CLIENT_ID).order("business_name");
+  // Inside a firm account the list is just that firm (NewLight Account included).
+  const q = (supabase as any).from("clients").select("id, business_name, service_package, status, active_steps");
+  const { data } = await (getAccountScope() ? q : q.neq("id", NEWLIGHT_INTERNAL_CLIENT_ID).neq("id", DEMO_CLIENT_ID)).order("business_name");
   return ((data || []) as any[])
     .filter((c) => c.status !== "archived" && c.status !== "cancelled")
     .map((c) => {
