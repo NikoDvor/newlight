@@ -22083,6 +22083,18 @@ export type Database = {
           total: number
         }[]
       }
+      firm_public_book: {
+        Args: {
+          _company: string
+          _email: string
+          _name: string
+          _notes: string
+          _phone: string
+          _slug_or_id: string
+          _starts_at: string
+        }
+        Returns: string
+      }
       firm_reassign_leads: {
         Args: { _lead_ids: string[]; _new_user: string; p_client_id: string }
         Returns: number
@@ -22145,6 +22157,27 @@ export type Database = {
           booking_slug: string
           booking_title: string
           client_id: string
+          id: string
+          min_notice_minutes: number
+          name: string
+          timezone: string
+        }[]
+      }
+      get_public_firm_booked_slots: {
+        Args: { _calendar_id: string; _from: string; _to: string }
+        Returns: {
+          _ends_at: string
+          _starts_at: string
+        }[]
+      }
+      get_public_firm_calendar: {
+        Args: { _slug_or_id: string }
+        Returns: {
+          availability: Json
+          booking_description: string
+          booking_title: string
+          client_id: string
+          firm_name: string
           id: string
           min_notice_minutes: number
           name: string

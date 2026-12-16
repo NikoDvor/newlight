@@ -407,6 +407,13 @@
       "when": 1797449334369,
       "tag": "0057_firm_overview_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797453745565,
+      "tag": "0058_firm_public_booking",
+      "breakpoints": true
     }
   ]
 }
