@@ -120,7 +120,7 @@ export default function FirmActivation() {
     const { data, error } = await db.from("clients").insert({
       business_name: s.business_name, workspace_slug: slug, timezone: "America/Los_Angeles", service_package: s.package, active_steps: steps,
       firm_type: s.firm_type, is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null,
-      website_url: s.website || null, industry: "Financial services", primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, status: "onboarding",
+      website_url: s.website || null, industry: "Financial services", primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, status: "provisioning",
     }).select("id").single();
     if (error) { toast.error(error.message); return null; }
     setClientId(data.id);
