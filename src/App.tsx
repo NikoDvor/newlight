@@ -95,6 +95,7 @@ const AdminTemplates = lazyP(() => import("./pages/admin/AdminTemplates"));
 const AdminSettings = lazyP(() => import("./pages/admin/AdminSettings"));
 const FirmSettings = lazyP(() => import("./pages/firm/FirmSettings"));
 const AdminFirmVault = lazyP(() => import("./pages/admin/AdminFirmVault"));
+const FirmBookingPublic = lazyP(() => import("./pages/FirmBookingPublic"));
 const AdminMonitoring = lazyP(() => import("./pages/admin/AdminMonitoring"));
 const AdminTeam = lazyP(() => import("./pages/admin/AdminTeam"));
 const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
@@ -313,6 +314,7 @@ const App = () => {
               <Route path="/account-security" element={<AccountSecurity />} />
               <Route path="/meeting/cancel/:token" element={<MeetingCancel />} />
               <Route path="/book/:slug" element={<BookingPage />} />
+              <Route path="/meet/:slug" element={<FirmBookingPublic />} />
               <Route path="/bdr/book/:slug" element={<BDRBookingPublic />} />
               <Route path="/bdr/meet/:slug" element={<BDRBookingPublic mode="meeting" />} />
               {/* Dec 10 2026: one salesman role — /sales/ is the main booking address; /bdr/ and /sdr/ keep working */}

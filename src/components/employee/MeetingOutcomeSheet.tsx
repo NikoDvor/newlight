@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MEETING_OBJECTIONS, shortObjection } from "@/lib/objections";
+import { getAccountScope } from "@/lib/accountScope";
+import { firmMovedForward, firmWon } from "@/lib/firmClose";
 import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -227,6 +229,17 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
   };
 
   const saveWon = () => run(async () => {
+    // Firm accounts: no Close Prep / Pay & Sign (NewLight's packages and Stripe); the firm's own pipeline moves instead.
+    if (getAccountScope() && (kind === "discovery" || kind === "closing")) {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sign in again");
+      await insertOutcome({ result: kind === "closing" ? "won" : "another_meeting", next_step: kind === "closing" ? "completed" : "closing" });
+      await setEventAttendance("attended");
+      if (kind === "discovery") { await firmMovedForward(lead as any, user.id); toast({ title: "Moved forward: book the closing meeting" }); }
+      else { await firmWon(lead as any, user.id); toast({ title: "Won: added to your clients" }); }
+      onDone();
+      return;
+    }
     if (kind === "discovery") {
       navigate(`/employee/close-prep/${lead.id}?event=${event.id}`);
       onDone();
@@ -273,6 +286,7 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
       if (l && !l.unattended_since) {
         await db.from("nl_bdr_leads").update({ unattended_since: new Date().toISOString(), unattended_return_stage: l.pipeline_stage || "warm" }).eq("id", lead.id);
       }
+      if (getAccountScope()) { toast({ title: "Logged", description: "Send them your meeting link to rebook." }); onDone(); return; }
       const { data: sent, error: sendErr } = await supabase.functions.invoke("meeting-rebook-request", { body: { event_id: event.id, reason } });
       const via = [sent?.email === true ? "email" : null, sent?.sms === true ? "text" : null].filter(Boolean).join(" and ");
       toast({

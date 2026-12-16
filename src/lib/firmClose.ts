@@ -1,0 +1,58 @@
+// Firm accounts (Dec 16 2026): what "moved forward" and "won" mean for a firm's salesperson. NewLight's own path
+// goes to Close Prep (Form 2) and Pay & Sign (Form 3) for NewLight's packages and Stripe; a firm has neither.
+// Discovery moved forward → the lead becomes a prospect deal in the firm's pipeline (hot), next step a closing meeting.
+// Closing won → the deal is won, the lead is won, and the person becomes one of the firm's households/clients.
+// All writes go through the firm scope (firm_ tables, the firm's client_id). Pure helpers tested in src/test/firmClose.test.ts.
+import { supabase } from "@/integrations/supabase/client";
+
+const db = supabase as any;
+
+export interface CloseLead { id: string; business_name: string | null; owner_name?: string | null; crm_deal_id?: string | null; estimated_annual_value?: number | null; phone?: string | null; email?: string | null; city?: string | null; state?: string | null; user_id?: string | null }
+
+export const dealNameFor = (l: Pick<CloseLead, "business_name" | "owner_name">) => (l.business_name || l.owner_name || "New prospect").trim();
+/** A person (no firm name, or "The … Family") is a household; a business is a business. */
+export const householdKindFor = (l: Pick<CloseLead, "business_name" | "owner_name">) =>
+  !l.business_name || /famil|household|^the\s/i.test(l.business_name) ? "household" : "business";
+
+async function ensureDeal(lead: CloseLead, userId: string, stage: string): Promise<string> {
+  if (lead.crm_deal_id) {
+    const { error } = await db.from("crm_deals").update({ pipeline_stage: stage, updated_at: new Date().toISOString() }).eq("id", lead.crm_deal_id);
+    if (error) throw new Error(error.message);
+    return lead.crm_deal_id;
+  }
+  const { data, error } = await db.from("crm_deals").insert({
+    deal_name: dealNameFor(lead), pipeline_stage: stage, status: "open", assigned_user: userId,
+    deal_value: Number(lead.estimated_annual_value) || 0, lead_source: "Dialer",
+  }).select("id").single();
+  if (error) throw new Error(error.message);
+  const { error: le } = await db.from("nl_bdr_leads").update({ crm_deal_id: data.id }).eq("id", lead.id);
+  if (le) throw new Error(le.message);
+  return data.id;
+}
+
+/** Discovery went well: the lead is a hot prospect with a deal; book the closing meeting next. */
+export async function firmMovedForward(lead: CloseLead, userId: string) {
+  await ensureDeal(lead, userId, "proposal_sent");
+  const { error } = await db.from("nl_bdr_leads").update({ pipeline_stage: "hot", status: "Moved forward", updated_at: new Date().toISOString() }).eq("id", lead.id);
+  if (error) throw new Error(error.message);
+}
+
+/** Closing won: deal won, lead won, and they're added to the firm's households/clients. */
+export async function firmWon(lead: CloseLead, userId: string) {
+  const now = new Date().toISOString();
+  const dealId = await ensureDeal(lead, userId, "closed_won");
+  const { error: de } = await db.from("crm_deals").update({ status: "won", close_date: now.slice(0, 10), closer_user_id: userId, updated_at: now }).eq("id", dealId);
+  if (de) throw new Error(de.message);
+  const { error: le } = await db.from("nl_bdr_leads").update({ pipeline_stage: "won", status: "Won", updated_at: now }).eq("id", lead.id);
+  if (le) throw new Error(le.message);
+  const name = dealNameFor(lead);
+  const { data: have } = await db.from("firm_households").select("id").eq("name", name).limit(1);
+  if (!have?.length) {
+    const { error: he } = await db.from("firm_households").insert({
+      name, kind: householdKindFor(lead), status: "client", primary_phone: lead.phone || null, primary_email: lead.email || null,
+      city: lead.city || null, state: lead.state || null, advisor_user_id: userId, created_by: userId, source: "Dialer",
+      value_amount: Number(lead.estimated_annual_value) || null,
+    });
+    if (he) throw new Error(he.message);
+  }
+}

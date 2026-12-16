@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -46,8 +47,11 @@ export function YourForms() {
 
   if (!cal) return null;
 
-  const meetingUrl = cal.booking_slug ? `${origin}/sales/meet/${cal.booking_slug}` : "";
-  const forms: FormItem[] = [
+  // Firm accounts: one public booking link on the firm's own calendar; no Close Prep or Pay & Sign (NewLight's).
+  const firm = !!getAccountScope();
+  const firmLink = `${origin}/meet/${cal.booking_slug || (cal as any).id}`;
+  const meetingUrl = firm ? firmLink : cal.booking_slug ? `${origin}/sales/meet/${cal.booking_slug}` : "";
+  const allForms: FormItem[] = [
     {
       kind: "link",
       key: "form-1",
@@ -80,12 +84,15 @@ export function YourForms() {
       hint: "Pick a lead that finished Form 2 — send their Pay & Sign link during the closing meeting and walk them through it.",
     },
   ];
+  const forms: FormItem[] = firm
+    ? [{ ...(allForms[0] as LinkedForm), label: "Booking link", name: "Book a meeting", badge: "Books the first meeting", url: firmLink, hint: "Send it on the call: they pick a time and it lands on your calendar." }]
+    : allForms;
 
   return (
     <Card data-tour="forms" className="border border-primary/20 bg-card/60 backdrop-blur-xl shadow-[0_0_0_1px_hsla(211,96%,60%,0.05),0_8px_32px_-12px_hsla(211,96%,40%,0.25),inset_0_1px_0_hsla(200,100%,80%,0.06)] p-5">
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-sm font-semibold text-foreground">Your Forms</h2>
-        <Badge variant="outline" className="text-[10px]">3 forms · one per step · plus your meeting link</Badge>
+        <Badge variant="outline" className="text-[10px]">{firm ? "Your booking link" : "3 forms · one per step · plus your meeting link"}</Badge>
       </div>
       <div className="grid gap-3 md:grid-cols-3">
         {forms.map((f) => {
