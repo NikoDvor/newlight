@@ -53,7 +53,7 @@ export const adminGroups: NavGroup[] = [
       { title: "Billing", description: "Invoices, charges, subscriptions and contracts.", url: "/admin/billing", icon: Wallet },
       { title: "Client Accounts", description: "Sub-accounts, the Prospects vault and the Archive.", url: "/admin/clients", icon: Users },
       { title: "Activate a Firm (Form 4)", description: "Run the activation meeting: firm type, package, access, team & pay, templates and forms.", url: "/admin/firm-activation", icon: Building2 },
-      { title: "Firm Workspaces", description: "Open a firm's new sub-account: clients, pipeline, monitoring, vault and templates.", url: "/firm", icon: Building2 },
+      { title: "Firm Workspaces", description: "Every firm account at a glance: health, sales, team, payments and compliance. Open any firm from here.", url: "/admin/firm-workspaces", icon: Building2 },
     ],
   },
   {
