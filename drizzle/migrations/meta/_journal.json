@@ -365,6 +365,13 @@
       "when": 1797381268289,
       "tag": "0051_firm_team_sync_and_stats",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797381551855,
+      "tag": "0052_firm_growth_modules",
+      "breakpoints": true
     }
   ]
 }
