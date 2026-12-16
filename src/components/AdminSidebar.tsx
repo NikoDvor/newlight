@@ -69,6 +69,7 @@ export const adminGroups: NavGroup[] = [
   {
     label: "System",
     items: [
+      { title: "Support & App Health", description: "Messages from firms (reply and close) and anything that broke in the app, by page and firm.", url: "/admin/app-health", icon: LifeBuoy },
       { title: "Branding", description: "NewLight's logo, colors and app name.", url: "/admin/branding", icon: Palette },
       { title: "Packages & Pricing", description: "Package prices, deals priced off the defaults, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
       { title: "Contractor Paperwork", description: "Add a commission-only rep, see who has signed their agreement and sent their W-9.", url: "/admin/contractors", icon: FileSignature },

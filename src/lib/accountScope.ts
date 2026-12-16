@@ -48,6 +48,7 @@ export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>([
   "client_branding", "firm_team_members", "firm_lead_pool", "firm_lead_rules", "firm_dnc", "firm_templates", "firm_marketing_approvals",
   "firm_compliance_settings", "firm_households", "firm_household_members", "firm_holdings", "firm_monitor_items", "firm_forms",
   "firm_form_submissions", "firm_vault_items", "firm_crm_imports", "firm_channel_profiles", "firm_channel_spend", "firm_referral_sources", "firm_referrals", "firm_training_items", "firm_training_done",
+  "support_requests",
 ]);
 
 const MAPPED = Object.keys(FIRM_TABLES).sort((a, b) => b.length - a.length).join("|");
@@ -62,7 +63,7 @@ export function firmSelect(columns: unknown): unknown {
 /** Tables with no customer data that firm accounts may read unfiltered. Empty on purpose: add only after review. */
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
-export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_team_logins"]);
+export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_team_logins", "log_app_error"]);
 /** NewLight functions the admin pages call → the firm versions on the firm's own tables (each takes p_client_id). */
 export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   nl_rep_scorecard: "firm_rep_scorecard",

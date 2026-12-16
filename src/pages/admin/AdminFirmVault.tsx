@@ -2,7 +2,9 @@
 // name, the one line that matters); opening it shows everything: sales, team, money, compliance and why it's flagged.
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, Briefcase, ChevronDown, Lock, Search, ShieldCheck, Users, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Briefcase, ChevronDown, Download, Lock, Search, ShieldCheck, UserX, Users, Wallet } from "lucide-react";
+import { toast } from "sonner";
+import { exportFirmData, offboardFirm } from "@/lib/firmOffboard";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES } from "@/lib/subAccountPlan";
 import { firmSteps } from "@/lib/firmAdminNav";
@@ -47,11 +49,28 @@ export default function AdminFirmVault() {
   const [only, setOnly] = useState<Flag | "all">("all");
   const [demos, setDemos] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const doExport = async (id: string, name: string) => {
+    setBusy(id);
+    try { const r = await exportFirmData(id, name); toast.success(`Exported ${r.rows.toLocaleString()} rows from ${r.tables} tables`); }
+    catch (e: any) { toast.error("Export failed", { description: e?.message }); }
+    finally { setBusy(null); }
+  };
+  const doOffboard = async (id: string, name: string) => {
+    const reason = window.prompt(`End access for ${name}?\n\nEveryone on their team loses access and the firm is archived. Their records are kept (compliance retention), and you can export them first.\n\nType the reason to confirm:`);
+    if (!reason || !reason.trim()) return;
+    setBusy(id);
+    try { const r = await offboardFirm(id, reason.trim()); toast.success(`${name}: access ended (${r.members_removed} team, ${r.logins_removed} logins)`); setRows((rs) => (rs || []).filter((x) => x.id !== id)); }
+    catch (e: any) { toast.error("Couldn't end access", { description: e?.message }); }
+    finally { setBusy(null); }
+  };
 
   useEffect(() => {
-    db.rpc("admin_firm_overview").then(({ data, error: e }: any) => {
+    Promise.all([db.rpc("admin_firm_overview"), db.from("clients").select("id").eq("status", "archived").not("firm_type", "is", null)]).then(([{ data, error: e }, { data: ended }]: any) => {
       if (e) { setError(e.message); return; }
-      const all = (data || []) as FirmOverview[];
+      // Firms whose access was ended (archived) leave the vault; their records stay in the database.
+      const gone = new Set(((ended || []) as { id: string }[]).map((x) => x.id));
+      const all = ((data || []) as FirmOverview[]).filter((f) => !gone.has(f.id));
       setRows(all);
       if (!all.some((f) => !f.is_demo)) setDemos(true); // no paying firms yet: show the demos instead of an empty vault
     });
@@ -163,7 +182,9 @@ export default function AdminFirmVault() {
                       </div>
                     </Section>
                   </div>
-                  <div className="flex justify-end">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button disabled={busy === f.id} onClick={() => doExport(f.id, f.name)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/75 hover:text-white disabled:opacity-50"><Download className="h-3.5 w-3.5" />Export data</button>
+                    <button disabled={busy === f.id} onClick={() => doOffboard(f.id, f.name)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/30 px-3 py-1.5 text-xs text-red-300/90 hover:text-red-200 disabled:opacity-50"><UserX className="h-3.5 w-3.5" />End access</button>
                     <button onClick={() => openFirm(f.id)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: "linear-gradient(135deg, hsl(211,96%,56%), hsl(197,92%,52%))" }}>Open account<ArrowUpRight className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>

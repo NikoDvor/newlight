@@ -40,3 +40,5 @@ project_id = "irvrmkshjcyabjubihmp"
     verify_jwt = false
   [functions.firm-meeting-messages]
     verify_jwt = false
+  [functions.ops-alerts]
+    verify_jwt = false

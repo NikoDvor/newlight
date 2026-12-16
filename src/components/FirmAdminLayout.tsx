@@ -11,6 +11,8 @@ import { AdminSidebar } from "@/components/AdminSidebar";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 import { DbDownBanner } from "@/components/DbDownBanner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import SupportButton from "@/components/support/SupportButton";
+import FirmGetStarted from "@/components/firm/FirmGetStarted";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
@@ -23,7 +25,7 @@ import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/
 import { toast } from "sonner";
 import { getAccountScope, onFirmDnc, setAccountScope, type AccountScope } from "@/lib/accountScope";
 
-interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null }
+interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null; is_demo?: boolean | null }
 const LAST = "nl-firm-last";
 const typeLabel = (t: string | null) => (t === "agency" ? "Marketing agency" : FIRM_TYPES.find((x) => x.k === t)?.l || "Firm");
 const pkgLabel = (p: string | null) => PACKAGES.find((x) => x.k === p)?.l || "";
@@ -39,7 +41,7 @@ export default function FirmAdminLayout() {
   // RLS limits non-admins to their own firm.
   useEffect(() => {
     if (!user) return;
-    (supabase as any).from("clients").select("id, business_name, firm_type, service_package, active_steps")
+    (supabase as any).from("clients").select("id, business_name, firm_type, service_package, active_steps, is_demo")
       .not("firm_type", "is", null).order("business_name")
       .then(({ data }: any) => setFirms((data || []) as FirmRow[]));
   }, [user]);
@@ -90,7 +92,7 @@ export default function FirmAdminLayout() {
         db.from("firm_dnc").select("phone_normalized").limit(50000),
         db.from("nl_bdr_leads").select("phone_normalized, owner_direct_phone_normalized, front_desk_phone_normalized, phone, state").eq("user_id", user.id).limit(10000),
         db.from("firm_team_members").select("position, states").ilike("email", user.email || "").neq("status", "removed").maybeSingle(),
-        db.from("firm_compliance_settings").select("calling_start, calling_end").maybeSingle(),
+        db.from("firm_compliance_settings").select("calling_start, calling_end, dnc_registry_checked_on, calls_businesses_only").maybeSingle(),
       ]);
       const leadState = new Map<string, string>();
       for (const l of leads || []) for (const p of [l.phone_normalized, l.owner_direct_phone_normalized, l.front_desk_phone_normalized, l.phone]) {
@@ -101,6 +103,8 @@ export default function FirmAdminLayout() {
         dnc: new Set(((d || []) as any[]).map((x) => x.phone_normalized)), leadState,
         licensed: isSalesperson(mine?.position) ? parseStates(mine?.states) : null,
         start: cs?.calling_start || "08:00", end: cs?.calling_end || "21:00",
+        // Demo firms practice freely; real firms calling consumers need a registry check within 31 days.
+        registry: firm?.is_demo || cs?.calls_businesses_only ? null : { checkedOn: cs?.dnc_registry_checked_on || null },
       };
     };
     const stop = startDialGuard(load, (reasons) => toast.error("Call blocked", { description: reasons.join(" · ") }));
@@ -187,6 +191,7 @@ export default function FirmAdminLayout() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              {scope && <SupportButton />}
               {(isAdmin || (firms?.length || 0) > 1) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -228,7 +233,11 @@ export default function FirmAdminLayout() {
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
               {scope && (
                 allowed
-                  ? <QueryClientProvider client={queryClient}><FirmSessionContext.Provider value={session}><Outlet key={firm.id} /></FirmSessionContext.Provider></QueryClientProvider>
+                  ? <QueryClientProvider client={queryClient}><FirmSessionContext.Provider value={session}>
+                      {/* Owners and managers see what's left to set up on the dashboard (not while previewing a position). */}
+                      {(location.pathname === "/firm" || (location.pathname === "/firm/growth" && !steps.includes(3))) && session.canManageTeam && !session.previewing && <FirmGetStarted key={`gs-${firm.id}`} />}
+                      <Outlet key={firm.id} />
+                    </FirmSessionContext.Provider></QueryClientProvider>
                   : (!isAdmin && me === null) ? null
                   : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} onHome={() => navigate("/firm")} />
               )}

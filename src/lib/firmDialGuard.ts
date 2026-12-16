@@ -8,6 +8,8 @@ export interface GuardData {
   leadState: Map<string, string>;      // 10-digit phone → lead's state (from my leads)
   licensed: string[] | null;           // my licensed states; null = not restricted (managers, or not set)
   start: string; end: string;          // "08:00", "21:00"
+  /** National DNC registry: null = not enforced (business-only firm); otherwise the date lists were last checked. */
+  registry?: { checkedOn: string | null } | null;
 }
 const toHours = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return (h || 0) + (m || 0) / 60; };
 const END_8PM = new Set(["FL", "OK", "MD"]);
@@ -18,6 +20,11 @@ export function dialBlockers(phone: string, g: GuardData, now = new Date()): str
   const out: string[] = [];
   if (d.length !== 10) return ["Not a valid 10-digit number"];
   if (g.dnc.has(d)) out.push("This number is on your firm's do-not-call list");
+  if (g.registry) {
+    const c = g.registry.checkedOn;
+    const fresh = !!c && (now.getTime() - new Date(`${c}T12:00:00Z`).getTime()) / 86400000 <= 31;
+    if (!fresh) out.push("Your firm's National Do Not Call registry check is missing or older than 31 days (update it in Contact Rules)");
+  }
   const st = (g.leadState.get(d) || "").toUpperCase();
   if (st && g.licensed && g.licensed.length && !g.licensed.includes(st)) out.push(`You aren't licensed in ${st}`);
   if (st) {

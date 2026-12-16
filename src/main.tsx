@@ -10,6 +10,7 @@ import { installChunkErrorHandler } from "./components/ChunkErrorBoundary";
 import { installFastAuth } from "./lib/fastAuth";
 import { installDbHealthWatch } from "./lib/dbHealth";
 import { installAccountScope } from "./lib/accountScope";
+import { installErrorReporting } from "./lib/errorReport";
 import { supabase } from "./integrations/supabase/client";
 
 // "Who is logged in" from the saved session instead of a server round trip (see lib/fastAuth).
@@ -23,6 +24,9 @@ installAccountScope(supabase);
 
 // Recover from stale lazy-chunk requests after a deploy (outside React render).
 installChunkErrorHandler();
+
+// Report real crashes to NewLight (see lib/errorReport).
+installErrorReporting();
 
 
 // Expose build tag for cache-vs-deployment diagnostics.

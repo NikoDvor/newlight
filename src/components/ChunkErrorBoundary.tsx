@@ -1,4 +1,5 @@
 import { Component, ReactNode } from "react";
+import { reportError } from "@/lib/errorReport";
 
 const RELOAD_KEY = "nl_chunk_reload_at";
 const RELOAD_WINDOW_MS = 60_000;
@@ -59,6 +60,7 @@ export class ChunkErrorBoundary extends Component<Props, { failed: boolean }> {
       if (reloadForChunkError()) return;
     }
     console.error("[ChunkErrorBoundary]", error);
+    reportError(error, "page crashed");
   }
 
   render() {

@@ -276,6 +276,7 @@ export function ContactRules() {
           <p className="mt-2 text-[11px] text-white/40">Set states on each person in Positions & Access. Salespeople can't dial states they aren't licensed in.</p>
         </div>
       </div>
+      <DncRegistryCard canEdit={me.decide} />
       <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
         <p className="text-sm font-semibold text-white">Do-not-call list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -288,6 +289,45 @@ export function ContactRules() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── National Do Not Call registry (Dec 16 2026) ──
+// Each firm keeps its own registry subscription (SAN) and checks its lead lists at least every 31 days. The
+// Dialer blocks consumer calls once that date is older than 31 days, unless the firm only calls businesses.
+export const registryFresh = (checkedOn: string | null | undefined, now = new Date()) =>
+  !!checkedOn && (now.getTime() - new Date(`${checkedOn}T12:00:00Z`).getTime()) / 86400000 <= 31;
+
+function DncRegistryCard({ canEdit }: { canEdit: boolean }) {
+  const [v, setV] = useState<{ san: string; checked: string; bizOnly: boolean } | null>(null);
+  useEffect(() => {
+    db.from("firm_compliance_settings").select("dnc_registry_san, dnc_registry_checked_on, calls_businesses_only").maybeSingle()
+      .then(({ data }: any) => setV({ san: data?.dnc_registry_san || "", checked: data?.dnc_registry_checked_on || "", bizOnly: !!data?.calls_businesses_only }));
+  }, []);
+  if (!v) return null;
+  const fresh = registryFresh(v.checked);
+  const days = v.checked ? Math.floor((Date.now() - new Date(`${v.checked}T12:00:00Z`).getTime()) / 86400000) : null;
+  const saveIt = async () => {
+    const { error } = await db.from("firm_compliance_settings").upsert({ dnc_registry_san: v.san.trim() || null, dnc_registry_checked_on: v.checked || null, calls_businesses_only: v.bizOnly, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
+    if (error) toast.error(error.message); else toast.success("Saved. The Dialer uses this right away after a page refresh.");
+  };
+  return (
+    <div className={`rounded-2xl border p-4 sm:p-5 ${v.bizOnly || fresh ? "border-white/10" : "border-amber-400/40"}`} style={card}>
+      <p className="text-sm font-semibold text-white">National Do Not Call registry</p>
+      <p className="mt-1 text-xs text-white/50">
+        Calling consumers? Federal rules require your firm to have its own registry subscription and to check your lists against it at least every 31 days.
+        Register at telemarketing.donotcall.gov, check your lists (or have your list vendor do it), then record the date here.
+      </p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        <label className="text-[11px] text-white/50">Subscription account number (SAN)<input className={input} disabled={!canEdit} value={v.san} onChange={(e) => setV({ ...v, san: e.target.value })} placeholder="From the registry site" /></label>
+        <label className="text-[11px] text-white/50">Lists last checked on<input type="date" className={input} disabled={!canEdit} value={v.checked} onChange={(e) => setV({ ...v, checked: e.target.value })} /></label>
+      </div>
+      <label className="mt-2 flex items-center gap-2 text-xs text-white/70"><input type="checkbox" disabled={!canEdit} checked={v.bizOnly} onChange={(e) => setV({ ...v, bizOnly: e.target.checked })} /> We only call businesses, not consumers</label>
+      <p className={`mt-2 text-[11px] ${v.bizOnly || fresh ? "text-emerald-300/80" : "text-amber-200/90"}`}>
+        {v.bizOnly ? "Business-only calling: registry checks aren't enforced. Make sure this is true." : fresh ? `Checked ${days === 0 ? "today" : `${days} day${days === 1 ? "" : "s"} ago`}. Next check due within ${31 - (days || 0)} days.` : v.checked ? `Last check was ${days} days ago: consumer calls are blocked until you check again.` : "No registry check recorded: consumer calls are blocked."}
+      </p>
+      {canEdit && <button onClick={saveIt} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>}
     </div>
   );
 }

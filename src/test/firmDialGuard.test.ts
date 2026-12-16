@@ -28,3 +28,18 @@ describe("firm dial guard", () => {
     expect(parseStates("")).toBeNull();
   });
 });
+
+describe("national DNC registry check", () => {
+  const base = { dnc: new Set<string>(), leadState: new Map([["8055550100", "CA"]]), licensed: null, start: "08:00", end: "21:00" };
+  const noon = new Date("2026-12-16T20:00:00Z"); // noon in CA
+  it("is skipped for business-only or demo firms", () => {
+    expect(dialBlockers("8055550100", { ...base, registry: null }, noon)).toEqual([]);
+  });
+  it("blocks when never checked or older than 31 days", () => {
+    expect(dialBlockers("8055550100", { ...base, registry: { checkedOn: null } }, noon).join()).toMatch(/registry/);
+    expect(dialBlockers("8055550100", { ...base, registry: { checkedOn: "2026-11-01" } }, noon).join()).toMatch(/registry/);
+  });
+  it("allows a check within 31 days", () => {
+    expect(dialBlockers("8055550100", { ...base, registry: { checkedOn: "2026-12-01" } }, noon)).toEqual([]);
+  });
+});
