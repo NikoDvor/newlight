@@ -400,6 +400,13 @@
       "when": 1797449164394,
       "tag": "0056_firm_overview_and_billing_link",
       "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797449334369,
+      "tag": "0057_firm_overview_fix",
+      "breakpoints": true
     }
   ]
 }
