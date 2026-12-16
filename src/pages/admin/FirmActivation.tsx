@@ -170,6 +170,15 @@ export default function FirmActivation() {
       }
       await db.from("firm_monitor_items").delete().eq("client_id", id).eq("kind", "setup").eq("status", "open");
       if (waiting.length) await db.from("firm_monitor_items").insert(waiting.map((t) => ({ client_id: id, kind: "setup", title: t })));
+      // Form 4 team → Positions & Access (added, not invited; invites are sent from Positions).
+      const roster = s.team.filter((r) => r.name.trim() && /\S+@\S+\.\S+/.test(r.email.trim()))
+        .map((r) => ({ client_id: id, full_name: r.name.trim(), email: r.email.trim().toLowerCase(), position: r.role, license: r.license || null, states: r.states || null, status: "added" }));
+      if (roster.length) {
+        const { data: have } = await db.from("firm_team_members").select("email").eq("client_id", id);
+        const known = new Set((have || []).map((m: any) => String(m.email).toLowerCase()));
+        const add = roster.filter((r, i) => !known.has(r.email) && roster.findIndex((x) => x.email === r.email) === i);
+        if (add.length) await db.from("firm_team_members").insert(add);
+      }
       let seeded = "";
       if (s.is_demo && s.firm_type) seeded = await seedDemo(id, s);
       await saveDraft(id, "activated");
