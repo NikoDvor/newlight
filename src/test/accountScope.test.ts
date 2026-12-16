@@ -116,6 +116,9 @@ describe("firm edge functions", () => {
   it("only invites the firm's own people, always into the firm", () => {
     expect(firmFunctionBody(scope, "invite-user", { email: "a@b.c", role: "client_team", client_id: "other" })).toEqual({ email: "a@b.c", role: "client_team", client_id: FIRM });
     expect(firmFunctionBody(scope, "invite-user", { email: "a@b.c", role: "admin" })).toBeNull();
+    expect(firmFunctionBody(scope, "nl-billing", { action: "client_plan", client_id: "other" })).toEqual({ action: "client_plan", client_id: FIRM });
+    expect(firmFunctionBody(scope, "nl-billing", { action: "waive" })).toBeNull();
+    expect(firmFunctionBody(scope, "nl-billing", { action: "run" })).toBeNull();
     expect(firmFunctionBody(scope, "invite-user", { email: "a@b.c", role: "marketing_staff" })).toBeNull();
     expect(firmFunctionBody(scope, "invite-user", { email: "a@b.c", role: "client_team", replace_roles: true })).toBeNull();
     expect(firmFunctionBody(scope, "nl-billing", {})).toBeNull();

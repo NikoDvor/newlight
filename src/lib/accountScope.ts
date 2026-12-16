@@ -62,7 +62,7 @@ export function firmSelect(columns: unknown): unknown {
 /** Tables with no customer data that firm accounts may read unfiltered. Empty on purpose: add only after review. */
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
-export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads"]);
+export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_team_logins"]);
 /** NewLight functions the admin pages call → the firm versions on the firm's own tables (each takes p_client_id). */
 export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   nl_rep_scorecard: "firm_rep_scorecard",
@@ -71,7 +71,7 @@ export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   admin_reassign_leads: "firm_reassign_leads",
   nl_meeting_effort: "firm_meeting_effort",
 };
-export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder"]);
+export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder", "nl-billing"]);
 /** Roles a firm account may invite: the firm's own people only, never NewLight staff or admins. */
 export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_owner", "client_team"]);
 
@@ -79,6 +79,8 @@ export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_o
 export function firmFunctionBody(scope: AccountScope, name: string, body: any): Record<string, unknown> | null {
   if (!FIRM_FUNCTIONS.has(name)) return null;
   const b = { ...(body || {}), client_id: scope.clientId };
+  // The firm's own plan and payments only (what a client sees on Billing); never NewLight's admin billing actions.
+  if (name === "nl-billing" && !["client_plan", "client_add_revenue"].includes(String(b.action))) return null;
   if (name === "invite-user") {
     if (!FIRM_INVITE_ROLES.has(b.role) || b.replace_roles) return null;
   }

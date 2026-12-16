@@ -15,6 +15,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
 import { firmPositions, isSalesperson } from "@/lib/firmModules";
+import { PaymentDueBand } from "@/components/firm/FirmPayment";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
 import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
@@ -213,6 +214,10 @@ export default function FirmAdminLayout() {
               </DropdownMenu>
             </div>
           </header>
+          {/* The firm's next payment to NewLight: owners and managers (and NewLight, unless previewing a salesperson). */}
+          {scope && allowed && session.canManageTeam && !(session.previewing && isSalesperson(position)) && (
+            <QueryClientProvider client={queryClient}><PaymentDueBand /></QueryClientProvider>
+          )}
           <DbDownBanner />
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">

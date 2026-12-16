@@ -93,6 +93,7 @@ const AdminFixNow = lazyP(() => import("./pages/admin/AdminFixNow"));
 const AdminAuditLogs = lazyP(() => import("./pages/admin/AdminAuditLogs"));
 const AdminTemplates = lazyP(() => import("./pages/admin/AdminTemplates"));
 const AdminSettings = lazyP(() => import("./pages/admin/AdminSettings"));
+const FirmSettings = lazyP(() => import("./pages/firm/FirmSettings"));
 const AdminMonitoring = lazyP(() => import("./pages/admin/AdminMonitoring"));
 const AdminTeam = lazyP(() => import("./pages/admin/AdminTeam"));
 const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
@@ -565,7 +566,7 @@ const App = () => {
                 <Route path="recordings" element={<AdminRecordings />} />
                 <Route path="outreach/:slug" element={<AdminOutreach />} />
                 <Route path="branding" element={<AdminBranding />} />
-                <Route path="settings" element={<AdminSettings />} />
+                <Route path="settings" element={<FirmSettings />} />
                 {/* My Work: NewLight's salesman pages on the firm's copies and the salesperson's own leads. */}
                 <Route path="my" element={<GenericEmployeeDashboard />} />
                 <Route path="my/generic" element={<Navigate to="/firm/my" replace />} />
