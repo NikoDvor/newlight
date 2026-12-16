@@ -63,6 +63,14 @@ export function firmSelect(columns: unknown): unknown {
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
 export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads"]);
+/** NewLight functions the admin pages call → the firm versions on the firm's own tables (each takes p_client_id). */
+export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
+  nl_rep_scorecard: "firm_rep_scorecard",
+  nl_rep_scorecard_all: "firm_rep_scorecard_all",
+  nl_pool_stats: "firm_pool_stats",
+  admin_reassign_leads: "firm_reassign_leads",
+  nl_meeting_effort: "firm_meeting_effort",
+};
 export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder"]);
 /** Roles a firm account may invite: the firm's own people only, never NewLight staff or admins. */
 export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_owner", "client_team"]);
@@ -163,6 +171,7 @@ export function installAccountScope(client: any) {
       return Promise.resolve(scopedFrom(current, "firm_dnc", from).upsert({ phone_normalized: n, reason: String(args?._reason || "Marked in the Dialer") }, { onConflict: "client_id,phone_normalized", ignoreDuplicates: true }))
         .then((r: any) => ({ data: null, error: r.error || null }));
     }
+    if (FIRM_RPC_MAP[fn]) return rpc(FIRM_RPC_MAP[fn], { ...(args || {}), p_client_id: current.clientId }, opts);
     if (!FIRM_RPCS.has(fn)) return stubQuery(ok(null));
     return rpc(fn, { ...(args || {}), p_client_id: current.clientId }, opts);
   };
