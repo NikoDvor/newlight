@@ -44,7 +44,7 @@ export default function SupportButton() {
     });
     setBusy(false);
     if (error) { toast.error("Couldn't send", { description: error.message }); return; }
-    toast.success("Sent to NewLight. We'll reply here and by email.");
+    toast.success("Sent to NewLight. Our reply shows up here under Help.");
     setMsg(""); load();
   };
 

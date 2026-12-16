@@ -64,7 +64,8 @@ export default function FirmGetStarted() {
     return () => { live = false; };
   }, [scope?.clientId, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!scope || hidden || !steps) return null;
+  // The NewLight Account showcase is for demos: no setup checklist on it.
+  if (!scope || hidden || !steps || scope.firmType === "agency") return null;
   const done = steps.filter((s) => s.done).length;
   if (done === steps.length) return null;
   const hide = () => { try { localStorage.setItem(KEY(scope.clientId), "1"); } catch { /* storage off */ } setHidden(true); };
