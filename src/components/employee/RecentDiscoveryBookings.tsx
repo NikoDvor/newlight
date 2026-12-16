@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/card";
@@ -93,7 +94,8 @@ export function RecentDiscoveryBookings() {
     return () => { cancelled = true; };
   }, [user?.id]);
 
-  if (loading || bookings.length === 0) return null;
+  // Firm accounts: no Close Prep; outcomes are logged on the meeting instead.
+  if (getAccountScope() || loading || bookings.length === 0) return null;
 
   return (
     <Card className={`${GLASS} p-5`}>

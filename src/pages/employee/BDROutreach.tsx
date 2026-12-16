@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CalendarClock, Check, Copy, ExternalLink, HelpCircle, Linkedin, Loader2, MessageSquare, PhoneOff, Undo2, Upload } from "lucide-react";
@@ -164,6 +165,7 @@ export default function BDROutreach() {
     const { data, error } = await (supabase as any).rpc("nl_text_book", { _id: l.id });
     setBusy(null);
     if (error) { toast({ title: "Couldn't book", description: error.message, variant: "destructive" }); return; }
+    if (getAccountScope()) { toast({ title: "Booked: log the meeting's outcome when it happens" }); load(); return; }
     navigate(`/employee/close-prep/${data}`);
   };
   const landline = async (l: OLead) => {

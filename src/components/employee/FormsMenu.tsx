@@ -7,15 +7,20 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { ensureBdrCalendar } from "@/lib/bdrCalendar";
 import { fetchEligible, type Kind, type LeadRow } from "@/components/employee/FormLeadPicker";
+import { getAccountScope } from "@/lib/accountScope";
+import { runFirmStep } from "@/components/employee/FirmLeadSteps";
 
 export interface FormsLead { id: string; business_name?: string | null; owner_name?: string | null; phone?: string | null; email?: string | null; crm_deal_id?: string | null }
 
 /* The rep's booking slug, looked up once per page (the Dialer shows this menu on every row). */
 let slugP: Promise<string | null> | null = null;
+let slugFor = "";
 function useBookingSlug() {
   const [slug, setSlug] = useState<string | null>(null);
   useEffect(() => {
-    slugP ||= ensureBdrCalendar().then((c) => c?.booking_slug || null).catch(() => { slugP = null; return null; });
+    const key = getAccountScope()?.clientId || "nl"; // firm and NewLight calendars differ
+    if (slugFor !== key) { slugP = null; slugFor = key; }
+    slugP ||= ensureBdrCalendar().then((c) => c?.booking_slug || (getAccountScope() ? (c as any)?.id : null) || null).catch(() => { slugP = null; return null; });
     let on = true;
     slugP.then((s) => { if (on) setSlug(s); });
     return () => { on = false; };
@@ -57,8 +62,14 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
   const navigate = useNavigate();
   const slug = useBookingSlug();
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const form1Url = slug ? `${origin}/sales/book/${slug}` : "";
-  const meetUrl = slug ? `${origin}/sales/meet/${slug}` : "";
+  const firm = !!getAccountScope();
+  // Firm accounts have one booking page (/meet/<slug>) and no Close Prep / Pay & Sign.
+  const form1Url = slug ? (firm ? `${origin}/meet/${slug}` : `${origin}/sales/book/${slug}`) : "";
+  const meetUrl = slug ? (firm ? `${origin}/meet/${slug}` : `${origin}/sales/meet/${slug}`) : "";
+  const firmStep = (step: "forward" | "won") => async () => {
+    if (!lead) return;
+    try { await runFirmStep(step, lead as any); } catch (e: any) { toast({ title: "Couldn't save", description: e?.message, variant: "destructive" }); }
+  };
   const [picker, setPicker] = useState<{ kind: Kind; rows: LeadRow[] } | null>(null);
 
   const pick = async (kind: Kind) => {
@@ -93,8 +104,12 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
         <DropdownMenuContent align={align} className="min-w-[240px]" onClick={(e) => e.stopPropagation()}>
           {lead?.business_name && <DropdownMenuLabel className="truncate text-[11px] text-muted-foreground">{lead.business_name}</DropdownMenuLabel>}
           <DropdownMenuItem onClick={() => openForm1(form1Url, lead)} disabled={!form1Url}>
-            <Users className="mr-2 h-4 w-4" /> Form 1 · Discovery
+            <Users className="mr-2 h-4 w-4" /> {firm ? "Booking page" : "Form 1 · Discovery"}
           </DropdownMenuItem>
+          {firm ? (lead && <>
+            <DropdownMenuItem onClick={firmStep("forward")}><ClipboardCheck className="mr-2 h-4 w-4" /> Moved forward</DropdownMenuItem>
+            <DropdownMenuItem onClick={firmStep("won")}><ScrollText className="mr-2 h-4 w-4" /> Mark won</DropdownMenuItem>
+          </>) : <>
           <DropdownMenuItem onClick={() => (lead ? navigate(`/employee/close-prep/${lead.id}`) : pick("close-prep"))}>
             <ClipboardCheck className="mr-2 h-4 w-4" /> Form 2 · Close Prep
           </DropdownMenuItem>
@@ -104,9 +119,10 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
           <DropdownMenuItem onClick={() => meetUrl && window.open(meetUrl, "_blank", "noopener")} disabled={!meetUrl}>
             <CalendarPlus className="mr-2 h-4 w-4" /> Form 4 · Meeting link (extra meeting)
           </DropdownMenuItem>
+          </>}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => copy(form1Url, "Form 1")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> Copy Form 1 link</DropdownMenuItem>
-          <DropdownMenuItem onClick={() => copy(meetUrl, "Meeting")} disabled={!meetUrl}><Copy className="mr-2 h-4 w-4" /> Copy meeting link</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => copy(form1Url, firm ? "Booking" : "Form 1")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> {firm ? "Copy booking link" : "Copy Form 1 link"}</DropdownMenuItem>
+          {!firm && <DropdownMenuItem onClick={() => copy(meetUrl, "Meeting")} disabled={!meetUrl}><Copy className="mr-2 h-4 w-4" /> Copy meeting link</DropdownMenuItem>}
           {onManage && <DropdownMenuItem onClick={onManage}><Settings2 className="mr-2 h-4 w-4" /> Manage booking links</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>

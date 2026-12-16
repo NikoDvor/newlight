@@ -1,3 +1,5 @@
+import FirmLeadSteps from "@/components/employee/FirmLeadSteps";
+import { getAccountScope } from "@/lib/accountScope";
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { clientScope, ownerClientId } from "@/lib/newlightInternal";
 import { Plus, Upload, Search, Phone, ExternalLink, ChevronDown, ChevronUp, BookOpen, CheckCircle2, Trash2, HelpCircle, Calendar, CalendarCheck, Copy } from "lucide-react";
@@ -1388,7 +1390,8 @@ export default function BDRMyLeads() {
                         {!selectMode && (lead.status === "new_lead" || lead.status === "contacted") && (
                           <Button size="sm" variant="outline" className="text-xs h-7" onClick={(e) => { e.stopPropagation(); setOutcomeLead(lead); }}>Log Outcome</Button>
                         )}
-                        {!selectMode && ( /* Close Prep on every lead — Cold leads can skip Form 1 */
+                        {!selectMode && getAccountScope() && <FirmLeadSteps lead={lead as any} onDone={fetchLeads} />}
+                        {!getAccountScope() && <>{!selectMode && ( /* Close Prep on every lead — Cold leads can skip Form 1 */
                           <Button
                             size="sm"
                             className="text-xs h-7 bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]"
@@ -1406,7 +1409,7 @@ export default function BDRMyLeads() {
                           >
                             Pay &amp; Sign
                           </Button>
-                        )}
+                        )}</>}
                         {!selectMode && !lead.crm_deal_id && !latestMeetingByLead[lead.id]?.meeting_kind && (
                           <Button
                             size="sm"
