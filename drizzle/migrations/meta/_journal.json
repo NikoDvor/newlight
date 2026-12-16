@@ -414,6 +414,13 @@
       "when": 1797453745565,
       "tag": "0058_firm_public_booking",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797455628600,
+      "tag": "0059_firm_booking_slugs",
+      "breakpoints": true
     }
   ]
 }
