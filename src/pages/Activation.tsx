@@ -29,7 +29,7 @@ const ICONS: Record<string, any> = {
 // Launcher tiles inside Form 4 (Activation). These aren't separate forms — they
 // consolidate the existing admin launchers into one entry point.
 const LAUNCHERS = [
-  { key: "master", label: "Master Activation Wizard", desc: "Full 16-step client activation.", route: "/admin/master-activation", icon: Rocket },
+  { key: "master", label: "Form 4 · Activate a firm", desc: "Activate a paid and signed client: firm type, package, team, templates and forms.", route: "/admin/firm-activation", icon: Rocket },
   { key: "onboarding", label: "Onboarding Command Center", desc: "Post-sale pipeline & handoff tracking.", route: "/admin/onboarding-command-center", icon: CalendarCheck2 },
   
   { key: "webinars", label: "Webinar Registrations", desc: "Manage webinar events & sign-ups.", route: "/admin/webinars", icon: GraduationCap },

@@ -18,6 +18,7 @@ import {
   rolesFor, crmOptions, crmSync, PAY_TYPES, type Firm4State, type AccessRow, type StageId, type TeamRow,
 } from "@/lib/firmActivation";
 import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS } from "@/lib/firmDemoSeed";
+import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@/lib/firmGoLive";
 
 const db = supabase as any;
 const DRAFT = "firm-form-4";
@@ -87,6 +88,11 @@ export default function FirmActivation() {
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const [tplKind, setTplKind] = useState(TEMPLATE_KINDS[0].k);
   const [formKind, setFormKind] = useState<FormKind>("booking");
+  // Dec 16 2026: a real firm's Form 4 opens from its won-client record; a blank Form 4 is for demo firms only.
+  const [queue, setQueue] = useState<QueueRow[] | null>(null);
+  const [demoStart, setDemoStart] = useState(false);
+  const [report, setReport] = useState<GoLiveReport | null>(null);
+  useEffect(() => { if (!routeId) loadActivationQueue().then(setQueue).catch(() => setQueue([])); }, [routeId]);
   const set = <K extends keyof Firm4State>(k: K, v: Firm4State[K]) => setS((p) => ({ ...p, [k]: v }));
 
   // Load: saved Form 4 draft, else prefill from client + Forms 1–3 (lead and deal).
@@ -114,6 +120,9 @@ export default function FirmActivation() {
 
   const ensureClient = async (): Promise<string | null> => {
     if (clientId) return clientId;
+    // Only a demo firm gets a new record here. A real firm already has one from Form 1 (or was set up by hand):
+    // starting from it keeps its deal, payments and signed agreement on the same record.
+    if (!s.is_demo) { toast.error("Open Form 4 from the won client, or tick Demo firm."); return null; }
     const slugBase = s.business_name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "firm";
     let slug = slugBase;
     for (let n = 2; n < 60; n++) { const { data } = await db.from("clients").select("id").eq("workspace_slug", slug).maybeSingle(); if (!data) break; slug = `${slugBase}-${n}`; }
@@ -188,6 +197,14 @@ export default function FirmActivation() {
       let seeded = "";
       if (s.is_demo && s.firm_type) seeded = await seedDemo(id, s);
       await saveDraft(id, "activated");
+      if (!s.is_demo) {
+        const { data: cRow } = await db.from("clients").select("timezone").eq("id", id).maybeSingle();
+        const ownerRole = rolesFor(s.firm_type).find((r) => /owner/i.test(r)) || "Owner / principal";
+        setReport(await goLive({
+          clientId: id, ownerName: s.owner_name.trim(), ownerEmail: s.owner_email, ownerPhone: s.owner_phone, ownerRole,
+          timezone: cRow?.timezone || null, origin: window.location.origin,
+        }));
+      }
       setDoneMsg(`${s.business_name} is live.${seeded}`);
     } catch (e: any) {
       toast.error(e.message || "Activation failed");
@@ -205,11 +222,70 @@ export default function FirmActivation() {
           <Rocket className="mx-auto h-10 w-10 text-[hsl(197,92%,68%)]" />
           <p className="mt-3 text-lg font-bold text-white">{doneMsg}</p>
           <p className="text-sm text-white/50 mt-1">{waiting.length} setup items are on their checklist.</p>
+          {report && (
+            <ul className="mt-4 space-y-1.5 text-left text-xs">
+              {([
+                ["Live date on the deal", report.liveStamped === "done" || report.liveStamped === "already", report.liveStamped === "no deal" ? "No paid deal linked to this firm" : report.liveStamped === "failed" ? "Couldn't stamp it; try Activate again" : "Stamped"],
+                ["Owner's sign-in invite", report.invite === "sent" || report.invite === "already", report.invite === "sent" ? `Emailed to ${s.owner_email}` : report.invite === "already" ? "Already invited" : report.invite === "no email" ? "No owner email on Form 4" : report.inviteDetail || "Didn't send"],
+                ["Owner's booking link", !!report.bookingUrl, report.bookingUrl || "Made once the owner has a login"],
+                ["\"You're live\" email", report.welcome === "sent" || report.welcome === "already", report.welcome === "sent" ? "Sent" : report.welcome === "already" ? "Sent earlier" : report.welcome === "skipped" ? "Waits for the invite" : report.welcomeDetail || "Didn't send"],
+              ] as [string, boolean, string][]).map(([label, ok, note]) => (
+                <li key={label} className="flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
+                  {ok ? <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" /> : <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />}
+                  <span><span className="font-semibold text-white/85">{label}</span><span className="block break-all text-white/50">{note}</span></span>
+                </li>
+              ))}
+            </ul>
+          )}
+          {report && (report.invite === "failed" || report.welcome === "failed" || report.liveStamped === "failed") && (
+            <p className="mt-2 text-[11px] text-white/45">Pressing Activate again only redoes the steps that didn't finish.</p>
+          )}
           <div className="mt-5 flex justify-center gap-2">
             <Button className="bg-[hsl(211,96%,55%)]" onClick={() => { setActiveClientId(clientId); try { sessionStorage.setItem("nl-firm-last", clientId!); } catch { /* storage off */ } navigate("/firm"); }}>Open their workspace</Button>
             <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { try { sessionStorage.setItem("nl-firm-last", clientId!); } catch { /* storage off */ } navigate("/firm/positions"); }}>Invite their team</Button>
             <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => navigate("/admin/firm-activation")}>Activate another</Button>
           </div>
+        </div>
+      </div></>
+    );
+  }
+
+  if (!routeId && !clientId && !demoStart) {
+    const won = (queue || []).filter((q) => q.kind === "won");
+    const other = (queue || []).filter((q) => q.kind === "other");
+    const pick = (q: QueueRow) => navigate(`/admin/firm-activation/${q.clientId}`);
+    const Row = ({ q }: { q: QueueRow }) => (
+      <button onClick={() => pick(q)} className="flex w-full items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-left hover:bg-white/[0.06]">
+        <span><span className="block text-sm font-semibold text-white">{q.name}</span>
+          <span className="block text-[11px] text-white/45">{[q.owner, PACKAGES.find((p) => p.k === q.pkg)?.l || q.pkg, q.paidAt && `paid ${new Date(q.paidAt).toLocaleDateString()}`].filter(Boolean).join(" · ") || "No paid deal"}</span></span>
+        <ChevronRight className="h-4 w-4 shrink-0 text-white/40" />
+      </button>
+    );
+    return (
+      <><NeuralBackground /><div className="nl-shell relative z-[1] min-h-screen p-4 md:p-8" style={{ background: BG }}>
+        <div className="mx-auto max-w-2xl space-y-4">
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">Form 4 · Activation meeting</p>
+              <h1 className="text-2xl font-bold text-white">Which firm are you activating?</h1>
+              <p className="text-sm text-white/50">Form 4 opens on the firm's own record, filled in from Forms 1–3.</p>
+            </div>
+            <Button variant="ghost" className="text-white/50" onClick={() => navigate("/admin")}>Exit</Button>
+          </div>
+          <div className={box}>
+            <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Paid and signed, not live yet</p>
+            {queue === null ? <p className="text-sm text-white/45">Loading…</p>
+              : won.length ? <div className="space-y-2">{won.map((q) => <Row key={q.clientId} q={q} />)}</div>
+              : <p className="text-sm text-white/45">No one is waiting. A client shows here once they finish Pay &amp; Sign (Form 3).</p>}
+          </div>
+          {other.length > 0 && (
+            <div className={box}>
+              <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/60">Other accounts set up by hand</p>
+              <p className="mb-3 text-[11px] text-white/45">No paid deal is linked to these. Activate only if their agreement is handled outside Pay &amp; Sign.</p>
+              <div className="space-y-2">{other.map((q) => <Row key={q.clientId} q={q} />)}</div>
+            </div>
+          )}
+          <button onClick={() => { setDemoStart(true); set("is_demo", true); }} className="text-xs text-white/50 underline hover:text-white">Set up a demo firm instead</button>
         </div>
       </div></>
     );

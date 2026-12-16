@@ -286,7 +286,7 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent className="space-y-1">
             {[
-              { label: "Client Activation", path: "/admin/master-activation" },
+              { label: "Activate a Firm (Form 4)", path: "/admin/firm-activation" },
               { label: "Provision Queue", path: "/admin/provision" },
               { label: "Deploy Template", path: "/admin/templates" },
               { label: "Review Fix Now Items", path: "/admin/fix-now" },

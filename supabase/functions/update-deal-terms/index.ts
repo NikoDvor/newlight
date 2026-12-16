@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
     if (envelopeId) {
       let businessName = deal.deal_name || "Client";
       if (deal.client_id) {
-        const { data: client } = await supabase.from("clients").select("name").eq("id", deal.client_id).maybeSingle();
+        const { data: client } = await supabase.from("clients").select("name:business_name").eq("id", deal.client_id).maybeSingle();
         if (client?.name) businessName = client.name;
       }
 

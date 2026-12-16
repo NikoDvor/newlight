@@ -199,6 +199,10 @@ function ClientFileView({ clientId }: { clientId: string }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
+          {/* Dec 16 2026: Form 4 opens on this client's own record (filled from Forms 1–3). */}
+          {d?.fully_activated_at
+            ? <Button size="sm" variant="outline" className="h-8 border-white/10 text-white/80" onClick={() => navigate(`/admin/firm-activation/${clientId}`)}>Form 4 (live {day(d.fully_activated_at)})</Button>
+            : <Button size="sm" className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => navigate(`/admin/firm-activation/${clientId}`)}>Activate (Form 4)</Button>}
           <Button size="sm" variant="outline" className="h-8 border-white/10 text-white/80" onClick={openApp}><ExternalLink className="h-3.5 w-3.5 mr-1" /> Open their app</Button>
           <Button size="sm" variant="outline" className="h-8 border-white/10 text-white/80" onClick={() => navigate(`/admin/clients/${clientId}`)}>Account settings</Button>
           <Button size="sm" variant="ghost" className="h-8 text-white/50" onClick={() => setFormer(!c.former_client_at)}>{c.former_client_at ? "Mark current" : "Mark former"}</Button>

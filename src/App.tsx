@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { SalesmanGuard } from "@/components/SalesmanGuard";
 import { Loader2 } from "lucide-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useParams } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -116,7 +116,8 @@ const AdminChannelTracking = lazyP(() => import("./pages/admin/AdminChannelTrack
 const AdminClientSOP = lazyP(() => import("./pages/admin/AdminClientSOP"));
 const AdminWelcome = lazyP(() => import("./pages/admin/AdminWelcome"));
 const AdminAppSettings = lazyP(() => import("./pages/admin/AdminAppSettings"));
-const AdminMasterActivation = lazyP(() => import("./pages/admin/AdminMasterActivation"));
+// Dec 16 2026: the old Master Activation (first Form 4) is retired; its addresses open the firm Form 4.
+const ToFirmForm4 = () => { const { clientId } = useParams(); return <Navigate to={clientId ? `/admin/firm-activation/${clientId}` : "/admin/firm-activation"} replace />; };
 const AdminSalesPipeline = lazyP(() => import("./pages/admin/AdminSalesPipeline"));
 const AdminDealDetail = lazyP(() => import("./pages/admin/AdminDealDetail"));
 const AdminMeetingDetail = lazyP(() => import("./pages/admin/AdminMeetingDetail"));
@@ -394,8 +395,8 @@ const App = () => {
                 <Route path="settings" element={<AdminSettings />} />
                 <Route path="reports" element={<Navigate to="/admin/statistics" replace />} />
                 <Route path="pipeline-insights" element={<Navigate to="/admin/statistics" replace />} />
-                <Route path="master-activation" element={<AdminMasterActivation />} />
-                <Route path="clients/:clientId/activate" element={<AdminMasterActivation />} />
+                <Route path="master-activation" element={<ToFirmForm4 />} />
+                <Route path="clients/:clientId/activate" element={<ToFirmForm4 />} />
                 {/* old flow (Prospects / Demo Builds) retired Oct 28, 2026 */}
                 <Route path="demo-builds" element={<Navigate to="/admin" replace />} />
                 {/* old flow (Prospects / Demo Builds) retired Oct 28, 2026 */}

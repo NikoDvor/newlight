@@ -78,11 +78,14 @@ Deno.serve(async (req) => {
     }
   }
 
-  if (envelope.client_id) {
+  // The firm's own record (Form 1 made it) names the client; NewLight deals carry no client_id of their own.
+  // clients has no "name" column: read business_name as name (Dec 16 2026 fix; the old lookup always failed).
+  const clientRecordId = envelope.client_id || deal?.provisioned_client_id || null;
+  if (clientRecordId) {
     const { data: c } = await supabase
       .from("clients")
-      .select("id, name")
-      .eq("id", envelope.client_id)
+      .select("id, name:business_name")
+      .eq("id", clientRecordId)
       .maybeSingle();
     client = c;
   }

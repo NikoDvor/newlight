@@ -19,6 +19,7 @@ import { parseLeadFlags, stripLeadFlags, getLeadPhones } from "@/lib/leadFlags";
 import CallScript from "@/components/employee/CallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
 import { OUTCOMES } from "@/lib/bdrOutcomes";
+import { afterOutcome, callBlockedBy, parsePending, pendingKey, type PendingCall } from "@/lib/callOutcomeGate";
 import { BookingSystemBadge } from "@/components/employee/LeadFields";
 import FormsMenu from "@/components/employee/FormsMenu";
 import DialerLeadDetail, { type DialerLeadDetails, FIRM_TYPE_LABEL, SIGNAL_LABEL, fmtAum } from "@/components/employee/DialerLeadDetail";
@@ -162,6 +163,17 @@ export default function BDRDialer() {
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState<string | null>(null);
   const [clientId, setClientId] = useState<string | null>(null);
+  // Outcome gate (Dec 16 2026): the last tapped call waits for its outcome before the next call (src/lib/callOutcomeGate.ts).
+  const [pendingCall, setPendingCallState] = useState<PendingCall | null>(null);
+  const setPendingCall = useCallback((p: PendingCall | null) => {
+    setPendingCallState(p);
+    if (!userId) return;
+    try { if (p) localStorage.setItem(pendingKey(userId), JSON.stringify(p)); else localStorage.removeItem(pendingKey(userId)); } catch { /* storage off */ }
+  }, [userId]);
+  useEffect(() => {
+    if (!userId) return;
+    try { setPendingCallState(parsePending(localStorage.getItem(pendingKey(userId)))); } catch { /* storage off */ }
+  }, [userId]);
   const [activeList, setActiveList] = useState<string>(ALL_LIST);
   // Area/town order = the salesman's city queue (Territories). Lists show in the order they're worked,
   // and leads inside an area list are sorted town by town.
@@ -543,6 +555,18 @@ export default function BDRDialer() {
     toast({ title: "Can't call right now", description: block, variant: "destructive" });
     return false;
   };
+  /** Blocks a call while the last call (to another lead) still has no outcome; otherwise marks this call pending. */
+  const outcomeGuard = (e: React.MouseEvent | null, lead: { id: string; business_name?: string | null }) => {
+    const block = callBlockedBy(pendingCall, lead.id);
+    if (block) {
+      e?.preventDefault();
+      e?.stopPropagation();
+      toast({ title: "Log the last call first", description: block, variant: "destructive" });
+      return false;
+    }
+    setPendingCall({ leadId: lead.id, name: lead.business_name || "this lead", at: Date.now() });
+    return true;
+  };
 
   const recordDial = useCallback(async (leadId: string) => {
     if (!userId) return;
@@ -660,6 +684,7 @@ export default function BDRDialer() {
         objection_type: def.objection,
       });
       if (error) throw error;
+      if (def.label !== "Schedule Callback" || callbackAt) setPendingCall(afterOutcome(pendingCall, lead.id));
       // Stage only moves on form completion / lost meetings — dialer outcomes never change it.
       const pipelineStage = lead.pipeline_stage || "cold";
       // Logging an outcome never moves the lead to "dialed" — only the Mark Dialed switch does.
@@ -713,7 +738,7 @@ export default function BDRDialer() {
     } finally {
       setSavingId(null);
     }
-  }, [userId, clientId, recordDial]);
+  }, [userId, clientId, recordDial, pendingCall, setPendingCall]);
 
   const confirmCallback = useCallback(async () => {
     if (!callbackLead || !callbackDate || !callbackTime) return;
@@ -1024,6 +1049,28 @@ export default function BDRDialer() {
         </div>
       </div>
 
+      {pendingCall && (() => {
+        const pl = leads.find((l) => l.id === pendingCall.leadId);
+        return (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-2" style={{ borderColor: "hsla(38,92%,55%,.45)", background: "hsla(38,92%,50%,.08)" }}>
+            <p className="text-xs text-white/85 flex-1 min-w-[200px]"><b>How did the call to {pendingCall.name} go?</b> Log it to make your next call.</p>
+            {pl ? (
+              <select
+                defaultValue=""
+                disabled={savingId === pl.id}
+                onChange={(e) => e.target.value && setOutcomeFor(pl, e.target.value)}
+                className="bg-transparent text-white text-xs px-2 py-1.5 rounded border border-white/20 focus:outline-none"
+              >
+                <option value="" className="bg-[hsl(220,35%,12%)]">— Pick the outcome —</option>
+                {OUTCOMES.map((o) => <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>)}
+              </select>
+            ) : (
+              <button onClick={() => setPendingCall(null)} className="text-[11px] font-semibold text-white/70 hover:text-white underline">This lead is no longer in your list: clear</button>
+            )}
+          </div>
+        );
+      })()}
+
       {/* Spreadsheet */}
       {/* Full width: cancels the page's side padding so the table runs edge to edge */}
       <div className="-mx-4 sm:-mx-6 lg:-mx-10" style={{ borderTop: "1px solid hsla(211,96%,60%,.12)", borderBottom: "1px solid hsla(211,96%,60%,.12)", background: "hsl(215,35%,8%)" }}>
@@ -1152,7 +1199,7 @@ export default function BDRDialer() {
                               {dial && (
                                 <a
                                   href={`tel:${dial.phone}`}
-                                  onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, (det?.firm as any)?.state || lead.state)) return; logPoolCall(lead, c.id, dial.phone, dial.kind); }}
+                                  onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, (det?.firm as any)?.state || lead.state) || !outcomeGuard(e, lead)) return; logPoolCall(lead, c.id, dial.phone, dial.kind); }}
                                   className="ml-1 font-mono hover:underline"
                                   style={{ color: "hsl(211,96%,68%)" }}
                                   title={`Call ${c.full_name || "contact"} (${dial.kind})`}
@@ -1211,7 +1258,7 @@ export default function BDRDialer() {
                                   ) : (
                                     <a
                                       href={`tel:${det.firm?.main_phone || lead.front_desk_phone}`}
-                                      onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, (det.firm as any)?.state || lead.state)) return; logPoolCall(lead, null, (det.firm?.main_phone || lead.front_desk_phone)!, "front_desk"); }}
+                                      onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, (det.firm as any)?.state || lead.state) || !outcomeGuard(e, lead)) return; logPoolCall(lead, null, (det.firm?.main_phone || lead.front_desk_phone)!, "front_desk"); }}
                                       className="font-mono inline-flex items-center gap-1 text-xs hover:underline"
                                       style={{ color: "hsl(211,96%,68%)" }}
                                     >
@@ -1241,7 +1288,7 @@ export default function BDRDialer() {
                                 ) : <a href={`tel:${p.number}`}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    if (!hoursGuard(e, lead.state)) return;
+                                    if (!hoursGuard(e, lead.state) || !outcomeGuard(e, lead)) return;
                                     // Count the call for stats only; lead stays in its list until "Mark Dialed" is flipped.
                                     recordDial(lead.id);
                                   }}
@@ -1448,6 +1495,9 @@ export default function BDRDialer() {
         details={detailLead ? detailsByLead[detailLead.id] : undefined}
         onRefresh={() => { if (detailLead) refreshLeadDetails(detailLead.id); }}
         onDial={recordDial}
+        callBlock={detailLead ? callBlockedBy(pendingCall, detailLead.id) : null}
+        onCallStarted={(id) => { const l = leads.find((x) => x.id === id); setPendingCall({ leadId: id, name: l?.business_name || "this lead", at: Date.now() }); }}
+        onOutcomeSaved={(id) => setPendingCall(afterOutcome(pendingCall, id))}
         called={detailLead ? !!(leads.find(l => l.id === detailLead.id)?.called) : false}
         onToggleDialed={() => {
           const cur = detailLead ? leads.find(l => l.id === detailLead.id) : undefined;

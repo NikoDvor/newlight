@@ -96,7 +96,7 @@ export async function sendPaymentConfirmation(
 
   let businessName = deal?.deal_name || "Client";
   if (deal?.client_id) {
-    const { data: client } = await supabase.from("clients").select("name").eq("id", deal.client_id).maybeSingle();
+    const { data: client } = await supabase.from("clients").select("name:business_name").eq("id", deal.client_id).maybeSingle();
     if (client?.name) businessName = client.name;
   }
   const rep = await resolveRep(supabase, deal?.assigned_user ?? null);
@@ -250,7 +250,7 @@ export async function sendWelcomeDocument(
 
   let businessName = opts.clientName || check.deal_name || "there";
   if (!opts.clientName && check.client_id) {
-    const { data: client } = await supabase.from("clients").select("name").eq("id", check.client_id).maybeSingle();
+    const { data: client } = await supabase.from("clients").select("name:business_name").eq("id", check.client_id).maybeSingle();
     if (client?.name) businessName = client.name;
   }
 

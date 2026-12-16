@@ -118,9 +118,13 @@ interface Props {
   onDial: (leadId: string) => void;
   called?: boolean;
   onToggleDialed?: () => void;
+  /** Why a call can't start yet (the last call has no outcome), or null. */
+  callBlock?: string | null;
+  onCallStarted?: (leadId: string) => void;
+  onOutcomeSaved?: (leadId: string) => void;
 }
 
-export default function DialerLeadDetail({ open, onOpenChange, leadId, businessName, details, onRefresh, onDial, called, onToggleDialed }: Props) {
+export default function DialerLeadDetail({ open, onOpenChange, leadId, businessName, details, onRefresh, onDial, called, onToggleDialed, callBlock, onCallStarted, onOutcomeSaved }: Props) {
   const [activeCall, setActiveCall] = useState<{ callId: string; label: string } | null>(null);
   const [outcomeSel, setOutcomeSel] = useState("");
   const [callNote, setCallNote] = useState("");
@@ -137,6 +141,7 @@ export default function DialerLeadDetail({ open, onOpenChange, leadId, businessN
   const startCall = async (contact: DialerContact | null, phone: string, kind: "mobile" | "office" | "front_desk") => {
     if (!leadId) return;
     onDial(leadId);
+    onCallStarted?.(leadId);
     const label = contact ? `${contact.full_name || "Contact"} (${kind})` : "Front desk";
     try {
       const { data, error } = await (supabase as any).rpc("nl_log_call", {
@@ -168,6 +173,7 @@ export default function DialerLeadDetail({ open, onOpenChange, leadId, businessN
       });
       if (error) throw error;
       toast({ title: "Call outcome saved" });
+      if (leadId) onOutcomeSaved?.(leadId);
       setActiveCall(null);
       onRefresh();
     } catch (e: any) {
@@ -209,6 +215,11 @@ export default function DialerLeadDetail({ open, onOpenChange, leadId, businessN
             if (block) {
               e.preventDefault();
               toast({ title: "Can't call right now", description: block, variant: "destructive" });
+              return;
+            }
+            if (callBlock) {
+              e.preventDefault();
+              toast({ title: "Log the last call first", description: callBlock, variant: "destructive" });
               return;
             }
             startCall(contact, phone, kind);
