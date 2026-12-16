@@ -135,7 +135,8 @@ export function firmTypeFromNiche(niche?: string | null): FirmTypeKey | "" {
 
 /** Fills Form 4 from Forms 1–3 (lead + deal) and the client record, without overwriting anything already typed. */
 export function prefillFirm4(s: Firm4State, src: { client?: any; lead?: any; deal?: any }): Firm4State {
-  const { client: c = {}, lead: l = {}, deal: d = {} } = src;
+  // null (no row found) as well as undefined falls back to {}: a firm with no lead or deal (set up by hand) still fills in.
+  const c = src.client || {}, l = src.lead || {}, d = src.deal || {};
   const pick = (cur: string, ...v: any[]) => cur || (v.find((x) => x != null && String(x).trim() !== "") ?? "").toString();
   const next = { ...s };
   next.business_name = pick(s.business_name, c.business_name, l.business_name);

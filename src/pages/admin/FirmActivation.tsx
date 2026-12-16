@@ -93,6 +93,8 @@ export default function FirmActivation() {
   const [demoStart, setDemoStart] = useState(false);
   const [report, setReport] = useState<GoLiveReport | null>(null);
   useEffect(() => { if (!routeId) loadActivationQueue().then(setQueue).catch(() => setQueue([])); }, [routeId]);
+  // Picking a firm from the list keeps this page mounted: follow the address to that firm's record.
+  useEffect(() => { if (routeId) { setClientId(routeId); setStage("confirm"); setDoneMsg(null); setReport(null); } }, [routeId]);
   const set = <K extends keyof Firm4State>(k: K, v: Firm4State[K]) => setS((p) => ({ ...p, [k]: v }));
 
   // Load: saved Form 4 draft, else prefill from client + Forms 1–3 (lead and deal).

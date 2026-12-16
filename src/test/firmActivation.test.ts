@@ -52,4 +52,10 @@ describe("firm roles, software and checklist (Dec 14)", () => {
     const i = { ...empty2(), firm_type: "insurance" as const, package: "growth" as const };
     expect(waiting2(i)).toContain("Name the FMO / IMO upline");
   });
+  it("fills in from the client record when there is no lead or deal (null rows)", () => {
+    const f = prefillFirm4(emptyFirm4(), { client: { business_name: "SquarelyLLC", owner_name: "Mike Gardia", service_package: "enterprise" }, lead: null, deal: null });
+    expect(f.business_name).toBe("SquarelyLLC");
+    expect(f.owner_name).toBe("Mike Gardia");
+    expect(f.package).toBe("enterprise");
+  });
 });
