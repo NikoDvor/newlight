@@ -55,7 +55,10 @@ export function firmText(text: string, firmType: FirmTypeKey, firmName: string, 
 /** The firm's sidebar groups for AdminSidebar: package-trimmed, optionally previewed as one position. */
 export function firmNavGroups(firmType: FirmTypeKey, steps: number[], position?: string | null): NavGroup[] {
   return firmNav(firmType, steps, position).map((g) => {
-    const items = g.modules.map((m) => ({ title: m.title, description: m.description, url: m.path ? `/firm/${m.path}` : "/firm", icon: m.icon }));
-    return { label: g.label, ungrouped: g.ungrouped, items };
+    const item = (m: (typeof g.modules)[number]) => ({ title: m.title, description: m.description, url: m.path ? `/firm/${m.path}` : "/firm", icon: m.icon });
+    const items = g.modules.map(item);
+    const names = [...new Set(g.modules.map((m) => m.section).filter(Boolean))] as string[];
+    const sections = names.length ? names.map((label) => ({ label, items: g.modules.filter((m) => m.section === label).map(item) })) : undefined;
+    return { label: g.label, ungrouped: g.ungrouped, items, ...(sections ? { sections } : {}) };
   });
 }

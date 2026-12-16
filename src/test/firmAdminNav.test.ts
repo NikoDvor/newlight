@@ -19,15 +19,17 @@ describe("firm sidebar by package", () => {
     for (const s of [[1, 2], [3], [1, 2, 3]]) {
       const l = labels(s);
       expect(l).toContain("Compliance");
-      expect(l).toContain("Positions");
-      expect(l).toContain("Firm");
+      expect(l).toContain("Team");
+      expect(l).toContain("System");
       expect(urls(s)).toContain("/firm");
     }
   });
 
-  it("Growth: Get Found + Fill the Calendar, no sales system", () => {
+  it("Growth: Outreach (Step One + Step Two), no sales system", () => {
     const l = labels([1, 2]);
-    expect(l).toEqual(expect.arrayContaining(["Get Found", "Fill the Calendar"]));
+    expect(l).toContain("Outreach");
+    const out = firmNavGroups("ria", [1, 2]).find((g) => g.label === "Outreach")!;
+    expect(out.sections!.map((x) => x.label)).toEqual(["Step One", "Step Two"]);
     expect(l).not.toContain("Sales");
     expect(urls([1, 2])).not.toContain("/firm/sales-pipeline");
     expect(urls([1, 2])).not.toContain("/firm/salesmen");
@@ -35,11 +37,15 @@ describe("firm sidebar by package", () => {
 
   it("Command Center: Sales + Households + team modules, no marketing", () => {
     const l = labels([3]);
-    expect(l).toEqual(expect.arrayContaining(["Sales", "Households", "Positions"]));
-    expect(l).not.toContain("Get Found");
+    expect(l).toEqual(expect.arrayContaining(["Sales", "Households", "Team"]));
+    expect(l).not.toContain("Outreach");
     expect(urls([3])).toContain("/firm/salesmen-performance");
     expect(urls([3])).not.toContain("/firm/clients/referrals");
     expect(urls([3])).not.toContain("/firm/compliance/reviews");
+  });
+
+  it("follows the admin sidebar's group order", () => {
+    expect(labels([1, 2, 3])).toEqual(["Dashboard", "Sales", "Households", "Team", "Compliance", "System", "Outreach"]);
   });
 
   it("Enterprise gets referrals", () => {

@@ -35,7 +35,8 @@ export interface FirmModule {
   steps: StepRule;
   live: boolean;           // true = an admin page runs it today
   plan?: string[];         // what a "soon" module will do
-  salesOnly?: boolean;     // a salesperson's own work: never shown to managers' "everything" access
+  salesOnly?: boolean;
+  section?: "Step One" | "Step Two"; // Outreach is split like the admin's     // a salesperson's own work: never shown to managers' "everything" access
 }
 export interface FirmGroup { label: string; ungrouped?: boolean; steps: StepRule; modules: FirmModule[] }
 
@@ -50,9 +51,12 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
   const holdings = ins ? "Policies & Renewals" : firmType === "hybrid" ? "Accounts & Policies" : "Accounts";
   const m = (key: ModuleKey, path: string, title: string, description: string, icon: any, steps: StepRule, live: boolean, plan?: string[]): FirmModule =>
     ({ key, path, title, description, icon, steps, live, plan });
+  // Same groups, order and look as NewLight's admin sidebar (src/components/AdminSidebar.tsx); firm wording,
+  // firm-only modules added (My Work, Compliance), NewLight-only ones removed (Billing, Contractors, Commissions…).
   return [
     { label: "Dashboard", ungrouped: true, steps: "all", modules: [
       m("insights", "", "AI Insights", "Your day: what's moving, what's late and who's on it.", LayoutDashboard, "all", true),
+      m("growth", "growth", "Growth Systems", "Your Website, SEO, AI Visibility, Ads, LinkedIn and Results in one place.", Rocket, [1, 2], true),
       m("statistics", "statistics", "Statistics", "Every number for any day, week, month, quarter or year, compared and trended.", BarChart3, "all", true),
     ] },
     // A salesperson's own work: NewLight's salesman pages, run on the firm's copies and their own leads.
@@ -64,6 +68,54 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
       { ...m("my-calendar", "my/calendar", "My Calendar", "Your meetings; log how each one went.", CalendarDays, [3], true), salesOnly: true },
       { ...m("my-lead-org", "my/lead-organization", "Lead Organization", "Your leads by city, follow-ups and what's next.", Globe, [3], true), salesOnly: true },
       { ...m("my-stats", "my/my-stats", "My Stats", "Your dials, conversations, meetings and closes for any period.", Target, [3], true), salesOnly: true },
+    ] },
+    { label: "Sales", steps: [3], modules: [
+      m("prospects", "sales-pipeline", "Prospects", ins ? "Every prospect from needs analysis to policy issued, by salesman." : "Every prospect from first call to " + w.client.toLowerCase() + " won, by salesman.", Briefcase, [3], true),
+      m("lead-org", "lead-organization", "Lead Organization", "Every lead, meeting and follow-up by salesman, plus territories, sourcing and imports.", Globe, [3], true),
+      m("text-linkedin", "outreach-stats", "Text & LinkedIn", "Approved messages sent, replies and response rates by salesman.", MessageSquare, [3], true),
+      m("meeting-vault", "meeting-vault", "Meeting Vault", "Every sales meeting ever, cancelled and no-shows too. Search, filter, export.", ShieldCheck, [3], true),
+      m("lead-sourcing", "sales/lead-sourcing", "Lead Sourcing", "Load the lead pool from public registries or your list, and hand leads to salespeople.", Database, [3], true),
+      m("forms", "sales/forms", "Forms & Booking", "Booking, discovery and onboarding forms, tied to your calendars.", ClipboardList, [3], true, [
+        "Booking form with qualifying questions",
+        ins ? "Needs analysis before the quote call" : "Discovery questionnaire sent before discovery",
+        "Onboarding form: trusted contact, beneficiaries",
+      ]),
+    ] },
+    { label: w.clients, steps: [3], modules: [
+      m("households", "clients/households", w.clients, `Every ${w.client.toLowerCase()}'s file: people, ${holdings.toLowerCase()}, meetings, documents and contact history.`, Users, [3], true),
+      m("accounts", "clients/holdings", holdings, ins ? "Every policy: carrier, premium, renewal and lapse dates, underwriting status." : `Every account${firmType === "hybrid" ? " and policy" : ""}, its value and who manages it.`, Wallet, [3], true, [
+        ins ? "Policies by carrier, premium and renewal date" : "Accounts by custodian and value (" + w.value + ")",
+        ins ? "Lapse and renewal alerts" : "Fee and billing basis",
+        "Imported from your CRM, not typed twice",
+      ]),
+      m("health", "clients/health", "Health & Reviews", "Reviews due, quiet " + w.clients.toLowerCase() + ", birthdays and life events.", HeartPulse, [3], true, [
+        "Annual review due and 90-day quiet alerts",
+        ins ? "Renewals, lapses and beneficiary checks" : "RMD at 73, birthdays, beneficiary checks",
+        "Each alert assigned to a person with a due date",
+      ]),
+      m("referrals", "clients/referrals", "Referrals", "Referral asks after a win, and the CPAs and attorneys who send you people.", Gift, "enterprise", false, [
+        "Ask 90 days after a " + w.client.toLowerCase() + " is won",
+        "Referral partners (CPAs, attorneys) and what they sent",
+        ins ? "Referral pay as a fixed fee only (NAIC 880)" : "Promoter rules checked before any referral pay",
+      ]),
+      m("vault", "clients/documents", "Documents", `Signed agreements, statements and forms for each ${w.client.toLowerCase()}, kept with a retention date.`, FileCheck2, [3], true),
+      m("crm-import", "clients/crm", "Bring your CRM", "Import from Redtail, Wealthbox, Salesforce or AgencyBloc; sync later.", Upload, [3], true, [
+        "CSV import with column matching",
+        "Redtail native sync; Wealthbox, Salesforce, AgencyBloc on a schedule",
+        "Your CRM stays the record; no double entry",
+      ]),
+    ] },
+    { label: "Team", steps: "all", modules: [
+      m("calendars", "staff-calendars", "Calendars", "Every meeting, and each person's calendar and booking link.", Calendar, [3], true),
+      m("salesmen", "salesmen", "Salesmen", "One file per salesman: licenses, states, numbers, recordings and training.", Users, [3], true),
+      m("performance", "salesmen-performance", "Salesmen Performance", "Dials, meetings, closes and training for any period.", TrendingUp, [3], true),
+      m("positions", "positions", "Team & Access", "Positions, access and invites for everyone at your firm.", Building2, "all", false),
+      m("recordings", "recordings", "Recordings", "Recorded meetings with consent, for coaching and records.", Film, [3], true),
+      m("training", "training", "Training", "Your process, scripts and rules, learned before the first call.", GraduationCap, [3], false, [
+        "How the firm works and how prospects are handled",
+        "Approved scripts and objection replies, practiced",
+        "Compliance rules every salesman signs off on",
+      ]),
     ] },
     { label: "Compliance", steps: "all", modules: [
       m("approvals", "compliance/approvals", "Approval Queue", `Every ad, page, post and message waits here for compliance${bd ? " and the broker-dealer" : ""} before it goes out.`, ClipboardCheck, "all", true, [
@@ -99,85 +151,34 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
         "One download for an exam or audit",
       ]),
     ] },
-    { label: "Get Found", steps: [1], modules: [
-      m("growth", "growth", "Growth Systems", "Your Website, SEO, AI Visibility, Ads, LinkedIn and Results in one place.", Rocket, [1, 2], true),
-      m("website", "outreach/website", "Website", "Pages, speed and conversion for your firm's site.", Globe, [1], true),
-      m("seo", "outreach/seo", "SEO", "Rankings, local listings and search traffic.", Search, [1], true),
-      m("ai-visibility", "outreach/ai-visibility", "AI Visibility", "How often ChatGPT, Gemini and Perplexity name your firm.", Sparkles, [1], true),
-      m("gbp", "get-found/google-business", "Google Business Profile", "Your listing, posts, photos and reviews on Google.", MapPin, [1], false, [
+    { label: "System", steps: "all", modules: [
+      m("branding", "branding", "Branding", "Your firm's logo, colors and app name.", Palette, "all", true),
+      m("settings", "settings", "Settings", "Account and firm settings.", Settings, "all", true),
+    ] },
+    { label: "Outreach", steps: [1, 2], modules: [
+      { ...m("seo", "outreach/seo", "SEO", "Rankings, local listings and search traffic.", Search, [1], true), section: "Step One" },
+      { ...m("ai-visibility", "outreach/ai-visibility", "AI Visibility", "How often ChatGPT, Gemini and Perplexity name your firm.", Sparkles, [1], true), section: "Step One" },
+      { ...m("website", "outreach/website", "Website", "Pages, speed and conversion for your firm's site.", Globe, [1], true), section: "Step One" },
+      { ...m("social", "outreach/social-media", "Social Media", "Stay in front of your community.", Share2, [1], true), section: "Step One" },
+      { ...m("gbp", "get-found/google-business", "Google Business Profile", "Your listing, posts, photos and reviews on Google.", MapPin, [1], false, [
         "Listing details and hours per office",
         "Posts and photos (approved first)",
         "Review count and rating over time, replies drafted for approval",
-      ]),
-      m("linkedin", "get-found/linkedin", "LinkedIn", "Company page and advisors' profiles, kept active.", Linkedin, [1], false, [
+      ]), section: "Step One" },
+      { ...m("linkedin", "get-found/linkedin", "LinkedIn", "Company page and advisors' profiles, kept active.", Linkedin, [1], false, [
         "Company page and each advisor's profile",
         "Posting calendar (approved first)",
         "Followers, views and conversations started",
-      ]),
-      m("social", "outreach/social-media", "Social Media", "Stay in front of your community.", Share2, [1], true),
-    ] },
-    { label: "Fill the Calendar", steps: [2], modules: [
-      m("ads", "outreach/ads", "Ads", "Ad spend turned into booked meetings.", Megaphone, [2], true),
-      m("funnels", "outreach/funnels", "Funnels", "Every click has a next step, and every step is measured.", GitBranch, [2], true),
-      m("landing-pages", "outreach/landing-pages", "Landing Pages", "One page, one offer, one button.", LayoutTemplate, [2], true),
-      m("market-research", "outreach/market-research", "Market Research", "Who to target, where, and what they search for.", LineChart, [2], true),
-      m("results", "get-found/results", "Results", "Cost per booked meeting, by channel and source.", TrendingUp, [1, 2], false, [
+      ]), section: "Step One" },
+      { ...m("ads", "outreach/ads", "Ads", "Ad spend turned into booked meetings.", Megaphone, [2], true), section: "Step Two" },
+      { ...m("funnels", "outreach/funnels", "Funnels", "Every click has a next step, and every step is measured.", GitBranch, [2], true), section: "Step Two" },
+      { ...m("landing-pages", "outreach/landing-pages", "Landing Pages", "One page, one offer, one button.", LayoutTemplate, [2], true), section: "Step Two" },
+      { ...m("market-research", "outreach/market-research", "Market Research", "Who to target, where, and what they search for.", LineChart, [2], true), section: "Step Two" },
+      { ...m("results", "get-found/results", "Results", "Cost per booked meeting, by channel and source.", TrendingUp, [1, 2], false, [
         "Cost per lead and per booked meeting, by channel",
         "Which source turns into " + w.clients.toLowerCase(),
         "Month over month, against the plan",
-      ]),
-    ] },
-    { label: "Sales", steps: [3], modules: [
-      m("prospects", "sales-pipeline", "Prospects", ins ? "Every prospect from needs analysis to policy issued, by salesman." : "Every prospect from first call to " + w.client.toLowerCase() + " won, by salesman.", Briefcase, [3], true),
-      m("lead-sourcing", "sales/lead-sourcing", "Lead Sourcing", "Load the lead pool from public registries or your list, and hand leads to salespeople.", Database, [3], true),
-      m("lead-org", "lead-organization", "Lead Organization", "Every lead, meeting and follow-up by salesman, plus territories, sourcing and imports.", Globe, [3], true),
-      m("text-linkedin", "outreach-stats", "Text & LinkedIn", "Approved messages sent, replies and response rates by salesman.", MessageSquare, [3], true),
-      m("meeting-vault", "meeting-vault", "Meeting Vault", "Every sales meeting ever, cancelled and no-shows too. Search, filter, export.", ShieldCheck, [3], true),
-      m("forms", "sales/forms", "Forms & Booking", "Booking, discovery and onboarding forms, tied to your calendars.", ClipboardList, [3], true, [
-        "Booking form with qualifying questions",
-        ins ? "Needs analysis before the quote call" : "Discovery questionnaire sent before discovery",
-        "Onboarding form: trusted contact, beneficiaries",
-      ]),
-    ] },
-    { label: w.clients, steps: [3], modules: [
-      m("households", "clients/households", w.clients, `Every ${w.client.toLowerCase()}'s file: people, ${holdings.toLowerCase()}, meetings, documents and contact history.`, Users, [3], true),
-      m("accounts", "clients/holdings", holdings, ins ? "Every policy: carrier, premium, renewal and lapse dates, underwriting status." : `Every account${firmType === "hybrid" ? " and policy" : ""}, its value and who manages it.`, Wallet, [3], true, [
-        ins ? "Policies by carrier, premium and renewal date" : "Accounts by custodian and value (" + w.value + ")",
-        ins ? "Lapse and renewal alerts" : "Fee and billing basis",
-        "Imported from your CRM, not typed twice",
-      ]),
-      m("health", "clients/health", "Health & Reviews", "Reviews due, quiet " + w.clients.toLowerCase() + ", birthdays and life events.", HeartPulse, [3], true, [
-        "Annual review due and 90-day quiet alerts",
-        ins ? "Renewals, lapses and beneficiary checks" : "RMD at 73, birthdays, beneficiary checks",
-        "Each alert assigned to a person with a due date",
-      ]),
-      m("referrals", "clients/referrals", "Referrals", "Referral asks after a win, and the CPAs and attorneys who send you people.", Gift, "enterprise", false, [
-        "Ask 90 days after a " + w.client.toLowerCase() + " is won",
-        "Referral partners (CPAs, attorneys) and what they sent",
-        ins ? "Referral pay as a fixed fee only (NAIC 880)" : "Promoter rules checked before any referral pay",
-      ]),
-      m("vault", "clients/documents", "Documents", `Signed agreements, statements and forms for each ${w.client.toLowerCase()}, kept with a retention date.`, FileCheck2, [3], true),
-      m("crm-import", "clients/crm", "Bring your CRM", "Import from Redtail, Wealthbox, Salesforce or AgencyBloc; sync later.", Upload, [3], true, [
-        "CSV import with column matching",
-        "Redtail native sync; Wealthbox, Salesforce, AgencyBloc on a schedule",
-        "Your CRM stays the record; no double entry",
-      ]),
-    ] },
-    { label: "Positions", steps: "all", modules: [
-      m("positions", "positions", "Positions & Access", "Your team by position, and what each position can open in the app.", Building2, "all", false),
-      m("salesmen", "salesmen", "Salesmen", "One file per salesman: licenses, states, numbers, recordings and training.", Users, [3], true),
-      m("performance", "salesmen-performance", "Salesmen Performance", "Dials, meetings, closes and training for any period.", TrendingUp, [3], true),
-      m("calendars", "staff-calendars", "Calendars", "Every meeting, and each person's calendar and booking link.", Calendar, [3], true),
-      m("recordings", "recordings", "Recordings", "Recorded meetings with consent, for coaching and records.", Film, [3], true),
-      m("training", "training", "Training", "Your process, scripts and rules, learned before the first call.", GraduationCap, [3], false, [
-        "How the firm works and how prospects are handled",
-        "Approved scripts and objection replies, practiced",
-        "Compliance rules every salesman signs off on",
-      ]),
-    ] },
-    { label: "Firm", steps: "all", modules: [
-      m("branding", "branding", "Branding", "Your firm's logo, colors and app name.", Palette, "all", true),
-      m("settings", "settings", "Settings", "Account and firm settings.", Settings, "all", true),
+      ]), section: "Step Two" },
     ] },
   ];
 }
