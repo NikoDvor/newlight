@@ -33,9 +33,9 @@ grant execute on function private.firm_salesperson_ids() to authenticated;
 do $$
 declare p record; q text; w text; roles text;
   old_access constant text := '((NOT private.is_salesman(auth.uid())) AND (private.is_admin_or_operator(auth.uid()) OR private.user_has_client_access(auth.uid(), client_id)))';
-  new_access constant text := '((SELECT private.firm_all_access()) OR (client_id = ANY ((SELECT private.firm_access_ids()))))';
+  new_access constant text := '((SELECT private.firm_all_access()) OR (client_id = ANY ((SELECT private.firm_access_ids())::uuid[])))';
   old_sp constant text := '(NOT private.firm_is_salesperson(auth.uid(), client_id))';
-  new_sp constant text := '(NOT (client_id = ANY ((SELECT private.firm_salesperson_ids()))))';
+  new_sp constant text := '(NOT (client_id = ANY ((SELECT private.firm_salesperson_ids())::uuid[])))';
 begin
   for p in
     select * from pg_policies
