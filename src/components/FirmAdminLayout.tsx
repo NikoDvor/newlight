@@ -17,7 +17,9 @@ import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
 import { firmPositions, isSalesperson } from "@/lib/firmModules";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
-import { getAccountScope, setAccountScope, type AccountScope } from "@/lib/accountScope";
+import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
+import { toast } from "sonner";
+import { getAccountScope, onFirmDnc, setAccountScope, type AccountScope } from "@/lib/accountScope";
 
 interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null }
 const LAST = "nl-firm-last";
@@ -72,6 +74,33 @@ export default function FirmAdminLayout() {
     return () => { live = false; };
   }, [scope, user?.email]);
   const myPosition = me && me.firm === firm?.id ? me.position : null;
+
+  // Calling rules for every call link in the firm account: do-not-call, calling hours, licensed states.
+  useEffect(() => {
+    if (!scope || !user) return;
+    const load = async (): Promise<GuardData> => {
+      const db = supabase as any;
+      const [{ data: d }, { data: leads }, { data: mine }, { data: cs }] = await Promise.all([
+        db.from("firm_dnc").select("phone_normalized").limit(50000),
+        db.from("nl_bdr_leads").select("phone_normalized, owner_direct_phone_normalized, front_desk_phone_normalized, phone, state").eq("user_id", user.id).limit(10000),
+        db.from("firm_team_members").select("position, states").ilike("email", user.email || "").neq("status", "removed").maybeSingle(),
+        db.from("firm_compliance_settings").select("calling_start, calling_end").maybeSingle(),
+      ]);
+      const leadState = new Map<string, string>();
+      for (const l of leads || []) for (const p of [l.phone_normalized, l.owner_direct_phone_normalized, l.front_desk_phone_normalized, l.phone]) {
+        const n = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+        if (n.length === 10 && l.state) leadState.set(n, l.state);
+      }
+      return {
+        dnc: new Set(((d || []) as any[]).map((x) => x.phone_normalized)), leadState,
+        licensed: isSalesperson(mine?.position) ? parseStates(mine?.states) : null,
+        start: cs?.calling_start || "08:00", end: cs?.calling_end || "21:00",
+      };
+    };
+    const stop = startDialGuard(load, (reasons) => toast.error("Call blocked", { description: reasons.join(" · ") }));
+    const off = onFirmDnc(guardAddDnc);
+    return () => { off(); stop(); };
+  }, [scope, user]);
   const position = effectivePosition({ isAdmin, preview: viewAs && positions.includes(viewAs) ? viewAs : null, myPosition, isOwnerRole: userRole === "client_owner" });
   const session = useMemo<FirmSession>(() => ({ position, myPosition, previewing: isAdmin && !!position, canManageTeam: isAdmin || managesTeam(myPosition) || (!myPosition && userRole === "client_owner") }), [position, myPosition, isAdmin, userRole]);
   const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position) : []), [firm, steps, firmType, position]);

@@ -1,0 +1,376 @@
+// Compliance Center (Dec 16 2026): approval queue, pre-approved library, disclosures, contact rules, reviews policy
+// and exam export. Nothing a firm publishes or sends should skip the queue; every decision is kept.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Check, ClipboardCheck, Copy, Download, Plus, Trash2, X } from "lucide-react";
+import { toast } from "sonner";
+import { NewLightHero } from "@/components/admin/NewLightHero";
+import { supabase } from "@/integrations/supabase/client";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { getAccountScope } from "@/lib/accountScope";
+import { useFirmSession } from "@/lib/firmTeam";
+import { approvalStage, approvePatch, canDecide, KINDS, kindLabel, libraryItems, starterDisclosures, toCsv, twoStepDefault, type Approval, type Disclosure } from "@/lib/firmCompliance";
+import { normalizePhone } from "@/lib/firmDialRules";
+import { card, input, primary } from "./FirmLeadSourcing";
+
+const db = supabase as any;
+const TONE: Record<string, string> = { amber: "text-amber-200 border-amber-400/30", emerald: "text-emerald-300 border-emerald-400/30", rose: "text-rose-300 border-rose-400/30", slate: "text-white/50 border-white/10", sky: "text-sky-300 border-sky-400/30" };
+
+interface Settings { two_step_approval: boolean; disclosures: Disclosure[]; calling_start: string; calling_end: string; a2p_status: string | null; review_policy: string | null; review_sites: string[] }
+function useSettings() {
+  const scope = getAccountScope()!;
+  const [s, setS] = useState<Settings | null>(null);
+  const [exists, setExists] = useState(false);
+  const load = useCallback(async () => {
+    const { data } = await db.from("firm_compliance_settings").select("*").maybeSingle();
+    setExists(!!data);
+    setS({
+      two_step_approval: data ? !!data.two_step_approval : twoStepDefault(scope.firmType),
+      disclosures: data?.disclosures?.length ? data.disclosures : starterDisclosures(scope.firmType),
+      calling_start: data?.calling_start || "08:00", calling_end: data?.calling_end || "21:00",
+      a2p_status: data?.a2p_status || null, review_policy: data?.review_policy || null, review_sites: data?.review_sites || [],
+    });
+  }, [scope.firmType]);
+  useEffect(() => { load(); }, [load]);
+  const save = async (patch: Partial<Settings>) => {
+    const next = { ...(s as Settings), ...patch };
+    const { error } = await db.from("firm_compliance_settings").upsert({ ...next, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
+    if (error) { toast.error(error.message); return false; }
+    setS(next); setExists(true); toast.success("Saved"); return true;
+  };
+  return { s, exists, save, reload: load };
+}
+
+function useMe() {
+  const { isAdmin, user, employeeProfile } = useWorkspace();
+  const { myPosition } = useFirmSession();
+  return { isAdmin, uid: user?.id || null, name: employeeProfile?.full_name || (user?.user_metadata as any)?.full_name || user?.email || "Reviewer", decide: canDecide({ isAdmin, position: myPosition }), position: myPosition };
+}
+
+// ── Approval Queue ──
+export function ApprovalQueue() {
+  const scope = getAccountScope()!;
+  const me = useMe();
+  const { s } = useSettings();
+  const [rows, setRows] = useState<Approval[] | null>(null);
+  const [tab, setTab] = useState<"open" | "approved" | "closed" | "all">("open");
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState({ title: "", kind: "post", channel: "", content: "", link: "" });
+  const [note, setNote] = useState<Record<string, string>>({});
+  const load = useCallback(async () => {
+    const { data } = await db.from("firm_marketing_approvals").select("*").eq("archived", false).order("submitted_at", { ascending: false }).limit(500);
+    setRows((data || []) as Approval[]);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const twoStep = !!s?.two_step_approval;
+  const shown = useMemo(() => (rows || []).filter((r) => tab === "all" ? true : tab === "open" ? ["in_review", "changes_requested", "draft"].includes(r.status) : tab === "approved" ? r.status === "approved" || r.status === "published" : r.status === "rejected"), [rows, tab]);
+
+  const submit = async () => {
+    if (!draft.title.trim() || !draft.content.trim()) { toast.error("Add a title and the exact wording"); return; }
+    const { error } = await db.from("firm_marketing_approvals").insert({ title: draft.title.trim(), kind: draft.kind, channel: draft.channel.trim() || kindLabel(draft.kind), content: draft.content, link: draft.link.trim() || null, status: "in_review", submitted_by: me.name, created_by: me.uid });
+    if (error) { toast.error(error.message); return; }
+    toast.success("Sent for approval"); setAdding(false); setDraft({ title: "", kind: "post", channel: "", content: "", link: "" }); load();
+  };
+  const decide = async (a: Approval, action: "approve" | "changes" | "reject", library = true) => {
+    const n = (note[a.id] || "").trim();
+    if (action !== "approve" && !n) { toast.error("Add a note saying why"); return; }
+    const patch = action === "approve" ? { ...approvePatch(a, twoStep, me.name), in_library: library, decision_note: n || a.decision_note }
+      : { status: action === "changes" ? "changes_requested" : "rejected", reviewer: me.name, decision_note: n };
+    const { error } = await db.from("firm_marketing_approvals").update(patch).eq("id", a.id);
+    if (error) { toast.error(error.message); return; }
+    toast.success(action === "approve" ? (twoStep && !a.approved_at ? "Approved by the firm: now waiting on the broker-dealer" : "Approved") : action === "changes" ? "Sent back for changes" : "Rejected");
+    load();
+  };
+  const resubmit = async (a: Approval) => {
+    const { error } = await db.from("firm_marketing_approvals").update({ status: "in_review", content: a.content, approved_at: null, bd_approved_at: null }).eq("id", a.id);
+    if (error) toast.error(error.message); else { toast.success("Sent back for review"); load(); }
+  };
+
+  return (
+    <div className="space-y-6">
+      <NewLightHero title="Approval Queue" subtitle={`Every ad, page, post and message is approved here before it goes out${twoStep ? ": firm compliance first, then the broker-dealer" : ""}. Every decision is kept.`}>
+        <button onClick={() => setAdding(true)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}><Plus className="h-3.5 w-3.5" /> Submit for approval</button>
+      </NewLightHero>
+      {adding && (
+        <div className="rounded-2xl border border-[hsl(211,96%,60%)]/30 p-4 sm:p-5" style={card}>
+          <div className="mb-3 flex items-center justify-between"><p className="text-sm font-semibold text-white">Submit for approval</p><button onClick={() => setAdding(false)} aria-label="Close"><X className="h-4 w-4 text-white/50" /></button></div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <input className={input} placeholder="Title, e.g. Year-end tax post" value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            <select className={input} value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>{KINDS.map((k) => <option key={k.k} value={k.k}>{k.l}</option>)}</select>
+            <input className={input} placeholder="Where it runs, e.g. LinkedIn, Google Ads" value={draft.channel} onChange={(e) => setDraft({ ...draft, channel: e.target.value })} />
+            <input className={input} placeholder="Link to the draft (optional)" value={draft.link} onChange={(e) => setDraft({ ...draft, link: e.target.value })} />
+          </div>
+          <textarea className={`${input} mt-2 min-h-[140px]`} placeholder="The exact wording that will go out" value={draft.content} onChange={(e) => setDraft({ ...draft, content: e.target.value })} />
+          <button onClick={submit} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Send for approval</button>
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {([["open", "Waiting"], ["approved", "Approved"], ["closed", "Rejected"], ["all", "All"]] as const).map(([k, l]) => (
+          <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-xs ${tab === k ? "bg-white/10 text-white" : "text-white/55 hover:text-white"}`}>{l}{k === "open" && rows ? ` · ${(rows || []).filter((r) => ["in_review", "changes_requested", "draft"].includes(r.status)).length}` : ""}</button>
+        ))}
+      </div>
+      {rows === null ? <p className="text-sm text-white/40">Loading…</p> : shown.length === 0 ? <p className="text-sm text-white/45">Nothing here.</p> : (
+        <div className="space-y-3">
+          {shown.map((a) => {
+            const st = approvalStage(a, twoStep);
+            const mine = a.created_by === me.uid;
+            return (
+              <div key={a.id} className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white">{a.title}</p>
+                    <p className="text-xs text-white/45">{kindLabel(a.kind)} · {a.channel} · from {a.submitted_by || "—"} · {new Date(a.submitted_at).toLocaleDateString()}</p>
+                  </div>
+                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TONE[st.tone]}`}>{st.label}</span>
+                </div>
+                {a.content && <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-white/[0.03] p-3 font-sans text-sm text-white/80">{a.content}</pre>}
+                {a.link && <a href={a.link} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-[hsl(197,92%,68%)] underline">Open the draft</a>}
+                <p className="mt-2 text-[11px] text-white/40">
+                  {a.approved_at && `Firm approval: ${a.reviewer} · ${new Date(a.approved_at).toLocaleString()}`}
+                  {a.bd_approved_at && ` · Broker-dealer: ${a.bd_reviewer} · ${new Date(a.bd_approved_at).toLocaleString()}`}
+                  {a.decision_note && ` · Note: ${a.decision_note}`}
+                </p>
+                {me.decide && ["in_review", "changes_requested"].includes(a.status) && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <input className={`${input} max-w-sm`} placeholder="Note (required to send back or reject)" value={note[a.id] || ""} onChange={(e) => setNote({ ...note, [a.id]: e.target.value })} />
+                    <button onClick={() => decide(a, "approve")} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "hsl(152 60% 36%)" }}><Check className="h-3.5 w-3.5" /> {twoStep && a.approved_at ? "Broker-dealer approved" : "Approve"}</button>
+                    <button onClick={() => decide(a, "changes")} className="rounded-lg border border-amber-400/30 px-3 py-2 text-xs text-amber-200">Request changes</button>
+                    <button onClick={() => decide(a, "reject")} className="rounded-lg border border-rose-400/30 px-3 py-2 text-xs text-rose-300">Reject</button>
+                  </div>
+                )}
+                {mine && a.status === "changes_requested" && (
+                  <div className="mt-3">
+                    <textarea className={`${input} min-h-[100px]`} value={a.content || ""} onChange={(e) => setRows((rs) => (rs || []).map((x) => (x.id === a.id ? { ...x, content: e.target.value } : x)))} />
+                    <button onClick={() => resubmit(a)} className="mt-2 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Resubmit</button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {!me.decide && <p className="text-[11px] text-white/40">Only compliance, the owner or operations can approve. You can submit and track your items.</p>}
+      <p className="text-[11px] text-white/35">Scope: {scope.name}. Not legal advice; your compliance officer sets the rules.</p>
+    </div>
+  );
+}
+
+// ── Pre-approved Library ──
+export function ApprovedLibrary() {
+  const [rows, setRows] = useState<Approval[] | null>(null);
+  const [q, setQ] = useState("");
+  const [kind, setKind] = useState("");
+  useEffect(() => { db.from("firm_marketing_approvals").select("*").eq("status", "approved").eq("in_library", true).order("approved_at", { ascending: false }).limit(500).then(({ data }: any) => setRows(libraryItems((data || []) as Approval[]))); }, []);
+  const shown = (rows || []).filter((r) => (!kind || r.kind === kind) && (!q || `${r.title} ${r.content}`.toLowerCase().includes(q.toLowerCase())));
+  return (
+    <div className="space-y-6">
+      <NewLightHero title="Pre-approved Library" subtitle="Approved replies, scripts, ads and pages your team can use right away. Use the wording exactly as approved." />
+      <div className="flex flex-wrap gap-2">
+        <input className={`${input} max-w-xs`} placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className={`${input} max-w-xs`} value={kind} onChange={(e) => setKind(e.target.value)}><option value="">Everything</option>{KINDS.map((k) => <option key={k.k} value={k.k}>{k.l}</option>)}</select>
+      </div>
+      {rows === null ? <p className="text-sm text-white/40">Loading…</p> : shown.length === 0 ? <p className="text-sm text-white/45">Nothing approved for the library yet. Items approved in the Approval Queue land here.</p> : (
+        <div className="grid gap-3 lg:grid-cols-2">
+          {shown.map((a) => (
+            <div key={a.id} className="rounded-2xl border border-white/10 p-4" style={card}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0"><p className="text-sm font-semibold text-white">{a.title}</p><p className="text-xs text-white/45">{kindLabel(a.kind)} · approved {a.approved_at ? new Date(a.bd_approved_at || a.approved_at).toLocaleDateString() : ""}{a.expires_at ? ` · until ${a.expires_at}` : ""}</p></div>
+                <button onClick={() => { navigator.clipboard?.writeText(a.content || ""); toast.success("Copied"); }} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] text-white/75"><Copy className="h-3.5 w-3.5" /> Copy</button>
+              </div>
+              <pre className="mt-3 whitespace-pre-wrap font-sans text-sm text-white/80">{a.content}</pre>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Disclosures ──
+export function Disclosures() {
+  const me = useMe();
+  const { s, save } = useSettings();
+  const [list, setList] = useState<Disclosure[] | null>(null);
+  useEffect(() => { if (s) setList(s.disclosures); }, [s]);
+  if (!list) return <p className="text-sm text-white/40">Loading…</p>;
+  const edit = (i: number, p: Partial<Disclosure>) => setList(list.map((d, j) => (j === i ? { ...d, ...p } : d)));
+  return (
+    <div className="space-y-6">
+      <NewLightHero title="Disclosures" subtitle="The disclaimers that go on approved content, by type. Fill in the brackets with your firm's details." />
+      <div className="space-y-3">
+        {list.map((d, i) => (
+          <div key={i} className="rounded-2xl border border-white/10 p-4" style={card}>
+            <div className="flex gap-2">
+              <input className={input} value={d.label} disabled={!me.decide} onChange={(e) => edit(i, { label: e.target.value })} />
+              {me.decide && <button aria-label="Remove" onClick={() => setList(list.filter((_, j) => j !== i))} className="px-2 text-white/40 hover:text-rose-300"><Trash2 className="h-4 w-4" /></button>}
+            </div>
+            <textarea className={`${input} mt-2 min-h-[70px]`} value={d.text} disabled={!me.decide} onChange={(e) => edit(i, { text: e.target.value })} />
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {KINDS.map((k) => {
+                const on = d.applies.includes(k.k);
+                return <button key={k.k} disabled={!me.decide} onClick={() => edit(i, { applies: on ? d.applies.filter((x) => x !== k.k) : [...d.applies, k.k] })} className={`rounded-md px-2 py-1 text-[11px] ${on ? "bg-[hsl(211,96%,60%)]/20 text-white" : "bg-white/5 text-white/45"}`}>{k.l}</button>;
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      {me.decide && (
+        <div className="flex gap-2">
+          <button onClick={() => setList([...list, { label: "New disclosure", text: "", applies: ["ad", "page"] }])} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/75">Add disclosure</button>
+          <button onClick={() => save({ disclosures: list })} className="rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Contact Rules ──
+export function ContactRules() {
+  const me = useMe();
+  const { s, save } = useSettings();
+  const [dnc, setDnc] = useState<{ id: string; phone_normalized: string; reason: string | null; created_at: string }[] | null>(null);
+  const [team, setTeam] = useState<{ full_name: string | null; email: string; position: string; states: string | null }[]>([]);
+  const [add, setAdd] = useState("");
+  const [hours, setHours] = useState({ start: "08:00", end: "21:00", a2p: "" });
+  const load = useCallback(async () => {
+    const [{ data: d }, { data: t }] = await Promise.all([
+      db.from("firm_dnc").select("id, phone_normalized, reason, created_at").order("created_at", { ascending: false }).limit(2000),
+      db.from("firm_team_members").select("full_name, email, position, states").neq("status", "removed"),
+    ]);
+    setDnc(d || []); setTeam(t || []);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (s) setHours({ start: s.calling_start, end: s.calling_end, a2p: s.a2p_status || "" }); }, [s]);
+  const addNumbers = async () => {
+    const nums = [...new Set(add.split(/[\n,;]+/).map((x) => normalizePhone(x)).filter((x) => x.length === 10))];
+    if (!nums.length) { toast.error("Enter 10-digit numbers"); return; }
+    const { error } = await db.from("firm_dnc").upsert(nums.map((n) => ({ phone_normalized: n, reason: "Added in Contact Rules", added_by: me.uid })), { onConflict: "client_id,phone_normalized", ignoreDuplicates: true });
+    if (error) { toast.error(error.message); return; }
+    toast.success(`${nums.length} number${nums.length === 1 ? "" : "s"} on do-not-call`); setAdd(""); load();
+  };
+  return (
+    <div className="space-y-6">
+      <NewLightHero title="Contact Rules" subtitle="Do-not-call, calling hours, licensed states and texting registration in one place. The Dialer checks these on every call." />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
+          <p className="text-sm font-semibold text-white">Calling hours and texting</p>
+          <p className="mt-1 text-xs text-white/45">In the called person's time zone. Federal rules allow 8 AM to 9 PM; FL, OK and MD end at 8 PM.</p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <label className="text-[11px] text-white/50">Start<input type="time" className={input} disabled={!me.decide} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></label>
+            <label className="text-[11px] text-white/50">End<input type="time" className={input} disabled={!me.decide} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></label>
+          </div>
+          <label className="mt-2 block text-[11px] text-white/50">Texting registration (A2P 10DLC)
+            <select className={input} disabled={!me.decide} value={hours.a2p} onChange={(e) => setHours({ ...hours, a2p: e.target.value })}>
+              <option value="">Not started</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
+            </select>
+          </label>
+          {me.decide && <button onClick={() => save({ calling_start: hours.start, calling_end: hours.end, a2p_status: hours.a2p || null })} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>}
+          {hours.a2p !== "approved" && <p className="mt-2 text-[11px] text-amber-200/80">Business texting stays off until registration is approved.</p>}
+        </div>
+        <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
+          <p className="text-sm font-semibold text-white">Licensed states by person</p>
+          <div className="mt-2 divide-y divide-white/5">
+            {team.length === 0 ? <p className="text-sm text-white/45">Add your team in Positions & Access.</p> : team.map((t) => (
+              <div key={t.email} className="flex justify-between gap-2 py-2 text-sm"><span className="truncate text-white/80">{t.full_name || t.email}</span><span className="shrink-0 text-white/50">{t.states || "Not set"}</span></div>
+            ))}
+          </div>
+          <p className="mt-2 text-[11px] text-white/40">Set states on each person in Positions & Access. Salespeople can't dial states they aren't licensed in.</p>
+        </div>
+      </div>
+      <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
+        <p className="text-sm font-semibold text-white">Do-not-call list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <textarea className={`${input} min-h-[60px] max-w-md`} placeholder="Paste numbers, one per line" value={add} onChange={(e) => setAdd(e.target.value)} />
+          <button onClick={addNumbers} className="self-start rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Add to do-not-call</button>
+        </div>
+        <div className="mt-3 max-h-72 overflow-auto">
+          {(dnc || []).slice(0, 300).map((d) => (
+            <div key={d.id} className="flex justify-between border-t border-white/5 py-1.5 text-xs text-white/65"><span>({d.phone_normalized.slice(0, 3)}) {d.phone_normalized.slice(3, 6)}-{d.phone_normalized.slice(6)}</span><span className="text-white/40">{d.reason || ""} · {new Date(d.created_at).toLocaleDateString()}</span></div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Reviews & Testimonials ──
+export function ReviewsPolicy() {
+  const me = useMe();
+  const { s, save } = useSettings();
+  const [policy, setPolicy] = useState("");
+  const [sites, setSites] = useState("");
+  useEffect(() => { if (s) { setPolicy(s.review_policy || ""); setSites((s.review_sites || []).join(", ")); } }, [s]);
+  return (
+    <div className="space-y-6">
+      <NewLightHero title="Reviews & Testimonials" subtitle="Which review sites you use, how reviews may be shown, and the disclosures that go with them." />
+      <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
+        <label className="text-[11px] text-white/50">Review sites compliance allows<input className={input} disabled={!me.decide} value={sites} onChange={(e) => setSites(e.target.value)} placeholder="Google, Wealthtender, SmartAsset" /></label>
+        <label className="mt-3 block text-[11px] text-white/50">Our policy
+          <textarea className={`${input} min-h-[160px]`} disabled={!me.decide} value={policy} onChange={(e) => setPolicy(e.target.value)} placeholder="e.g. We ask every client for a review without scripting it. We never pay for reviews. Displayed reviews carry the testimonial disclosure. We show all reviews, not just good ones." />
+        </label>
+        {me.decide && <button onClick={() => save({ review_policy: policy, review_sites: sites.split(",").map((x) => x.trim()).filter(Boolean) })} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>}
+      </div>
+      <p className="text-[11px] text-white/40">Reminder: testimonials need client/non-client and compensation disclosures (SEC Marketing Rule); insurance referral rewards must be a fixed amount not tied to a sale (NAIC 880). Not legal advice.</p>
+    </div>
+  );
+}
+
+// ── Exam Export ──
+export function ExamExport() {
+  const scope = getAccountScope()!;
+  const [from, setFrom] = useState(() => new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10));
+  const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
+  const [busy, setBusy] = useState<string | null>(null);
+  const download = (name: string, csv: string) => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `${scope.name.replace(/[^\w]+/g, "-")}-${name}-${from}-to-${to}.csv`;
+    a.click();
+  };
+  const end = `${to}T23:59:59`;
+  const pull = async (k: string) => {
+    setBusy(k);
+    try {
+      if (k === "approvals") {
+        const { data } = await db.from("firm_marketing_approvals").select("*").gte("submitted_at", from).lte("submitted_at", end).order("submitted_at");
+        download("approvals", toCsv(data || [], ["submitted_at", "title", "kind", "channel", "status", "submitted_by", "reviewer", "approved_at", "bd_reviewer", "bd_approved_at", "decision_note", "content", "link"]));
+      } else if (k === "calls") {
+        const { data } = await db.from("bdr_call_outcomes").select("logged_at, bdr_user_id, lead_id, outcome, objection_type").gte("logged_at", from).lte("logged_at", end).order("logged_at").limit(50000);
+        download("call-log", toCsv(data || [], ["logged_at", "bdr_user_id", "lead_id", "outcome", "objection_type"]));
+      } else if (k === "meetings") {
+        const { data } = await db.from("bdr_calendar_events").select("starts_at, ends_at, user_id, lead_id, title, meeting_kind, attendance, outcome").gte("starts_at", from).lte("starts_at", end).order("starts_at").limit(20000);
+        download("meetings", toCsv(data || [], ["starts_at", "ends_at", "user_id", "lead_id", "title", "meeting_kind", "attendance", "outcome"]));
+      } else if (k === "dnc") {
+        const { data } = await db.from("firm_dnc").select("phone_normalized, reason, created_at").order("created_at");
+        download("do-not-call", toCsv(data || [], ["phone_normalized", "reason", "created_at"]));
+      } else if (k === "team") {
+        const { data } = await db.from("firm_team_members").select("full_name, email, position, license, states, status, invited_at, created_at");
+        download("team-and-access", toCsv(data || [], ["full_name", "email", "position", "license", "states", "status", "invited_at", "created_at"]));
+      }
+    } finally { setBusy(null); }
+  };
+  const items: [string, string, string][] = [
+    ["approvals", "Approvals log", "Every submission with its wording, who approved it and when."],
+    ["calls", "Call log", "Every call outcome by salesman."],
+    ["meetings", "Meetings", "Every meeting with attendance and outcome."],
+    ["dnc", "Do-not-call list", "Every number on the firm's list and when it was added."],
+    ["team", "Team & access", "Everyone with access, their position and licensed states."],
+  ];
+  return (
+    <div className="space-y-6">
+      <NewLightHero title="Exam Export" subtitle="Download your records for an exam or audit." />
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="text-[11px] text-white/50">From<input type="date" className={input} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="text-[11px] text-white/50">To<input type="date" className={input} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+      </div>
+      <div className="grid gap-3 md:grid-cols-2">
+        {items.map(([k, l, d]) => (
+          <div key={k} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 p-4" style={card}>
+            <div className="min-w-0"><p className="text-sm font-semibold text-white">{l}</p><p className="text-xs text-white/45">{d}</p></div>
+            <button disabled={busy === k} onClick={() => pull(k)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 px-3 py-2 text-xs text-white/80 disabled:opacity-50"><Download className="h-3.5 w-3.5" /> {busy === k ? "…" : "CSV"}</button>
+          </div>
+        ))}
+      </div>
+      <p className="text-[11px] text-white/40"><ClipboardCheck className="mr-1 inline h-3 w-3" />Texts and emails sent by the app are added here once firm messaging is live.</p>
+    </div>
+  );
+}

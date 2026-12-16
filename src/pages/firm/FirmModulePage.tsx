@@ -7,6 +7,7 @@ import { moduleForPath } from "@/lib/firmModules";
 import FirmPositions from "./FirmPositions";
 import FirmLeadSourcing from "./FirmLeadSourcing";
 import FirmGetLeads from "./FirmGetLeads";
+import { ApprovalQueue, ApprovedLibrary, ContactRules, Disclosures, ExamExport, ReviewsPolicy } from "./FirmCompliance";
 
 export default function FirmModulePage() {
   const location = useLocation();
@@ -18,6 +19,12 @@ export default function FirmModulePage() {
   if (mod.key === "positions") return <FirmPositions />;
   if (mod.key === "lead-sourcing") return <FirmLeadSourcing />;
   if (mod.key === "my-get-leads") return <FirmGetLeads />;
+  if (mod.key === "approvals") return <ApprovalQueue />;
+  if (mod.key === "library") return <ApprovedLibrary />;
+  if (mod.key === "disclosures") return <Disclosures />;
+  if (mod.key === "contact-rules") return <ContactRules />;
+  if (mod.key === "reviews-policy") return <ReviewsPolicy />;
+  if (mod.key === "exam-export") return <ExamExport />;
 
   return (
     <div className="space-y-6">

@@ -133,14 +133,20 @@ function ListUpload({ onDone }: { onDone: () => void }) {
     if (!parsed?.rows.length) { toast.error("Nothing to upload"); return; }
     if (!consent.trim()) { toast.error("Say where this list came from (consent source)"); return; }
     setBusy(true);
-    let added = 0;
-    for (let i = 0; i < parsed.rows.length; i += 500) {
-      const { error } = await db.from("firm_lead_pool").insert(parsed.rows.slice(i, i + 500).map((r) => ({ ...r, status: "new" })));
+    // Leads already uploaded under this list name are skipped (the pool keeps one row per source + key).
+    const have = new Set<string>();
+    const src = parsed.rows[0].source;
+    for (let i = 0; i < parsed.rows.length; i += 300) {
+      const { data } = await db.from("firm_lead_pool").select("external_id").eq("source", src).in("external_id", parsed.rows.slice(i, i + 300).map((r) => r.external_id));
+      for (const x of data || []) have.add(x.external_id);
+    }
+    const fresh = parsed.rows.filter((r) => !have.has(r.external_id));
+    for (let i = 0; i < fresh.length; i += 500) {
+      const { error } = await db.from("firm_lead_pool").insert(fresh.slice(i, i + 500).map((r) => ({ ...r, status: "new" })));
       if (error) { setBusy(false); toast.error(error.message); return; }
-      added += Math.min(500, parsed.rows.length - i);
     }
     setBusy(false);
-    toast.success(`${added} leads added to the pool`);
+    toast.success(`${fresh.length} leads added to the pool${have.size ? ` (${have.size} were already there)` : ""}`);
     setText(""); setHeaders([]); onDone();
   };
   return (

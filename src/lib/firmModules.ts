@@ -66,34 +66,34 @@ export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
       { ...m("my-stats", "my/my-stats", "My Stats", "Your dials, conversations, meetings and closes for any period.", Target, [3], true), salesOnly: true },
     ] },
     { label: "Compliance", steps: "all", modules: [
-      m("approvals", "compliance/approvals", "Approval Queue", `Every ad, page, post and message waits here for compliance${bd ? " and the broker-dealer" : ""} before it goes out.`, ClipboardCheck, "all", false, [
+      m("approvals", "compliance/approvals", "Approval Queue", `Every ad, page, post and message waits here for compliance${bd ? " and the broker-dealer" : ""} before it goes out.`, ClipboardCheck, "all", true, [
         "Submit: NewLight, marketing and salesmen send drafts in; nothing publishes or sends without approval",
         "Review: approve, request changes or reject, with notes",
         bd ? "Two steps: firm compliance, then the broker-dealer (FINRA 2210)" : "One step: the firm's compliance officer (SEC Marketing Rule)",
         "Every decision kept: draft, approver, date",
       ]),
-      m("library", "compliance/library", "Pre-approved Library", "Approved replies, scripts, ads and pages your team can use right away.", Library, "all", false, [
+      m("library", "compliance/library", "Pre-approved Library", "Approved replies, scripts, ads and pages your team can use right away.", Library, "all", true, [
         "Approved text and email templates, scripts and objection replies",
         "Approved ads, landing pages and posts, ready to reuse",
         "Expiry dates so old approvals get re-reviewed",
       ]),
-      m("disclosures", "compliance/disclosures", "Disclosures", ins ? "License numbers, carrier and state disclosures, added automatically." : "Form ADV / CRS links and disclaimers, added automatically.", FileCheck2, "all", false, [
+      m("disclosures", "compliance/disclosures", "Disclosures", ins ? "License numbers, carrier and state disclosures, added automatically." : "Form ADV / CRS links and disclaimers, added automatically.", FileCheck2, "all", true, [
         ins ? "License numbers by state, carrier appointments" : "Form ADV Part 2 and Form CRS links, kept current",
         "Standard disclaimers by content type (ads, pages, emails, social)",
         "Added to every approved piece automatically",
       ]),
-      m("contact-rules", "compliance/contact-rules", "Contact Rules", "Do-not-call, opt-outs, calling hours, licensed states and texting registration in one place.", PhoneOff, "all", false, [
+      m("contact-rules", "compliance/contact-rules", "Contact Rules", "Do-not-call, opt-outs, calling hours, licensed states and texting registration in one place.", PhoneOff, "all", true, [
         "Do-not-call and opt-out lists, honored on every channel at once",
         "Calling hours by time zone; licensed states per salesman",
         ins ? "No cold contact for Medicare" : "Consent source on every imported contact",
         "Texting registration (A2P 10DLC) status",
       ]),
-      m("reviews-policy", "compliance/reviews", "Reviews & Testimonials", "Your review policy and the disclosures that go with displayed reviews.", Star, [1, 2], false, [
+      m("reviews-policy", "compliance/reviews", "Reviews & Testimonials", "Your review policy and the disclosures that go with displayed reviews.", Star, [1, 2], true, [
         "Which review sites compliance allows",
         "Required disclosures next to displayed reviews",
         "No scripted or paid reviews without a compliant setup",
       ]),
-      m("exam-export", "compliance/exam-export", "Exam Export", "Communications log and audit trail, ready for an exam.", Archive, "all", false, [
+      m("exam-export", "compliance/exam-export", "Exam Export", "Communications log and audit trail, ready for an exam.", Archive, "all", true, [
         "Every approved item with its approval record",
         "Texts, emails and call logs by date range",
         "One download for an exam or audit",

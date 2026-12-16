@@ -136,6 +136,10 @@ export function rewriteUrl(url: unknown): unknown {
   } catch { return url; }
 }
 
+const dncListeners = new Set<(phone10: string) => void>();
+/** Hear about numbers marked do-not-call inside a firm account (the dial guard keeps its list current). */
+export function onFirmDnc(f: (phone10: string) => void) { dncListeners.add(f); return () => { dncListeners.delete(f); }; }
+
 const installedOn = new WeakSet<object>();
 /** Patches the app's Supabase client once (main.tsx). Inert unless a firm account is open. */
 export function installAccountScope(client: any) {
@@ -146,6 +150,19 @@ export function installAccountScope(client: any) {
   client.from = (table: string) => (current ? scopedFrom(current, table, from) : from(table));
   client.rpc = (fn: string, args?: Record<string, unknown>, opts?: unknown) => {
     if (!current) return rpc(fn, args, opts);
+    // NewLight's do-not-call lookup answers from the firm's own list inside a firm account.
+    if (fn === "nl_dnc_flags") {
+      const phones = ((args?._phones as string[]) || []).map((p) => String(p).replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "")).filter((p) => p.length === 10);
+      return Promise.resolve(phones.length ? scopedFrom(current, "firm_dnc", from).select("phone_normalized").in("phone_normalized", phones) : { data: [] })
+        .then((r: any) => ({ data: (r.data || []).map((x: any) => x.phone_normalized), error: r.error || null }));
+    }
+    if (fn === "nl_mark_dnc") {
+      const n = String(args?._phone || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+      if (n.length !== 10) return Promise.resolve({ data: null, error: null });
+      dncListeners.forEach((f) => f(n));
+      return Promise.resolve(scopedFrom(current, "firm_dnc", from).upsert({ phone_normalized: n, reason: String(args?._reason || "Marked in the Dialer") }, { onConflict: "client_id,phone_normalized", ignoreDuplicates: true }))
+        .then((r: any) => ({ data: null, error: r.error || null }));
+    }
     if (!FIRM_RPCS.has(fn)) return stubQuery(ok(null));
     return rpc(fn, { ...(args || {}), p_client_id: current.clientId }, opts);
   };
