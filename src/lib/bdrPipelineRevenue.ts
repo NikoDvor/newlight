@@ -81,10 +81,12 @@ export const PIPELINE_SEED_WEIGHT = 5;
 /** @deprecated use averageTicket(); kept for anything still importing the starting value. */
 export const PIPELINE_LEAD_VALUE = PIPELINE_SEED_TICKET;
 
-export function averageTicket(wonTickets: number[]): number {
+/** seed: the starting ticket. Admin Settings' average deal value replaces the $51,500 default once set (Dec 16 2026). */
+export function averageTicket(wonTickets: number[], seed?: number | null): number {
+  const start = seed && seed > 0 ? seed : PIPELINE_SEED_TICKET;
   const real = wonTickets.filter((v) => v > 0);
   const sum = real.reduce((s, v) => s + v, 0);
-  return Math.round((PIPELINE_SEED_TICKET * PIPELINE_SEED_WEIGHT + sum) / (PIPELINE_SEED_WEIGHT + real.length));
+  return Math.round((start * PIPELINE_SEED_WEIGHT + sum) / (PIPELINE_SEED_WEIGHT + real.length));
 }
 
 /**
@@ -163,6 +165,8 @@ export interface BdrComputeInput {
   deals: BdrLinkedDealRow[];
   events: BdrEventRow[];
   revenueTarget: number | null;
+  /** Starting average ticket (Admin Settings' average deal value); $51,500 when unset. */
+  seedTicket?: number | null;
   now?: Date;
 }
 
@@ -202,7 +206,7 @@ export function computeBdrPipelineRevenue(input: BdrComputeInput): BdrPipelineRe
     .filter((s) => !s.lead.released_at || s.stage === "won");
 
   const wonTickets = staged.filter((s) => s.stage === "won").map((s) => bdrDealValue(s.deal));
-  const ticketValue = averageTicket(wonTickets);
+  const ticketValue = averageTicket(wonTickets, input.seedTicket);
 
   const rows: DealRow[] = staged.map(({ lead, deal, stage }) => {
     const known = bdrDealValue(deal);

@@ -150,6 +150,19 @@ export function PipelineRevenueOpportunity({
   const { isAdmin } = useWorkspace();
   const reduced = useReducedMotion();
   const [targetDraft, setTargetDraft] = useState("");
+  // Dec 16 2026: the starting average ticket can be set (Admin: agency average deal value; a firm: its own).
+  const [editingTicket, setEditingTicket] = useState(false);
+  const [ticketDraft, setTicketDraft] = useState("");
+  const saveTicket = async () => {
+    const v = Number(ticketDraft);
+    setEditingTicket(false);
+    if (!(v > 0)) return;
+    const { error } = isNewLightInternal(clientId)
+      ? await (supabase as any).from("agency_settings").update({ avg_deal_value: v }).not("id", "is", null)
+      : await (supabase as any).from("clients").update({ avg_deal_value: v }).eq("id", clientId);
+    if (error) toast.error(error.message);
+    else { toast.success("Starting average ticket saved"); refresh(); }
+  };
   const [editingTarget, setEditingTarget] = useState(false);
   const crmData = usePipelineRevenue(source === "crm" ? clientId : null, {
     withBenchmark: variant === "client",
@@ -317,6 +330,16 @@ export function PipelineRevenueOpportunity({
               <p className="text-[11px] text-white/45 mt-1.5">
                 {(bucket("warm").count + bucket("hot").count)} leads in Warm + Hot × {fmtMoney(bdrData.ticket?.value ?? PIPELINE_SEED_TICKET)} average ticket
                 {" "}· {bdrData.ticket?.wins ? `adjusted by ${bdrData.ticket.wins} closed deal${bdrData.ticket.wins === 1 ? "" : "s"}` : "starting average — adjusts as deals close"}
+                {isAdmin && !bdrData.ticket?.wins && (editingTicket ? (
+                  <span className="inline-flex items-center gap-1 ml-1.5">
+                    <input autoFocus value={ticketDraft} onChange={(e) => setTicketDraft(e.target.value.replace(/[^0-9.]/g, ""))}
+                      onKeyDown={(e) => { if (e.key === "Enter") saveTicket(); if (e.key === "Escape") setEditingTicket(false); }}
+                      placeholder="25000" className="w-20 bg-transparent border-b border-white/25 text-[11px] text-white/90 outline-none tabular-nums" />
+                    <button className="text-white/70 hover:text-white" onClick={saveTicket}>Save</button>
+                  </span>
+                ) : (
+                  <button className="ml-1.5 underline decoration-dotted underline-offset-2 hover:text-white/80" onClick={() => { setTicketDraft(""); setEditingTicket(true); }}>change</button>
+                ))}
               </p>
             ) : (
             <p className="text-[11px] text-white/45 mt-1.5">

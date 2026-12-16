@@ -6,6 +6,8 @@
 //    booking link, and sends the "you're live" email. Every step checks what's already done, so pressing
 //    Activate again only fills the gaps.
 import { supabase } from "@/integrations/supabase/client";
+import { getAccountScope } from "@/lib/accountScope";
+import { isSalesperson } from "@/lib/firmModules";
 
 const db = supabase as any;
 
@@ -53,6 +55,28 @@ export async function loadActivationQueue(): Promise<QueueRow[]> {
 export const BUSINESS_HOURS = Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) =>
   [d, { enabled: !["sat", "sun"].includes(d), start: "09:00", end: "17:00" }]));
 
+/** A person's calendar and booking link in a firm: the existing one, or a new one (weekdays 9-5). Returns its link name. */
+export async function ensureFirmCalendar(a: { clientId: string; userId: string; name: string; timezone?: string | null }): Promise<string | null> {
+  const { data: cal } = await db.from("firm_bdr_calendars").select("id, booking_slug").eq("client_id", a.clientId).eq("user_id", a.userId).eq("is_template", false).limit(1).maybeSingle();
+  if (cal) return cal.booking_slug || null;
+  const first = (a.name || "").trim().split(/\s+/)[0] || "Calendar";
+  const { data: made } = await db.from("firm_bdr_calendars").insert({
+    client_id: a.clientId, user_id: a.userId, name: `${first}'s Calendar`, availability: BUSINESS_HOURS,
+    timezone: a.timezone || "America/Los_Angeles", booking_title: "Book a meeting",
+  }).select("booking_slug").single();
+  return made?.booking_slug || null;
+}
+
+/** After a team invite inside a firm account: salespeople and the owner get a calendar. Never blocks the invite. */
+export async function calendarForInvitee(position: string | null | undefined, userId: string | null | undefined, name: string): Promise<void> {
+  const clientId = getAccountScope()?.clientId;
+  if (!clientId || !userId || !(isSalesperson(position) || /owner/i.test(position || ""))) return;
+  try {
+    const { data: c } = await db.from("clients").select("timezone").eq("id", clientId).maybeSingle();
+    await ensureFirmCalendar({ clientId, userId, name, timezone: c?.timezone || null });
+  } catch { /* the calendar is still made on their first visit to My Calendar */ }
+}
+
 export interface GoLiveReport {
   liveStamped: "done" | "already" | "no deal" | "failed";
   invite: "sent" | "already" | "no email" | "failed";
@@ -98,16 +122,7 @@ export async function goLive(a: { clientId: string; ownerName: string; ownerEmai
 
   // 3. The owner's calendar and booking link in this firm.
   if (userId) {
-    const { data: cal } = await db.from("firm_bdr_calendars").select("id, booking_slug").eq("client_id", a.clientId).eq("user_id", userId).eq("is_template", false).limit(1).maybeSingle();
-    let slug = cal?.booking_slug || null;
-    if (!cal) {
-      const first = (a.ownerName || email.split("@")[0]).trim().split(/\s+/)[0] || "Calendar";
-      const { data: made } = await db.from("firm_bdr_calendars").insert({
-        client_id: a.clientId, user_id: userId, name: `${first}'s Calendar`, availability: BUSINESS_HOURS,
-        timezone: a.timezone || "America/Los_Angeles", booking_title: "Book a meeting",
-      }).select("booking_slug").single();
-      slug = made?.booking_slug || null;
-    }
+    const slug = await ensureFirmCalendar({ clientId: a.clientId, userId, name: a.ownerName || email.split("@")[0], timezone: a.timezone });
     if (slug) r.bookingUrl = `${a.origin}/meet/${slug}`;
   }
 

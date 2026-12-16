@@ -37,6 +37,7 @@ export function useBdrPipelineRevenue(
   const [deals, setDeals] = useState<BdrLinkedDealRow[]>([]);
   const [events, setEvents] = useState<BdrEventRow[]>([]);
   const [revenueTarget, setRevenueTarget] = useState<number | null>(null);
+  const [seedTicket, setSeedTicket] = useState<number | null>(null);
   const [repNames, setRepNames] = useState<Record<string, string>>({});
   const [nonce, setNonce] = useState(0);
 
@@ -84,10 +85,10 @@ export function useBdrPipelineRevenue(
         clientId
           ? isNewLightInternal(clientId)
             // NewLight's own target lives in admin settings, not a sub-account (Dec 2026).
-            ? (supabase as any).from("agency_settings").select("revenue_target").limit(1).maybeSingle()
+            ? (supabase as any).from("agency_settings").select("revenue_target,avg_deal_value").limit(1).maybeSingle()
             : (supabase as any)
                 .from("clients")
-                .select("id,revenue_target")
+                .select("id,revenue_target,avg_deal_value")
                 .eq("id", clientId)
                 .maybeSingle()
           : Promise.resolve({ data: null }),
@@ -104,6 +105,7 @@ export function useBdrPipelineRevenue(
       setRevenueTarget(
         clientRes?.data?.revenue_target != null ? Number(clientRes.data.revenue_target) : null,
       );
+      setSeedTicket(Number(clientRes?.data?.avg_deal_value) > 0 ? Number(clientRes.data.avg_deal_value) : null);
 
       const names: Record<string, string> = {};
       for (const s of staffRes?.data ?? []) {
@@ -139,8 +141,8 @@ export function useBdrPipelineRevenue(
   }, [clientId, nonce]);
 
   const computed = useMemo(
-    () => computeBdrPipelineRevenue({ leads, deals, events, revenueTarget }),
-    [leads, deals, events, revenueTarget],
+    () => computeBdrPipelineRevenue({ leads, deals, events, revenueTarget, seedTicket }),
+    [leads, deals, events, revenueTarget, seedTicket],
   );
 
   const model: PipelineRevenueModel | null = leads.length || !loading ? computed.model : null;

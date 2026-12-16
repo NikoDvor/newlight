@@ -11,6 +11,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { ALL_ACCESS, firmNav, firmPositions, positionAccess } from "@/lib/firmModules";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { inviteRoleFor, rosterNotAdded, useFirmSession, validEmail, type RosterPerson, type TeamMember } from "@/lib/firmTeam";
+import { calendarForInvitee } from "@/lib/firmGoLive";
 
 const db = supabase as any;
 const card = { background: "hsla(218,42%,10%,.7)" };
@@ -82,6 +83,8 @@ export default function FirmPositions() {
       status: m.status === "active" ? "active" : "invited", invited_at: new Date().toISOString(), invited_by: user?.id || null,
       user_id: data?.user_id || m.user_id || null, updated_at: new Date().toISOString(),
     }).eq("id", m.id);
+    // Dec 16 2026: salespeople and the owner get their calendar and booking link at the invite, not on first visit.
+    await calendarForInvitee(m.position, (data as any)?.user_id || m.user_id, m.full_name || m.email);
     setBusy(null);
     const text = data?.sms_status === "sent" ? " and texted" : data?.sms_status && data.sms_status !== "sent" ? ` (text: ${data.sms_status})` : "";
     toast.success(data?.invite_email_sent === false ? `Account ready, but the email didn't send${text}. Use Resend.` : `Invite emailed to ${m.email}${text}`);

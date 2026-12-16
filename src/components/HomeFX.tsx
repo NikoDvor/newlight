@@ -47,11 +47,18 @@ export function HomeFX({ disableScrollOpacityBoost = false, speed = 1 }: { disab
     camera.position.set(0, 0, 18);
     const camLookAt = new THREE.Vector3(0, 0, 0);
 
-    const renderer = new THREE.WebGLRenderer({
-      alpha: true,
-      antialias: false,
-      powerPreference: "high-performance",
-    });
+    // Dec 16 2026: a computer or browser without WebGL (or with it switched off) threw here and crashed the home
+    // page ("Error creating WebGL context"). The page now just shows without the 3D background.
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        alpha: true,
+        antialias: false,
+        powerPreference: "high-performance",
+      });
+    } catch {
+      return;
+    }
     // Cap DPR at 1.5 to reduce render load on high-DPI displays.
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
 

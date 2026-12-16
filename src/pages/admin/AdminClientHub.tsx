@@ -239,7 +239,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
           <div className="grid grid-cols-2 gap-3">
             <Field k="Legal name" v={c.legal_business_name || c.business_name} />
             <Field k="Firm type" v={c.firm_type || firm?.firm_type || lead?.niche} />
-            <Field k="Website" v={c.website_url || lead?.website || firm?.website ? <a className="text-sky-300 hover:underline" href={(c.website_url || lead?.website || firm?.website).startsWith("http") ? (c.website_url || lead?.website || firm?.website) : `https://${c.website_url || lead?.website || firm?.website}`} target="_blank" rel="noreferrer">{c.website_url || lead?.website || firm?.website}</a> : null} />
+            <Field k="Website" v={c.website_url || lead?.website || firm?.website ? <a className="text-sky-300 hover:underline" href={String(c.website_url || lead?.website || firm?.website || "").startsWith("http") ? (c.website_url || lead?.website || firm?.website) : `https://${c.website_url || lead?.website || firm?.website}`} target="_blank" rel="noreferrer">{c.website_url || lead?.website || firm?.website}</a> : null} />
             <Field k="Location" v={c.primary_location || [lead?.street_address, lead?.city, lead?.state].filter(Boolean).join(", ") || [firm?.city, firm?.state].filter(Boolean).join(", ")} />
             <Field k="AUM" v={firm?.aum ? usd(firm.aum) : null} />
             <Field k="Advisors / staff" v={firm?.total_reps || firm?.employees ? `${firm?.total_reps ?? "—"} advisors · ${firm?.employees ?? "—"} staff` : null} />

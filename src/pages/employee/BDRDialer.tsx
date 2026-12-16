@@ -427,7 +427,7 @@ export default function BDRDialer() {
 
   // Search by owner, business name, or any phone number (front desk, owner, or any decision maker at a pool firm).
   const searchDigits = ownerSearch.replace(/\D/g, "");
-  const isPhoneSearch = searchDigits.length >= 4 && /^[\d\s()+.\-]+$/.test(ownerSearch.trim());
+  const isPhoneSearch = searchDigits.length >= 4 && /^[\d\s()+.-]+$/.test(ownerSearch.trim());
   const [contactHits, setContactHits] = useState<{ lead_id: string; matched_name: string | null; matched_phone: string | null }[]>([]);
   useEffect(() => {
     if (!isPhoneSearch) { setContactHits([]); return; }

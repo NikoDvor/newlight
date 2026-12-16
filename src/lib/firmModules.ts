@@ -108,7 +108,7 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
         ins ? "Renewals, lapses and beneficiary checks" : "RMD at 73, birthdays, beneficiary checks",
         "Each alert assigned to a person with a due date",
       ]),
-      m("referrals", "clients/referrals", "Referrals", "Referral asks after a win, and the CPAs and attorneys who send you people.", Gift, "enterprise", false, [
+      m("referrals", "clients/referrals", "Referrals", "Referral asks after a win, and the CPAs and attorneys who send you people.", Gift, "enterprise", true, [
         "Ask 90 days after a " + w.client.toLowerCase() + " is won",
         "Referral partners (CPAs, attorneys) and what they sent",
         ins ? "Referral pay as a fixed fee only (NAIC 880)" : "Promoter rules checked before any referral pay",
@@ -124,9 +124,9 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
       m("calendars", "staff-calendars", "Calendars", "Every meeting, and each person's calendar and booking link.", Calendar, [3], true),
       m("salesmen", "salesmen", "Salesmen", "One file per salesman: licenses, states, numbers, recordings and training.", Users, [3], true),
       m("performance", "salesmen-performance", "Salesmen Performance", "Dials, meetings, closes and training for any period.", TrendingUp, [3], true),
-      m("positions", "positions", "Team & Access", "Positions, access and invites for everyone at your firm.", Building2, "all", false),
+      m("positions", "positions", "Team & Access", "Positions, access and invites for everyone at your firm.", Building2, "all", true),
       m("recordings", "recordings", "Recordings", "Recorded meetings with consent, for coaching and records.", Film, [3], true),
-      m("training", "training", "Training", "Your process, scripts and rules, learned before the first call.", GraduationCap, [3], false, [
+      m("training", "training", "Training", "Your process, scripts and rules, learned before the first call.", GraduationCap, [3], true, [
         "How the firm works and how prospects are handled",
         "Approved scripts and objection replies, practiced",
         "Compliance rules every salesman signs off on",
@@ -175,12 +175,12 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
       { ...m("ai-visibility", "outreach/ai-visibility", "AI Visibility", "How often ChatGPT, Gemini and Perplexity name your firm.", Sparkles, [1], true), section: "Step One" },
       { ...m("website", "outreach/website", "Website", "Pages, speed and conversion for your firm's site.", Globe, [1], true), section: "Step One" },
       { ...m("social", "outreach/social-media", "Social Media", "Stay in front of your community.", Share2, [1], true), section: "Step One" },
-      { ...m("gbp", "get-found/google-business", "Google Business Profile", "Your listing, posts, photos and reviews on Google.", MapPin, [1], false, [
+      { ...m("gbp", "get-found/google-business", "Google Business Profile", "Your listing, posts, photos and reviews on Google.", MapPin, [1], true, [
         "Listing details and hours per office",
         "Posts and photos (approved first)",
         "Review count and rating over time, replies drafted for approval",
       ]), section: "Step One" },
-      { ...m("linkedin", "get-found/linkedin", "LinkedIn", "Company page and advisors' profiles, kept active.", Linkedin, [1], false, [
+      { ...m("linkedin", "get-found/linkedin", "LinkedIn", "Company page and advisors' profiles, kept active.", Linkedin, [1], true, [
         "Company page and each advisor's profile",
         "Posting calendar (approved first)",
         "Followers, views and conversations started",
@@ -189,7 +189,7 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
       { ...m("funnels", "outreach/funnels", "Funnels", "Every click has a next step, and every step is measured.", GitBranch, [2], true), section: "Step Two" },
       { ...m("landing-pages", "outreach/landing-pages", "Landing Pages", "One page, one offer, one button.", LayoutTemplate, [2], true), section: "Step Two" },
       { ...m("market-research", "outreach/market-research", "Market Research", "Who to target, where, and what they search for.", LineChart, [2], true), section: "Step Two" },
-      { ...m("results", "get-found/results", "Results", "Cost per booked meeting, by channel and source.", TrendingUp, [1, 2], false, [
+      { ...m("results", "get-found/results", "Results", "Cost per booked meeting, by channel and source.", TrendingUp, [1, 2], true, [
         "Cost per lead and per booked meeting, by channel",
         "Which source turns into " + w.clients.toLowerCase(),
         "Month over month, against the plan",

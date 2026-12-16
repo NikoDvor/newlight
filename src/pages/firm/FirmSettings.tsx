@@ -16,6 +16,7 @@ import { PACKAGES } from "@/lib/subAccountPlan";
 import { countdown, nextPayment } from "@/lib/firmBilling";
 import { ClientPlan } from "@/components/packages/PlanAccount";
 import { useFirmPlan, useNow } from "@/components/firm/FirmPayment";
+import { calendarForInvitee } from "@/lib/firmGoLive";
 
 const db = supabase as any;
 const TYPE: Record<string, string> = { ria: "RIA", advisor: "Advisor (broker-dealer)", hybrid: "Hybrid", insurance: "Insurance", agency: "Marketing agency" };
@@ -90,6 +91,8 @@ function TeamLogins() {
     setBusy(null);
     if (error || (data as any)?.error) { toast.error((data as any)?.error || error?.message || "Invite failed"); return; }
     await db.from("firm_team_members").update({ status: "invited", invited_at: new Date().toISOString(), user_id: (data as any)?.user_id || m.user_id }).eq("id", m.id);
+    // Dec 16 2026: salespeople and the owner get their calendar and booking link at the invite, not on first visit.
+    await calendarForInvitee(m.position, (data as any)?.user_id || m.user_id, m.full_name || m.email);
     toast.success(`Invite sent to ${m.email}`); load();
   };
   const reset = async (m: Member) => {
