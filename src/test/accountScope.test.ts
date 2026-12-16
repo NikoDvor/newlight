@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { firmFunctionBody, scopedFrom, setAccountScope, scopePath, rewriteUrl, stubQuery, firmSelect, VIEW_ONLY_MESSAGE, NOT_READY_MESSAGE, NOT_SAVABLE_MESSAGE, type AccountScope } from "@/lib/accountScope";
+import { firmFilters, firmFunctionBody, scopedFrom, setAccountScope, scopePath, rewriteUrl, stubQuery, firmSelect, VIEW_ONLY_MESSAGE, NOT_READY_MESSAGE, NOT_SAVABLE_MESSAGE, type AccountScope } from "@/lib/accountScope";
 
 const FIRM = "f0000000-0000-4000-8000-000000000001";
 const scope: AccountScope = { clientId: FIRM, name: "Cedar Point", firmType: "ria", steps: [1, 2, 3], readOnly: true };
@@ -141,5 +141,13 @@ describe("installAccountScope on a real supabase-js client", () => {
     expect(sent.map((x) => x.url.split("/").pop())).toEqual(["invite-user", "nl-billing"]);
     expect(sent[0].body.client_id).toBe(FIRM);
     expect(blocked.error?.message).toBe(NOT_READY_MESSAGE);
+  });
+
+  it("turns NewLight's own-row filters into the firm's rows", () => {
+    const calls: unknown[][] = [];
+    const b: any = { is: (...a: unknown[]) => (calls.push(["is", ...a]), b), or: (...a: unknown[]) => (calls.push(["or", ...a]), b) };
+    firmFilters(b, FIRM);
+    b.is("client_id", null).is("released_at", null).or("client_id.is.null,related_type.eq.bdr_lead");
+    expect(calls).toEqual([["is", "released_at", null], ["or", `client_id.eq.${FIRM},related_type.eq.bdr_lead`, undefined]]);
   });
 });

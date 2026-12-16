@@ -114,6 +114,18 @@ const withClient = (rows: any, clientId: string) =>
   Array.isArray(rows) ? rows.map((r) => ({ ...r, client_id: clientId })) : { ...rows, client_id: clientId };
 
 /** What `from(table)` gives a firm account. Exported for tests. `real(name)` is the unpatched from(). */
+/** Admin code asks for "NewLight's own rows" with client_id IS NULL; inside a firm those are the firm's rows. */
+export function firmFilters(b: any, clientId: string): any {
+  if (!b || typeof b.is !== "function") return b;
+  const is = b.is.bind(b);
+  b.is = (c: string, v: unknown) => (c === "client_id" && v === null ? b : is(c, v));
+  if (typeof b.or === "function") {
+    const or = b.or.bind(b);
+    b.or = (f: unknown, o?: unknown) => or(typeof f === "string" ? f.replace(/client_id\.is\.null/g, `client_id.eq.${clientId}`) : f, o);
+  }
+  return b;
+}
+
 export function scopedFrom(scope: AccountScope, table: string, real: (name: string) => any): any {
   const isClients = table === "clients";
   const copy = FIRM_TABLES[table];
@@ -127,11 +139,11 @@ export function scopedFrom(scope: AccountScope, table: string, real: (name: stri
   // Writes: only the firm's own copies (and a few reviewed shared tables), never while view-only, never clients.
   const canWrite = !scope.readOnly && !isClients && (!!copy || FIRM_WRITABLE_SHARED.has(table));
   return {
-    select: (cols?: any, o?: any) => qb.select(copy ? firmSelect(cols) : cols, o).eq(col, scope.clientId),
+    select: (cols?: any, o?: any) => firmFilters(qb.select(copy ? firmSelect(cols) : cols, o).eq(col, scope.clientId), scope.clientId),
     insert: (rows: any, o?: any) => (canWrite ? qb.insert(withClient(rows, scope.clientId), o) : locked()),
     upsert: (rows: any, o?: any) => (canWrite ? qb.upsert(withClient(rows, scope.clientId), o) : locked()),
-    update: (v: any, o?: any) => (canWrite ? qb.update(v, o).eq(col, scope.clientId) : locked()),
-    delete: (o?: any) => (canWrite ? qb.delete(o).eq(col, scope.clientId) : locked()),
+    update: (v: any, o?: any) => (canWrite ? firmFilters(qb.update(v, o).eq(col, scope.clientId), scope.clientId) : locked()),
+    delete: (o?: any) => (canWrite ? firmFilters(qb.delete(o).eq(col, scope.clientId), scope.clientId) : locked()),
   };
 }
 

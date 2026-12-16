@@ -1,3 +1,5 @@
+import { getAccountScope } from "@/lib/accountScope";
+
 export const NEWLIGHT_INTERNAL_CLIENT_ID = "00000000-0000-0000-0000-0000000000ff";
 export const NEWLIGHT_INTERNAL_CLIENT_NAME = "NewLight Internal";
 
@@ -20,10 +22,15 @@ export const NEWLIGHT_SCOPE_FILTER = "client_id.is.null";
 
 /** Filter for .or(): one client's rows, or NewLight's own (admin-owned) rows. Replaces .eq("client_id", id). */
 export function clientScope(clientId: string | null | undefined): string {
+  // Inside a firm account (Dec 16 2026) "NewLight's own rows" means the firm's own rows.
+  const scope = getAccountScope();
+  if (scope) return `client_id.eq.${scope.clientId}`;
   return isNewLightInternal(clientId) ? NEWLIGHT_SCOPE_FILTER : `client_id.eq.${clientId}`;
 }
 
 /** The client_id to store on a new row: null (admin-owned) for NewLight's own system, else the client's id. */
 export function ownerClientId(clientId: string | null | undefined): string | null {
+  const scope = getAccountScope();
+  if (scope) return scope.clientId;
   return isNewLightInternal(clientId) || !clientId ? null : clientId;
 }
