@@ -38,7 +38,10 @@ export default function FirmBookingPublic() {
 
   const slots = useMemo(() => {
     if (!cal) return [];
-    const rows = weeklyMapToRows(cal.availability || {});
+    // A calendar nobody has set up yet is open 24/7 by default; offer weekday business hours instead.
+    const a = cal.availability || {};
+    const untouched = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"].every((d) => a[d]?.enabled !== false && (a[d]?.start ?? "00:00") === "00:00" && (a[d]?.end ?? "23:59") === "23:59");
+    const rows = untouched ? [] : weeklyMapToRows(a);
     return computeAvailableSlots(rows.length ? rows : weeklyMapToRows({ mon: { start: "09:00", end: "17:00" }, tue: { start: "09:00", end: "17:00" }, wed: { start: "09:00", end: "17:00" }, thu: { start: "09:00", end: "17:00" }, fri: { start: "09:00", end: "17:00" } } as any), {
       durationMinutes: 60, slotIntervalMinutes: 30, minNoticeMinutes: cal.min_notice_minutes ?? DEFAULT_MIN_NOTICE_MINUTES,
       daysAhead: 14, timeZone: cal.timezone || "America/Los_Angeles", skipUsHolidays: true, booked,
