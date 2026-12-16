@@ -7336,6 +7336,54 @@ export type Database = {
           },
         ]
       }
+      firm_compliance_settings: {
+        Row: {
+          a2p_status: string | null
+          calling_end: string
+          calling_start: string
+          client_id: string
+          disclosures: NonNullable<Json>
+          review_policy: string | null
+          review_sites: string[]
+          two_step_approval: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          a2p_status?: string | null
+          calling_end?: string
+          calling_start?: string
+          client_id: string
+          disclosures?: NonNullable<Json>
+          review_policy?: string | null
+          review_sites?: string[]
+          two_step_approval?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          a2p_status?: string | null
+          calling_end?: string
+          calling_start?: string
+          client_id?: string
+          disclosures?: NonNullable<Json>
+          review_policy?: string | null
+          review_sites?: string[]
+          two_step_approval?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_compliance_settings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_crm_deals: {
         Row: {
           annual_amount_first: number | null
@@ -8345,8 +8393,13 @@ export type Database = {
           bd_reviewer: string | null
           channel: string
           client_id: string
+          content: string | null
           created_by: string | null
+          decision_note: string | null
+          expires_at: string | null
           id: string
+          in_library: boolean
+          kind: string
           link: string | null
           notes: string | null
           published_at: string | null
@@ -8365,8 +8418,13 @@ export type Database = {
           bd_reviewer?: string | null
           channel?: string
           client_id: string
+          content?: string | null
           created_by?: string | null
+          decision_note?: string | null
+          expires_at?: string | null
           id?: string
+          in_library?: boolean
+          kind?: string
           link?: string | null
           notes?: string | null
           published_at?: string | null
@@ -8384,8 +8442,13 @@ export type Database = {
           bd_reviewer?: string | null
           channel?: string
           client_id?: string
+          content?: string | null
           created_by?: string | null
+          decision_note?: string | null
+          expires_at?: string | null
           id?: string
+          in_library?: boolean
+          kind?: string
           link?: string | null
           notes?: string | null
           published_at?: string | null
@@ -21574,6 +21637,16 @@ export type Database = {
       }
       expire_stale_pipeline_leads: {
         Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      firm_claim_leads: {
+        Args: {
+          p_city?: string
+          p_client_id: string
+          p_count?: number
+          p_rep?: string
+          p_state?: string
+        }
         Returns: number
       }
       firm_form_public: { Args: { p_slug: string }; Returns: Json }
