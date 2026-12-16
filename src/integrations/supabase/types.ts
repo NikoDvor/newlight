@@ -22039,6 +22039,15 @@ export type Database = {
           user_id: string
         }[]
       }
+      firm_team_logins: {
+        Args: { p_client_id: string }
+        Returns: {
+          confirmed: boolean
+          has_login: boolean
+          last_sign_in_at: string
+          member_id: string
+        }[]
+      }
       get_client_oauth_connection_status: {
         Args: { _client_id: string; _integration_type: string }
         Returns: {
