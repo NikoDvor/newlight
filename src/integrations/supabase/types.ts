@@ -21660,6 +21660,53 @@ export type Database = {
         }
         Returns: string
       }
+      firm_meeting_effort: {
+        Args: { _rep: string; _since: string; p_client_id: string }
+        Returns: {
+          avg_days_to_won: number
+          extra_by_type: Json
+          extra_meetings: number
+          lost_leads: number
+          meetings_held: number
+          meetings_per_lost: number
+          meetings_per_won: number
+          rep_name: string
+          rep_user_id: string
+          won_clients: number
+        }[]
+      }
+      firm_pool_stats: {
+        Args: { p_client_id: string }
+        Returns: {
+          available: number
+          claimed: number
+          converted: number
+          removed: number
+          resting: number
+          state: string
+          total: number
+        }[]
+      }
+      firm_reassign_leads: {
+        Args: { _lead_ids: string[]; _new_user: string; p_client_id: string }
+        Returns: number
+      }
+      firm_rep_scorecard: {
+        Args: { p_client_id: string; p_days: number; p_user: string }
+        Returns: Json
+      }
+      firm_rep_scorecard_all: {
+        Args: { p_client_id: string; p_days: number }
+        Returns: {
+          booked: number
+          closed: number
+          dials: number
+          held: number
+          last_note: string
+          no_shows: number
+          user_id: string
+        }[]
+      }
       get_client_oauth_connection_status: {
         Args: { _client_id: string; _integration_type: string }
         Returns: {

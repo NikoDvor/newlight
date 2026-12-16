@@ -358,6 +358,13 @@
       "when": 1797380032507,
       "tag": "0050_firm_salesmen_compliance",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797381268289,
+      "tag": "0051_firm_team_sync_and_stats",
+      "breakpoints": true
     }
   ]
 }
