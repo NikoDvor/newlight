@@ -75,7 +75,7 @@ const MESSAGES = (ins: boolean): MessageTemplate[] => [
     text: "Hi [Prospect name], I work with [Who we help] at [Firm name]. Would be good to connect." },
 ];
 
-const OBJECTIONS: Record<FirmTypeKey, ObjectionPlay[]> = {
+const OBJECTIONS_BASE: Record<"ria" | "advisor" | "hybrid" | "insurance", ObjectionPlay[]> = {
   ria: [
     { objection: "I already have an advisor", response: "That's good, it means you take this seriously. Many people we meet just want a second opinion. We help [Who we help], and what's different about us is [What makes us different].", followup: "What do you like most about how things work with them today?" },
     { objection: "The fee seems high / I can do it myself", response: "Fair question. In dollars it's about [Fee example]. Clients use us for [Problem we solve], where mistakes cost far more than the fee.", followup: "What would it need to do for you to be worth it?" },
@@ -109,6 +109,7 @@ const OBJECTIONS: Record<FirmTypeKey, ObjectionPlay[]> = {
     { objection: "I'm not interested", response: "No problem. Many people say that until they see how little coverage they have through work.", followup: "Would a free two-minute check of your current coverage be worth it?" },
   ],
 };
+const OBJECTIONS: Record<FirmTypeKey, ObjectionPlay[]> = { ...OBJECTIONS_BASE, agency: OBJECTIONS_BASE.ria };
 
 export function starterPlaybook(t: FirmTypeKey | "" | null | undefined, profile: Record<string, string> = {}): Playbook {
   const type: FirmTypeKey = t && t in OBJECTIONS ? (t as FirmTypeKey) : "ria";

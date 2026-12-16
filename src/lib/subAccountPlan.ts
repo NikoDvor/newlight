@@ -2,7 +2,7 @@
 // The account starts from Enterprise (everything); each package removes what it doesn't include.
 // Display only for now: nothing here changes what a sub-account shows yet.
 
-export type FirmTypeKey = "ria" | "advisor" | "hybrid" | "insurance";
+export type FirmTypeKey = "ria" | "advisor" | "hybrid" | "insurance" | "agency";
 export type PackageKey = "growth" | "command_center" | "enterprise";
 
 export const FIRM_TYPES: { k: FirmTypeKey; l: string; blurb: string; template: string[] }[] = [

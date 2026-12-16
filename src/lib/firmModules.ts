@@ -44,7 +44,22 @@ export const stepsAllow = (rule: StepRule, steps: number[]) =>
   rule === "all" ? true : rule === "enterprise" ? [1, 2, 3].every((s) => steps.includes(s)) : rule.some((s) => steps.includes(s));
 
 /** The full sidebar for a firm type, before package or position trimming. */
+/** NewLight's own account (agency): exactly the admin's sidebar, so the advisor-only additions drop out. */
+const AGENCY_DROP = new Set<ModuleKey>(["lead-sourcing", "forms", "accounts", "health", "referrals", "crm-import", "training"]);
+const AGENCY_TITLES: Partial<Record<ModuleKey, [string, string]>> = {
+  prospects: ["Deals", "Every deal from first call to client won, by salesman."],
+  households: ["Clients", "Every client: contacts, services, meetings, documents and history."],
+  vault: ["Documents", "Signed agreements and client files."],
+};
 export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
+  const groups = firmGroupsFor(firmType);
+  if (firmType !== "agency") return groups;
+  return groups.filter((g) => g.label !== "Compliance").map((g) => ({
+    ...g,
+    modules: g.modules.filter((x) => !AGENCY_DROP.has(x.key)).map((x) => AGENCY_TITLES[x.key] ? { ...x, title: AGENCY_TITLES[x.key]![0], description: AGENCY_TITLES[x.key]![1] } : x),
+  }));
+}
+function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
   const w = firmWords(firmType);
   const ins = firmType === "insurance";
   const bd = firmType === "advisor" || firmType === "hybrid";

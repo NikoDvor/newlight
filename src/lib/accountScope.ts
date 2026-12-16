@@ -41,7 +41,7 @@ export function scopePath<T extends string>(path: T): T {
  */
 export const FIRM_TABLES: Readonly<Record<string, string>> = Object.fromEntries(
   ["nl_bdr_leads", "bdr_calendars", "bdr_calendar_events", "bdr_meeting_outcomes", "bdr_call_outcomes", "bdr_meeting_attendees",
-    "nl_bdr_dial_log", "nl_bdr_objections", "nl_discovery_numbers", "crm_deals", "crm_tasks", "sales_rep_days_off"].map((t) => [t, `firm_${t}`]),
+    "nl_bdr_dial_log", "nl_bdr_objections", "nl_discovery_numbers", "crm_deals", "crm_tasks", "sales_rep_days_off", "employee_profiles"].map((t) => [t, `firm_${t}`]),
 );
 /** Shared client tables a firm may also write to (its own rows only). */
 export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>([

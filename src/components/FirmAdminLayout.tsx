@@ -24,7 +24,7 @@ import { getAccountScope, onFirmDnc, setAccountScope, type AccountScope } from "
 
 interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null }
 const LAST = "nl-firm-last";
-const typeLabel = (t: string | null) => FIRM_TYPES.find((x) => x.k === t)?.l || "Firm";
+const typeLabel = (t: string | null) => (t === "agency" ? "Marketing agency" : FIRM_TYPES.find((x) => x.k === t)?.l || "Firm");
 const pkgLabel = (p: string | null) => PACKAGES.find((x) => x.k === p)?.l || "";
 
 export default function FirmAdminLayout() {

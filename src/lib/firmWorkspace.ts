@@ -16,6 +16,8 @@ export const FIRM_WORDS: Record<FirmTypeKey, { clients: string; client: string; 
   advisor: { clients: "Households", client: "Household", value: "Assets", holdings: "Accounts" },
   hybrid: { clients: "Households", client: "Household", value: "AUM", holdings: "Accounts & policies" },
   insurance: { clients: "Policyholders", client: "Policyholder", value: "Annual premium", holdings: "Policies" },
+  // NewLight's own showcase account (NewLight Account): a marketing agency, in NewLight's own words.
+  agency: { clients: "Clients", client: "Client", value: "Contract value", holdings: "Services" },
 };
 export const firmWords = (t?: string | null) => FIRM_WORDS[(t as FirmTypeKey) in FIRM_WORDS ? (t as FirmTypeKey) : "ria"];
 
@@ -28,7 +30,7 @@ const ADVISORY_SCRIPTS = [
   "Think about it: \"Of course. So I can help, what part are you still weighing: the fit, the cost, or the timing?\"",
   "Spouse: \"That makes sense. Should we set a short call with both of you so all the questions get answered at once?\"",
 ];
-export const DEFAULT_TEMPLATES: Record<FirmTypeKey, Record<TemplateKind, string[]>> = {
+export const DEFAULT_TEMPLATES_BASE: Record<"ria" | "advisor" | "hybrid" | "insurance", Record<TemplateKind, string[]>> = {
   ria: {
     pipeline_stages: ["Inquiry", "Intro call", "Discovery", "Plan presented", "Agreement signed", "Accounts transferred"],
     meeting_types: ["Intro call (15–20 min)", "Discovery (60–90 min)", "Plan presentation (60 min)", "Implementation / onboarding (45 min)", "90-day check-in", "Annual review"],
@@ -91,6 +93,7 @@ export const DEFAULT_TEMPLATES: Record<FirmTypeKey, Record<TemplateKind, string[
     booking_questions: ["What coverage do you have today?", "Who depends on your income?", "What's prompting you to look now?", "What monthly budget feels comfortable?"],
   },
 };
+export const DEFAULT_TEMPLATES: Record<FirmTypeKey, Record<TemplateKind, string[]>> = { ...DEFAULT_TEMPLATES_BASE, agency: DEFAULT_TEMPLATES_BASE.ria };
 export const defaultTemplate = (firmType: string | null | undefined, kind: TemplateKind) =>
   DEFAULT_TEMPLATES[(firmType as FirmTypeKey) in DEFAULT_TEMPLATES ? (firmType as FirmTypeKey) : "ria"][kind];
 

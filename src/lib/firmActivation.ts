@@ -17,6 +17,7 @@ export const ROLES_BY_TYPE: Record<FirmTypeKey, string[]> = {
   ria: ADVISORY_ROLES,
   advisor: ADVISORY_ROLES.map((r) => r === "Chief compliance officer (CCO)" ? "Compliance / supervising principal" : r),
   hybrid: [...ADVISORY_ROLES, "Broker-dealer supervising principal"],
+  agency: ["Owner / principal", "Head of operations", "Sales rep (salesman)", "Service team", "Marketing"],
   insurance: ["Agency owner / principal", "Writing agent (producer)", "Customer service rep (CSR)", "Contracting & licensing admin", "Commissions admin", "Compliance", "Marketing", "Booker / assistant (unlicensed)"],
 };
 export const rolesFor = (t: FirmTypeKey | "") => ROLES_BY_TYPE[t || "ria"];

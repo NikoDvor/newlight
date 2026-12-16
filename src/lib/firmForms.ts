@@ -80,7 +80,7 @@ const ADVISORY_ONBOARDING = (extra: FormField[] = []): FormField[] => [
   f("Your Social Security number and ID are collected securely on the account application, not on this form.", "heading"),
 ];
 
-export const FORM_TEMPLATES: Record<FirmTypeKey, Record<FormKind, FormTemplate>> = {
+export const FORM_TEMPLATES_BASE: Record<"ria" | "advisor" | "hybrid" | "insurance", Record<FormKind, FormTemplate>> = {
   ria: {
     booking: { kind: "booking", title: "Schedule a complimentary consultation", intro: "Tell us a little about you and we'll reach out to set up a short intro call. There's no cost or obligation.",
       fields: ADVISORY_BOOKING(["Retirement planning", "Investment management", "Tax planning", "Estate planning", "A second opinion on my plan", "Selling a business"]) },
@@ -154,6 +154,7 @@ export const FORM_TEMPLATES: Record<FirmTypeKey, Record<FormKind, FormTemplate>>
       ] },
   },
 };
+export const FORM_TEMPLATES: Record<FirmTypeKey, Record<FormKind, FormTemplate>> = { ...FORM_TEMPLATES_BASE, agency: FORM_TEMPLATES_BASE.ria };
 
 export const formTemplate = (firmType: string | null | undefined, kind: FormKind): FormTemplate => {
   const t = FORM_TEMPLATES[(firmType as FirmTypeKey) in FORM_TEMPLATES ? (firmType as FirmTypeKey) : "ria"][kind];
