@@ -109,7 +109,6 @@ const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const AdminOutreach = lazyP(() => import("./pages/admin/AdminOutreach"));
 const AdminBranding = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminBranding })));
 const AdminNotifications = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminNotifications })));
-const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
 const AdminClientSetup = lazyP(() => import("./pages/admin/AdminClientSetup"));
 const AdminChannelTracking = lazyP(() => import("./pages/admin/AdminChannelTracking"));
 const AdminClientSOP = lazyP(() => import("./pages/admin/AdminClientSOP"));
@@ -391,7 +390,6 @@ const App = () => {
                 <Route path="settings" element={<AdminSettings />} />
                 <Route path="reports" element={<Navigate to="/admin/statistics" replace />} />
                 <Route path="pipeline-insights" element={<Navigate to="/admin/statistics" replace />} />
-                <Route path="growth-advisor" element={<AdminGrowthAdvisor />} />
                 <Route path="master-activation" element={<AdminMasterActivation />} />
                 <Route path="clients/:clientId/activate" element={<AdminMasterActivation />} />
                 {/* old flow (Prospects / Demo Builds) retired Oct 28, 2026 */}
