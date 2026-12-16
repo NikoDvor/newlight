@@ -127,7 +127,7 @@ function TeamLogins() {
                     <td className="pr-3 text-white/60">{l ? ago(l.last_sign_in_at) : "—"}</td>
                     <td className="py-1.5 text-right">
                       <div className="flex justify-end gap-1.5">
-                        {isAdmin && !l?.confirmed && <button disabled={busy === m.id} onClick={() => invite(m)} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/5"><Mail className="h-3 w-3" />{m.status === "invited" ? "Resend invite" : "Send invite"}</button>}
+                        {canManageTeam && !l?.confirmed && <button disabled={busy === m.id} onClick={() => invite(m)} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/5"><Mail className="h-3 w-3" />{m.status === "invited" ? "Resend invite" : "Send invite"}</button>}
                         {canManageTeam && l?.confirmed && <button disabled={busy === m.id} onClick={() => reset(m)} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/5"><KeyRound className="h-3 w-3" />Send password reset</button>}
                       </div>
                     </td>
@@ -138,7 +138,7 @@ function TeamLogins() {
           </table>
         </div>
       )}
-      {!isAdmin && <p className="mt-3 text-[11px] text-white/40">Need someone added or invited? Add them in Team & Access; NewLight sends the invite.</p>}
+      {!canManageTeam && <p className="mt-3 text-[11px] text-white/40">Need someone added? Ask your firm's owner or operations lead.</p>}
     </div>
   );
 }

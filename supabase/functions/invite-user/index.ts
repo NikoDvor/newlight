@@ -52,7 +52,31 @@ Deno.serve(async (req) => {
       .limit(1)
       .maybeSingle();
 
+    // Dec 16 2026: a firm's owner or a manager (head of operations, compliance, lead advisor) invites their own
+    // team into their own firm account only. They can add team members; only an owner can add another owner.
+    // They can never touch NewLight staff accounts or any other firm.
+    const MANAGER = /owner|lead \/ senior|operations|compliance/i;
+    let firmCaller: { clientId: string; isOwner: boolean; name: string | null } | null = null;
     if (!callerRole) {
+      const body0 = await req.clone().json().catch(() => ({}));
+      const cid = typeof body0?.client_id === "string" ? body0.client_id : "";
+      if (cid) {
+        const [{ data: ownerRow }, { data: member }] = await Promise.all([
+          adminClient.from("user_roles").select("id").eq("user_id", caller.id).eq("role", "client_owner").eq("client_id", cid).limit(1).maybeSingle(),
+          adminClient.from("firm_team_members").select("position, full_name").eq("client_id", cid).eq("user_id", caller.id).neq("status", "removed").maybeSingle(),
+        ]);
+        const isOwner = !!ownerRow || /owner/i.test(String(member?.position || ""));
+        if (isOwner || MANAGER.test(String(member?.position || ""))) firmCaller = { clientId: cid, isOwner, name: member?.full_name || null };
+      }
+    }
+    if (!callerRole && firmCaller) {
+      const b = await req.clone().json().catch(() => ({}));
+      const okRole = b?.role === "client_team" || (b?.role === "client_owner" && firmCaller.isOwner);
+      if (!okRole || b?.replace_roles) {
+        return new Response(JSON.stringify({ error: "You can add team members to your own firm only" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
+    if (!callerRole && !firmCaller) {
       return new Response(
         JSON.stringify({ error: "Only admins and operators can invite users" }),
         {
@@ -108,7 +132,7 @@ Deno.serve(async (req) => {
     // Employee type shown in the email and saved as their job title (e.g. "Service" = admin access + service calendar).
     const positionLabel = String(position || "").trim().slice(0, 40) || null;
     const inviteMeta = async () => {
-      const { data: me } = await adminClient.from("employee_profiles").select("full_name").eq("user_id", caller.id).maybeSingle();
+      const { data: me } = firmCaller ? { data: { full_name: firmCaller.name } } : await adminClient.from("employee_profiles").select("full_name").eq("user_id", caller.id).maybeSingle();
       return {
         full_name: inviteeName,
         invited_role: role,
@@ -187,6 +211,13 @@ Deno.serve(async (req) => {
     }
 
     // Operators may not modify existing admin/operator accounts.
+    // A firm can't pull NewLight staff (or anyone with a NewLight role) into its account.
+    if (firmCaller && alreadyExisted) {
+      const { data: staff } = await adminClient.from("user_roles").select("role").eq("user_id", userId).in("role", ["admin", "operator", "marketing_staff", "service_poc", "project_manager"]).limit(1);
+      if ((staff ?? []).length) {
+        return new Response(JSON.stringify({ error: "That email belongs to a NewLight team account. Use a different email." }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+    }
     if (!callerIsAdmin && alreadyExisted && await targetIsPrivileged(adminClient, userId)) {
       return new Response(
         JSON.stringify({ error: "Only admins can modify admin or operator accounts" }),

@@ -1,6 +1,6 @@
 // Positions & Access (Dec 15 2026): the firm's team by position, what each position can open, and setting the
 // team up: add people (or pull them from Form 4), pick their position, send their invite.
-// Invites use the existing invite-user function (NewLight admins); a person's position decides their access.
+// Invites use the invite-user function (NewLight admins, or the firm's owner/managers for their own firm); a person's position decides their access.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Eye, Mail, Trash2, UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -127,7 +127,7 @@ export default function FirmPositions() {
       <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <p className="text-sm font-semibold text-white">Team <span className="text-white/40">· {(members || []).length}</span></p>
-          <p className="text-[11px] text-white/40">{isAdmin ? "Invites send NewLight's branded email" : canManageTeam ? "Ask NewLight to send invites" : "Set up by your firm and NewLight"}</p>
+          <p className="text-[11px] text-white/40">{canManageTeam ? "Invites send a branded email with a setup link" : "Set up by your firm and NewLight"}</p>
         </div>
         {members === null ? <p className="mt-3 text-sm text-white/40">Loading…</p> : members.length === 0 ? (
           <p className="mt-3 text-sm text-white/45">No one on the team yet.{fromForm4.length ? " Add the people from Form 4 below, or add someone new." : ""}</p>
@@ -146,7 +146,7 @@ export default function FirmPositions() {
                   </select>
                 ) : <span className="rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/70">{m.position}</span>}
                 <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${STATUS[m.status].c}`}>{STATUS[m.status].l}</span>
-                {isAdmin && (
+                {canManageTeam && m.status !== "active" && (
                   <button disabled={busy === m.id} onClick={() => invite(m)} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] text-white/75 hover:text-white disabled:opacity-50">
                     <Mail className="h-3.5 w-3.5" /> {m.status === "added" ? "Send invite" : "Resend"}
                   </button>
