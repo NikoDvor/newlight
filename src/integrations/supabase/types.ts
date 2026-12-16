@@ -583,6 +583,58 @@ export type Database = {
           },
         ]
       }
+      app_errors: {
+        Row: {
+          alerted_at: string | null
+          build: string | null
+          client_id: string | null
+          count: number
+          fingerprint: string
+          first_seen: string
+          id: string
+          last_seen: string
+          message: string
+          resolved_at: string | null
+          stack: string | null
+          url: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alerted_at?: string | null
+          build?: string | null
+          client_id?: string | null
+          count?: number
+          fingerprint: string
+          first_seen?: string
+          id?: string
+          last_seen?: string
+          message: string
+          resolved_at?: string | null
+          stack?: string | null
+          url?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          alerted_at?: string | null
+          build?: string | null
+          client_id?: string | null
+          count?: number
+          fingerprint?: string
+          first_seen?: string
+          id?: string
+          last_seen?: string
+          message?: string
+          resolved_at?: string | null
+          stack?: string | null
+          url?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       appointments: {
         Row: {
           appointment_type_id: string | null
@@ -7456,8 +7508,11 @@ export type Database = {
           a2p_status: string | null
           calling_end: string
           calling_start: string
+          calls_businesses_only: boolean
           client_id: string
           disclosures: NonNullable<Json>
+          dnc_registry_checked_on: string | null
+          dnc_registry_san: string | null
           review_policy: string | null
           review_sites: string[]
           two_step_approval: boolean
@@ -7469,8 +7524,11 @@ export type Database = {
           a2p_status?: string | null
           calling_end?: string
           calling_start?: string
+          calls_businesses_only?: boolean
           client_id: string
           disclosures?: NonNullable<Json>
+          dnc_registry_checked_on?: string | null
+          dnc_registry_san?: string | null
           review_policy?: string | null
           review_sites?: string[]
           two_step_approval?: boolean
@@ -7481,8 +7539,11 @@ export type Database = {
           a2p_status?: string | null
           calling_end?: string
           calling_start?: string
+          calls_businesses_only?: boolean
           client_id?: string
           disclosures?: NonNullable<Json>
+          dnc_registry_checked_on?: string | null
+          dnc_registry_san?: string | null
           review_policy?: string | null
           review_sites?: string[]
           two_step_approval?: boolean
@@ -19762,6 +19823,72 @@ export type Database = {
           },
         ]
       }
+      support_requests: {
+        Row: {
+          alerted_at: string | null
+          build: string | null
+          client_id: string | null
+          created_at: string
+          email: string | null
+          id: string
+          kind: string
+          message: string
+          name: string | null
+          page_url: string | null
+          replied_at: string | null
+          replied_by: string | null
+          reply: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alerted_at?: string | null
+          build?: string | null
+          client_id?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          kind?: string
+          message: string
+          name?: string | null
+          page_url?: string | null
+          replied_at?: string | null
+          replied_by?: string | null
+          reply?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          alerted_at?: string | null
+          build?: string | null
+          client_id?: string | null
+          created_at?: string
+          email?: string | null
+          id?: string
+          kind?: string
+          message?: string
+          name?: string | null
+          page_url?: string | null
+          replied_at?: string | null
+          replied_by?: string | null
+          reply?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_tickets: {
         Row: {
           assigned_user_id: string | null
@@ -21974,6 +22101,10 @@ export type Database = {
     }
     Functions: {
       admin_firm_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      admin_offboard_firm: {
+        Args: { p_client_id: string; p_reason: string }
+        Returns: Json
+      }
       admin_reassign_lead: {
         Args: { _lead_id: string; _new_user: string }
         Returns: undefined
@@ -22232,6 +22363,17 @@ export type Database = {
         Returns: {
           lead_id: string
         }[]
+      }
+      log_app_error: {
+        Args: {
+          p_build?: string
+          p_client_id?: string
+          p_message: string
+          p_stack?: string
+          p_url?: string
+          p_user_agent?: string
+        }
+        Returns: undefined
       }
       move_to_dlq: {
         Args: {
