@@ -7,6 +7,7 @@ import { syncGrowthRules } from "@/lib/growthRules";
 import { fixFor } from "@/lib/actionFixes";
 import { SERVICES, growthLink, loadServiceClients, serviceForModule, type ServiceClient, type ServiceKey } from "@/lib/clientServices";
 import TaskBox from "@/components/pipeline/TaskBox";
+import { loadClientTiers } from "@/lib/clientTiers";
 
 /**
  * Dashboard → Service tab (Dec 8 2026, Jordan): what the service side has to do.
@@ -74,14 +75,16 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
 
   useEffect(() => {
     (async () => {
-      const list = await loadServiceClients();
+      let list = await loadServiceClients();
+      // Inside the AI Growth Advisor: only live clients (paid, signed, activated), not demos or prospects.
+      if (hideServiceCards) { const { live } = await loadClientTiers(); const ids = new Set(live.filter((c) => c.stage === "live").map((c) => c.id)); list = list.filter((c) => ids.has(c.id)); }
       setClients(list);
       await loadActions(list);   // show what's known right away
       scan(list);                 // then re-check every client
     })();
     db.from("employee_profiles").select("user_id, full_name").eq("status", "active").then(({ data }: any) =>
       setStaff(Object.fromEntries((data || []).filter((e: any) => e.full_name).map((e: any) => [e.user_id, e.full_name]))));
-  }, [loadActions, scan]);
+  }, [loadActions, scan, hideServiceCards]);
 
   // Period-dependent: my meetings, actions completed.
   useEffect(() => {
