@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import ProspectDemos from "@/components/ProspectDemos";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { mergeDefaults, defaultPrices, annualAmounts, DEFAULT_PACKAGES, type PackageDefaults, type PackageKey } from "@/lib/packages";
 import {
   NICHES, PKGS, STEPS, ZONES, NW, WON, inv, stationsFor, CLOCK,
@@ -40,6 +42,7 @@ export default function ClientShowcase() {
   const [niche, setNiche] = useState<Niche>(() => load("nl-showcase-niche", "ria"));
   const [pkg, setPkg] = useState<PkgKey>(() => load("nl-showcase-pkg", "cc"));
   const [role, setRole] = useState<Role>("");
+  const { isAdmin } = useWorkspace();
   const [allKid, setAllKid] = useState(false);
   const [allDet, setAllDet] = useState(false);
   useEffect(() => store("nl-showcase-niche", niche), [niche]);
@@ -63,6 +66,9 @@ export default function ClientShowcase() {
             : `Every step from ${pkg === "ent" ? "the first search for the firm" : "the moment a meeting is booked"} to the moment a prospect is ${WON(niche).toLowerCase()} as a client. Who does what, what's automatic, what gets saved, where it shows up and how it's measured.`}
         </p>
       </header>
+
+      {/* Dec 17 2026: the prospects' own demo accounts (built at Form 1), above the generic walkthrough. */}
+      {!isAdmin && <div className="mb-4"><ProspectDemos mode="rep" /></div>}
 
       {/* controls */}
       <div className="sticky top-0 z-20 -mx-2 mb-2 grid gap-2 border-b border-white/[0.16] bg-[hsla(222,46%,5%,.72)] px-2 py-2.5 backdrop-blur-md">

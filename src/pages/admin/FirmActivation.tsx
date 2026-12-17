@@ -92,6 +92,8 @@ export default function FirmActivation() {
   const [queue, setQueue] = useState<QueueRow[] | null>(null);
   const [demoStart, setDemoStart] = useState(false);
   const [report, setReport] = useState<GoLiveReport | null>(null);
+  // Dec 17 2026: the paid prospect's Form 1 demo account. Activating it clears the sample clients and makes it theirs.
+  const [prospectDemo, setProspectDemo] = useState(false);
   useEffect(() => { if (!routeId) loadActivationQueue().then(setQueue).catch(() => setQueue([])); }, [routeId]);
   // Picking a firm from the list keeps this page mounted: follow the address to that firm's record.
   useEffect(() => { if (routeId) { setClientId(routeId); setStage("confirm"); setDoneMsg(null); setReport(null); } }, [routeId]);
@@ -105,10 +107,13 @@ export default function FirmActivation() {
         db.from("clients").select("*").eq("id", routeId).maybeSingle(),
         db.from("activation_drafts").select("id, form_data").eq("client_id", routeId).eq("draft_name", DRAFT).maybeSingle(),
       ]);
+      const pd = !!c?.is_demo && c?.onboarding_stage === "prospect_demo";
+      setProspectDemo(pd);
       if (d?.form_data?.firm4) { setDraftId(d.id); { const f = { ...emptyFirm4(), ...d.form_data.firm4 }; setS({ ...f, playbook: normalizePlaybook(f.playbook, f.firm_type) }); } return; }
       const { data: deal } = await db.from("crm_deals").select("package, client_is_finra_member, provisioned_client_id, client_id").or(`provisioned_client_id.eq.${routeId},client_id.eq.${routeId}`).order("created_at", { ascending: false }).limit(1).maybeSingle();
       const { data: lead } = await db.from("nl_bdr_leads").select("business_name, owner_name, phone, owner_direct_phone, email, website, city, state, crd, niche").eq("provisioned_client_id", routeId).limit(1).maybeSingle();
       const base = prefillFirm4(emptyFirm4(), { client: c, lead, deal });
+      if (pd) base.is_demo = false; // it becomes their real account
       if (base.firm_type) { base.templates = templatesFor(base.firm_type); base.forms = formsFor(base.firm_type); }
       setS(base);
     })();
@@ -156,6 +161,15 @@ export default function FirmActivation() {
     setBusy(true);
     try {
       const id = await ensureClient(); if (!id) return;
+      let cleared = "";
+      if (prospectDemo && !s.is_demo) {
+        const { data: r, error: re } = await db.rpc("admin_clear_prospect_demo", { p_client_id: id });
+        if (re) throw re;
+        const paths: string[] = (r?.paths || []).filter(Boolean);
+        if (paths.length) await supabase.storage.from("firm-vault").remove(paths);
+        cleared = ` Sample data removed (${r?.households ?? 0} sample households).`;
+        setProspectDemo(false);
+      }
       const { error: ce } = await db.from("clients").update({
         business_name: s.business_name, legal_business_name: s.legal_name || null, firm_type: s.firm_type, service_package: s.package, active_steps: steps,
         is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null, website_url: s.website || null,
@@ -207,7 +221,7 @@ export default function FirmActivation() {
           timezone: cRow?.timezone || null, origin: window.location.origin,
         }));
       }
-      setDoneMsg(`${s.business_name} is live.${seeded}`);
+      setDoneMsg(`${s.business_name} is live.${seeded}${cleared}`);
     } catch (e: any) {
       toast.error(e.message || "Activation failed");
     } finally { setBusy(false); }
@@ -302,6 +316,7 @@ export default function FirmActivation() {
             <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">Form 4 · Activation meeting</p>
             <h1 className="text-2xl font-bold text-white">{s.business_name || "New firm"}</h1>
             <p className="text-sm text-white/50">{[typeLabel, PACKAGES.find((p) => p.k === s.package)?.l, s.is_demo && "Demo"].filter(Boolean).join(" · ") || "Fill this in with the firm on the call."}</p>
+            {prospectDemo && <p className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">This is the demo account built when they booked. Activating removes the sample clients, documents and form answers and makes it their real account.</p>}
           </div>
           <Button variant="ghost" className="text-white/50" onClick={() => navigate("/admin")}>Exit</Button>
         </div>

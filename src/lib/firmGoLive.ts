@@ -15,14 +15,16 @@ const db = supabase as any;
 export const NOT_A_FIRM = ["6e1a0c00-0000-4000-8000-00000000a001", "00000000-0000-0000-0000-0000000000ff"];
 
 export interface QueueDeal { id: string; provisioned_client_id: string | null; paid_signed_at: string | null; pay_sign_status: string | null; fully_activated_at: string | null; package: string | null }
-export interface QueueClient { id: string; business_name: string | null; status: string | null; is_demo: boolean | null; firm_type: string | null; owner_name: string | null; provisional_profile?: string | null }
-export interface QueueRow { clientId: string; name: string; owner: string | null; pkg: string | null; paidAt: string | null; dealId: string | null; kind: "won" | "other" }
+export interface QueueClient { id: string; business_name: string | null; status: string | null; is_demo: boolean | null; firm_type: string | null; owner_name: string | null; provisional_profile?: string | null; onboarding_stage?: string | null }
+export interface QueueRow { clientId: string; name: string; owner: string | null; pkg: string | null; paidAt: string | null; dealId: string | null; kind: "won" | "other"; demo?: boolean }
 
 const paid = (d: QueueDeal) => !!d.paid_signed_at || d.pay_sign_status === "paid_signed";
 
 export function activationQueue(deals: QueueDeal[], clients: QueueClient[]): QueueRow[] {
   const byId = new Map(clients.map((c) => [c.id, c]));
-  const real = (c: QueueClient | undefined): c is QueueClient => !!c && !c.is_demo && c.status !== "archived" && !NOT_A_FIRM.includes(c.id);
+  // Dec 17 2026: a paid prospect's Form 1 demo account is the account that becomes theirs, so it counts as real here.
+  const isProspectDemo = (c: QueueClient) => !!c.is_demo && c.onboarding_stage === "prospect_demo";
+  const real = (c: QueueClient | undefined): c is QueueClient => !!c && (!c.is_demo || isProspectDemo(c)) && c.status !== "archived" && !NOT_A_FIRM.includes(c.id);
   const won: QueueRow[] = [];
   const seen = new Set<string>();
   const sorted = [...deals].sort((a, b) => String(b.paid_signed_at || "").localeCompare(String(a.paid_signed_at || "")));
@@ -32,12 +34,12 @@ export function activationQueue(deals: QueueDeal[], clients: QueueClient[]): Que
     seen.add(id);
     const c = byId.get(id);
     if (!real(c) || d.fully_activated_at) continue;
-    won.push({ clientId: id, name: c.business_name || "Client", owner: c.owner_name, pkg: d.package, paidAt: d.paid_signed_at, dealId: d.id, kind: "won" });
+    won.push({ clientId: id, name: c.business_name || "Client", owner: c.owner_name, pkg: d.package, paidAt: d.paid_signed_at, dealId: d.id, kind: "won", ...(isProspectDemo(c) ? { demo: true } : {}) });
   }
   // Real client records set up by hand (no deal at all, not a Form 1 prospect workspace) and never activated.
   const withDeal = new Set(deals.map((x) => x.provisioned_client_id).filter(Boolean));
   const other = clients
-    .filter((c) => real(c) && !withDeal.has(c.id) && !c.firm_type && !c.provisional_profile)
+    .filter((c) => real(c) && !c.is_demo && !withDeal.has(c.id) && !c.firm_type && !c.provisional_profile)
     .map((c) => ({ clientId: c.id, name: c.business_name || "Client", owner: c.owner_name, pkg: null, paidAt: null, dealId: null, kind: "other" as const }))
     .sort((a, b) => a.name.localeCompare(b.name));
   return [...won, ...other];
@@ -46,7 +48,7 @@ export function activationQueue(deals: QueueDeal[], clients: QueueClient[]): Que
 export async function loadActivationQueue(): Promise<QueueRow[]> {
   const [{ data: deals }, { data: clients }] = await Promise.all([
     db.from("crm_deals").select("id, provisioned_client_id, paid_signed_at, pay_sign_status, fully_activated_at, package").not("provisioned_client_id", "is", null),
-    db.from("clients").select("id, business_name, status, is_demo, firm_type, owner_name, provisional_profile"),
+    db.from("clients").select("id, business_name, status, is_demo, firm_type, owner_name, provisional_profile, onboarding_stage"),
   ]);
   return activationQueue((deals || []) as QueueDeal[], (clients || []) as QueueClient[]);
 }

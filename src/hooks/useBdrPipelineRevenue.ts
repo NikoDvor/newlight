@@ -141,7 +141,7 @@ export function useBdrPipelineRevenue(
   }, [clientId, nonce]);
 
   const computed = useMemo(
-    () => computeBdrPipelineRevenue({ leads, deals, events, revenueTarget, seedTicket }),
+    () => computeBdrPipelineRevenue({ leads, deals, events, revenueTarget: null /* no revenue target (Dec 17 2026) */, seedTicket }),
     [leads, deals, events, revenueTarget, seedTicket],
   );
 

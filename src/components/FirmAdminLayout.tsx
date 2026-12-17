@@ -55,7 +55,10 @@ export default function FirmAdminLayout() {
 
   // The scope is set during render (before any page below renders or fetches) and cleared when the firm
   // account closes. Pages render only once it exists.
-  const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: false } : null), [firm, firmType, steps]);
+  // Dec 17 2026: a salesman may open his own booked prospects' demo accounts, view-only (database rules allow
+  // nothing else); the scope's readOnly makes every save in the app say so instead of failing.
+  const salesmanDemo = !isAdmin && userRole === "marketing_staff" && !!firm?.is_demo;
+  const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: salesmanDemo } : null), [firm, firmType, steps, salesmanDemo]);
   if (scope && getAccountScope() !== scope) setAccountScope(scope);
   useLayoutEffect(() => {
     setAccountScope(scope);
@@ -227,6 +230,13 @@ export default function FirmAdminLayout() {
           {/* The firm's next payment to NewLight: owners and managers (and NewLight, unless previewing a salesperson). */}
           {scope && allowed && session.canManageTeam && !(session.previewing && isSalesperson(position)) && (
             <QueryClientProvider client={queryClient}><PaymentDueBand /></QueryClientProvider>
+          )}
+          {salesmanDemo && (
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs sm:px-6" style={{ background: "hsla(38,92%,50%,.10)", borderColor: "hsla(38,92%,55%,.35)" }}>
+              <Eye className="h-3.5 w-3.5 text-amber-300" />
+              <span className="flex-1 min-w-[200px] text-white/85"><b>View-only demo</b> of {firm.business_name}'s account, with sample clients. It becomes their real account when they sign up.</span>
+              <button onClick={() => { setAccountScope(null); navigate("/employee/showcase"); }} className="rounded-md border border-white/20 px-2.5 py-1 font-semibold text-white/80 hover:text-white">Back to Showcase</button>
+            </div>
           )}
           <DbDownBanner />
           <main ref={mainRef} className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">

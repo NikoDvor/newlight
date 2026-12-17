@@ -34,4 +34,11 @@ describe("Form 4 activation queue", () => {
     expect(BUSINESS_HOURS.mon).toEqual({ enabled: true, start: "09:00", end: "17:00" });
     expect(BUSINESS_HOURS.sun.enabled).toBe(false);
   });
+  it("lists a paid prospect's Form 1 demo account (it becomes theirs), but never an unpaid one or a plain demo", () => {
+    const q = activationQueue(
+      [d("d1", "pd", { paid_signed_at: "2026-12-16T00:00:00Z" }), d("d2", "unpaid", { paid_signed_at: null, pay_sign_status: null })],
+      [c("pd", { is_demo: true, onboarding_stage: "prospect_demo", firm_type: "ria" }), c("unpaid", { is_demo: true, onboarding_stage: "prospect_demo" }), c("plain", { is_demo: true })],
+    );
+    expect(q.map((r) => [r.clientId, r.demo])).toEqual([["pd", true]]);
+  });
 });

@@ -292,8 +292,8 @@ function WireSettings() {
   return (
     <div className={`${card} max-w-xl`}>
       {!savedReady && (
-        <div role="alert" className="mb-3 rounded-lg border border-amber-400/50 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">
-          <b>Wire details are not filled in.</b> A client who chooses wire on Pay &amp; Sign is told the instructions will be emailed within 1 business day, and you get an alert. Save at least the routing and account number and clients see the full instructions right away.
+        <div className="mb-3 rounded-lg border border-white/15 bg-white/[0.04] px-3 py-2 text-xs text-white/75">
+          <b>Wires are handled outside the app.</b> A client who chooses wire on Pay &amp; Sign is told the instructions will be emailed within 1 business day, and you get an email and a notification to send them. When the wire arrives, mark it received in the Billing tab. Optional: save the bank details here and clients see the instructions on Pay &amp; Sign right away instead.
         </div>
       )}
       <div className="text-sm font-semibold text-white mb-1">Where clients send wires</div>

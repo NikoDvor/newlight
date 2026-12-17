@@ -420,107 +420,33 @@ async function runNotifications(
     if (isManualEvent) {
       console.log(`[provision-from-booking] skipped — manual event ${recordId}`);
     }
-    if (!isManualEvent && clientEmail) {
+    // Dec 17 2026: Form 1 builds the prospect's Enterprise demo account (a firm account filled with sample clients,
+    // unactivated) for the salesman to show in the meeting. No login is made for the prospect; Form 4 turns the same
+    // account into their real one once they pay. (Replaces the old workspace + held login from provision-from-booking.)
+    if (!isManualEvent && leadId) {
       try {
-        const industry = meta.improvement_area || meta.industry || null;
-        const businessName = clientBusinessName || meta.business_name || meta.company_name || clientName || clientEmail.split("@")[0];
-        const logoUrl = clientLogoUrl || meta.logo_url || null;
-
-        const cronSecret = Deno.env.get("CRON_SECRET") || "";
-        const provisionResp = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/provision-from-booking`, {
+        const resp = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/prospect-demo`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-cron-secret": cronSecret,
-            "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
-          },
-          body: JSON.stringify({
-            business_name: businessName,
-            company_name: businessName,
-            // Links the originating BDR lead to the provisioned workspace so
-            // downstream payment logic can update the real business client.
-            bdr_lead_id: leadId || null,
-            logo_url: logoUrl,
-            contact_name: clientName || clientEmail.split("@")[0],
-            contact_email: clientEmail,
-            contact_phone: clientPhone || null,
-            industry,
-            appointment_id: recordId,
-            main_goal: meta.improvement_area || null,
-            interested_service: meta.improvement_area || null,
-            preferred_contact_method: clientPhone && !clientSmsBlocked ? "sms" : "email",
-            sms_consent: Boolean(clientPhone) && !clientSmsBlocked,
-            booking_source: "bdr_booking",
-            // Dec 2026: the login is created but NOT sent to the prospect; the admin gets it instead.
-            hold_login: true,
-          }),
+          headers: { "Content-Type": "application/json", "Authorization": `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+          body: JSON.stringify({ lead_id: leadId }),
         });
-        const provResp = await provisionResp.json().catch(() => ({}));
-        const provErr = provisionResp.ok ? null : { message: provResp?.error || `HTTP ${provisionResp.status}` };
-        if (provErr) throw provErr;
-        provisionOk = Boolean(provResp?.success);
-        workspaceUrl = provResp?.workspace_url || null;
-        const linkedUserId: string | null = provResp?.linked_user_id || null;
-        // Explicit, positive check — never infer "new" from absence of an error.
-        isNewUser = provResp?.is_new_user === true && provResp?.existing_user !== true;
-        console.log(`[provision-from-booking] success=${provisionOk} user_id=${linkedUserId} workspace=${workspaceUrl} is_new_user=${isNewUser}`);
-
-        // Login is held (no temp password, no sign-in link to the prospect). Tell the admin instead;
-        // they send a set-your-own-password link from Admin → Clients → Prospects.
-        if (provisionOk && provResp?.client_id) {
-          const appUrl = workspaceUrl ? `https://newlight-app.com${workspaceUrl}` : "https://newlight-app.com";
-          const title = `New prospect app: ${businessName}`;
-          const message = `Login email: ${clientEmail} · App: ${appUrl}. Login not sent yet — send their password setup from Admin → Clients → Prospects.`;
+        const demo = await resp.json().catch(() => ({}));
+        provisionOk = resp.ok && Boolean(demo?.client_id);
+        console.log(`[prospect-demo] ok=${provisionOk} created=${demo?.created} client=${demo?.client_id} failed=${JSON.stringify(demo?.failed || demo?.error || null)}`);
+        if (provisionOk && demo?.created) {
+          const businessName = clientBusinessName || meta.business_name || meta.company_name || clientName || "New prospect";
+          const title = `Demo ready: ${businessName}`;
+          const message = `${businessName} booked Form 1, so their Enterprise demo account was built. Show it from Showcase (salesman) or Firm Workspaces → Prospect demos (admin). It becomes their real account when Form 4 is run after they pay.`;
           await supabase.from("notifications").insert({
             client_id: null, recipient_user_id: null, type: "info", title, message,
-            linked_type: "client", linked_id: provResp.client_id, is_read: false,
+            linked_type: "client", linked_id: demo.client_id, is_read: false,
           });
-          const adminEmail = Deno.env.get("ADMIN_NOTIFY_EMAIL") || "team@newlightgen.com";
-          await sendEmail(adminEmail, title,
-            `<p><strong>${esc(businessName)}</strong> booked Form 1, so their app (sub-account) was created.</p>
-             <p><strong>Login email:</strong> ${esc(clientEmail)}<br/><strong>App:</strong> ${esc(appUrl)}</p>
-             <p>Their login has <strong>not</strong> been sent. When you're ready, open Admin → Clients → Prospects and send them the link to set their own password.</p>`,
-            `${businessName} booked Form 1, so their app was created.\nLogin email: ${clientEmail}\nApp: ${appUrl}\nTheir login has NOT been sent. Send their password setup from Admin → Clients → Prospects.`);
-        }
-        const LOGIN_HELD = true;
-        if (!LOGIN_HELD && linkedUserId && isNewUser) {
-          const rand = crypto.getRandomValues(new Uint8Array(9));
-          const candidate = "NL-" + btoa(String.fromCharCode(...rand)).replace(/[^A-Za-z0-9]/g, "").slice(0, 9);
-          const { error: updErr } = await supabase.auth.admin.updateUserById(linkedUserId, {
-            password: candidate,
-            email_confirm: true,
-            user_metadata: { must_change_password: true },
-          });
-          if (updErr) {
-            console.error("[provision-from-booking] set temp password failed:", updErr);
-          } else {
-            tempPassword = candidate;
-          }
-        } else if (!LOGIN_HELD && linkedUserId) {
-          // Pre-existing account: issue a magic-link sign-in to the account's own
-          // email only. No password change, no SMS, no fallback on failure.
-          try {
-            const { data: linkData, error: linkErr } = await supabase.auth.admin.generateLink({
-              type: "magiclink",
-              email: clientEmail,
-              options: { redirectTo: "https://newlight-app.com/auth" },
-            });
-            if (linkErr) {
-              console.error("[magiclink] generate failed (sending nothing):", linkErr);
-            } else {
-              magicLink = (linkData as any)?.properties?.action_link || null;
-              if (!magicLink) console.error("[magiclink] no action_link returned (sending nothing)");
-            }
-          } catch (e) {
-            console.error("[magiclink] generate threw (sending nothing):", e);
-          }
-          console.log(`[provision-from-booking] existing account — no password issued, magic_link=${Boolean(magicLink)}`);
         }
       } catch (e) {
-        console.error("[provision-from-booking] error:", e);
-        tempPassword = null;
+        console.error("[prospect-demo] error:", e);
       }
     }
+    void workspaceUrl; void magicLink;
 
     // --- 4. Email to client (with credentials if available) ------------------
     let clientEmailSent = false;

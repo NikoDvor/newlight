@@ -88,7 +88,7 @@ export function firmFunctionBody(scope: AccountScope, name: string, body: any): 
   return b;
 }
 
-export const VIEW_ONLY_MESSAGE = "This firm account is view-only while its data is being connected.";
+export const VIEW_ONLY_MESSAGE = "This is a view-only demo. Nothing here can be changed.";
 export const NOT_SAVABLE_MESSAGE = "This can't be changed from a firm account yet.";
 export const NOT_READY_MESSAGE = "Not connected for firm accounts yet.";
 /** A NewLight-side action (service tools, NewLight billing, NewLight messages) pressed inside a firm account. */

@@ -11,27 +11,18 @@ interface Gap { key: string; title: string; why: string; to: string; unsure?: bo
 const db = supabase as any;
 
 async function findGaps(): Promise<Gap[]> {
-  const [wire, w9, agency, legal] = await Promise.all([
-    db.from("nl_wire_settings").select("account_number, routing_number").eq("id", true).maybeSingle(),
+  // Dec 17 2026: wires are handled outside the app and there is no revenue target, so neither is asked for here.
+  const [w9, legal] = await Promise.all([
     db.from("nl_contractor_settings").select("value").eq("key", "w9_upload_url").maybeSingle(),
-    db.from("agency_settings").select("revenue_target").order("updated_at", { ascending: false, nullsFirst: false }).limit(1).maybeSingle(),
     db.from("nl_legal_documents").select("id", { count: "exact", head: true }).is("archived_at", null),
   ]);
   const gaps: Gap[] = [];
   // A check that fails to load is shown as "couldn't check", never silently hidden.
   const unsure = (key: string, title: string, to: string) => gaps.push({ key, title, to, unsure: true, why: "Couldn't check this right now. Open it to make sure it's set." });
-  if (wire.error) unsure("wire", "Wire instructions", "/admin/packages-pricing?tab=wire");
-  else if (!(wire.data?.account_number && wire.data?.routing_number))
-    gaps.push({ key: "wire", title: "Wire instructions", to: "/admin/packages-pricing?tab=wire",
-      why: "A client who pays by wire at Pay & Sign is told \"your rep will send the instructions\" instead of seeing them (Packages & Pricing → Wire tab)." });
   if (w9.error) unsure("w9", "Secure link for payout bank details", "/admin/contractors");
   else if (!w9.data?.value)
     gaps.push({ key: "w9", title: "Secure link for payout bank details", to: "/admin/contractors",
       why: "Salesmen have nowhere to send the bank details their commissions are paid to (W-9s go through TaxBandits)." });
-  if (agency.error) unsure("target", "Revenue target", "/admin#revenue-target");
-  else if (agency.data?.revenue_target == null)
-    gaps.push({ key: "target", title: "Revenue target", to: "/admin#revenue-target",
-      why: "The pipeline headline can't show how close the pipeline is to your goal. Set it on the Pipeline Revenue card below." });
   if (legal.error) unsure("legal", "Company documents", "/admin/legal-vault");
   else if ((legal.count ?? 0) === 0)
     gaps.push({ key: "legal", title: "Company documents", to: "/admin/legal-vault",

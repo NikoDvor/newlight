@@ -4,7 +4,7 @@ import { periodAt } from "@/lib/periods";
 import { isNewLightInternal } from "@/lib/newlightInternal";
 import { motion, AnimatePresence, useReducedMotion, animate as fmAnimate } from "framer-motion";
 import {
-  TrendingUp, TrendingDown, Minus, Gauge, AlertTriangle, UserRound,
+  TrendingUp, TrendingDown, Minus, AlertTriangle, UserRound,
   Layers, ChevronDown, RotateCcw, Sparkles, CalendarCheck, Info,
 } from "lucide-react";
 import { ResponsiveContainer, AreaChart, Area, Tooltip as RTooltip } from "recharts";
@@ -149,7 +149,6 @@ export function PipelineRevenueOpportunity({
   const show = (k: PanelSection) => !sections || sections.includes(k);
   const { isAdmin } = useWorkspace();
   const reduced = useReducedMotion();
-  const [targetDraft, setTargetDraft] = useState("");
   // Dec 16 2026: the starting average ticket can be set (Admin: agency average deal value; a firm: its own).
   const [editingTicket, setEditingTicket] = useState(false);
   const [ticketDraft, setTicketDraft] = useState("");
@@ -163,7 +162,6 @@ export function PipelineRevenueOpportunity({
     if (error) toast.error(error.message);
     else { toast.success("Starting average ticket saved"); refresh(); }
   };
-  const [editingTarget, setEditingTarget] = useState(false);
   const crmData = usePipelineRevenue(source === "crm" ? clientId : null, {
     withBenchmark: variant === "client",
     emitRisk: true,
@@ -245,7 +243,7 @@ export function PipelineRevenueOpportunity({
     );
   }
 
-  const { weighted, coverageRatio, revenueTarget, targetRemaining, buckets, stageRates, lostBreakdown, lostTotal, lostDeltaReliable } = model;
+  const { weighted, buckets, stageRates, lostBreakdown, lostTotal, lostDeltaReliable } = model;
   const bucket = (s: CanonStage) => buckets.find((b) => b.stage === s)!;
   const lastTrend = model.trend[model.trend.length - 1];
   const prevTrend = model.trend[model.trend.length - 2];
@@ -351,55 +349,7 @@ export function PipelineRevenueOpportunity({
           </div>
 
           <div className="flex items-stretch gap-2.5">
-            {coverageRatio != null && (
-              <StatTile
-                icon={Gauge}
-                label="Coverage"
-                value={`${coverageRatio.toFixed(2)}×`}
-                sub={`vs ${fmtMoney(targetRemaining!)} left of ${fmtMoney(revenueTarget!)} target`}
-                tone={coverageRatio >= 3 ? "good" : coverageRatio >= 1.5 ? "warn" : "bad"}
-              />
-            )}
-            {revenueTarget != null && targetRemaining === 0 && (
-              <StatTile icon={Gauge} label="Revenue target" value="Reached" sub={`${fmtMoney(revenueTarget)} this year`} tone="good" />
-            )}
-            {revenueTarget == null && isAdmin && (
-              <div id="revenue-target" className="rounded-xl px-3.5 py-2.5 min-w-[150px] scroll-mt-24" style={SUBPANEL}>
-                <p className="text-[9px] uppercase tracking-wider text-white/35 font-semibold flex items-center gap-1">
-                  <Gauge className="h-3 w-3" /> Revenue target
-                </p>
-                {editingTarget ? (
-                  <div className="flex items-center gap-1 mt-1">
-                    <input
-                      autoFocus
-                      value={targetDraft}
-                      onChange={(e) => setTargetDraft(e.target.value.replace(/[^0-9.]/g, ""))}
-                      placeholder="250000"
-                      className="w-full bg-transparent border-b border-white/20 text-sm text-white/90 outline-none tabular-nums"
-                    />
-                    <button
-                      className="text-[10px] text-white/60 hover:text-white"
-                      onClick={async () => {
-                        const v = Number(targetDraft);
-                        if (!(v > 0)) { setEditingTarget(false); return; }
-                        const { error } = isNewLightInternal(clientId)
-                          ? await (supabase as any).from("agency_settings").update({ revenue_target: v }).not("id", "is", null)
-                          : await (supabase as any).from("clients").update({ revenue_target: v }).eq("id", clientId);
-                        if (error) toast.error(error.message);
-                        else { toast.success("Revenue target set"); refresh(); }
-                        setEditingTarget(false);
-                      }}
-                    >Save</button>
-                  </div>
-                ) : (
-                  <button
-                    className="text-[13px] text-white/55 hover:text-white/90 mt-1 underline decoration-dotted underline-offset-4"
-                    onClick={() => setEditingTarget(true)}
-                  >Set a target</button>
-                )}
-                <p className="text-[10px] text-white/30 mt-0.5">unlocks coverage ratio</p>
-              </div>
-            )}
+            {/* Dec 17 2026: no revenue target (removed at Niko's request): no coverage tile, no "Set a target". */}
             <StatTile
               icon={nlRate ? Minus : trendDelta > 0.005 ? TrendingUp : trendDelta < -0.005 ? TrendingDown : Minus}
               label="Close rate"

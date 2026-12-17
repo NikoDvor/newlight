@@ -59,17 +59,19 @@ export async function wireChosen(sb: SB, a: {
       return r.status === "failed" ? "nothing" : "emailed_client";
     }
     if (!(await once(sb, `wire_admin_alert:${a.dealId}`, "wire_details_missing", a.dealId))) return "nothing";
-    const title = `${a.clientName} chose wire — wire details are missing`;
-    const message = `${a.clientName} chose wire (${usd(a.amount)}, reference ${a.reference}) — fill wire details in Packages & Pricing → Wire. They were told the instructions will be emailed within 1 business day.`;
+    // Dec 17 2026: wires are handled outside the app. NewLight sends the instructions itself, then marks the wire
+    // received in Packages & Pricing → Billing when it lands (that is what starts the plan).
+    const title = `${a.clientName} chose wire — send them wire instructions`;
+    const message = `${a.clientName} chose to pay by wire (${usd(a.amount)}, reference ${a.reference}). Send them the wire instructions within 1 business day, as they were told. When the wire arrives, mark it received in Packages & Pricing → Billing.`;
     await sb.from("notifications").insert({
       client_id: null, recipient_user_id: null, type: "warning", title, message, linked_type: "deal", linked_id: a.dealId, is_read: false,
     });
     await deliverEmail({
       to: OPS_EMAIL, subject: title, template: "wire-details-missing", meta: { deal_id: a.dealId, reference: a.reference },
-      text: `${message}\n${APP_BASE_URL}/admin/packages-pricing?tab=wire`,
+      text: `${message}\n${APP_BASE_URL}/admin/packages-pricing?tab=billing`,
       html: shell(title, `<p style="font-size:14px;line-height:1.6;margin:0 0 10px;">${esc(message)}</p>
 <p style="font-size:14px;line-height:1.6;margin:0 0 10px;">Client email: ${esc(a.clientEmail || "none on file")}</p>
-<p style="margin:20px 0 0;"><a href="${APP_BASE_URL}/admin/packages-pricing?tab=wire" style="background:#00B4FF;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:14px;">Fill in wire details</a></p>`),
+<p style="margin:20px 0 0;"><a href="${APP_BASE_URL}/admin/packages-pricing?tab=billing" style="background:#00B4FF;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:700;font-size:14px;">Open Billing to mark it received</a></p>`),
     });
     return "alerted_admin";
   } catch (e) {

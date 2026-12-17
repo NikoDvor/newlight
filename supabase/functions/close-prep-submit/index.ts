@@ -573,68 +573,21 @@ Deno.serve(async (req) => {
       }
     } catch (e) { console.error("[close-prep-submit] discovery outcome error", e); }
 
-    // 6c. Skip path: create the client's account + login (what Form 1 would have done).
-    let credentials: { tempPassword?: string | null; magicLink?: string | null } | null = null;
-    if (needsAccount && lead.email) {
+    // 6c. Skip path: build the prospect's Enterprise demo account, as Form 1 would have (Dec 17 2026: no login;
+    // Form 4 turns this same account into their real one after they pay).
+    const credentials: { tempPassword?: string | null; magicLink?: string | null } | null = null;
+    if (needsAccount) {
       try {
-        const provResp = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/provision-from-booking`, {
+        const resp = await fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/prospect-demo`, {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-cron-secret": Deno.env.get("CRON_SECRET") || "",
-            Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
-          },
-          body: JSON.stringify({
-            business_name: lead.business_name,
-            company_name: lead.business_name,
-            bdr_lead_id: lead.id,
-            logo_url: (lead as any).logo_url || null,
-            website: (lead as any).website || null,
-            contact_name: lead.owner_name || lead.email.split("@")[0],
-            contact_email: lead.email,
-            contact_phone: lead.phone || null,
-            preferred_contact_method: "email",
-            sms_consent: false,
-            booking_source: "close_prep_skip",
-            hold_login: true, // Dec 2026: login created but not sent to the client; admin sends it from Prospects
-          }),
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}` },
+          body: JSON.stringify({ lead_id: lead.id }),
         });
-        const prov = await provResp.json().catch(() => ({}));
-        if (!provResp.ok || !prov?.success) {
-          console.error("[close-prep-submit] provisioning failed:", provResp.status, prov?.error);
-        } else {
-          if (prov.client_id) {
-            await supabase.from("crm_deals").update({ provisioned_client_id: prov.client_id } as any).eq("id", dealId);
-          }
-          const linkedUserId: string | null = prov.linked_user_id || null;
-          const isNewUser = prov.is_new_user === true && prov.existing_user !== true;
-          if (prov.client_id) {
-            await supabase.from("notifications").insert({
-              client_id: null, recipient_user_id: null, type: "info",
-              title: `New prospect app: ${lead.business_name || lead.email}`,
-              message: `Login email: ${lead.email}. Login not sent yet — send their password setup from Admin → Clients → Prospects.`,
-              linked_type: "client", linked_id: prov.client_id, is_read: false,
-            });
-          }
-          const LOGIN_HELD = true;
-          if (!LOGIN_HELD && linkedUserId && isNewUser) {
-            const rand = crypto.getRandomValues(new Uint8Array(9));
-            const candidate = "NL-" + btoa(String.fromCharCode(...rand)).replace(/[^A-Za-z0-9]/g, "").slice(0, 9);
-            const { error: updErr } = await supabase.auth.admin.updateUserById(linkedUserId, {
-              password: candidate, email_confirm: true, user_metadata: { must_change_password: true },
-            });
-            if (!updErr) credentials = { tempPassword: candidate };
-            else console.error("[close-prep-submit] temp password failed:", updErr.message);
-          } else if (!LOGIN_HELD && linkedUserId) {
-            const { data: linkData } = await supabase.auth.admin.generateLink({
-              type: "magiclink", email: lead.email, options: { redirectTo: "https://newlight-app.com/auth" },
-            });
-            const ml = (linkData as any)?.properties?.action_link || null;
-            if (ml) credentials = { magicLink: ml };
-          }
-        }
+        const demo = await resp.json().catch(() => ({}));
+        if (!resp.ok || !demo?.client_id) console.error("[close-prep-submit] prospect demo failed:", resp.status, demo?.error);
+        else await supabase.from("crm_deals").update({ provisioned_client_id: demo.client_id } as any).eq("id", dealId);
       } catch (e) {
-        console.error("[close-prep-submit] provisioning error:", (e as Error).message);
+        console.error("[close-prep-submit] prospect demo error:", (e as Error).message);
       }
     }
 
