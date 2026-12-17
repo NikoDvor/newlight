@@ -22100,8 +22100,16 @@ export type Database = {
       }
     }
     Functions: {
+      admin_activate_firm: {
+        Args: { p: Json; p_client_id: string }
+        Returns: Json
+      }
       admin_clear_prospect_demo: {
         Args: { p_client_id: string }
+        Returns: Json
+      }
+      admin_delete_prospect_demos: {
+        Args: { p_client_ids: string[] }
         Returns: Json
       }
       admin_firm_overview: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -22170,6 +22178,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      firm_activation_status: { Args: { p_client_id: string }; Returns: Json }
       firm_claim_leads: {
         Args: {
           p_city?: string
@@ -22360,6 +22369,16 @@ export type Database = {
           pageviews: number
           sessions: number
           visitors: number
+        }[]
+      }
+      leads_needing_demo: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          business_name: string
+          lead_id: string
+          next_meeting: string
+          rep_id: string
+          rep_name: string
         }[]
       }
       list_lead_conflicts: {
@@ -23014,6 +23033,23 @@ export type Database = {
       normalize_city_name: { Args: { _c: string }; Returns: string }
       normalize_phone_last10: { Args: { _p: string }; Returns: string }
       normalize_website_host: { Args: { _w: string }; Returns: string }
+      prospect_demo_list: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          business_name: string
+          client_id: string
+          created_at: string
+          firm_type: string
+          last_meeting: string
+          lead_id: string
+          lead_state: string
+          next_meeting: string
+          paid: boolean
+          released: boolean
+          rep_id: string
+          rep_name: string
+        }[]
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
