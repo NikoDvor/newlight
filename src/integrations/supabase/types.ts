@@ -13945,6 +13945,48 @@ export type Database = {
           },
         ]
       }
+      nl_lead_form_marks: {
+        Row: {
+          created_at: string
+          details: NonNullable<Json>
+          form: number
+          id: string
+          lead_id: string
+          marked_by: string | null
+          reason: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          details?: NonNullable<Json>
+          form: number
+          id?: string
+          lead_id: string
+          marked_by?: string | null
+          reason?: string | null
+          status: string
+        }
+        Update: {
+          created_at?: string
+          details?: NonNullable<Json>
+          form?: number
+          id?: string
+          lead_id?: string
+          marked_by?: string | null
+          reason?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nl_lead_form_marks_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "nl_bdr_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nl_lead_import_batches: {
         Row: {
           contacts_added: number | null
@@ -23120,6 +23162,16 @@ export type Database = {
         Args: { _contact_id?: string; _phone: string; _reason?: string }
         Returns: undefined
       }
+      nl_mark_form: {
+        Args: {
+          p_details?: Json
+          p_form: number
+          p_lead: string
+          p_reason?: string
+          p_status: string
+        }
+        Returns: Json
+      }
       nl_meeting_effort: {
         Args: { _rep?: string; _since?: string }
         Returns: {
@@ -23447,6 +23499,10 @@ export type Database = {
           full_name: string
           user_id: string
         }[]
+      }
+      nl_unmark_form: {
+        Args: { p_form: number; p_lead: string }
+        Returns: undefined
       }
       nl_update_call: {
         Args: { _call_id: string; _notes?: string; _outcome: string }
