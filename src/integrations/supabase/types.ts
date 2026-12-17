@@ -19981,6 +19981,228 @@ export type Database = {
         }
         Relationships: []
       }
+      svc_client_plan: {
+        Row: {
+          client_id: string
+          goal: string | null
+          goal_metric: string | null
+          goal_target: number | null
+          next_checkin: string | null
+          notes: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          goal?: string | null
+          goal_metric?: string | null
+          goal_target?: number | null
+          next_checkin?: string | null
+          notes?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          client_id?: string
+          goal?: string | null
+          goal_metric?: string | null
+          goal_target?: number | null
+          next_checkin?: string | null
+          notes?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "svc_client_plan_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      svc_client_services: {
+        Row: {
+          access_needed: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          module: string
+          notes: string | null
+          paused: boolean
+          started_on: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_needed?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          module: string
+          notes?: string | null
+          paused?: boolean
+          started_on?: string
+          updated_at?: string
+        }
+        Update: {
+          access_needed?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          module?: string
+          notes?: string | null
+          paused?: boolean
+          started_on?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "svc_client_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      svc_metrics: {
+        Row: {
+          client_id: string
+          entered_by: string | null
+          id: string
+          metric: string
+          module: string
+          note: string | null
+          period: string
+          updated_at: string
+          value: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          entered_by?: string | null
+          id?: string
+          metric: string
+          module: string
+          note?: string | null
+          period: string
+          updated_at?: string
+          value: number
+        }
+        Update: {
+          client_id?: string
+          entered_by?: string | null
+          id?: string
+          metric?: string
+          module?: string
+          note?: string | null
+          period?: string
+          updated_at?: string
+          value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "svc_metrics_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      svc_work_items: {
+        Row: {
+          approval_note: string | null
+          approval_status: string | null
+          approved_at: string | null
+          approved_by: string | null
+          client_id: string
+          client_visible: boolean
+          created_at: string
+          created_by: string | null
+          details: string | null
+          done_at: string | null
+          done_by: string | null
+          due_on: string | null
+          id: string
+          link_url: string | null
+          module: string
+          needs_approval: boolean
+          position: number
+          recurrence: string | null
+          sent_for_approval_at: string | null
+          stage: number
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          approval_note?: string | null
+          approval_status?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          client_id: string
+          client_visible?: boolean
+          created_at?: string
+          created_by?: string | null
+          details?: string | null
+          done_at?: string | null
+          done_by?: string | null
+          due_on?: string | null
+          id?: string
+          link_url?: string | null
+          module: string
+          needs_approval?: boolean
+          position?: number
+          recurrence?: string | null
+          sent_for_approval_at?: string | null
+          stage?: number
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          approval_note?: string | null
+          approval_status?: string | null
+          approved_at?: string | null
+          approved_by?: string | null
+          client_id?: string
+          client_visible?: boolean
+          created_at?: string
+          created_by?: string | null
+          details?: string | null
+          done_at?: string | null
+          done_by?: string | null
+          due_on?: string | null
+          id?: string
+          link_url?: string | null
+          module?: string
+          needs_approval?: boolean
+          position?: number
+          recurrence?: string | null
+          sent_for_approval_at?: string | null
+          stage?: number
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "svc_work_items_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       tax_deadlines: {
         Row: {
           client_id: string
@@ -23111,6 +23333,15 @@ export type Database = {
         }[]
       }
       set_my_avatar: { Args: { _url: string }; Returns: undefined }
+      svc_client_decide: {
+        Args: {
+          p_client_id?: string
+          p_decision: string
+          p_item: string
+          p_note?: string
+        }
+        Returns: Json
+      }
       user_can_access_client: {
         Args: { _client_id: string; _user_id: string }
         Returns: boolean
