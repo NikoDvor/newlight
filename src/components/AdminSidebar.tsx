@@ -46,6 +46,7 @@ export const adminGroups: NavGroup[] = [
       { title: "Lead Organization", description: "Every lead, meeting and follow-up by salesman, plus reassigning, territories and imports.", url: "/admin/lead-organization", icon: Globe },
       { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
       { title: "Meeting Vault", description: "Every sales meeting ever — cancelled, moved and no-shows too, removed salesmen and released leads included. Search, filter, open the full record, export.", url: "/admin/meeting-vault", icon: ShieldCheck },
+      { title: "Salesmen Performance", description: "Dials, days and hours worked, quota hit, meetings booked, closes and training progress — any day, week, month, quarter, year or all time.", url: "/admin/salesmen-performance", icon: TrendingUp },
     ],
   },
   {
@@ -63,7 +64,6 @@ export const adminGroups: NavGroup[] = [
     items: [
       { title: "Calendars", description: "Every real meeting, and each team member's calendar and booking links.", url: "/admin/staff-calendars", icon: Calendar },
       { title: "Salesmen", description: "One file per salesman: pay owed, paperwork and W-9, recordings, numbers, training.", url: "/admin/salesmen", icon: Users },
-      { title: "Salesmen Performance", description: "Dials, days and hours worked, quota hit, meetings booked, closes and training progress — any day, week, month, quarter, year or all time.", url: "/admin/salesmen-performance", icon: TrendingUp },
       { title: "Team & Access", description: "Positions, roles and invites: Head of Operations, Salesmen, Admin.", url: "/admin/team", icon: Users },
       { title: "Recordings", description: "Every salesman's recorded meetings — watch, listen, read the transcript. Coaching.", url: "/admin/recordings", icon: Film },
     ],

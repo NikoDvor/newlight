@@ -89,6 +89,7 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
       m("lead-org", "lead-organization", "Lead Organization", "Every lead, meeting and follow-up by salesman, plus territories, sourcing and imports.", Globe, [3], true),
       m("text-linkedin", "outreach-stats", "Text & LinkedIn", "Approved messages sent, replies and response rates by salesman.", MessageSquare, [3], true),
       m("meeting-vault", "meeting-vault", "Meeting Vault", "Every sales meeting ever, cancelled and no-shows too. Search, filter, export.", ShieldCheck, [3], true),
+      m("performance", "salesmen-performance", "Salesmen Performance", "Dials, meetings, closes and training for any period.", TrendingUp, [3], true),
       m("lead-sourcing", "sales/lead-sourcing", "Lead Sourcing", "Load the lead pool from public registries or your list, and hand leads to salespeople.", Database, [3], true),
       m("forms", "sales/forms", "Forms & Booking", "Booking, discovery and onboarding forms, tied to your calendars.", ClipboardList, [3], true, [
         "Booking form with qualifying questions",
@@ -123,7 +124,6 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
     { label: "Team", steps: "all", modules: [
       m("calendars", "staff-calendars", "Calendars", "Every meeting, and each person's calendar and booking link.", Calendar, [3], true),
       m("salesmen", "salesmen", "Salesmen", "One file per salesman: licenses, states, numbers, recordings and training.", Users, [3], true),
-      m("performance", "salesmen-performance", "Salesmen Performance", "Dials, meetings, closes and training for any period.", TrendingUp, [3], true),
       m("positions", "positions", "Team & Access", "Positions, access and invites for everyone at your firm.", Building2, "all", true),
       m("recordings", "recordings", "Recordings", "Recorded meetings with consent, for coaching and records.", Film, [3], true),
       m("training", "training", "Training", "Your process, scripts and rules, learned before the first call.", GraduationCap, [3], true, [
