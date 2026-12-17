@@ -65,17 +65,19 @@ export default function Vault({ clientId, module, folders: presetFolders, accept
     load();
   };
 
-  const newFolder = () => {
-    const n = window.prompt("New folder name");
-    if (n?.trim()) { setExtraFolders((x) => [...x, n.trim()]); setFolder(n.trim()); }
+  const [ask, setAsk] = useState<null | "folder" | "link">(null);
+  const [askVal, setAskVal] = useState({ a: "", b: "" });
+  const submitAsk = async () => {
+    if (ask === "folder") { const n = askVal.a.trim(); if (n) { setExtraFolders((x) => [...x, n]); setFolder(n); } }
+    if (ask === "link") {
+      const url = askVal.a.trim(); if (!url) return;
+      try { await addLink({ clientId, module, folder: target, name: askVal.b.trim() || url.replace(/^https?:\/\//, "").slice(0, 60), url: /^https?:/.test(url) ? url : `https://${url}` }); load(); }
+      catch (e: any) { toast.error(e?.message || "Couldn't add"); return; }
+    }
+    setAsk(null); setAskVal({ a: "", b: "" });
   };
-  const link = async () => {
-    const url = window.prompt("Link (Figma, Canva, Google Drive, a live page…)");
-    if (!url?.trim()) return;
-    const name = window.prompt("Name", url.replace(/^https?:\/\//, "").slice(0, 60)) || url;
-    try { await addLink({ clientId, module, folder: target, name, url: /^https?:/.test(url) ? url.trim() : `https://${url.trim()}` }); load(); }
-    catch (e: any) { toast.error(e?.message || "Couldn't add"); }
-  };
+  const newFolder = () => { setAsk("folder"); setAskVal({ a: "", b: "" }); };
+  const link = () => { setAsk("link"); setAskVal({ a: "", b: "" }); };
 
   const counts = (f: string) => latest.filter((a) => f === "All" || a.folder === f).length;
   const inReview = latest.filter((a) => a.status === "in_review").length;
@@ -113,6 +115,15 @@ export default function Vault({ clientId, module, folders: presetFolders, accept
         </div>
       </div>
 
+      {ask && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/20 p-2.5">
+          <input autoFocus className={input + " max-w-xs"} placeholder={ask === "folder" ? "New folder name" : "Link (Figma, Canva, Drive, a live page…)"} value={askVal.a}
+            onChange={(e) => setAskVal({ ...askVal, a: e.target.value })} onKeyDown={(e) => e.key === "Enter" && submitAsk()} />
+          {ask === "link" && <input className={input + " max-w-[220px]"} placeholder="Name (optional)" value={askVal.b} onChange={(e) => setAskVal({ ...askVal, b: e.target.value })} onKeyDown={(e) => e.key === "Enter" && submitAsk()} />}
+          <button onClick={submitAsk} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-white" style={{ background: accent(0.35) }}>{ask === "folder" ? "Add folder" : `Add link to ${target}`}</button>
+          <button onClick={() => setAsk(null)} className="text-xs text-white/50">Cancel</button>
+        </div>
+      )}
       {drag && <div className="mb-3 rounded-xl border-2 border-dashed p-6 text-center text-sm text-white/70" style={{ borderColor: accent(0.6) }}>Drop to add to {target}</div>}
       {assets === null ? <p className="py-8 text-center text-sm text-white/45">Loading…</p> : shown.length === 0 ? (
         <div className="py-10 text-center text-sm text-white/50">

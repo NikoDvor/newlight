@@ -96,13 +96,14 @@ export default function RecordBoard({ clientId, module, rk, access, hue }: { cli
 
 /** "Draft with AI": N new records of this kind, saved as drafts (the first status) for the team to review. */
 export function IdeasButton({ clientId, module, rk, onAdded }: { clientId: string; module: string; rk: RecordKind; onAdded: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [topic, setTopic] = useState("");
+  const [count, setCount] = useState(8);
   const [busy, setBusy] = useState(false);
   const go = async () => {
-    const topic = window.prompt(`Draft ${rk.noun}s with AI. Any focus? (optional, e.g. "retirement income for teachers", "Q1 tax season")`, "");
-    if (topic === null) return;
     setBusy(true);
     try {
-      const items = await aiIdeas({ clientId, module, kind: rk.kind, noun: rk.noun, fields: rk.fields, count: 8, topic });
+      const items = await aiIdeas({ clientId, module, kind: rk.kind, noun: rk.noun, fields: rk.fields, count, topic });
       let n = 0;
       for (const it of items) {
         const clean: Record<string, any> = {};
@@ -110,10 +111,25 @@ export function IdeasButton({ clientId, module, rk, onAdded }: { clientId: strin
         await saveRecord(null, { client_id: clientId, module, kind: rk.kind, title: it.title.slice(0, 200), status: rk.statuses[0], data: { ...clean, ai_draft: true } });
         n++;
       }
-      toast.success(`${n} AI drafts added as ${statusLabel(rk.statuses[0]).toLowerCase()}. Review before using.`); onAdded();
+      toast.success(`${n} AI drafts added as ${statusLabel(rk.statuses[0]).toLowerCase()}. Review before using.`); setOpen(false); setTopic(""); onAdded();
     } catch (e: any) { toast.error(e?.message || "AI couldn't draft these"); } finally { setBusy(false); }
   };
-  return <button onClick={go} disabled={busy} className="flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-400/10 px-2.5 py-1.5 text-xs text-violet-100 disabled:opacity-60">{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}Draft with AI</button>;
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-400/10 px-2.5 py-1.5 text-xs text-violet-100"><Sparkles className="h-3.5 w-3.5" />Draft with AI</button>
+      <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-violet-300" />Draft {rk.noun}s with AI</DialogTitle></DialogHeader>
+          <div className="space-y-3">
+            <label className="block text-[11px] text-white/50">Focus (optional)<input className={input} value={topic} onChange={(e) => setTopic(e.target.value)} placeholder='e.g. "retirement income for teachers", "Q1 tax season"' autoFocus /></label>
+            <label className="block text-[11px] text-white/50">How many<select className={input + " bg-[#0b1220]"} value={count} onChange={(e) => setCount(Number(e.target.value))}>{[3, 5, 8, 12, 20].map((n) => <option key={n} value={n}>{n}</option>)}</select></label>
+            <p className="text-[11px] text-white/45">Drafts follow financial-marketing rules (no promised returns, no "best") and land as {statusLabel(rk.statuses[0]).toLowerCase()} for review.</p>
+            <button onClick={go} disabled={busy} className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60">{busy ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Drafting…</> : <><Sparkles className="h-3.5 w-3.5" />Draft {count}</>}</button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
 }
 
 export function FieldInput({ f, value, onChange, disabled }: { f: Field; value: any; onChange: (v: any) => void; disabled?: boolean }) {

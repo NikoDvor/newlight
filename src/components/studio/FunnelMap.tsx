@@ -20,15 +20,19 @@ export default function FunnelMap({ clientId, module, access, hue }: { clientId:
   const [rows, setRows] = useState<Rec[] | null>(null);
   const load = useCallback(async () => { try { setRows(await listRecords(clientId, module, "funnel")); } catch (e: any) { toast.error(e?.message || "Couldn't load"); setRows([]); } }, [clientId, module]);
   useEffect(() => { setRows(null); load(); }, [load]);
+  const [name, setName] = useState<string | null>(null);
   const add = async () => {
-    const name = window.prompt("Funnel name", "Booked meetings funnel"); if (!name?.trim()) return;
-    try { await saveRecord(null, { client_id: clientId, module, kind: "funnel", title: name.trim(), status: "active", data: { steps: DEFAULT } }); load(); } catch (e: any) { toast.error(e?.message || "Couldn't add"); }
+    if (!name?.trim()) return;
+    try { await saveRecord(null, { client_id: clientId, module, kind: "funnel", title: name.trim(), status: "active", data: { steps: DEFAULT } }); setName(null); load(); } catch (e: any) { toast.error(e?.message || "Couldn't add"); }
   };
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <p className="text-sm font-bold text-white">Funnels <span className="font-normal text-white/45">{rows?.length ?? ""}</span></p>
-        {access.canEdit && <button onClick={add} className="ml-auto flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-white" style={{ background: `hsla(${hue},90%,62%,.3)` }}><Plus className="h-3.5 w-3.5" />New funnel</button>}
+        {access.canEdit && (name === null
+          ? <button onClick={() => setName("Booked meetings funnel")} className="ml-auto flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-white" style={{ background: `hsla(${hue},90%,62%,.3)` }}><Plus className="h-3.5 w-3.5" />New funnel</button>
+          : <div className="ml-auto flex items-center gap-2"><input autoFocus className={input + " w-56"} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
+              <button onClick={add} className="rounded-md px-2.5 py-1 text-xs font-semibold text-white" style={{ background: `hsla(${hue},90%,62%,.4)` }}>Create</button><button onClick={() => setName(null)} className="text-xs text-white/50">Cancel</button></div>)}
       </div>
       {rows === null ? <p className="text-sm text-white/45">Loading…</p> : rows.length === 0 ? <div className={`${card} p-8 text-center text-sm text-white/50`}>No funnel mapped yet.{access.canEdit ? ' Press "New funnel" to start from the standard six steps.' : ""}</div>
         : rows.map((r) => <FunnelCard key={r.id} r={r} access={access} hue={hue} onChanged={load} />)}
