@@ -74,7 +74,7 @@ export default function ServiceWorkspace({ m }: { m: OutreachModule }) {
       {/* numbers for this service */}
       <div className="grid gap-3 sm:grid-cols-5">
         {[
-          { l: "Clients on it", v: clients ? `${started.size} / ${clients.length}` : "…", sub: clients && clients.length > started.size ? `${clients.length - started.size} not started` : "all started" },
+          { l: "Clients on it", v: clients ? `${started.size} / ${clients.length}` : "…", sub: !clients ? "" : clients.length === 0 ? "no live clients yet" : clients.length > started.size ? `${clients.length - started.size} not started` : "all started" },
           { l: "Open work", v: r.open, sub: `${r.dueSoon} due this week` },
           { l: "Late", v: r.late, sub: r.late ? "needs attention" : "none", warn: r.late > 0 },
           { l: "Waiting on clients", v: r.waiting, sub: r.waitingOld ? `${r.waitingOld} over a week` : "approvals", warn: r.waitingOld > 0 },
