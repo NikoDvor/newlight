@@ -10,6 +10,9 @@ import { getAccountScope } from "@/lib/accountScope";
 import { studioFor } from "@/lib/studio";
 import { moduleAccess, setModuleAccess, type Asset } from "@/lib/studioData";
 import { loadServices, loadSvcClients, type SvcClient } from "@/lib/serviceData";
+import { supabase } from "@/integrations/supabase/client";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { stepOfModule } from "@/lib/serviceOps";
 import Vault from "@/components/studio/Vault";
 import RecordBoard from "@/components/studio/RecordBoard";
 import Planner from "@/components/studio/Planner";
@@ -25,11 +28,14 @@ const ACCESS_LABEL = { view: "View only", approve: "View and approve", collabora
 const ACCESS_ICON = { view: Eye, approve: ShieldCheck, collaborate: PenLine } as const;
 const KEY = (slug: string) => `nl-studio-client-${slug}`;
 
+interface Pickable { id: string; name: string; demo: boolean }
+
 export default function ModuleStudio({ m }: { m: OutreachModule }) {
   const scope = getAccountScope();
+  const { isAdmin } = useWorkspace();
   const tabs = studioFor(m.slug);
   const [tab, setTab] = useState(tabs[0]?.id);
-  const [clients, setClients] = useState<SvcClient[] | null>(null);
+  const [clients, setClients] = useState<Pickable[] | null>(null);
   const [started, setStarted] = useState<Set<string>>(new Set());
   const [clientId, setClientId] = useState<string | null>(scope?.clientId || null);
   const [level, setLevel] = useState<StudioAccess["level"] | null>(scope ? null : "staff");
@@ -43,7 +49,12 @@ export default function ModuleStudio({ m }: { m: OutreachModule }) {
   useEffect(() => {
     if (scope) return;
     loadSvcClients().then(async (all) => {
-      const on = all.filter((c) => c.services.includes(m.slug as any));
+      const live: Pickable[] = all.filter((c) => c.services.includes(m.slug as any)).map((c: SvcClient) => ({ id: c.id, name: c.name, demo: false }));
+      // Demo and prospect-demo firm accounts on this step too, so the team can build examples and show prospects.
+      const { data: demos } = await (supabase as any).from("clients").select("id, business_name, active_steps, is_demo").not("firm_type", "is", null).eq("is_demo", true).neq("status", "archived");
+      const step = stepOfModule(m.slug);
+      const on = [...live, ...((demos || []) as any[]).filter((d) => (d.active_steps || []).map(Number).includes(step) && !live.some((l) => l.id === d.id))
+        .map((d) => ({ id: d.id, name: d.business_name, demo: true }))];
       setClients(on);
       const sv = await loadServices(on.map((c) => c.id)).catch(() => []);
       setStarted(new Set(sv.filter((s) => s.module === m.slug).map((s) => s.client_id)));
@@ -54,8 +65,8 @@ export default function ModuleStudio({ m }: { m: OutreachModule }) {
   // The access this client has on this module.
   useEffect(() => {
     if (!clientId) return;
-    moduleAccess(clientId, m.slug).then((a) => { setClientLevel(a); if (scope) setLevel(scope.readOnly ? "view" : a); }).catch(() => scope && setLevel("view"));
-  }, [clientId, m.slug]); // eslint-disable-line react-hooks/exhaustive-deps
+    moduleAccess(clientId, m.slug).then((a) => { setClientLevel(a); if (scope) setLevel(isAdmin && !scope.readOnly ? "staff" : scope.readOnly ? "view" : a); }).catch(() => scope && setLevel(isAdmin ? "staff" : "view"));
+  }, [clientId, m.slug, isAdmin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const access = useMemo(() => accessFor(level || "view"), [level]);
   const current = tabs.find((t) => t.id === tab) || tabs[0];
@@ -74,7 +85,8 @@ export default function ModuleStudio({ m }: { m: OutreachModule }) {
         <p className="text-xs font-bold uppercase tracking-wider" style={{ color: accent(1) }}>{m.title} studio</p>
         {!scope && clients && clients.length > 0 && (
           <select value={clientId || ""} onChange={(e) => pick(e.target.value)} className="rounded-lg border border-white/10 bg-[#0b1220] px-2.5 py-1.5 text-xs text-white">
-            {clients.map((c) => <option key={c.id} value={c.id}>{c.name}{started.has(c.id) ? "" : " (not started)"}</option>)}
+            {clients.filter((c) => !c.demo).map((c) => <option key={c.id} value={c.id}>{c.name}{started.has(c.id) ? "" : " (not started)"}</option>)}
+            {clients.some((c) => c.demo) && <optgroup label="Demo accounts">{clients.filter((c) => c.demo).map((c) => <option key={c.id} value={c.id}>{c.name} (demo)</option>)}</optgroup>}
           </select>
         )}
         {!scope && clientId && started.has(clientId) && (

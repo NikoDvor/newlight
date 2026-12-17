@@ -149,7 +149,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
       </div>
 
       {/* numbers */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+      {view !== "today" && <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
         {[
           { l: "Live clients", v: clients ? clients.length : "…", s: `${rows.filter((r) => r.c.steps.includes(1)).length} Step One · ${rows.filter((r) => r.c.steps.includes(2)).length} Step Two`, I: Building2 },
           { l: "Monthly revenue", v: usd(mrr), s: "retainers on live deals", I: Wallet },
@@ -166,7 +166,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
             <p className="text-[10.5px] leading-tight text-white/45">{k.s}</p>
           </div>
         ))}
-      </div>
+      </div>}
 
       {view === "today" && <TodayHub rows={rows} items={items} queue={queue} golive={golive} plans={plans} today={today} userId={user?.id} name={name}
         onItem={setItem} onActivate={(id) => navigate(`/admin/firm-activation/${id}`)} onOpenView={go} />}
