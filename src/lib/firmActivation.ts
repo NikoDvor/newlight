@@ -51,6 +51,8 @@ export interface Firm4State {
   access1: Record<string, AccessRow>; target_cities: string; audiences: string; review_sites: string;
   // 4 · Ads
   access2: Record<string, AccessRow>; ad_budget: string; ad_payer: string; approved_offers: string; landing_domain: string; lead_routing: string;
+  /** Dec 17 2026: what the firm can do in each growth module's studio: view, approve, or collaborate (upload, add, edit). */
+  module_access?: Record<string, ModuleAccessLevel>;
   // 5 · Team & pay
   team: TeamRow[]; payout_approver: string;
   // 6 · Templates & forms
@@ -64,6 +66,7 @@ export interface Firm4State {
   notes: string;
 }
 
+export type ModuleAccessLevel = "view" | "approve" | "collaborate";
 const access = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, { status: "" as AccessStatus, by: "", date: "", note: "" }]));
 export const templatesFor = (t: FirmTypeKey) => Object.fromEntries(TEMPLATE_KINDS.map((x) => [x.k, [...DEFAULT_TEMPLATES[t][x.k]]])) as Record<TemplateKind, string[]>;
 export const formsFor = (t: FirmTypeKey) => Object.fromEntries((["booking", "discovery", "onboarding"] as FormKind[]).map((k) => {

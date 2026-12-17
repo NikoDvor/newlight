@@ -5,6 +5,7 @@ import { CheckCircle2, ExternalLink, RotateCcw, Send, Trash2 } from "lucide-reac
 import { toast } from "sonner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { supabase } from "@/integrations/supabase/client";
 import { canFinish, moduleStages, moduleTitle, STATUS_LABEL, type ItemStatus, type WorkItem } from "@/lib/serviceOps";
 import { deleteItem, finishItem, reopenItem, saveItem, sendForApproval } from "@/lib/serviceData";
 
@@ -16,6 +17,17 @@ export default function WorkItemSheet({ item, clientName, open, onClose, onChang
   const { user } = useWorkspace();
   const [d, setD] = useState<any>(null);
   const [busy, setBusy] = useState(false);
+  const [team, setTeam] = useState<{ id: string; name: string }[]>([]);
+  // NewLight's service team (admins and operators) for "Assigned to".
+  useEffect(() => {
+    if (!open || team.length) return;
+    (supabase as any).from("user_roles").select("user_id").in("role", ["admin", "operator", "service_poc", "marketing_staff"]).then(async ({ data }: any) => {
+      const ids = [...new Set((data || []).map((r: any) => r.user_id))] as string[];
+      if (!ids.length) return;
+      const { data: ps } = await (supabase as any).from("employee_profiles").select("user_id, full_name").in("user_id", ids);
+      setTeam(ids.map((id) => ({ id, name: (ps || []).find((p: any) => p.user_id === id)?.full_name || "Team member" })).sort((a, b) => a.name.localeCompare(b.name)));
+    });
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setD(item ? { status: "todo", stage: 0, needs_approval: false, client_visible: true, ...item } : null); }, [item]);
   if (!d) return null;
   const isNew = !d.id;
@@ -31,7 +43,7 @@ export default function WorkItemSheet({ item, clientName, open, onClose, onChang
   const payload = () => ({
     client_id: d.client_id, module: d.module, stage: Number(d.stage) || 0, title: String(d.title || "").trim(), details: d.details || null,
     status: d.status as ItemStatus, due_on: d.due_on || null, needs_approval: !!d.needs_approval, link_url: d.link_url || null,
-    client_visible: d.client_visible !== false, recurrence: d.recurrence || null,
+    client_visible: d.client_visible !== false, recurrence: d.recurrence || null, assigned_to: d.assigned_to || null,
   });
   const save = () => {
     if (!String(d.title || "").trim()) { toast.error("Give it a title"); return; }
@@ -69,6 +81,11 @@ export default function WorkItemSheet({ item, clientName, open, onClose, onChang
               </select></label>
             <label className="block"><span className="mb-1 block text-[11px] text-white/50">Due</span>
               <input type="date" className={field} value={d.due_on || ""} onChange={(e) => set("due_on", e.target.value)} /></label>
+            <label className="block"><span className="mb-1 block text-[11px] text-white/50">Assigned to</span>
+              <select className={field} value={d.assigned_to || ""} onChange={(e) => set("assigned_to", e.target.value || null)}>
+                <option value="" className="bg-[hsl(218,40%,12%)]">Unassigned</option>
+                {team.map((t) => <option key={t.id} value={t.id} className="bg-[hsl(218,40%,12%)]">{t.name}{t.id === user?.id ? " (me)" : ""}</option>)}
+              </select></label>
             <label className="block"><span className="mb-1 block text-[11px] text-white/50">Status</span>
               <select className={field} value={d.status} onChange={(e) => set("status", e.target.value)}>
                 {(["todo", "doing", "waiting_client"] as ItemStatus[]).concat(d.status === "done" ? ["done"] : []).map((s) => <option key={s} value={s} className="bg-[hsl(218,40%,12%)]">{STATUS_LABEL[s]}</option>)}

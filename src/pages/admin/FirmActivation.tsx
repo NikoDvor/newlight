@@ -1,3 +1,5 @@
+import { OUTREACH_MODULES } from "@/lib/outreachModules";
+import type { ModuleAccessLevel } from "@/lib/firmActivation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { Check, ChevronLeft, ChevronRight, Plus, Trash2, AlertTriangle, Rocket, Sparkles } from "lucide-react";
@@ -194,6 +196,13 @@ export default function FirmActivation() {
         draft: { form_data: { firm4: s }, current_step: idx + 1 },
       } });
       if (ae) throw ae;
+      // Dec 17 2026: what the firm can do in each growth module (view / approve / collaborate). Kept on the client's
+      // service plan; services already running take it now, ones started later take it when they start (trigger).
+      const ma = s.module_access || {};
+      if (Object.keys(ma).length) {
+        await db.from("svc_client_plan").upsert({ client_id: id, module_access: ma, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
+        for (const [mod, lvl] of Object.entries(ma)) await db.from("svc_client_services").update({ client_access: lvl }).eq("client_id", id).eq("module", mod);
+      }
       let cleared = "";
       if (res?.cleared) {
         const paths: string[] = (res.cleared.paths || []).filter(Boolean);
@@ -426,6 +435,7 @@ export default function FirmActivation() {
               <Field label="Ideal clients (e.g. retirees, physicians, business owners)"><Input className={inputCls} value={s.audiences} onChange={(e) => set("audiences", e.target.value)} /></Field>
               <Field label="Review and directory sites compliance allows" wide><Input className={inputCls} value={s.review_sites} onChange={(e) => set("review_sites", e.target.value)} /></Field>
             </div></div>
+            <div className={box}><ModuleAccessPicker step="Step One" value={s.module_access || {}} onChange={(v) => set("module_access", v)} /></div>
           </div>
         )}
 
@@ -439,6 +449,7 @@ export default function FirmActivation() {
               <Field label="Landing page domain"><Input className={inputCls} value={s.landing_domain} onChange={(e) => set("landing_domain", e.target.value)} /></Field>
               <Field label="Who gets new leads"><Input className={inputCls} value={s.lead_routing} onChange={(e) => set("lead_routing", e.target.value)} /></Field>
             </div></div>
+            <div className={box}><ModuleAccessPicker step="Step Two" value={s.module_access || {}} onChange={(v) => set("module_access", v)} /></div>
           </div>
         )}
 
@@ -565,4 +576,24 @@ async function seedDemo(id: string, s: Firm4State): Promise<string> {
       answers: { a: { q: "What would you like help with?", a: ["Retirement planning"] }, b: { q: "Best days and times for you", a: "Weekday mornings" } } })));
   }
   return ` Sample data loaded: ${hh.length} ${t === "insurance" ? "policyholders" : "households"}.`;
+}
+
+// Dec 17 2026: per growth module, what the firm can do in its studio (vault, trackers, planner, video studio).
+function ModuleAccessPicker({ step, value, onChange }: { step: "Step One" | "Step Two"; value: Record<string, ModuleAccessLevel>; onChange: (v: Record<string, ModuleAccessLevel>) => void }) {
+  const mods = OUTREACH_MODULES.filter((m) => m.step === step);
+  const L: Record<ModuleAccessLevel, string> = { view: "View only", approve: "View + approve", collaborate: "Collaborate" };
+  return (
+    <div>
+      <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/60">What the firm can do · {step}</p>
+      <p className="mb-3 text-[11px] text-white/45">View only: they see the work and results. Approve: they also approve or ask for changes. Collaborate: they also upload files, plan posts and edit trackers.</p>
+      <div className="space-y-1.5">{mods.map((m) => (
+        <div key={m.slug} className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 px-3 py-2">
+          <m.icon className="h-3.5 w-3.5" style={{ color: `hsl(${m.hue},90%,70%)` }} /><span className="min-w-[120px] flex-1 text-sm text-white">{m.title}</span>
+          {(["view", "approve", "collaborate"] as ModuleAccessLevel[]).map((l) => (
+            <button key={l} type="button" onClick={() => onChange({ ...value, [m.slug]: l })}
+              className={`rounded-md border px-2 py-1 text-[11px] ${(value[m.slug] || "approve") === l ? "border-white/50 bg-white/10 text-white" : "border-white/10 text-white/50"}`}>{L[l]}</button>
+          ))}
+        </div>))}</div>
+    </div>
+  );
 }
