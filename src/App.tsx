@@ -101,7 +101,8 @@ const AdminMonitoring = lazyP(() => import("./pages/admin/AdminMonitoring"));
 const AdminTeam = lazyP(() => import("./pages/admin/AdminTeam"));
 const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
 const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
-const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems"));
+const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems")); // firm accounts only (/firm/growth)
+const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
 // NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
 const FirmAdminLayout = lazyP(() => import("@/components/FirmAdminLayout"));
@@ -269,7 +270,7 @@ function RoutePreloader() {
     const list: { preload: () => Promise<unknown> }[] = portal === "employee"
       ? [LeadOrganization, BDRMyLeads, BDRDialer, BDRCalendar, BDRMyStats, CalculatorPage, ClientShowcase, BDROutreach, BDRLeadSourcing,
          ClosePrep, EmployeePaySign, AcademyHub, AcademyModule, AcademyChapter, EmployeeRecordings, MyPaperwork, MyProfilePage, GenericEmployeeDashboard]
-      : [AdminPipeline, AdminResults, AdminRecordings, AdminLeadOrganization, AdminBDRPerformance, AdminOutreachStats,
+      : [AdminPipeline, AdminGrowthAdvisor, AdminResults, AdminRecordings, AdminLeadOrganization, AdminBDRPerformance, AdminOutreachStats,
          CalculatorPage, ClientShowcase, AdminPackagesPricing, AdminClientHub, AdminClients, AdminCompanyCalendar,
          AdminStaffCalendars, AdminContractors, AdminCommissions, LegalVault, AdminBilling, AdminClientRevenue, AdminSettings];
     const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
@@ -352,6 +353,7 @@ const App = () => {
               {/* Admin Portal */}
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminPipeline />} />
+                <Route path="pipeline/service" element={<Navigate to="/admin/growth-advisor" replace />} />
                 <Route path="pipeline/:tab" element={<AdminPipeline />} />
                 <Route path="dashboard" element={<Navigate to="/admin" replace />} />
                 <Route path="clients-overview" element={<Navigate to="/admin/won-clients/health" replace />} />
@@ -449,7 +451,9 @@ const App = () => {
                 <Route path="outreach-stats" element={<AdminOutreachStats />} />
                 <Route path="statistics" element={<AdminStatistics />} />
                 <Route path="statistics/:tab" element={<AdminStatistics />} />
-                <Route path="growth" element={<AdminGrowthSystems />} />
+                {/* Dec 17 2026: Growth Systems removed from admin; the AI Growth Advisor took its place. */}
+                <Route path="growth" element={<Navigate to="/admin/growth-advisor" replace />} />
+                <Route path="growth-advisor" element={<AdminGrowthAdvisor />} />
                 {/* NewLight's own system (admin) */}
                 <Route path="inbound" element={<AdminInbound />} />
                 <Route path="onboarding-calendars" element={<Navigate to="/admin/staff-calendars" replace />} />

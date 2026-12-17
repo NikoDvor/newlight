@@ -14,7 +14,6 @@ import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
 import TaskBox from "@/components/pipeline/TaskBox";
 import SalesmanTrackingTable from "@/components/pipeline/SalesmanTrackingTable";
 import NoShowsFollowUpsWidget from "@/components/pipeline/NoShowsFollowUpsWidget";
-import GrowthAdvisor from "@/components/service/GrowthAdvisor";
 import { loadSalesmen } from "@/lib/salesBoard";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
@@ -29,14 +28,13 @@ function loadFilter(): { rep: string } {
 /**
  * Admin home ("Dashboard" in the sidebar since Dec 8 2026) — the daily hub (Dec 9 2026).
  *   Pipeline — the live belt on top (today per stop; tap a stop for its list), then the widgets below.
- *   Service  — the service side's day (unchanged).
+ *   (The AI Growth Advisor tab moved to its own page, /admin/growth-advisor, Dec 17 2026.)
  *   Calendar — every meeting across the company (Company Calendar).
  *   Board and Meetings tabs removed Dec 9 2026: the board is Sales Tools → Deals; meetings needing an outcome
  *   are on the belt (Discovery / Closing stops) and the Calendar tab.
  */
 const TABS = [
   { key: "overview", label: "Dashboard", to: "/admin" },
-  { key: "service", label: "AI Growth Advisor", to: "/admin/pipeline/service" },
 ] as const;
 
 export default function AdminPipeline() {
@@ -99,14 +97,15 @@ export default function AdminPipeline() {
       <NewLightHero title="AI Insights" subtitle="Your day: what's moving through the pipeline today, what's late and who's on it" />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">
+        {/* Dec 17 2026: the AI Growth Advisor moved to its own page (sidebar, under AI Insights). */}
+        {TABS.length > 1 ? <div className="inline-flex rounded-xl p-1 bg-white/[0.04] border border-white/10">
           {TABS.map((t) => (
             <NavLink key={t.key} to={t.to} end
               className={() => `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${tab === t.key ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>
               {t.label}
             </NavLink>
           ))}
-        </div>
+        </div> : <span />}
         {tab === "overview" && <div className="flex items-center gap-2">
           <button type="button" role="switch" aria-checked={todayMode} onClick={() => setTodayMode((v) => !v)}
             title={todayMode ? "Every section shows today only" : "Each section uses its own time filter"}
@@ -145,7 +144,6 @@ export default function AdminPipeline() {
           {!getAccountScope() && <SetupNeeded />}
         </>
       )}
-      {tab === "service" && <GrowthAdvisor />}
     </div>
   );
 }

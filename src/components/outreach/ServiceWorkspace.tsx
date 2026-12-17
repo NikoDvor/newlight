@@ -19,7 +19,6 @@ import WorkItemSheet from "@/components/outreach/WorkItemSheet";
 
 type Tab = "board" | "clients" | "results" | "playbook";
 const card = "rounded-2xl border border-white/10 bg-white/[0.04]";
-const GROWTH_TAB: Partial<Record<ModuleSlug, string>> = { website: "website", seo: "seo_ai&sub=seo", "ai-visibility": "seo_ai&sub=ai", ads: "ads", "social-media": "linkedin" };
 
 export default function ServiceWorkspace({ m }: { m: OutreachModule }) {
   const slug = m.slug as ModuleSlug;
@@ -165,7 +164,6 @@ export default function ServiceWorkspace({ m }: { m: OutreachModule }) {
                     <>
                       <button onClick={() => { setClientFilter(c.id); setShow("open"); setTab("board"); }} className="rounded-lg border border-white/15 px-2.5 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/5">Their board</button>
                       <button onClick={async () => { await setPaused(svc.id, !svc.paused); load(); }} title={svc.paused ? "Resume" : "Pause"} className="rounded-lg border border-white/10 p-1.5 text-white/50 hover:text-white">{svc.paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />}</button>
-                      {GROWTH_TAB[slug] && <Link to={`/admin/growth?client=${c.id}&tab=${GROWTH_TAB[slug]}`} className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-2.5 py-1.5 text-xs text-white/60 hover:text-white">Detailed tools<ArrowUpRight className="h-3 w-3" /></Link>}
                     </>
                   )}
                 </div>

@@ -42,8 +42,7 @@ const ADMIN_NAV: NavEntry[] = [
   // Top
   { title: "AI Insights (Dashboard)", url: "/admin", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Statistics", url: "/admin/statistics", icon: LayoutDashboard, groupLabel: "General" },
-  { title: "Growth Systems", url: "/admin/growth", icon: LayoutDashboard, groupLabel: "General" },
-  { title: "Service dashboard", url: "/admin/pipeline/service", icon: LayoutDashboard, groupLabel: "General" },
+  { title: "AI Growth Advisor", url: "/admin/growth-advisor", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Deals board", url: "/admin/sales-pipeline", icon: LayoutDashboard, groupLabel: "Sales Tools" },
   { title: "Calendars — meetings and team calendars", url: "/admin/staff-calendars", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Meeting Vault — every sales meeting ever", url: "/admin/meeting-vault", icon: LayoutDashboard, groupLabel: "Sales Tools" },
@@ -70,7 +69,7 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "Website Portfolio", url: "/admin/websites", icon: Globe, groupLabel: "Clients & Success" },
   // System
   { title: "Billing", url: "/admin/billing", icon: Wallet, groupLabel: "Won Clients" },
-  { title: "Client Revenue", url: "/admin/client-revenue", icon: DollarSign, groupLabel: "Growth Systems" },
+  { title: "Client Revenue", url: "/admin/client-revenue", icon: DollarSign, groupLabel: "General" },
   { title: "System Settings", url: "/admin/settings", icon: SettingsIcon, groupLabel: "System" },
   { title: "Salesmen", url: "/admin/salesmen", icon: Users, groupLabel: "Team" },
   { title: "Team & Access", url: "/admin/team", icon: Users, groupLabel: "Team" },

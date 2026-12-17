@@ -125,7 +125,6 @@ export default function GrowthAdvisor() {
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-white/60">Every client's services in one place. Do the work in <b className="text-white/80">Outreach</b>; track it here.</p>
         <button onClick={() => navigate("/admin/firm-activation")} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"><Rocket className="h-3.5 w-3.5" />Activate a firm (Form 4)</button>
-        <Link to="/admin/growth" className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/5">Growth Systems</Link>
         <Link to="/admin/firm-workspaces" className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/5">Firm Workspaces</Link>
         <button onClick={load} title="Refresh" className="rounded-lg p-1.5 text-white/40 hover:text-white"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>
       </div>
@@ -312,7 +311,7 @@ function ClientRow({ r, open, onToggle, items, metrics, services, now, today, us
   const [plan, setPlan] = useState<SvcPlan>(r.plan || { client_id: c.id, goal: c.kpi, goal_metric: null, goal_target: null, next_checkin: null, notes: null });
   const [pipe, setPipe] = useState(r.pipelineMonth == null ? "" : String(r.pipelineMonth));
   useEffect(() => { setPlan(r.plan || { client_id: c.id, goal: c.kpi, goal_metric: null, goal_target: null, next_checkin: null, notes: null }); }, [r.plan, c.id, c.kpi]);
-  const openFirm = () => { try { sessionStorage.setItem("nl-firm-last", c.id); } catch { /* storage off */ } navigate(c.firm ? "/firm" : "/admin/growth?client=" + c.id); };
+  const openFirm = () => { try { sessionStorage.setItem("nl-firm-last", c.id); } catch { /* storage off */ } navigate(c.firm ? "/firm" : `/admin/won-clients/${c.id}`); };
   const pct = Math.min(100, r.g.pct);
 
   return (
@@ -398,9 +397,8 @@ function ClientRow({ r, open, onToggle, items, metrics, services, now, today, us
                     <button onClick={async () => { try { await saveMetric(c.id, "overall", "pipeline_value", now, pipe === "" ? null : Number(pipe), userId); toast.success("Saved"); onSaved(); } catch (e: any) { toast.error(e?.message || "Couldn't save"); } }} className="rounded-lg border border-white/15 px-2.5 text-[11px] font-semibold text-white/80">Save</button></div></label>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button onClick={openFirm} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/5">{c.firm ? "Open their account" : "Growth Systems"}<ArrowUpRight className="h-3 w-3" /></button>
+                <button onClick={openFirm} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/5">{c.firm ? "Open their account" : "Open client file"}<ArrowUpRight className="h-3 w-3" /></button>
                 <Link to={`/admin/firm-activation/${c.id}`} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/5">Form 4 & run sheet</Link>
-                <Link to={`/admin/growth?client=${c.id}`} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/5">Growth Systems</Link>
               </div>
             </div>
           </div>

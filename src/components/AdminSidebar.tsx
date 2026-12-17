@@ -30,8 +30,8 @@ export const adminGroups: NavGroup[] = [
     label: "Dashboard",
     ungrouped: true,
     items: [
-      { title: "AI Insights", description: "Your day: the live pipeline belt, what's late and who's on it. AI Growth Advisor: every client's services, results and activations (Form 4).", url: "/admin", icon: LayoutDashboard },
-      { title: "Growth Systems", description: "Each client's Website, SEO / AI Visibility, Ads, LinkedIn and Results — pick a company, do the work.", url: "/admin/growth", icon: Rocket },
+      { title: "AI Insights", description: "Your day: the live pipeline belt, what's late and who's on it.", url: "/admin", icon: LayoutDashboard },
+      { title: "AI Growth Advisor", description: "Every client's services, results, payments and contract, and activations (Form 4). Do the work in Outreach; track it here.", url: "/admin/growth-advisor", icon: Rocket },
       { title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses, objections and salesmen.", url: "/admin/statistics", icon: BarChart3 },
     ],
   },

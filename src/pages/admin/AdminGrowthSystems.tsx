@@ -6,7 +6,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { SERVICES, STEP_LABEL, loadServiceClients, type ServiceClient, type ServiceKey } from "@/lib/clientServices";
 
 /**
- * Admin Growth Systems (Dec 8 2026): where the service work is done. Pick a company at the top, then
+ * Growth Systems (Dec 8 2026). Since Dec 17 2026 only inside firm accounts (/firm/growth); removed from NewLight admin, where the AI Growth Advisor took its place. Pick a company at the top, then
  * Step 1 · Get Found (Website · SEO / AI Visibility · LinkedIn), Step 2 · Fill the Calendar (Ads & Funnels), Results.
  * Only the steps the client pays for show (clients.active_steps, set on Form 4).
  * The tabs reuse the existing module pages; they read the active client, which the picker sets.

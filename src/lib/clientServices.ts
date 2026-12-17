@@ -63,9 +63,9 @@ export async function loadServiceClients(): Promise<ServiceClient[]> {
     });
 }
 
-/** Link into admin Growth Systems for a client and tab. */
-export function growthLink(clientId: string, tab: ServiceKey | "results", sub?: string) {
-  const p = new URLSearchParams({ client: clientId, tab });
-  if (sub) p.set("sub", sub);
-  return `/admin/growth?${p.toString()}`;
+/** Where a service's work is done (Dec 17 2026: Outreach; Growth Systems was removed from admin). "results" → the AI Growth Advisor. */
+export function growthLink(_clientId: string, tab: ServiceKey | "results", sub?: string) {
+  if (tab === "results") return "/admin/growth-advisor";
+  const slug = tab === "seo_ai" ? (sub === "ai" ? "ai-visibility" : "seo") : tab === "linkedin" ? "social-media" : tab;
+  return `/admin/outreach/${slug}`;
 }

@@ -160,7 +160,7 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
               </button>
               {s.clients.length > 0 && (
                 <Link to={growthLink(s.clients.find((c) => s.flagged.has(c.id))?.id || s.clients[0].id, s.key)}
-                  className="mt-2 inline-flex items-center gap-1 text-[11px] text-[hsl(211,96%,70%)] hover:underline">Open in Growth Systems <ArrowUpRight className="h-3 w-3" /></Link>
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] text-[hsl(211,96%,70%)] hover:underline">Open in Outreach <ArrowUpRight className="h-3 w-3" /></Link>
               )}
             </div>
           );
