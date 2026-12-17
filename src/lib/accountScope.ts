@@ -49,6 +49,8 @@ export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>([
   "firm_compliance_settings", "firm_households", "firm_household_members", "firm_holdings", "firm_monitor_items", "firm_forms",
   "firm_form_submissions", "firm_vault_items", "firm_crm_imports", "firm_channel_profiles", "firm_channel_spend", "firm_referral_sources", "firm_referrals", "firm_training_items", "firm_training_done",
   "support_requests",
+  // Growth Studio (Dec 17 2026): a firm adds and edits these only where the module is set to collaborate (RLS checks it).
+  "svc_assets", "svc_records",
 ]);
 
 const MAPPED = Object.keys(FIRM_TABLES).sort((a, b) => b.length - a.length).join("|");
@@ -65,7 +67,7 @@ export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** NewLight's service work for the firm (Dec 17 2026): read inside the firm account, filtered to the firm, never written. */
 export const SERVICE_TABLES: ReadonlySet<string> = new Set<string>(["svc_client_services", "svc_work_items", "svc_metrics", "svc_client_plan"]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
-export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_team_logins", "log_app_error", "svc_client_decide"]);
+export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_team_logins", "log_app_error", "svc_client_decide", "svc_client_review"]);
 /** NewLight functions the admin pages call → the firm versions on the firm's own tables (each takes p_client_id). */
 export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   nl_rep_scorecard: "firm_rep_scorecard",

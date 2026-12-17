@@ -8,6 +8,7 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { OUTREACH_MODULES, outreachModule } from "@/lib/outreachModules";
 import ServiceWorkspace from "@/components/outreach/ServiceWorkspace";
 import FirmServicePanel from "@/components/outreach/FirmServicePanel";
+import ModuleStudio from "@/components/studio/ModuleStudio";
 
 // Dec 17 2026: each Outreach module is where NewLight runs that service for every client (ServiceWorkspace:
 // board, clients, results, playbook). Inside a firm account it shows the firm its progress, work waiting for its
@@ -72,6 +73,8 @@ export default function AdminOutreach() {
 
       {!firm && <ServiceWorkspace m={m} />}
       {firm && <FirmServicePanel m={m} />}
+      {/* Dec 17 2026: the module's own tools (vault, trackers, planner, video studio, funnel map, connections). */}
+      <ModuleStudio m={m} />
       {firm && LIVE[m.slug] && <FirmResults slug={m.slug} />}
       {firm && <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 lg:col-span-2">
