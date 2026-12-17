@@ -19981,6 +19981,100 @@ export type Database = {
         }
         Relationships: []
       }
+      svc_assets: {
+        Row: {
+          client_id: string
+          client_visible: boolean
+          created_at: string
+          duration_s: number | null
+          folder: string
+          height: number | null
+          id: string
+          kind: string
+          meta: NonNullable<Json>
+          mime: string | null
+          module: string
+          name: string
+          note: string | null
+          parent_id: string | null
+          size_bytes: number | null
+          status: string
+          storage_path: string | null
+          tags: string[]
+          updated_at: string
+          uploaded_by: string | null
+          url: string | null
+          version: number
+          width: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          client_visible?: boolean
+          created_at?: string
+          duration_s?: number | null
+          folder?: string
+          height?: number | null
+          id?: string
+          kind?: string
+          meta?: NonNullable<Json>
+          mime?: string | null
+          module: string
+          name: string
+          note?: string | null
+          parent_id?: string | null
+          size_bytes?: number | null
+          status?: string
+          storage_path?: string | null
+          tags?: string[]
+          updated_at?: string
+          uploaded_by?: string | null
+          url?: string | null
+          version?: number
+          width?: number | null
+        }
+        Update: {
+          client_id?: string
+          client_visible?: boolean
+          created_at?: string
+          duration_s?: number | null
+          folder?: string
+          height?: number | null
+          id?: string
+          kind?: string
+          meta?: NonNullable<Json>
+          mime?: string | null
+          module?: string
+          name?: string
+          note?: string | null
+          parent_id?: string | null
+          size_bytes?: number | null
+          status?: string
+          storage_path?: string | null
+          tags?: string[]
+          updated_at?: string
+          uploaded_by?: string | null
+          url?: string | null
+          version?: number
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "svc_assets_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "svc_assets_parent_id_fkey"
+            columns: ["parent_id"]
+            isOneToOne: false
+            referencedRelation: "svc_assets"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       svc_client_plan: {
         Row: {
           client_id: string
@@ -20026,6 +20120,7 @@ export type Database = {
       svc_client_services: {
         Row: {
           access_needed: string | null
+          client_access: string
           client_id: string
           created_at: string
           created_by: string | null
@@ -20039,6 +20134,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           access_needed?: string | null
+          client_access?: string
           client_id: string
           created_at?: string
           created_by?: string | null
@@ -20051,6 +20147,7 @@ export type Database = {
         }
         Update: {
           access_needed?: string | null
+          client_access?: string
           client_id?: string
           created_at?: string
           created_by?: string | null
@@ -20064,6 +20161,54 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "svc_client_services_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      svc_connections: {
+        Row: {
+          client_id: string
+          connected_at: string | null
+          handle: string | null
+          id: string
+          note: string | null
+          platform: string
+          status: string
+          updated_at: string
+          updated_by: string | null
+          url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          connected_at?: string | null
+          handle?: string | null
+          id?: string
+          note?: string | null
+          platform: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          url?: string | null
+        }
+        Update: {
+          client_id?: string
+          connected_at?: string | null
+          handle?: string | null
+          id?: string
+          note?: string | null
+          platform?: string
+          status?: string
+          updated_at?: string
+          updated_by?: string | null
+          url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "svc_connections_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
@@ -20116,12 +20261,76 @@ export type Database = {
           },
         ]
       }
+      svc_records: {
+        Row: {
+          assigned_to: string | null
+          client_id: string
+          client_visible: boolean
+          created_at: string
+          created_by: string | null
+          data: NonNullable<Json>
+          due_on: string | null
+          id: string
+          kind: string
+          module: string
+          position: number
+          scheduled_at: string | null
+          status: string
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          assigned_to?: string | null
+          client_id: string
+          client_visible?: boolean
+          created_at?: string
+          created_by?: string | null
+          data?: NonNullable<Json>
+          due_on?: string | null
+          id?: string
+          kind: string
+          module: string
+          position?: number
+          scheduled_at?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          assigned_to?: string | null
+          client_id?: string
+          client_visible?: boolean
+          created_at?: string
+          created_by?: string | null
+          data?: NonNullable<Json>
+          due_on?: string | null
+          id?: string
+          kind?: string
+          module?: string
+          position?: number
+          scheduled_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "svc_records_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       svc_work_items: {
         Row: {
           approval_note: string | null
           approval_status: string | null
           approved_at: string | null
           approved_by: string | null
+          assigned_to: string | null
           client_id: string
           client_visible: boolean
           created_at: string
@@ -20148,6 +20357,7 @@ export type Database = {
           approval_status?: string | null
           approved_at?: string | null
           approved_by?: string | null
+          assigned_to?: string | null
           client_id: string
           client_visible?: boolean
           created_at?: string
@@ -20173,6 +20383,7 @@ export type Database = {
           approval_status?: string | null
           approved_at?: string | null
           approved_by?: string | null
+          assigned_to?: string | null
           client_id?: string
           client_visible?: boolean
           created_at?: string
@@ -23338,6 +23549,16 @@ export type Database = {
           p_client_id?: string
           p_decision: string
           p_item: string
+          p_note?: string
+        }
+        Returns: Json
+      }
+      svc_client_review: {
+        Args: {
+          p_client_id?: string
+          p_decision: string
+          p_id: string
+          p_kind: string
           p_note?: string
         }
         Returns: Json
