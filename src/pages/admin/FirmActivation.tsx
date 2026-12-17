@@ -18,6 +18,7 @@ import {
   rolesFor, crmOptions, crmSync, PAY_TYPES, type Firm4State, type AccessRow, type StageId, type TeamRow,
 } from "@/lib/firmActivation";
 import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS } from "@/lib/firmDemoSeed";
+import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
 import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@/lib/firmGoLive";
 
 const db = supabase as any;
@@ -94,9 +95,11 @@ export default function FirmActivation() {
   const [report, setReport] = useState<GoLiveReport | null>(null);
   // Dec 17 2026: the paid prospect's Form 1 demo account. Activating it clears the sample clients and makes it theirs.
   const [prospectDemo, setProspectDemo] = useState(false);
+  // An already-activated firm's Form 4 opens on its go-live run sheet (the activation meeting), with a way back to the form.
+  const [activated, setActivated] = useState(false);
   useEffect(() => { if (!routeId) loadActivationQueue().then(setQueue).catch(() => setQueue([])); }, [routeId]);
   // Picking a firm from the list keeps this page mounted: follow the address to that firm's record.
-  useEffect(() => { if (routeId) { setClientId(routeId); setStage("confirm"); setDoneMsg(null); setReport(null); } }, [routeId]);
+  useEffect(() => { if (routeId) { setClientId(routeId); setStage("confirm"); setDoneMsg(null); setReport(null); setActivated(false); } }, [routeId]);
   const set = <K extends keyof Firm4State>(k: K, v: Firm4State[K]) => setS((p) => ({ ...p, [k]: v }));
 
   // Load: saved Form 4 draft, else prefill from client + Forms 1–3 (lead and deal).
@@ -105,10 +108,11 @@ export default function FirmActivation() {
     (async () => {
       const [{ data: c }, { data: d }] = await Promise.all([
         db.from("clients").select("*").eq("id", routeId).maybeSingle(),
-        db.from("activation_drafts").select("id, form_data").eq("client_id", routeId).eq("draft_name", DRAFT).maybeSingle(),
+        db.from("activation_drafts").select("id, form_data, draft_status").eq("client_id", routeId).eq("draft_name", DRAFT).maybeSingle(),
       ]);
       const pd = !!c?.is_demo && c?.onboarding_stage === "prospect_demo";
       setProspectDemo(pd);
+      if (d?.draft_status === "activated" && !c?.is_demo) { setActivated(true); setDoneMsg(`${c?.business_name || "This firm"} is live.`); }
       if (d?.form_data?.firm4) { setDraftId(d.id); { const f = { ...emptyFirm4(), ...d.form_data.firm4 }; setS({ ...f, playbook: normalizePlaybook(f.playbook, f.firm_type) }); } return; }
       const { data: deal } = await db.from("crm_deals").select("package, client_is_finra_member, provisioned_client_id, client_id").or(`provisioned_client_id.eq.${routeId},client_id.eq.${routeId}`).order("created_at", { ascending: false }).limit(1).maybeSingle();
       const { data: lead } = await db.from("nl_bdr_leads").select("business_name, owner_name, phone, owner_direct_phone, email, website, city, state, crd, niche").eq("provisioned_client_id", routeId).limit(1).maybeSingle();
@@ -161,58 +165,44 @@ export default function FirmActivation() {
     setBusy(true);
     try {
       const id = await ensureClient(); if (!id) return;
-      let cleared = "";
-      if (prospectDemo && !s.is_demo) {
-        const { data: r, error: re } = await db.rpc("admin_clear_prospect_demo", { p_client_id: id });
-        if (re) throw re;
-        const paths: string[] = (r?.paths || []).filter(Boolean);
-        if (paths.length) await supabase.storage.from("firm-vault").remove(paths);
-        cleared = ` Sample data removed (${r?.households ?? 0} sample households).`;
-        setProspectDemo(false);
-      }
-      const { error: ce } = await db.from("clients").update({
-        business_name: s.business_name, legal_business_name: s.legal_name || null, firm_type: s.firm_type, service_package: s.package, active_steps: steps,
-        is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null, website_url: s.website || null,
-        primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, has_sales_team: s.team.length > 1, status: "active",
-      }).eq("id", id);
-      if (ce) throw ce;
-      if (steps.includes(3)) {
-        for (const k of TEMPLATE_KINDS) {
-          const { error } = await db.from("firm_templates").upsert({ client_id: id, kind: k.k, content: s.templates[k.k].filter((x) => x.trim()), updated_by: user?.id, updated_at: new Date().toISOString() }, { onConflict: "client_id,kind" });
-          if (error) throw error;
-        }
-        const pb = { ...s.playbook, profile: { ...s.playbook.profile, "Firm name": s.playbook.profile["Firm name"] || s.business_name }, updated_at: new Date().toISOString() };
-        const { error: pe } = await db.from("firm_templates").upsert({ client_id: id, kind: "playbook", content: pb, updated_by: user?.id, updated_at: new Date().toISOString() }, { onConflict: "client_id,kind" });
-        if (pe && !/check constraint/i.test(pe.message)) throw pe; // saved later once the database update is in
-        if (!pe) await db.from("firm_templates").upsert({ client_id: id, kind: "objections", content: pb.objections.map((o) => o.objection).filter((x) => x.trim()), updated_by: user?.id, updated_at: new Date().toISOString() }, { onConflict: "client_id,kind" });
-        const { data: existing } = await db.from("firm_forms").select("id, kind").eq("client_id", id);
-        for (const k of FORM_KINDS) {
-          const f = s.forms[k.k]; const row = existing?.find((x: any) => x.kind === k.k);
-          const payload = { client_id: id, kind: k.k, title: f.title, intro: f.intro, fields: f.fields, updated_by: user?.id, updated_at: new Date().toISOString() };
-          const { error } = row ? await db.from("firm_forms").update(payload).eq("id", row.id) : await db.from("firm_forms").insert({ ...payload, slug: formSlug(s.business_name, k.k) });
-          if (error) throw error;
-        }
-      }
-      await db.from("firm_monitor_items").delete().eq("client_id", id).eq("kind", "setup").eq("status", "open");
-      if (waiting.length) await db.from("firm_monitor_items").insert(waiting.map((t) => ({ client_id: id, kind: "setup", title: t })));
-      // Form 4 team → Positions & Access (added, not invited; invites are sent from Positions).
-      const roster = s.team.filter((r) => r.name.trim() && /\S+@\S+\.\S+/.test(r.email.trim()))
-        .map((r) => ({ client_id: id, full_name: r.name.trim(), email: r.email.trim().toLowerCase(), position: r.role, license: r.license || null, states: r.states || null, status: "added" }));
-      // The owner from stage 1 is on the team too (as owner), even if Form 4's team list leaves them out.
+      // Dec 17 2026: every Form 4 save runs as one server step (all or nothing), so closing the tab mid-way can't
+      // leave a half-set-up account. The emails and invites after it (goLive) are safe to repeat.
       const ownerEmail = s.owner_email.trim().toLowerCase();
-      if (/\S+@\S+\.\S+/.test(ownerEmail) && !roster.some((r) => r.email === ownerEmail)) {
-        const ownerRole = rolesFor(s.firm_type).find((r) => /owner/i.test(r)) || "Owner / principal";
-        roster.unshift({ client_id: id, full_name: s.owner_name.trim() || ownerEmail, email: ownerEmail, position: ownerRole, license: null, states: s.state || null, status: "added" });
+      const team = s.team.filter((r) => r.name.trim() && /\S+@\S+\.\S+/.test(r.email.trim()))
+        .map((r) => ({ full_name: r.name.trim(), email: r.email.trim().toLowerCase(), position: r.role, license: r.license || null, states: r.states || null }));
+      if (/\S+@\S+\.\S+/.test(ownerEmail) && !team.some((r) => r.email === ownerEmail)) {
+        team.unshift({ full_name: s.owner_name.trim() || ownerEmail, email: ownerEmail, position: rolesFor(s.firm_type).find((r) => /owner/i.test(r)) || "Owner / principal", license: null, states: s.state || null });
       }
-      if (roster.length) {
-        const { data: have } = await db.from("firm_team_members").select("email").eq("client_id", id);
-        const known = new Set((have || []).map((m: any) => String(m.email).toLowerCase()));
-        const add = roster.filter((r, i) => !known.has(r.email) && roster.findIndex((x) => x.email === r.email) === i);
-        if (add.length) await db.from("firm_team_members").insert(add);
+      const pb = { ...s.playbook, profile: { ...s.playbook.profile, "Firm name": s.playbook.profile["Firm name"] || s.business_name }, updated_at: new Date().toISOString() };
+      const { data: existingForms } = await db.from("firm_forms").select("kind, slug").eq("client_id", id);
+      const sales = steps.includes(3);
+      const { data: res, error: ae } = await db.rpc("admin_activate_firm", { p_client_id: id, p: {
+        client: {
+          business_name: s.business_name, legal_business_name: s.legal_name || null, firm_type: s.firm_type, service_package: s.package, active_steps: steps,
+          is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null, website_url: s.website || null,
+          primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, has_sales_team: s.team.length > 1,
+        },
+        sales,
+        templates: TEMPLATE_KINDS.map((k) => ({ kind: k.k, content: s.templates[k.k].filter((x) => x.trim()) })),
+        playbook: sales ? pb : null,
+        objections: pb.objections.map((o) => o.objection).filter((x) => x.trim()),
+        forms: FORM_KINDS.map((k) => ({ kind: k.k, title: s.forms[k.k].title, intro: s.forms[k.k].intro, fields: s.forms[k.k].fields,
+          slug: existingForms?.find((f: any) => f.kind === k.k)?.slug || formSlug(s.business_name, k.k) })),
+        waiting,
+        team,
+        clear_demo: prospectDemo && !s.is_demo,
+        draft: { form_data: { firm4: s }, current_step: idx + 1 },
+      } });
+      if (ae) throw ae;
+      let cleared = "";
+      if (res?.cleared) {
+        const paths: string[] = (res.cleared.paths || []).filter(Boolean);
+        if (paths.length) await supabase.storage.from("firm-vault").remove(paths);
+        cleared = ` Sample data removed (${res.cleared.households ?? 0} sample households).`;
+        setProspectDemo(false);
       }
       let seeded = "";
       if (s.is_demo && s.firm_type) seeded = await seedDemo(id, s);
-      await saveDraft(id, "activated");
       if (!s.is_demo) {
         const { data: cRow } = await db.from("clients").select("timezone").eq("id", id).maybeSingle();
         const ownerRole = rolesFor(s.firm_type).find((r) => /owner/i.test(r)) || "Owner / principal";
@@ -233,8 +223,9 @@ export default function FirmActivation() {
 
   if (doneMsg) {
     return (
-      <><NeuralBackground /><div className="nl-shell relative z-[1] min-h-screen flex items-center justify-center p-6" style={{ background: BG }}>
-        <div className={`${box} max-w-md text-center`}>
+      <><NeuralBackground /><div className="nl-shell relative z-[1] min-h-screen p-4 md:p-8" style={{ background: BG }}>
+        <div className="mx-auto max-w-3xl space-y-4">
+        <div className={`${box} text-center`}>
           <Rocket className="mx-auto h-10 w-10 text-[hsl(197,92%,68%)]" />
           <p className="mt-3 text-lg font-bold text-white">{doneMsg}</p>
           <p className="text-sm text-white/50 mt-1">{waiting.length} setup items are on their checklist.</p>
@@ -259,8 +250,13 @@ export default function FirmActivation() {
           <div className="mt-5 flex justify-center gap-2">
             <Button className="bg-[hsl(211,96%,55%)]" onClick={() => { setActiveClientId(clientId); try { sessionStorage.setItem("nl-firm-last", clientId!); } catch { /* storage off */ } navigate("/firm"); }}>Open their workspace</Button>
             <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { try { sessionStorage.setItem("nl-firm-last", clientId!); } catch { /* storage off */ } navigate("/firm/positions"); }}>Invite their team</Button>
+            {activated && <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { setDoneMsg(null); setActivated(false); }}>Edit Form 4</Button>}
             <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => navigate("/admin/firm-activation")}>Activate another</Button>
           </div>
+        </div>
+        {clientId && !s.is_demo && (
+          <ActivationRunSheet clientId={clientId} firmName={s.business_name} ownerName={s.owner_name} steps={steps} insurance={s.firm_type === "insurance"} waiting={waiting} />
+        )}
         </div>
       </div></>
     );

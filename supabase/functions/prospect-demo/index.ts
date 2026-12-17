@@ -45,7 +45,7 @@ Deno.serve(async (req) => {
   if (!(sk && tok === sk) && !(await cronAuthorized(req, sb))) {
     const caller = await getCaller(req, sb);
     if (!caller.ok) return json({ error: "Unauthorized" }, 401);
-    if (!(caller.isAdmin || caller.isOperator || caller.userId === lead.user_id)) return json({ error: "Forbidden" }, 403);
+    if (!(caller.isAdmin || caller.isOperator || (caller.userId === lead.user_id && !lead.released_at))) return json({ error: "Forbidden" }, 403);
     by = caller.userId;
   }
 
@@ -78,6 +78,10 @@ Deno.serve(async (req) => {
   const step = async (label: string, p: PromiseLike<{ error: any }>) => { const { error } = await p; if (error) { failed.push(`${label}: ${error.message}`); console.error("[prospect-demo]", label, error.message); } };
 
   await step("lead link", sb.from("nl_bdr_leads").update({ provisioned_client_id: id }).eq("id", lead.id));
+  // Booked before demos existed: a deal already pointing at the old-style workspace moves to the demo, so Form 4 opens it.
+  if (lead.provisioned_client_id && lead.provisioned_client_id !== id) {
+    await step("deal link", sb.from("crm_deals").update({ provisioned_client_id: id }).eq("provisioned_client_id", lead.provisioned_client_id));
+  }
 
   // Form 4's starting templates, playbook and forms for this firm type (snapshot of src/lib, kept in step by a test).
   const now = new Date().toISOString();

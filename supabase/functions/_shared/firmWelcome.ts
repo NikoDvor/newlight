@@ -54,3 +54,30 @@ export function firmWelcome(i: FirmWelcomeInput): { subject: string; text: strin
 </body></html>`;
   return { subject, text, html };
 }
+
+// Dec 17 2026: the salesman who booked the firm hears that it's live (their demo became the real account).
+export function repGoLive(i: { repName?: string | null; firmName: string; packageLabel?: string | null; appUrl: string }): { subject: string; text: string; html: string } {
+  const first = (i.repName || "").trim().split(/\s+/)[0] || "there";
+  const subject = `${i.firmName} is live`;
+  const pkg = i.packageLabel ? ` on ${i.packageLabel}` : "";
+  const text = [
+    `Hi ${first},`,
+    ``,
+    `${i.firmName} finished their activation meeting and is now live${pkg}. The demo account you showed them is now their real account: the sample clients are gone and their team is being invited.`,
+    ``,
+    `It's no longer in your Showcase demos. Your commission follows the payment schedule set by NewLight.`,
+    ``,
+    `Nice work.`,
+    `The NewLight Team`,
+  ].join("\n");
+  const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#111;">
+  <div style="max-width:560px;margin:0 auto;padding:32px 24px;">
+    <h1 style="font-size:22px;font-weight:700;margin:0 0 16px;">${esc(i.firmName)} is live</h1>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">Hi ${esc(first)},</p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">${esc(i.firmName)} finished their activation meeting and is now live${esc(pkg)}. The demo account you showed them is now their real account: the sample clients are gone and their team is being invited.</p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">It's no longer in your Showcase demos. Your commission follows the payment schedule set by NewLight.</p>
+    <p style="font-size:13px;line-height:1.6;color:#6b7280;margin:0;">Nice work.<br>The NewLight Team</p>
+  </div>
+</body></html>`;
+  return { subject, text, html };
+}
