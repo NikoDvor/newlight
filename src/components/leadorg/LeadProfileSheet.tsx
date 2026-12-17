@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import FormsMenu from "@/components/employee/FormsMenu";
+import LeadFormProgress from "@/components/employee/LeadFormProgress";
 import { CHANNEL_LABEL, ago, type Touch, type TouchSummary } from "./touches";
 
 export interface ProfileLead {
@@ -91,6 +92,7 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
             <FormsMenu lead={{ id: lead.id, business_name: lead.business_name, owner_name: lead.owner_name, phone: lead.owner_direct_phone || lead.phone, email: lead.email, crm_deal_id: lead.crm_deal_id }} className="h-8" />
             <button onClick={onOpenFull} className={action}><ExternalLink className="h-3.5 w-3.5" /> Full record & edit</button>
           </div>
+          <LeadFormProgress leadId={lead.id} className="mt-3" />
         </div>
 
         <div className="space-y-4 p-4">

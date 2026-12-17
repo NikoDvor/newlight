@@ -229,6 +229,7 @@ const PostLibrary = lazyP(() => import("./pages/employee/PostLibrary"));
 const BDRCalendar = lazyP(() => import("./pages/employee/BDRCalendar"));
 const ClosePrep = lazyP(() => import("./pages/employee/ClosePrep"));
 const EmployeePaySign = lazyP(() => import("./pages/employee/EmployeePaySign"));
+const FormsWizard = lazyP(() => import("./pages/FormsWizard"));
 const MyPaperwork = lazyP(() => import("./pages/employee/MyPaperwork"));
 const AdminContractors = lazyP(() => import("./pages/admin/AdminContractors"));
 const AdminCommissions = lazyP(() => import("./pages/admin/AdminCommissions"));
@@ -454,6 +455,8 @@ const App = () => {
                 {/* Dec 17 2026: Growth Systems removed from admin; the AI Growth Advisor took its place. */}
                 <Route path="growth" element={<Navigate to="/admin/growth-advisor" replace />} />
                 <Route path="growth-advisor" element={<AdminGrowthAdvisor />} />
+                <Route path="forms-wizard" element={<FormsWizard />} />
+                <Route path="forms-wizard/:leadId" element={<FormsWizard />} />
                 <Route path="growth-advisor/:view" element={<AdminGrowthAdvisor />} />
                 <Route path="growth-advisor/:view/:slug" element={<AdminGrowthAdvisor />} />
                 {/* NewLight's own system (admin) */}
@@ -544,6 +547,8 @@ const App = () => {
                 <Route path="pipeline" element={<Navigate to="/employee" replace />} />
                 <Route path="calendar" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRCalendar /></ClientFlagGate>} />
                 <Route path="close-prep/:leadId" element={<ClientFlagGate flag="has_sales_team" source="employee"><ClosePrep /></ClientFlagGate>} />
+                <Route path="forms-wizard" element={<ClientFlagGate flag="has_sales_team" source="employee"><FormsWizard /></ClientFlagGate>} />
+                <Route path="forms-wizard/:leadId" element={<ClientFlagGate flag="has_sales_team" source="employee"><FormsWizard /></ClientFlagGate>} />
                 <Route path="pay-sign/:leadId" element={<ClientFlagGate flag="has_sales_team" source="employee"><EmployeePaySign /></ClientFlagGate>} />
                 <Route path="profile" element={<MyProfilePage />} />
                 <Route path="paperwork" element={<MyPaperwork />} />

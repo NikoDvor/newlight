@@ -79,8 +79,11 @@ Deno.serve(async (req) => {
     if (authErr || !authData?.user?.id) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    const userId = authData.user.id as string;
-    const userEmail = authData.user.email as string | undefined;
+    // The signed-in person. Dec 17 2026: an admin may fill Onboarding Prep (2) for a salesman's lead in the forms
+    // wizard; everything is then done as the lead's salesman (calendar, closer, messages), and the admin is logged.
+    const actorId = authData.user.id as string;
+    let userId = actorId;
+    let userEmail = authData.user.email as string | undefined;
 
     const body = await req.json();
     const {
@@ -102,7 +105,12 @@ Deno.serve(async (req) => {
       avg_client_value,
       billing_cadence: cadenceIn,
       payment_plan: paymentPlanIn,
+      quiet_prospect: quietIn,
     } = body || {};
+    // Dec 17 2026: scheduling the closing meeting is optional (forms wizard). quiet_prospect: the wizard sends the
+    // prospect one combined message for everything done in the session, so nothing is sent to them from here.
+    const noMeeting = !meeting_starts_at;
+    const quietProspect = quietIn === true;
     const pkgKey: PackageKey | null = ["growth", "command_center", "enterprise"].includes(packageIn) ? packageIn : null;
     const cadence = cadenceIn === "annual" ? "annual" : "monthly";
     const paymentPlan = paymentPlanIn === true && cadence === "annual"; // Dec 4 2026: payment plan = annual in 2 payments
@@ -116,8 +124,8 @@ Deno.serve(async (req) => {
         })).filter((a: any) => a.name && (a.email || a.phone))
       : [];
 
-    if (!lead_id || !meeting_starts_at) {
-      return new Response(JSON.stringify({ error: "Missing required fields (lead_id, meeting_starts_at)" }), {
+    if (!lead_id) {
+      return new Response(JSON.stringify({ error: "Missing required field (lead_id)" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -156,7 +164,13 @@ Deno.serve(async (req) => {
       return new Response(JSON.stringify({ error: "Lead not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     if (lead.user_id !== userId) {
-      return new Response(JSON.stringify({ error: "Not your lead" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", actorId).in("role", ["admin", "operator"]).limit(1);
+      if (!(roles || []).length || !lead.user_id) {
+        return new Response(JSON.stringify({ error: "Not your lead" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      userId = lead.user_id as string;   // act as the lead's salesman
+      userEmail = undefined;             // their own email is looked up for the notifications
+      console.log(`[close-prep-submit] admin ${actorId} submitting for salesman ${userId} on lead ${lead.id}`);
     }
 
     // 1a. Re-submitting Onboarding Prep (2): never rewrite terms the client already signed or paid.
@@ -177,6 +191,8 @@ Deno.serve(async (req) => {
       .select("id", { count: "exact", head: true })
       .eq("lead_id", lead.id)
       .eq("meeting_kind", "discovery");
+    const { data: f1mark } = await supabase.from("nl_lead_form_marks").select("status").eq("lead_id", lead.id).eq("form", 1).maybeSingle();
+    const discoveryDoneNoMeeting = (f1mark as any)?.status === "done";
     const skippedDiscovery = (discoveryCount ?? 0) === 0;
     if (skippedDiscovery) {
       const cd = client_details && typeof client_details === "object" ? client_details : {};
@@ -197,8 +213,8 @@ Deno.serve(async (req) => {
         owner_name: cdName,
         email: cdEmail,
         phone: cdPhone,
-        skipped_discovery: true,
-        outcome_history: [...history, { label: "Skipped discovery — went straight to Onboarding Prep (2)", timestamp: new Date().toISOString() }],
+        ...(discoveryDoneNoMeeting ? {} : { skipped_discovery: true }),
+        outcome_history: discoveryDoneNoMeeting ? history : [...history, { label: "Skipped discovery — went straight to Onboarding Prep (2)", timestamp: new Date().toISOString() }],
       };
       if (modules) patch.modules_of_interest = modules;
       if (typeof cd.has_sales_team === "boolean") patch.has_sales_team = cd.has_sales_team;
@@ -214,6 +230,19 @@ Deno.serve(async (req) => {
       (lead as any).owner_name = cdName;
       (lead as any).email = cdEmail;
       (lead as any).phone = cdPhone;
+    }
+
+    // 1b-2. Sales team and compliance (Dec 17 2026: asked on Onboarding Prep (2) every time; Discovery Meeting (1) no
+    //       longer asks). Saved on the lead even when a discovery meeting happened.
+    if (!skippedDiscovery && client_details && typeof client_details === "object") {
+      const cd2 = client_details as any;
+      const p2: Record<string, unknown> = {};
+      if (typeof cd2.has_sales_team === "boolean") p2.has_sales_team = cd2.has_sales_team;
+      if (typeof cd2.sales_team_size === "string" && cd2.sales_team_size) p2.sales_team_size = cd2.sales_team_size.slice(0, 40);
+      if (Array.isArray(cd2.modules_of_interest)) p2.modules_of_interest = cd2.modules_of_interest.filter((m: unknown) => typeof m === "string" && m).slice(0, 20);
+      const ce = cd2.compliance_restrictions === "yes" ? "Compliance restrictions: yes (from Onboarding Prep)" : cd2.compliance_restrictions === "no" ? "Compliance restrictions: no (from Onboarding Prep)" : "";
+      if (ce && !String((lead as any).customer_notes || "").includes(ce)) p2.customer_notes = [(lead as any).customer_notes, ce].filter(Boolean).join("\n");
+      if (Object.keys(p2).length) { const { error: e2 } = await supabase.from("nl_bdr_leads").update(p2 as any).eq("id", lead.id); if (e2) console.error("[close-prep-submit] team/compliance save failed:", e2.message); }
     }
 
     // 1c. Does this lead still need a client account? Discovery Meeting (1) bookings (booking_form /
@@ -287,12 +316,12 @@ Deno.serve(async (req) => {
     // 4-pre. Re-submitting Onboarding Prep (2) moves the closing meeting instead of adding a second one:
     //        any earlier closing meeting for this lead with no outcome logged (attendance empty or 'pending') is marked rescheduled.
     //        Its Zoom meeting is deleted and the salesman gets a cancel invite, so nothing is left behind.
-    const { data: replaced } = await supabase.from("bdr_calendar_events")
+    const { data: replaced } = noMeeting ? { data: [] as any[] } : await supabase.from("bdr_calendar_events")
       .select("id, user_id, lead_id, title, source, starts_at, ends_at, metadata, zoom_meeting_id, zoom_join_url")
       .eq("lead_id", lead.id)
       .eq("source", "closing_meeting")
       .or("attendance.is.null,attendance.eq.pending");
-    await supabase.from("bdr_calendar_events")
+    if (!noMeeting) await supabase.from("bdr_calendar_events")
       .update({ attendance: "rescheduled" } as any)
       .eq("lead_id", lead.id)
       .eq("source", "closing_meeting")
@@ -303,10 +332,10 @@ Deno.serve(async (req) => {
     }
 
     // 4. Create the closing-meeting calendar event
-    const start = new Date(meeting_starts_at);
+    const start = new Date(meeting_starts_at || Date.now());
     const dur = Number(duration_minutes) || 45;
     const end = new Date(start.getTime() + dur * 60_000);
-    const { data: evt, error: evtErr } = await supabase
+    const { data: evt, error: evtErr } = noMeeting ? { data: null as any, error: null } : await supabase
       .from("bdr_calendar_events")
       .insert({
         user_id: userId,
@@ -328,7 +357,7 @@ Deno.serve(async (req) => {
 
     // 4a. Extra attendees on the closing meeting.
     let attendeeRows: MeetingAttendee[] = [];
-    if (attendeeInput.length) {
+    if (attendeeInput.length && evt) {
       const { data: insAtt, error: attErr } = await supabase.from("bdr_meeting_attendees")
         .insert(attendeeInput.map((a) => ({ ...a, event_id: evt.id, lead_id: lead.id, created_by: userId })) as any)
         .select("id, name, email, phone, sms_consent, optin_token");
@@ -339,7 +368,7 @@ Deno.serve(async (req) => {
     // 4b. Zoom for the closing meeting — never blocks the booking. None when away.
     let zoomJoinUrl: string | null = null;
     let zoomStartUrl: string | null = null;
-    if (!isAway) try {
+    if (!isAway && evt) try {
       const zoom = await createMeetingForHost(userId, { // the closing-meeting owner's own Zoom when connected
         topic: `NewLight Closing Meeting — ${lead.business_name}`,
         startTime: start.toISOString(),
@@ -490,7 +519,7 @@ Deno.serve(async (req) => {
       data_retention_days: 365,
       closing_notes: closing_notes || null,
       close_prep_completed_at: new Date().toISOString(),
-      close_prep_meeting_id: evt.id,
+      ...(evt ? { close_prep_meeting_id: evt.id } : {}),
       proposal_id_current: proposalId,
       service_agreement_envelope_id: envelopeId,
       pay_sign_status: "pending",
@@ -566,7 +595,7 @@ Deno.serve(async (req) => {
           attendance: "attended",
           result: "won",
           next_step: "form_2",
-          next_event_id: evt.id,
+          next_event_id: evt?.id ?? null,
         } as any);
         if (oErr) console.error("[close-prep-submit] outcome insert failed", oErr.message);
         else await supabase.from("bdr_calendar_events").update({ attendance: "attended" }).eq("id", target.id);
@@ -602,7 +631,8 @@ Deno.serve(async (req) => {
       userId,
       userEmail: userEmail || null,
       lead,
-      when: start.toISOString(),
+      when: noMeeting ? null : start.toISOString(),
+      quiet: quietProspect,
       pricing_model,
       commission_rate: commission_rate != null ? Number(commission_rate) : null,
       commission_rate_ongoing: commission_rate_ongoing != null ? Number(commission_rate_ongoing) : null,
@@ -616,8 +646,8 @@ Deno.serve(async (req) => {
       clientEmail: lead.email || null,
       isAway,
       attendees: attendeeRows,
-      eventId: evt.id,
-      endsAt: new Date(start.getTime() + dur * 60000).toISOString(),
+      eventId: evt?.id ?? null,
+      endsAt: evt ? new Date(start.getTime() + dur * 60000).toISOString() : null,
     }).catch((e) => console.error("[close-prep notifications] uncaught:", e));
     // deno-lint-ignore no-explicit-any
     const waitUntil = (globalThis as any)?.EdgeRuntime?.waitUntil?.bind((globalThis as any).EdgeRuntime);
@@ -626,7 +656,7 @@ Deno.serve(async (req) => {
     return new Response(JSON.stringify({
       ok: true,
       deal_id: dealId,
-      event_id: evt.id,
+      event_id: evt?.id ?? null,
       proposal_id: proposalId,
       envelope_id: envelopeId,
       envelope_share_token: envelopeToken,
@@ -647,7 +677,10 @@ async function sendClosePrepNotifications(supabase: any, args: {
   userId: string;
   userEmail: string | null;
   lead: any;
-  when: string;
+  /** The closing meeting's start; null when none was scheduled (Dec 17 2026: optional). */
+  when: string | null;
+  /** The forms wizard sends the prospect one combined message itself: nothing to the prospect from here. */
+  quiet?: boolean;
   pricing_model: string;
   commission_rate: number | null;
   commission_rate_ongoing: number | null;
@@ -667,7 +700,7 @@ async function sendClosePrepNotifications(supabase: any, args: {
 }) {
   const { zoomJoinUrl = null, zoomStartUrl = null, isAway = false, attendees = [] } = args;
   const { userId, userEmail, lead, when, initial_fee, recurring_fee, commission_rate, commission_rate_ongoing, pricing_model, closing_notes, paySignUrl } = args;
-  const whenLbl = fmtWhen(when);
+  const whenLbl = when ? fmtWhen(when) : "no meeting scheduled";
   const who = lead.owner_name ? `${lead.owner_name} (${lead.business_name})` : lead.business_name;
 
   // Resolve rep info
@@ -696,7 +729,7 @@ async function sendClosePrepNotifications(supabase: any, args: {
     : `Retainer — Initial ${fmtMoney(Number(initial_fee ?? 0))} + ${fmtMoney(Number(recurring_fee ?? 0))}/mo`;
 
   // Universal SMS
-  await sendSms(UNIVERSAL_SMS_TO, `NewLight close prep: ${repName || "Salesman"} scheduled ${who} for ${whenLbl}. ${priceLine}.`);
+  await sendSms(UNIVERSAL_SMS_TO, when ? `NewLight Onboarding Prep: ${repName || "Salesman"} scheduled ${who} for ${whenLbl}. ${priceLine}.` : `NewLight Onboarding Prep: ${repName || "Salesman"} sent ${who} (no closing meeting scheduled). ${priceLine}.`);
 
   // Universal email (skip if rep IS team@)
   if (repEmail !== UNIVERSAL_EMAIL_TO) {
@@ -712,7 +745,7 @@ async function sendClosePrepNotifications(supabase: any, args: {
     const text = [
       `Hi ${repName || "there"},`,
       ``,
-      `Your closing meeting for ${who} is set for ${whenLbl}.`,
+      when ? `Your closing meeting for ${who} is set for ${whenLbl}.` : `Onboarding Prep for ${who} is saved. No closing meeting was scheduled.`,
       ``,
       `Terms you locked in:`,
       `  • ${priceLine}`,
@@ -729,7 +762,7 @@ async function sendClosePrepNotifications(supabase: any, args: {
       isAway ? `Away from our Zoom: no Zoom link, and the client gets no confirmation or reminders for this meeting.` : "",
       attendees.length ? `Extra attendees: ${attendees.map((a) => a.name).join(", ")}${isAway ? "" : " (emailed the confirmation)"}` : "",
       ``,
-      `Send this link to the client during the closing meeting so they can pay + e-sign in one flow:`,
+      when ? `Send this link to the client during the closing meeting so they can pay + e-sign in one flow:` : `Pay & Sign link for the client (pay + e-sign in one flow):`,
       paySignUrl,
       ``,
       `— NewLight`,
@@ -737,10 +770,10 @@ async function sendClosePrepNotifications(supabase: any, args: {
     const html = closePrepHtml({ heading: `Closing meeting prep — ${lead.business_name}`, repName, who, whenLbl, priceLine, closing_notes, lead, paySignUrl, zoomJoinUrl, zoomStartUrl, away: isAway });
     // Calendar invite so the closing meeting lands in the salesman's own calendar.
     let invite: MailAttachment[] | undefined;
-    if (args.eventId && args.endsAt) {
+    if (args.eventId && args.endsAt && when) {
       try {
         invite = [repInvite({
-          eventId: args.eventId, meta: null, title: `Closing meeting: ${lead.business_name}`, startsAt: when, endsAt: args.endsAt,
+          eventId: args.eventId, meta: null, title: `Closing meeting: ${lead.business_name}`, startsAt: when, endsAt: args.endsAt!,
           repEmail, repName, joinUrl: zoomJoinUrl, startUrl: zoomStartUrl, sequence: 0,
           details: [`With: ${who}`, lead.phone && `Phone: ${lead.phone}`, `Pay & Sign link: ${paySignUrl}`,
             `Lead: https://newlight-app.com/employee/lead-organization?lead=${lead.id}`],
@@ -749,6 +782,9 @@ async function sendClosePrepNotifications(supabase: any, args: {
     }
     await sendEmail(repEmail, subj, html, text, invite);
   }
+
+  // No closing meeting, or the forms wizard sends the prospect one combined message: no meeting confirmation here.
+  if (args.quiet || !when) return;
 
   // Away from our Zoom: no meeting confirmation. If the client's account was just
   // created (first meeting booked elsewhere / Discovery Meeting (1) skipped), still send the login.

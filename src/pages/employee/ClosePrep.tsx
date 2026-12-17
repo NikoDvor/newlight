@@ -79,6 +79,8 @@ export default function ClosePrep() {
     })();
   }, []);
   const [selectedSlot, setSelectedSlot] = useState("");
+  // Dec 17 2026: scheduling the closing meeting is optional.
+  const [scheduleMeeting, setScheduleMeeting] = useState(true);
   // Away from our Zoom: any date/time (not limited to your availability), no Zoom, no client messages.
   const [away, setAway] = useState(false);
   const [awayWhen, setAwayWhen] = useState("");
@@ -229,13 +231,13 @@ export default function ClosePrep() {
   }, [availability, calTimezone, booked]);
 
   const isCommission = !!plan && plan.pkg === "growth" && plan.cadence === "monthly" && plan.ongoing === "commission";
-  const cdValid = !skippedDiscovery || (
+  const cdValid = !!cdSalesTeam && !!cdCompliance && (!skippedDiscovery || (
     !!cdName.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cdEmail.trim()) && !!cdPhone.trim()
-  );
+  ));
   const meetingStart = away ? (awayWhen ? new Date(awayWhen).toISOString() : "") : selectedSlot;
   const lockedSigned = ["signed", "paid", "paid_signed"].includes(saved?.pay_sign_status || "");
   const canSubmit =
-    !lockedSigned && !!lead && !!meetingStart && cdValid && !!plan && plan.setup > 0 &&
+    !lockedSigned && !!lead && (!scheduleMeeting || !!meetingStart) && cdValid && !!plan && plan.setup > 0 &&
     plan.avgClient > 0 &&
     (isCommission ? plan.commissionRate > 0 : plan.monthly > 0);
 
@@ -258,19 +260,17 @@ export default function ClosePrep() {
         retainer_kpi: kpiTarget || null,
         closing_notes: notes || null,
         closer_name: closerName.trim() || null,
-        meeting_starts_at: meetingStart,
+        meeting_starts_at: scheduleMeeting ? meetingStart : null,
         duration_minutes: 60,
         away,
         attendees: cleanDrafts(attendees),
-        client_details: skippedDiscovery ? {
-          full_name: cdName.trim(),
-          email: cdEmail.trim(),
-          phone: cdPhone.trim(),
-          has_sales_team: cdSalesTeam === "" ? null : cdSalesTeam === "yes",
+        client_details: {
+          ...(skippedDiscovery ? { full_name: cdName.trim(), email: cdEmail.trim(), phone: cdPhone.trim() } : {}),
+          has_sales_team: cdSalesTeam === "yes",
           sales_team_size: cdSalesTeam === "yes" ? (cdTeamSize || null) : null,
           compliance_restrictions: cdCompliance || null,
           modules_of_interest: form1Modules(cdSalesTeam, cdCompliance),
-        } : undefined,
+        },
       },
     });
 
@@ -286,7 +286,7 @@ export default function ClosePrep() {
     setShareToken((data as any)?.envelope_share_token || null);
     setApprovalPending((data as any)?.price_approval_status === "pending");
     setDone(true);
-    toast({ title: "Onboarding prep complete", description: away ? "Closing meeting scheduled (away from our Zoom — nothing sent to the client)." : "Closing meeting scheduled and notifications sent." });
+    toast({ title: "Onboarding prep complete", description: !scheduleMeeting ? "Saved without a closing meeting. Send the Pay & Sign link when you're ready." : away ? "Closing meeting scheduled (away from our Zoom — nothing sent to the client)." : "Closing meeting scheduled and notifications sent." });
   };
 
   const sendPaySignEmail = async () => {
@@ -397,6 +397,46 @@ export default function ClosePrep() {
         </section>
       )}
 
+      {/* Dec 17 2026: Discovery Meeting (1) no longer asks about a sales team or compliance, so these are always asked here. */}
+      <section className="space-y-3 p-4 rounded-xl border border-white/10 bg-white/[0.03]">
+        <div>
+          <h2 className="text-sm font-semibold text-white">Their firm</h2>
+          <p className="text-xs text-white/55 mt-0.5">Decides which sales tools and compliance checks their account gets.</p>
+        </div>
+        <div>
+          <Label className="text-xs text-white/60">Do they have a sales team? <span className="text-red-500">*</span></Label>
+          <div className="grid grid-cols-2 gap-2 mt-1">
+            {(["yes", "no"] as const).map(v => (
+              <Button key={v} type="button" variant="outline" onClick={() => setCdSalesTeam(v)}
+                className={cdSalesTeam === v ? "border-[hsl(211,96%,56%)] bg-[hsl(211,96%,56%)]/15 text-white" : "border-white/10 bg-white/5 text-white/60"}>
+                {v === "yes" ? "Yes" : "No"}
+              </Button>
+            ))}
+          </div>
+        </div>
+        {cdSalesTeam === "yes" && (
+          <div>
+            <Label className="text-xs text-white/60">Sales team size</Label>
+            <select value={cdTeamSize} onChange={e => setCdTeamSize(e.target.value)}
+              className="w-full bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-white">
+              <option value="" className="bg-[hsl(215,35%,12%)]">— Select —</option>
+              {TEAM_SIZES.map(t => <option key={t} value={t} className="bg-[hsl(215,35%,12%)]">{t}</option>)}
+            </select>
+          </div>
+        )}
+        <div>
+          <Label className="text-xs text-white/60">Do they have compliance restrictions? <span className="text-red-500">*</span></Label>
+          <div className="grid grid-cols-2 gap-2 mt-1">
+            {(["yes", "no"] as const).map(v => (
+              <Button key={v} type="button" variant="outline" onClick={() => setCdCompliance(v)}
+                className={cdCompliance === v ? "border-[hsl(211,96%,56%)] bg-[hsl(211,96%,56%)]/15 text-white" : "border-white/10 bg-white/5 text-white/60"}>
+                {v === "yes" ? "Yes" : "No"}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {skippedDiscovery && (
         <section className="space-y-3 p-4 rounded-xl border border-[hsla(38,92%,55%,.35)] bg-[hsla(38,92%,55%,.06)]">
           <div>
@@ -416,38 +456,6 @@ export default function ClosePrep() {
           <div>
             <Label className="text-xs text-white/60">Client phone <span className="text-red-500">*</span></Label>
             <Input value={cdPhone} onChange={e => setCdPhone(e.target.value)} className="bg-white/5 border-white/10 text-white" />
-          </div>
-          <div>
-            <Label className="text-xs text-white/60">Do they have a sales team?</Label>
-            <div className="grid grid-cols-2 gap-2 mt-1">
-              {(["yes", "no"] as const).map(v => (
-                <Button key={v} type="button" variant="outline" onClick={() => setCdSalesTeam(v)}
-                  className={cdSalesTeam === v ? "border-[hsl(211,96%,56%)] bg-[hsl(211,96%,56%)]/15 text-white" : "border-white/10 bg-white/5 text-white/60"}>
-                  {v === "yes" ? "Yes" : "No"}
-                </Button>
-              ))}
-            </div>
-          </div>
-          {cdSalesTeam === "yes" && (
-            <div>
-              <Label className="text-xs text-white/60">Sales team size</Label>
-              <select value={cdTeamSize} onChange={e => setCdTeamSize(e.target.value)}
-                className="w-full bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-white">
-                <option value="" className="bg-[hsl(215,35%,12%)]">— Select —</option>
-                {TEAM_SIZES.map(t => <option key={t} value={t} className="bg-[hsl(215,35%,12%)]">{t}</option>)}
-              </select>
-            </div>
-          )}
-          <div>
-            <Label className="text-xs text-white/60">Do they have compliance restrictions?</Label>
-            <div className="grid grid-cols-2 gap-2 mt-1">
-              {(["yes", "no"] as const).map(v => (
-                <Button key={v} type="button" variant="outline" onClick={() => setCdCompliance(v)}
-                  className={cdCompliance === v ? "border-[hsl(211,96%,56%)] bg-[hsl(211,96%,56%)]/15 text-white" : "border-white/10 bg-white/5 text-white/60"}>
-                  {v === "yes" ? "Yes" : "No"}
-                </Button>
-              ))}
-            </div>
           </div>
         </section>
       )}
@@ -506,9 +514,14 @@ export default function ClosePrep() {
 
       <section className="space-y-3 p-4 rounded-xl border border-white/10 bg-white/[0.03]">
         <div>
-          <h2 className="text-sm font-semibold text-white">Schedule Closing Meeting</h2>
+          <h2 className="text-sm font-semibold text-white">Schedule Closing Meeting <span className="font-normal text-white/45">(optional)</span></h2>
           <p className="text-xs text-white/50 mt-0.5">On your own calendar. 1-hour block.</p>
         </div>
+        <label className="flex items-center gap-2 text-sm text-white/80">
+          <input type="checkbox" checked={scheduleMeeting} onChange={(e) => setScheduleMeeting(e.target.checked)} />
+          Schedule the closing meeting now
+        </label>
+        {!scheduleMeeting ? <p className="text-xs text-white/50">No meeting: Onboarding Prep is saved and the Pay &amp; Sign link is ready to send. You can schedule the closing meeting later.</p> : <>
         <AwayToggle value={away} onChange={setAway} />
         {away ? (
           <div>
@@ -539,6 +552,7 @@ export default function ClosePrep() {
           </select>
         )}
         <AttendeesEditor leadId={lead.id} value={attendees} onChange={setAttendees} away={away} />
+        </>}
       </section>
 
       <Button
@@ -555,7 +569,7 @@ export default function ClosePrep() {
       )}
       {!canSubmit && !lockedSigned && (
         <p className="text-xs text-red-400 text-center">
-          Fill in all required fields and pick a closing meeting time.
+          Fill in all required fields{scheduleMeeting ? " and pick a closing meeting time (or turn scheduling off)" : ""}.
         </p>
       )}
     </div>

@@ -29,6 +29,8 @@ type NavItem = { title: string; url: string; icon: any };
 const TOP: NavItem[] = [
   { title: "My Pipeline", url: "/employee", icon: BarChart3 },
   { title: "Lead Organization", url: "/employee/lead-organization", icon: LayoutDashboard },
+  // Dec 17 2026: the forms wizard, Discovery Meeting (1) → Onboarding Prep (2) → Pay & Sign (3).
+  { title: "Forms (1–3)", url: "/employee/forms-wizard", icon: FileSignature },
   { title: "My Stats", url: "/employee/my-stats", icon: Target },
 ];
 const DROPDOWNS: { label: string; items: NavItem[] }[] = [

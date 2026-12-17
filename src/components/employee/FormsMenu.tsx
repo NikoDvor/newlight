@@ -103,6 +103,15 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
         </DropdownMenuTrigger>
         <DropdownMenuContent align={align} className="min-w-[240px]" onClick={(e) => e.stopPropagation()}>
           {lead?.business_name && <DropdownMenuLabel className="truncate text-[11px] text-muted-foreground">{lead.business_name}</DropdownMenuLabel>}
+          {!firm && (
+            <>
+              {/* Dec 17 2026: the forms wizard — one form or several at once, with this lead's progress and skips. */}
+              <DropdownMenuItem onClick={() => navigate(lead ? `/employee/forms-wizard/${lead.id}` : "/employee/forms-wizard")} className="font-semibold">
+                <ClipboardCheck className="mr-2 h-4 w-4" /> Forms wizard (1–3)
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+            </>
+          )}
           <DropdownMenuItem onClick={() => openForm1(form1Url, lead)} disabled={!form1Url}>
             <Users className="mr-2 h-4 w-4" /> {firm ? "Booking page" : "Discovery Meeting (1)"}
           </DropdownMenuItem>

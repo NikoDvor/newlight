@@ -43,6 +43,7 @@ const ADMIN_NAV: NavEntry[] = [
   { title: "AI Insights (Dashboard)", url: "/admin", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Statistics", url: "/admin/statistics", icon: LayoutDashboard, groupLabel: "General" },
   { title: "AI Growth Advisor", url: "/admin/growth-advisor", icon: LayoutDashboard, groupLabel: "General" },
+  { title: "Forms (1–4)", url: "/admin/forms-wizard", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Deals board", url: "/admin/sales-pipeline", icon: LayoutDashboard, groupLabel: "Sales Tools" },
   { title: "Calendars — meetings and team calendars", url: "/admin/staff-calendars", icon: LayoutDashboard, groupLabel: "General" },
   { title: "Meeting Vault — every sales meeting ever", url: "/admin/meeting-vault", icon: LayoutDashboard, groupLabel: "Sales Tools" },
@@ -79,6 +80,7 @@ const ADMIN_NAV: NavEntry[] = [
 const EMPLOYEE_NAV: NavEntry[] = [
   { title: "My Pipeline", url: "/employee", icon: BarChart3, groupLabel: "Salesman Portal" },
   { title: "Lead Organization", url: "/employee/lead-organization", icon: LayoutDashboard, groupLabel: "Salesman Portal" },
+  { title: "Forms (1–3)", url: "/employee/forms-wizard", icon: LayoutDashboard, groupLabel: "Salesman Portal" },
   { title: "My Stats", url: "/employee/my-stats", icon: TrendingUp, groupLabel: "Salesman Portal" },
   { title: "My Leads", url: "/employee/leads", icon: ClipboardList, groupLabel: "Leads" },
   { title: "Lead Sourcing — pull leads", url: "/employee/lead-sourcing", icon: Search, groupLabel: "Leads" },

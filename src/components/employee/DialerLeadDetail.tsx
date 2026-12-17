@@ -1,3 +1,4 @@
+import LeadFormProgress from "@/components/employee/LeadFormProgress";
 import { useState } from "react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -298,6 +299,7 @@ export default function DialerLeadDetail({ open, onOpenChange, leadId, businessN
       <SheetContent className="w-full sm:max-w-xl overflow-y-auto bg-[hsl(215,35%,9%)] border-white/10 text-white p-4">
         <SheetHeader className="mb-3">
           <SheetTitle className="text-white text-left">{businessName}</SheetTitle>
+          {leadId && <LeadFormProgress leadId={leadId} className="mt-2" />}
         </SheetHeader>
 
         {onToggleDialed && (

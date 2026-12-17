@@ -6,7 +6,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LogoUploader } from "@/components/LogoUploader";
 
 
 // Included by default in every plan — always submitted, never shown as selectable.
@@ -21,20 +20,6 @@ const INCLUDED_MODULE_KEYS = [
 ];
 
 
-// Sales tools bundle — all keys included when the user answers "Yes" to having a sales team.
-const SALES_TOOLS = [
-  { key: "sales_meeting_intelligence", label: "Meeting Intelligence" },
-  { key: "sales_call_tracking", label: "Call Tracking" },
-  { key: "sales_followups", label: "Follow-Ups" },
-  { key: "sales_tasks", label: "Tasks" },
-  { key: "sales_contacts", label: "Contacts" },
-  { key: "sales_companies", label: "Companies" },
-  { key: "sales_deals", label: "Deals" },
-  { key: "sales_pipeline", label: "Pipeline" },
-  { key: "sales_appointments", label: "Appointments" },
-  { key: "sales_approvals", label: "Approvals" },
-];
-const SALES_TOOL_KEYS = SALES_TOOLS.map(t => t.key);
 
 interface Cal {
   id: string;
@@ -212,9 +197,6 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
   const formStartedAt = useRef(Date.now());
   const [selectedSlot, setSelectedSlot] = useState<string>("");
   const [bookedRanges, setBookedRanges] = useState<{ start: Date; end: Date }[]>([]);
-  const [hasSalesTeam, setHasSalesTeam] = useState<"" | "yes" | "no">("");
-  const [hasCompliance, setHasCompliance] = useState<"" | "yes" | "no">("");
-  const [logoUrl, setLogoUrl] = useState<string>("");
 
 
 
@@ -452,13 +434,9 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
   const submitBooking = async () => {
     if (!contact.customer_name || !selectedSlot) return;
     setSubmitting(true);
-    // Always include mandatory modules; conditionally add sales tools and compliance.
-    const mergedModules = Array.from(new Set([
-      ...INCLUDED_MODULE_KEYS,
-      ...(hasSalesTeam === "yes" ? SALES_TOOL_KEYS : []),
-      ...(hasCompliance === "yes" ? ["financial_compliance"] : []),
-    ]));
-    const has_sales_team = hasSalesTeam === "" ? null : hasSalesTeam === "yes";
+    // Dec 17 2026: Discovery Meeting (1) no longer asks about a sales team, compliance or a logo; Onboarding Prep (2)
+    // asks the first two with the client, and Activation Meeting (4) takes the logo.
+    const mergedModules = Array.from(new Set([...INCLUDED_MODULE_KEYS]));
     const { error } = await supabase.functions.invoke("bdr-book", {
       body: {
         booking_slug: cal.booking_slug || cal.id,
@@ -468,9 +446,6 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
         duration_minutes: 60,
         form_submission_id: savedSubmissionId,
         modules_of_interest: mergedModules,
-        has_sales_team,
-        sales_team_size: null,
-        logo_url: logoUrl || null,
         sms_consent: smsConsent,
         website: hpWebsite,
         form_elapsed_ms: Date.now() - formStartedAt.current,
@@ -641,52 +616,13 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
               <textarea value={contact.notes} onChange={e => setContact({ ...contact, notes: e.target.value })} rows={2}
                 className="w-full bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-white" />
             </Field>
-            <LogoUploader
-              value={logoUrl}
-              onChange={setLogoUrl}
-              label="Business logo (optional)"
-              dark
-              clientId="public-booking"
-            />
-
-            <div>
-              <div className="space-y-4">
-                <Field label="Do you have a sales team?" required>
-                  <select
-                    value={hasSalesTeam}
-                    onChange={e => setHasSalesTeam(e.target.value as "" | "yes" | "no")}
-                    className="w-full bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-white"
-                  >
-                    <option value="" className="bg-[hsl(215,35%,12%)]">— Select —</option>
-                    <option value="yes" className="bg-[hsl(215,35%,12%)]">Yes</option>
-                    <option value="no" className="bg-[hsl(215,35%,12%)]">No</option>
-                  </select>
-                </Field>
-
-                <Field label="Do you have compliance restrictions?" required>
-                  <select
-                    value={hasCompliance}
-                    onChange={e => setHasCompliance(e.target.value as "" | "yes" | "no")}
-                    className="w-full bg-white/5 border border-white/10 rounded-md px-3 py-2 text-sm text-white"
-                  >
-                    <option value="" className="bg-[hsl(215,35%,12%)]">— Select —</option>
-                    <option value="yes" className="bg-[hsl(215,35%,12%)]">Yes</option>
-                    <option value="no" className="bg-[hsl(215,35%,12%)]">No</option>
-                  </select>
-                </Field>
-              </div>
-            </div>
-
-
-
-
             <BookingSlotPicker slots={slots} selectedSlot={selectedSlot} onSelectSlot={setSelectedSlot} />
 
-            <Button onClick={submitBooking} disabled={submitting || !contact.customer_name || !contact.business_name || !contact.phone || !contact.email || !hasSalesTeam || !hasCompliance || !selectedSlot}
+            <Button onClick={submitBooking} disabled={submitting || !contact.customer_name || !contact.business_name || !contact.phone || !contact.email || !selectedSlot}
               className="w-full bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]">
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : "Book appointment"}
             </Button>
-            {!contact.customer_name || !contact.business_name || !contact.phone || !contact.email || !hasSalesTeam || !hasCompliance || !selectedSlot ? (
+            {!contact.customer_name || !contact.business_name || !contact.phone || !contact.email || !selectedSlot ? (
               <p className="text-sm text-red-400 text-center">Please fill in all required fields and select a time slot.</p>
             ) : null}
           </div>

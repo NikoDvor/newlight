@@ -44,6 +44,7 @@ export const adminGroups: NavGroup[] = [
     items: [
       { title: "Deals", description: "Every lead from Warm to Won, by salesman — flagged deals first.", url: "/admin/sales-pipeline", icon: Briefcase },
       { title: "Lead Organization", description: "Every lead, meeting and follow-up by salesman, plus reassigning, territories and imports.", url: "/admin/lead-organization", icon: Globe },
+      { title: "Forms (1–4)", description: "The forms wizard for any lead: Discovery Meeting (1), Onboarding Prep (2), Pay & Sign (3) and Activation Meeting (4), one or several at once, with each lead's progress and skips.", url: "/admin/forms-wizard", icon: FileSignature },
       { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
       { title: "Meeting Vault", description: "Every sales meeting ever — cancelled, moved and no-shows too, removed salesmen and released leads included. Search, filter, open the full record, export.", url: "/admin/meeting-vault", icon: ShieldCheck },
       { title: "Salesmen Performance", description: "Dials, days and hours worked, quota hit, meetings booked, closes and training progress — any day, week, month, quarter, year or all time.", url: "/admin/salesmen-performance", icon: TrendingUp },
