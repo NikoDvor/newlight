@@ -22100,6 +22100,10 @@ export type Database = {
       }
     }
     Functions: {
+      admin_clear_prospect_demo: {
+        Args: { p_client_id: string }
+        Returns: Json
+      }
       admin_firm_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       admin_offboard_firm: {
         Args: { p_client_id: string; p_reason: string }
