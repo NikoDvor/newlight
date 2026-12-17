@@ -20081,6 +20081,7 @@ export type Database = {
           goal: string | null
           goal_metric: string | null
           goal_target: number | null
+          module_access: NonNullable<Json>
           next_checkin: string | null
           notes: string | null
           updated_at: string
@@ -20092,6 +20093,7 @@ export type Database = {
           goal?: string | null
           goal_metric?: string | null
           goal_target?: number | null
+          module_access?: NonNullable<Json>
           next_checkin?: string | null
           notes?: string | null
           updated_at?: string
@@ -20102,6 +20104,7 @@ export type Database = {
           goal?: string | null
           goal_metric?: string | null
           goal_target?: number | null
+          module_access?: NonNullable<Json>
           next_checkin?: string | null
           notes?: string | null
           updated_at?: string
