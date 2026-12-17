@@ -67,7 +67,16 @@ export default function VideoStudio({ clientId, module, access, hue, openAsset, 
     const isImg = /\.(png|jpe?g|webp|gif)(\?|$)/i.test(a.storage_path || "") || a.kind === "image";
     if (isImg) { const img = new Image(); img.crossOrigin = "anonymous"; img.onload = () => setReady((n) => n + 1); img.src = url; els.current.set(c.id, img); return; }
     const v = document.createElement("video"); v.crossOrigin = "anonymous"; v.preload = "auto"; v.playsInline = true; v.src = url;
-    v.onloadeddata = () => setReady((n) => n + 1); v.onseeked = () => { if (!clock.current.raf) draw(tRef.current); };
+    // Browser-recorded files (WebM) often report no duration until seeked to the end: find it, then trim the clip to it.
+    const fitDuration = () => {
+      const d = v.duration;
+      if (!Number.isFinite(d) || d <= 0) return;
+      setP((x) => ({ ...x, clips: x.clips.map((k) => (k.id === c.id && (k.out > d + 0.05 || k.duration !== d) ? { ...k, duration: d, out: Math.min(k.out, d), in: Math.min(k.in, Math.max(0, d - 0.1)) } : k)) }));
+    };
+    v.onloadedmetadata = () => { if (!Number.isFinite(v.duration)) { v.currentTime = 1e9; } else fitDuration(); };
+    v.ondurationchange = () => { if (Number.isFinite(v.duration)) { fitDuration(); if (v.currentTime > v.duration - 0.01) v.currentTime = 0.01; } };
+    v.onloadeddata = () => { setReady((n) => n + 1); if (v.currentTime === 0) v.currentTime = 0.01; }; // first frame shows only after a seek
+    v.onseeked = () => { if (!clock.current.raf) draw(tRef.current); };
     els.current.set(c.id, v);
   }, [media]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { p.clips.forEach((c) => { ensureEl(c); }); }, [p.clips, ensureEl]);
@@ -197,7 +206,7 @@ export default function VideoStudio({ clientId, module, access, hue, openAsset, 
     update((x) => ({ ...x, clips: x.clips.flatMap((y) => (y.id === c.id ? [{ ...y, out: loc.source }, b] : [y])) }));
   };
   const addText = (style: TextStyle) => {
-    const tx: TextOv = { id: uid(), text: style === "caption" ? "Caption text" : style === "title" ? "Your title" : style === "lower_third" ? "Name · Title, Firm" : "LABEL", start: +t.toFixed(2), end: +Math.min(total || 3, t + 3).toFixed(2), x: 0.5, y: 0.5, size: 5, color: "#ffffff", bg: false, style, ...PRESET[style] } as TextOv;
+    const tx: TextOv = { id: uid(), text: style === "caption" ? "Caption text" : style === "title" ? "Your title" : style === "lower_third" ? "Name · Title, Firm" : "LABEL", start: +Math.max(0, Math.min(t, total - 3)).toFixed(2), end: +Math.min(total || 3, Math.max(0, Math.min(t, total - 3)) + 3).toFixed(2), x: 0.5, y: 0.5, size: 5, color: "#ffffff", bg: false, style, ...PRESET[style] } as TextOv;
     update((x) => ({ ...x, texts: [...x.texts, tx] })); setSel({ kind: "text", id: tx.id });
   };
 

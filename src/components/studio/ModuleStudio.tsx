@@ -86,7 +86,7 @@ export default function ModuleStudio({ m }: { m: OutreachModule }) {
         {!scope && clients && clients.length > 0 && (
           <select value={clientId || ""} onChange={(e) => pick(e.target.value)} className="rounded-lg border border-white/10 bg-[#0b1220] px-2.5 py-1.5 text-xs text-white">
             {clients.filter((c) => !c.demo).map((c) => <option key={c.id} value={c.id}>{c.name}{started.has(c.id) ? "" : " (not started)"}</option>)}
-            {clients.some((c) => c.demo) && <optgroup label="Demo accounts">{clients.filter((c) => c.demo).map((c) => <option key={c.id} value={c.id}>{c.name} (demo)</option>)}</optgroup>}
+            {clients.some((c) => c.demo) && <optgroup label="Demo accounts">{clients.filter((c) => c.demo).map((c) => <option key={c.id} value={c.id}>{/demo/i.test(c.name) ? c.name : `${c.name} (demo)`}</option>)}</optgroup>}
           </select>
         )}
         {!scope && clientId && started.has(clientId) && (
