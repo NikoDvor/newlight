@@ -2,11 +2,11 @@
 // AI prompts, campaigns, landing pages, automations…), as a table or a board by status. Add, edit, move between
 // statuses, send for the client's review, and the client approves or asks for changes when its access allows.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Columns3, Pencil, Plus, Search, Send, Table2, Trash2, X } from "lucide-react";
+import { Check, Columns3, Loader2, Pencil, Plus, Search, Send, Sparkles, Table2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLATFORM_LABEL, STATUS_TONE, readValue, showValue, statusLabel, type Field, type RecordKind } from "@/lib/studio";
-import { deleteRecord, listRecords, review, saveRecord, type Rec } from "@/lib/studioData";
+import { aiFill, aiIdeas, deleteRecord, listRecords, review, saveRecord, type Rec } from "@/lib/studioData";
 import type { StudioAccess } from "@/components/studio/ModuleStudio";
 
 const card = "rounded-2xl border border-white/10 bg-white/[0.035]";
@@ -47,6 +47,7 @@ export default function RecordBoard({ clientId, module, rk, access, hue }: { cli
         <div className="ml-auto flex items-center gap-1">
           <button onClick={() => setView("table")} aria-label="Table" className={`rounded-md p-1.5 ${view === "table" ? "bg-white/10 text-white" : "text-white/40"}`}><Table2 className="h-3.5 w-3.5" /></button>
           <button onClick={() => setView("board")} aria-label="Board" className={`rounded-md p-1.5 ${view === "board" ? "bg-white/10 text-white" : "text-white/40"}`}><Columns3 className="h-3.5 w-3.5" /></button>
+          {access.canEdit && <IdeasButton clientId={clientId} module={module} rk={rk} onAdded={load} />}
           {access.canEdit && <button onClick={() => setEdit({ status: rk.statuses[0], data: {} })} className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-white" style={{ background: accent(0.3), boxShadow: `inset 0 0 0 1px ${accent(0.55)}` }}><Plus className="h-3.5 w-3.5" />Add {rk.noun}</button>}
         </div>
       </div>
@@ -88,9 +89,31 @@ export default function RecordBoard({ clientId, module, rk, access, hue }: { cli
       )}
 
       <RecordDialog rec={edit} rk={rk} access={access} hue={hue} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }}
-        save={(id, body) => saveRecord(id, { ...body, client_id: clientId, module, kind: rk.kind })} />
+        save={(id, body) => saveRecord(id, { ...body, client_id: clientId, module, kind: rk.kind })} ai={{ clientId, module }} />
     </div>
   );
+}
+
+/** "Draft with AI": N new records of this kind, saved as drafts (the first status) for the team to review. */
+export function IdeasButton({ clientId, module, rk, onAdded }: { clientId: string; module: string; rk: RecordKind; onAdded: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    const topic = window.prompt(`Draft ${rk.noun}s with AI. Any focus? (optional, e.g. "retirement income for teachers", "Q1 tax season")`, "");
+    if (topic === null) return;
+    setBusy(true);
+    try {
+      const items = await aiIdeas({ clientId, module, kind: rk.kind, noun: rk.noun, fields: rk.fields, count: 8, topic });
+      let n = 0;
+      for (const it of items) {
+        const clean: Record<string, any> = {};
+        for (const f of rk.fields) if (it.data?.[f.k] != null) clean[f.k] = f.type === "multi" ? (Array.isArray(it.data[f.k]) ? it.data[f.k].filter((x: string) => f.options?.includes(x)) : []) : f.type === "select" && f.options && !f.options.includes(it.data[f.k]) ? null : readValue(f, it.data[f.k]);
+        await saveRecord(null, { client_id: clientId, module, kind: rk.kind, title: it.title.slice(0, 200), status: rk.statuses[0], data: { ...clean, ai_draft: true } });
+        n++;
+      }
+      toast.success(`${n} AI drafts added as ${statusLabel(rk.statuses[0]).toLowerCase()}. Review before using.`); onAdded();
+    } catch (e: any) { toast.error(e?.message || "AI couldn't draft these"); } finally { setBusy(false); }
+  };
+  return <button onClick={go} disabled={busy} className="flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-400/10 px-2.5 py-1.5 text-xs text-violet-100 disabled:opacity-60">{busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}Draft with AI</button>;
 }
 
 export function FieldInput({ f, value, onChange, disabled }: { f: Field; value: any; onChange: (v: any) => void; disabled?: boolean }) {
@@ -105,10 +128,11 @@ export function FieldInput({ f, value, onChange, disabled }: { f: Field; value: 
   return <input type={type} step="any" className={input} value={value ?? ""} disabled={disabled} placeholder={f.placeholder || (f.type === "money" ? "$" : f.type === "pct" ? "%" : "")} onChange={(e) => onChange(e.target.value)} />;
 }
 
-export function RecordDialog({ rec, rk, access, hue, onClose, onSaved, save, extra }: {
+export function RecordDialog({ rec, rk, access, hue, onClose, onSaved, save, extra, ai }: {
   rec: Partial<Rec> | null; rk: RecordKind; access: StudioAccess; hue: number; onClose: () => void; onSaved: () => void;
-  save: (id: string | null, body: Partial<Rec>) => Promise<Rec>; extra?: React.ReactNode;
+  save: (id: string | null, body: Partial<Rec>) => Promise<Rec>; extra?: React.ReactNode; ai?: { clientId: string; module: string };
 }) {
+  const [filling, setFilling] = useState(false);
   const [title, setTitle] = useState("");
   const [st, setSt] = useState("");
   const [when, setWhen] = useState("");
@@ -146,6 +170,19 @@ export function RecordDialog({ rec, rk, access, hue, onClose, onSaved, save, ext
                 <div className="mt-0.5"><FieldInput f={f} value={data[f.k]} disabled={ro} onChange={(v) => setData({ ...data, [f.k]: v })} /></div></label>
             ))}
           </div>
+          {ai && access.canEdit && <button type="button" disabled={filling || !title.trim()} onClick={async () => {
+            setFilling(true);
+            try {
+              const got = await aiFill({ clientId: ai.clientId, module: ai.module, kind: rk.kind, noun: rk.noun, title, data, fields: rk.fields });
+              const next = { ...data };
+              for (const f of rk.fields) {
+                const v = got[f.k]; if (v == null || (next[f.k] != null && next[f.k] !== "" && !(Array.isArray(next[f.k]) && !next[f.k].length))) continue;
+                next[f.k] = f.type === "multi" ? (Array.isArray(v) ? v.filter((x: string) => f.options?.includes(x)) : []) : f.type === "select" && f.options && !f.options.includes(v) ? next[f.k] : v;
+              }
+              setData(next); toast.success("Filled in the empty fields. Review before saving.");
+            } catch (e: any) { toast.error(e?.message || "AI couldn't fill this"); } finally { setFilling(false); }
+          }} className="flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-400/10 px-3 py-1.5 text-xs text-violet-100 disabled:opacity-50">
+            {filling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}Fill empty fields with AI{!title.trim() ? " (add a title first)" : ""}</button>}
           {extra}
           {(rec.data as any)?.review_note && <p className="rounded-lg bg-amber-400/10 p-2 text-[12px] text-amber-100">Client's notes: {(rec.data as any).review_note}</p>}
           <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">

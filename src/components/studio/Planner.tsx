@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, Lightbulb, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PLATFORM_LABEL, STATUS_TONE, monthGrid, statusLabel, type RecordKind } from "@/lib/studio";
 import { listRecords, saveRecord, type Rec } from "@/lib/studioData";
-import { RecordDialog } from "@/components/studio/RecordBoard";
+import { IdeasButton, RecordDialog } from "@/components/studio/RecordBoard";
 import type { StudioAccess } from "@/components/studio/ModuleStudio";
 
 const card = "rounded-2xl border border-white/10 bg-white/[0.035]";
@@ -82,7 +82,8 @@ export default function Planner({ clientId, module, rk, access, hue }: { clientI
             <button key={r.id} draggable={access.canEdit} onDragStart={(e) => e.dataTransfer.setData("text/plain", r.id)} onClick={() => setEdit(r)}
               className="mb-1.5 block w-full truncate rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-left text-[12px] text-white hover:border-white/30">{r.title}</button>
           ))}
-          {access.canEdit && <button onClick={() => setEdit({ status: rk.statuses[0], data: {} })} className="mt-1 flex items-center gap-1 text-[11px] text-white/55 hover:text-white"><Plus className="h-3 w-3" />Add an idea</button>}
+          {access.canEdit && <div className="mt-2 flex flex-wrap items-center gap-2"><button onClick={() => setEdit({ status: rk.statuses[0], data: {} })} className="flex items-center gap-1 text-[11px] text-white/55 hover:text-white"><Plus className="h-3 w-3" />Add an idea</button>
+            <IdeasButton clientId={clientId} module={module} rk={rk} onAdded={load} /></div>}
         </div>
         {platforms.length > 0 && <div className={`${card} p-4`}>
           <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/70">This month by platform</p>
@@ -91,7 +92,7 @@ export default function Planner({ clientId, module, rk, access, hue }: { clientI
       </div>
 
       <RecordDialog rec={edit} rk={rk} access={access} hue={hue} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); load(); }}
-        save={(id, body) => saveRecord(id, { ...body, client_id: clientId, module, kind: rk.kind })} />
+        save={(id, body) => saveRecord(id, { ...body, client_id: clientId, module, kind: rk.kind })} ai={{ clientId, module }} />
     </div>
   );
 }

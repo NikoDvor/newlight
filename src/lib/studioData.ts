@@ -104,3 +104,16 @@ export async function moduleAccess(clientId: string, module: string): Promise<"v
 export async function setModuleAccess(clientId: string, module: string, access: "view" | "approve" | "collaborate") {
   must(await db.from("svc_client_services").update({ client_access: access, updated_at: new Date().toISOString() }).eq("client_id", clientId).eq("module", module));
 }
+
+// ── AI help (studio-ai edge function) ──
+type AIField = { k: string; l: string; type: string; options?: string[] };
+export async function aiFill(o: { clientId: string; module: string; kind: string; noun: string; title: string; data: Record<string, any>; fields: AIField[] }): Promise<Record<string, any>> {
+  const { data, error } = await supabase.functions.invoke("studio-ai", { body: { job: "fill", client_id: o.clientId, module: o.module, kind: o.kind, noun: o.noun, title: o.title, data: o.data, fields: o.fields } });
+  if (error || (data as any)?.error) throw new Error((data as any)?.error || error?.message || "AI failed");
+  return (data as any).data || {};
+}
+export async function aiIdeas(o: { clientId: string; module: string; kind: string; noun: string; fields: AIField[]; count: number; topic?: string }): Promise<{ title: string; data: Record<string, any> }[]> {
+  const { data, error } = await supabase.functions.invoke("studio-ai", { body: { job: "ideas", client_id: o.clientId, module: o.module, kind: o.kind, noun: o.noun, fields: o.fields, count: o.count, topic: o.topic || null } });
+  if (error || (data as any)?.error) throw new Error((data as any)?.error || error?.message || "AI failed");
+  return ((data as any).items || []).filter((x: any) => x && typeof x.title === "string" && x.title.trim());
+}
