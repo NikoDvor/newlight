@@ -6,7 +6,7 @@ const urls = (steps: number[], type: any = "ria", position?: string) => firmNavG
 const labels = (steps: number[], type: any = "ria") => firmNavGroups(type, steps).map((g) => g.label);
 
 describe("firmSteps", () => {
-  it("uses Form 4 steps, else the package", () => {
+  it("uses Activation Meeting (4) steps, else the package", () => {
     expect(firmSteps([3, 1], "growth")).toEqual([1, 3]);
     expect(firmSteps(null, "growth")).toEqual([1, 2]);
     expect(firmSteps([], "command_center")).toEqual([3]);

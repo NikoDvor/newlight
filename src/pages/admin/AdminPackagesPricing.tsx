@@ -13,7 +13,7 @@ import { AdminDealPlan } from "@/components/packages/PlanAccount";
 
 /**
  * Packages & Pricing (admin): approvals for custom prices, every upcoming / overdue charge, package defaults,
- * a simulator (same engine as Form 2 and Pay & Sign), wire details, and the rules in plain words.
+ * a simulator (same engine as Onboarding Prep (2) and Pay & Sign), wire details, and the rules in plain words.
  */
 type Tab = "approvals" | "billing" | "defaults" | "simulator" | "wire" | "rules";
 const TABS: { k: Tab; label: string; icon: any }[] = [
@@ -193,7 +193,7 @@ function Simulator({ defs }: { defs: Record<PackageKey, PackageDefaults> }) {
   return (
     <div className={card}>
       <div className="text-sm font-semibold text-white mb-1">Plan simulator</div>
-      <p className="text-xs text-white/45 mb-3">Same engine as Form 2 and Pay &amp; Sign. Change anything to see every charge, its date, and whether it's a wire or automatic.</p>
+      <p className="text-xs text-white/45 mb-3">Same engine as Onboarding Prep (2) and Pay &amp; Sign. Change anything to see every charge, its date, and whether it's a wire or automatic.</p>
       <PlanBuilder defs={defs} value={plan} onChange={setPlan} showSignDate />
     </div>
   );
@@ -222,7 +222,7 @@ function Defaults({ defs, onSaved }: { defs: Record<PackageKey, PackageDefaults>
     const { error } = await (supabase as any).from("nl_package_defaults").upsert(row);
     setSaving(null);
     if (error) { toast({ title: "Couldn't save", description: error.message, variant: "destructive" }); return; }
-    toast({ title: `${d.label} defaults saved`, description: "New Form 2s use these. Signed clients keep their price until renewal." });
+    toast({ title: `${d.label} defaults saved`, description: "New Onboarding Preps (2) use these. Signed clients keep their price until renewal." });
     onSaved();
   };
   return (
@@ -322,7 +322,7 @@ function Rules({ defs }: { defs: Record<PackageKey, PackageDefaults> }) {
       `${g.label} (${g.steps}): setup = ${g.setup_multiplier}× their average client. Then a retainer of ${g.monthly_multiplier}× average client a month, or commission ${g.commission_rate}% of new-client revenue in year 1, ${g.commission_rate_ongoing}% after. ${g.guarantee_days}-day guarantee. No minimum ad budget: the client pays the ad platforms directly at the level NewLight recommends in writing.`,
       `${c.label} (${c.steps}): ${money(cc.setup)} setup + ${c.monthly_multiplier}× their average client a month (${money(cc.monthly)}/mo at a $10,000 average client). No guarantee, no commission.`,
       `${e.label} (${e.steps}): ${money(en.setup)} setup + ${e.monthly_multiplier}× their average client a month (${money(en.monthly)}/mo at a $10,000 average client). Includes an exclusive metro market and a dedicated strategist. No guarantee, no commission, no ad minimum.`,
-      "Average client value = their yearly revenue ÷ number of clients (Discovery numbers). For insurance firms, use the commission they earn per client sale. There is no price floor and no ceiling — salesmen can edit any price on Form 2. The monthly is worked out once at signing and stays a fixed dollar amount.",
+      "Average client value = their yearly revenue ÷ number of clients (Discovery numbers). For insurance firms, use the commission they earn per client sale. There is no price floor and no ceiling — salesmen can edit any price on Onboarding Prep (2). The monthly is worked out once at signing and stays a fixed dollar amount.",
     ] },
     { h: "Guarantee (Growth)", items: [
       "Starts on the day of the first payment.",

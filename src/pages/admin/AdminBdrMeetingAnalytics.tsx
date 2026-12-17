@@ -618,12 +618,12 @@ export default function AdminBdrMeetingAnalytics(props: {
           {/* 1-4: per meeting type */}
           {show("meetings") && <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <KindBlock
-              title="Discovery Meeting (Form 1)"
+              title="Discovery Meeting (1)"
               stats={discovery}
               progressionLabel={`${discovery.progressed} attended discoveries led to a closing meeting`}
             />
             <KindBlock
-              title="Closing Meeting (Form 2)"
+              title="Closing Meeting · Onboarding Prep (2)"
               stats={closing}
               progressionLabel={`${closing.progressed} attended closings reached paid & signed`}
             />

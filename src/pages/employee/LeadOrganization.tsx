@@ -39,10 +39,10 @@ interface Task { id: string; title: string; due_date: string | null; related_id:
 
 const STAGES: { key: Stage; label: string; c: string; icon: any; note: string }[] = [
   { key: "cold", label: "Cold", c: "hsl(210,25%,62%)", icon: Snowflake, note: "Not booked yet" },
-  { key: "warm", label: "Warm", c: "hsl(45,100%,55%)", icon: Sun, note: "Form 1 booked" },
-  { key: "hot", label: "Hot", c: "hsl(0,85%,60%)", icon: Flame, note: "Form 2 done" },
+  { key: "warm", label: "Warm", c: "hsl(45,100%,55%)", icon: Sun, note: "Discovery Meeting (1) booked" },
+  { key: "hot", label: "Hot", c: "hsl(0,85%,60%)", icon: Flame, note: "Onboarding Prep (2) done" },
   { key: "won", label: "Won", c: "hsl(142,72%,50%)", icon: Trophy, note: "Paid & signed" },
-  { key: "expired", label: "Expired", c: "hsl(215,12%,55%)", icon: Clock, note: "No Form 2 in 24h" },
+  { key: "expired", label: "Expired", c: "hsl(215,12%,55%)", icon: Clock, note: "No Onboarding Prep (2) in 24h" },
   { key: "dead", label: "Dead", c: "hsl(270,15%,58%)", icon: Skull, note: "Lost / closed" },
 ];
 const STAGE = Object.fromEntries(STAGES.map((s) => [s.key, s])) as Record<Stage, (typeof STAGES)[number]>;
@@ -349,10 +349,10 @@ function useRiskBuckets(data: Data, facts: Facts, now: number) {
     const L = data.leads;
     const weekAgo = now - 7 * 86400_000;
     const atRisk: { k: string; items: Acct[] }[] = [
-      { k: "Form 2 about to expire", items: L.filter((l) => stageOf(l) === "warm").flatMap((l) => {
+      { k: "Onboarding Prep (2) about to expire", items: L.filter((l) => stageOf(l) === "warm").flatMap((l) => {
         const f = facts[l.id]; if (!f?.last || f.next || f.last.meeting_kind !== "discovery") return [];
         const exp = new Date(f.last.starts_at).getTime() + 24 * 3600_000; if (exp < now) return [];
-        return [{ lead: l, why: "Discovery done — Form 2 not filled", due: new Date(exp).toISOString() }];
+        return [{ lead: l, why: "Discovery done — Onboarding Prep (2) not filled", due: new Date(exp).toISOString() }];
       }) },
       { k: "No-shows to rebook", items: L.filter((l) => l.unattended_since).map((l) => ({ lead: l, why: "No-show — drops to Cold at 72h", due: new Date(new Date(l.unattended_since!).getTime() + 72 * 3600_000).toISOString(), overdueLabel: "dropped" })) },
       { k: "Hot — waiting on Pay & Sign", items: L.filter((l) => stageOf(l) === "hot").flatMap((l) => {
@@ -368,7 +368,7 @@ function useRiskBuckets(data: Data, facts: Facts, now: number) {
     ];
     const diedAt = (l: Lead) => lastOutcomeOf(l)?.timestamp || l.closed_out_at || l.updated_at;
     const lost: { k: string; items: Acct[] }[] = [
-      { k: "Expired (no Form 2)", items: L.filter((l) => stageOf(l) === "expired" && new Date(l.updated_at).getTime() >= weekAgo).map((l) => ({ lead: l, why: "Discovery held, Form 2 never filled" })) },
+      { k: "Expired (no Onboarding Prep (2))", items: L.filter((l) => stageOf(l) === "expired" && new Date(l.updated_at).getTime() >= weekAgo).map((l) => ({ lead: l, why: "Discovery held, Onboarding Prep (2) never filled" })) },
       { k: "Went dead", items: L.filter((l) => stageOf(l) === "dead" && new Date(diedAt(l)).getTime() >= weekAgo).map((l) => ({ lead: l, why: deadReason(l) || "Lost" })) },
       { k: "Dead after too few touches", items: L.filter((l) => stageOf(l) === "dead" && data.sums[l.id]?.killedEarly && new Date(diedAt(l)).getTime() >= weekAgo).map((l) => ({ lead: l, why: `${data.sums[l.id].calls} calls · ${data.sums[l.id].total} touches` })) },
       { k: "Never touched yet", items: L.filter((l) => stageOf(l) === "cold" && !data.sums[l.id]?.total).map((l) => ({ lead: l, why: `Added ${fmtDay(l.created_at)}` })) },
@@ -493,7 +493,7 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
     </section>
   );
 
-  // Soonest deadline across every lead (Form 2 expiry, no-show drop, callback, next meeting).
+  // Soonest deadline across every lead (Onboarding Prep (2) expiry, no-show drop, callback, next meeting).
   const nextDl = useMemo(() => {
     const all: Deadline[] = [];
     for (const l of data.leads) {
@@ -703,7 +703,7 @@ function Pipeline({ data, facts, now, openLead, initialStage }: { data: Data; fa
         <button className={chip(!focus)} onClick={() => setFocus(null)}>All stages</button>
         {STAGES.map((s) => <button key={s.key} className={chip(focus === s.key)} onClick={() => setFocus(s.key)}><span className="h-2 w-2 rounded-full" style={{ background: s.c }} />{s.label}</button>)}
       </div>
-      <p className="text-[11px] text-white/40">Leads move up only when the next form is filled in (Form 1 → Warm, Form 2 → Hot, Form 3 → Won). Use <b>Forms ▾</b> on a card to do the next step.</p>
+      <p className="text-[11px] text-white/40">Leads move up only when the next form is filled in (Discovery Meeting (1) → Warm, Onboarding Prep (2) → Hot, Pay & Sign (3) → Won). Use <b>Forms ▾</b> on a card to do the next step.</p>
       <div className={`grid gap-3 ${cols.length === 1 ? "" : "md:grid-cols-3 xl:grid-cols-6"}`}>
         {cols.map((s) => {
           const list = data.leads.filter((l) => stageOf(l) === s.key && match(l))
@@ -771,14 +771,14 @@ function releasesFriday(l: Lead, now: number): boolean {
   return workdaysBetween(new Date(l.created_at).getTime(), nextReleaseAt(now)) >= 10;
 }
 
-/** Every hard deadline on a lead (Dec 12 2026): Form 2 expiry, no-show drop to Cold, callback. Soonest first. */
+/** Every hard deadline on a lead (Dec 12 2026): Onboarding Prep (2) expiry, no-show drop to Cold, callback. Soonest first. */
 type Deadline = { leadId: string; label: string; due: string; overdueLabel: string };
 function leadDeadlines(l: Lead, f: Facts[string] | undefined, now: number): Deadline[] {
   const out: Deadline[] = [];
   const st = stageOf(l);
   if (st === "warm" && f?.last && !f.next && f.last.meeting_kind === "discovery") {
     const exp = new Date(f.last.starts_at).getTime() + 24 * 3600_000;
-    if (exp > now - 3600_000) out.push({ leadId: l.id, label: "Form 2 expires", due: new Date(exp).toISOString(), overdueLabel: "expired" });
+    if (exp > now - 3600_000) out.push({ leadId: l.id, label: "Onboarding Prep (2) expires", due: new Date(exp).toISOString(), overdueLabel: "expired" });
   }
   if (l.unattended_since) out.push({ leadId: l.id, label: "No-show drops to Cold", due: new Date(new Date(l.unattended_since).getTime() + 72 * 3600_000).toISOString(), overdueLabel: "dropped" });
   if (l.callback_at) out.push({ leadId: l.id, label: "Callback", due: l.callback_at, overdueLabel: "late" });
@@ -1101,7 +1101,7 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
     const expiring: Item[] = data.leads.filter((l) => stageOf(l) === "warm").flatMap((l) => {
       const f = facts[l.id]; if (!f?.last || f.next || f.last.meeting_kind !== "discovery") return [];
       const exp = new Date(new Date(f.last.starts_at).getTime() + 24 * 3600_000).toISOString();
-      return [{ key: `x${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: "Discovery done — fill Form 2 before it expires", due: exp, tone: "hsl(45,100%,55%)", overdueLabel: "expired" }];
+      return [{ key: `x${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: "Discovery done — fill Onboarding Prep (2) before it expires", due: exp, tone: "hsl(45,100%,55%)", overdueLabel: "expired" }];
     });
     const paysign: Item[] = data.leads.filter((l) => stageOf(l) === "hot").flatMap((l) => {
       const d = l.crm_deal_id ? data.deals[l.crm_deal_id] : undefined; if (!d || d.pay_sign_status === "paid_signed") return [];
@@ -1131,7 +1131,7 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
       { k: "Replies waiting on you", icon: MessageCircleReply, items: replies },
       { k: "Needs an outcome", icon: CheckSquare, items: outcomes },
       { k: "Callbacks", icon: Phone, items: callbacks },
-      { k: "Form 2 before it expires", icon: Clock, items: expiring },
+      { k: "Onboarding Prep (2) before it expires", icon: Clock, items: expiring },
       { k: "Hot — waiting on Pay & Sign", icon: Flame, items: paysign },
       { k: "No-shows to rebook", icon: AlarmClock, items: noshow },
       { k: "No next step", icon: CalendarClock, items: nostep },
@@ -1301,7 +1301,7 @@ function Ladder({ steps }: { steps: { label: string; done: boolean }[] }) {
 }
 
 interface PlanItem { key: string; lead: Lead; rank: number; action: string; why: string; due?: string; overdueLabel?: string; tone: string }
-const RANKS = ["Hot deadline", "Reply waiting", "Rebook no-show", "Form 2 expiring", "Callback due", "Log outcome", "Under-touched"];
+const RANKS = ["Hot deadline", "Reply waiting", "Rebook no-show", "Onboarding Prep (2) expiring", "Callback due", "Log outcome", "Under-touched"];
 const SKIP_KEY = "nl_gameplan_skip";
 const todayKey = () => new Date().toLocaleDateString("en-CA");
 const readSkips = (): Set<string> => { try { const v = JSON.parse(localStorage.getItem(SKIP_KEY) || "null"); return new Set(v?.date === todayKey() ? v.keys : []); } catch { return new Set(); } };
@@ -1324,7 +1324,7 @@ function useGamePlan(data: Data, facts: Facts, now: number): PlanItem[] {
       }
       if (st === "warm" && f?.last && !f.next && f.last.meeting_kind === "discovery") {
         const exp = new Date(f.last.starts_at).getTime() + 24 * H;
-        if (exp > now) items.push({ key: `x${l.id}`, lead: l, rank: 3, action: "Fill Form 2", why: "Discovery done — expires at 24h", due: new Date(exp).toISOString(), overdueLabel: "expired", tone: "hsl(45,100%,55%)" });
+        if (exp > now) items.push({ key: `x${l.id}`, lead: l, rank: 3, action: "Fill Onboarding Prep (2)", why: "Discovery done — expires at 24h", due: new Date(exp).toISOString(), overdueLabel: "expired", tone: "hsl(45,100%,55%)" });
       }
       if (l.callback_at && new Date(l.callback_at).getTime() <= endOfDay.getTime()) items.push({ key: `c${l.id}`, lead: l, rank: 4, action: "Call back", why: `Callback ${fmtWhen(l.callback_at)}`, due: l.callback_at, tone: "hsl(38,95%,60%)" });
       if (f?.open.length) items.push({ key: `o${l.id}`, lead: l, rank: 5, action: "Log the outcome", why: `${KIND[f.open[0].meeting_kind || ""] || "Meeting"} on ${fmtWhen(f.open[0].starts_at)}`, due: f.open[0].starts_at, overdueLabel: "since", tone: "hsl(0,85%,65%)" });

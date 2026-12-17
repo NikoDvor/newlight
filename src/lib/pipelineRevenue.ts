@@ -256,7 +256,7 @@ export interface TrendPoint {
 }
 
 /**
- * THE main close rate (decided Nov 7, 2026): of the deals whose first meeting (Form 1 / discovery) was
+ * THE main close rate (decided Nov 7, 2026): of the deals whose first meeting (Discovery Meeting (1) / discovery) was
  * booked, the share that became won clients. Only decided deals count (won ÷ won + lost); deals still in
  * progress are reported separately as `open` so an active pipeline doesn't drag the rate down.
  */

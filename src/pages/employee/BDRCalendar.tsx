@@ -282,7 +282,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
           <p className="text-xs text-white/50 mt-1">Your personal pipeline calendar</p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Forms: one small button with a dropdown of all four forms (Form 2/3 ask which lead here). */}
+          {/* Forms: one small button with a dropdown of all four forms (Onboarding Prep (2)/3 ask which lead here). */}
           <FormsMenu onManage={() => setShowShare(true)} className="h-8 px-3 text-[12px]" />
           <Button variant="ghost" size="icon" onClick={() => setShowSettings(true)}
             aria-label="Calendar settings"
@@ -758,7 +758,7 @@ function ShareDialog({ open, onOpenChange, origin, primary, extras, onExtrasChan
           onDelete={isPrimary ? undefined : () => deleteExtra(cal)}
         />
         <p className="text-[11px] text-white/45 px-1">
-          Meeting 2 (Close) and Meeting 3 (Pay &amp; Sign) are not public booking links — the closing meeting is scheduled from Close Prep on each lead, and Pay &amp; Sign is auto-generated after Close Prep submits.
+          Meeting 2 (Close) and Meeting 3 (Pay &amp; Sign) are not public booking links — the closing meeting is scheduled from Onboarding Prep on each lead, and Pay &amp; Sign is auto-generated after Onboarding Prep submits.
         </p>
       </div>
     );
@@ -1090,7 +1090,7 @@ function SettingsDialog({ open, onOpenChange, calendar, bookingUrl, onSaved, adm
           <section className="space-y-2">
             <div className="text-xs uppercase tracking-wider text-white/50 font-semibold">Meeting 2 &amp; 3</div>
             <div className="rounded-md border border-white/10 bg-white/[0.03] p-3 text-xs text-white/60">
-              The Final Closing Meeting (Meeting 2) is scheduled internally from <span className="text-white/80 font-medium">Close Prep</span> on each hot lead. The Pay &amp; Sign step (Meeting 3) is auto-generated after Close Prep submits and sent directly to the client. Neither is a public self-serve booking link.
+              The Final Closing Meeting (Meeting 2) is scheduled internally from <span className="text-white/80 font-medium">Onboarding Prep</span> on each hot lead. The Pay &amp; Sign step (Meeting 3) is auto-generated after Onboarding Prep submits and sent directly to the client. Neither is a public self-serve booking link.
             </div>
           </section>
 

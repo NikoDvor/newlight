@@ -470,7 +470,7 @@ export default function AdminClients() {
       }}>
         <div className="flex items-center gap-2 min-w-0">
           <ExternalLink className="h-4 w-4 text-[hsl(var(--nl-sky))] shrink-0" />
-          <span className="text-sm text-white/70">Public booking page (Form 1):</span>
+          <span className="text-sm text-white/70">Public booking page · Discovery Meeting (1):</span>
           <code className="text-xs text-white/50 truncate">{window.location.origin}/sales/book/niko-dcced0</code>
         </div>
         <Button
@@ -706,7 +706,7 @@ export default function AdminClients() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-white/[0.06]">
-                {["Client Name", "Industry", "Readiness", "Onboarding", "Form 2", "Payment", "Impl.", "Status", "Owner", ""].map(h => (
+                {["Client Name", "Industry", "Readiness", "Onboarding", "Onboarding Prep (2)", "Payment", "Impl.", "Status", "Owner", ""].map(h => (
                   <th key={h} className="text-left px-4 py-3 text-[10px] text-white/40 uppercase tracking-wider font-semibold">{h}</th>
                 ))}
               </tr>

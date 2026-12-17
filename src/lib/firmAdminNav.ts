@@ -10,7 +10,7 @@ import { getAccountScope } from "@/lib/accountScope";
 /** firmText when a firm account is open; unchanged for NewLight. */
 export const scopedText = (text: string) => { const s = getAccountScope(); return s ? firmText(text, s.firmType, s.name) : text; };
 
-/** Steps a firm has: Form 4's active_steps, else its package's steps, else all three. */
+/** Steps a firm has: Activation Meeting (4)'s active_steps, else its package's steps, else all three. */
 export function firmSteps(activeSteps: number[] | null | undefined, servicePackage: string | null | undefined): number[] {
   if (activeSteps && activeSteps.length) return [...activeSteps].sort();
   return PACKAGES.find((p) => p.k === servicePackage)?.steps ?? [1, 2, 3];
@@ -37,9 +37,11 @@ export function firmText(text: string, firmType: FirmTypeKey, firmName: string, 
       .replace(/\b(Each|Every) client\b/g, "Your firm").replace(/\b(each|every) client\b/g, "your firm")
     : text;
   return t
+    // NewLight's form names (Dec 17 2026: Discovery Meeting (1), Onboarding Prep (2), Pay & Sign (3), Activation Meeting (4)).
     .replace(/\s*\(Form [1-4]\)/g, "")
-    .replace(/\bForm 1 booked\b/g, "First meeting booked")
-    .replace(/\bForm 2 done\b/g, "Second meeting done")
+    .replace(/\s*·\s*(Discovery Meeting \(1\)|Onboarding Prep \(2\)|Pay & Sign \(3\)|Activation Meeting \(4\))/g, "")
+    .replace(/\bDiscovery Meeting \(1\) booked/g, "First meeting booked")
+    .replace(/\bOnboarding Prep \(2\) done/g, "Second meeting done")
     .replace(/\bNewLight's\b/g, `${firmName}'s`)
     .replace(/\bNewLight\b/g, firmName)
     .replace(/\bWon Clients\b/g, w.clients)

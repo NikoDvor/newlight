@@ -24,7 +24,7 @@ import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
  *   Close Rates   — real close rates for the picked period (booked → won, per meeting, show-up, stage to stage), trend, all-time, by salesman; planning model below
  *   Funnel        — dials → conversations → meetings → paid clients
  *   Cold Outreach — call outcomes, texts and LinkedIn
- *   Meetings      — how leads move between Form 1, 2 and 3, extra meetings, show-up and reschedules
+ *   Meetings      — how leads move between Discovery Meeting (1), 2 and 3, extra meetings, show-up and reschedules
  *   Losses        — where, on which meeting and why leads are lost; objections
  *   By Salesman   — each salesman's meeting effort, discovery numbers and lead journeys
  *   Scorecard     — every salesman side by side with coaching notes (all-time)
@@ -49,7 +49,7 @@ const ALL_TIME: TabKey[] = ["revenue", "scorecard"];
 const HOW: Partial<Record<TabKey, string[]>> = {
   overview: ["The chosen period at a glance, compared with the previous period or the same period last year.", "Use the arrows to step back through any past day, week, month, quarter or year. The trend chart shows whether it's improving."],
   revenue: ["MRR, cash collected this month, what's due and what's overdue, plus revenue by period.", "Moved here from the old Revenue & Cash page."],
-  "close-rates": ["Real close rates for the period you pick: of the leads whose first meeting was booked in that period, how many became paid + signed clients (whenever they closed). Also per meeting held, show-up, Discovery → Form 2 and Form 2 → paid & signed.", "The all-time line and a 12-period trend sit underneath. Nothing is estimated: a rate shows — until there's a real number. The planning model at the bottom is for what-if modelling only."],
+  "close-rates": ["Real close rates for the period you pick: of the leads whose first meeting was booked in that period, how many became paid + signed clients (whenever they closed). Also per meeting held, show-up, Discovery → Onboarding Prep (2) and Onboarding Prep (2) → paid & signed.", "The all-time line and a 12-period trend sit underneath. Nothing is estimated: a rate shows — until there's a real number. The planning model at the bottom is for what-if modelling only."],
   meetings: ["How leads move through the meeting stages: show-up rates, reschedules, extra meetings and how many advance."],
   losses: ["Where leads are lost, on which meeting, and the reason the salesman recorded.", "Use it to find the objection costing you the most deals and coach against it."],
   reps: ["Each salesman's meeting effort, discovery numbers and lead journeys. Pick a salesman in the picker to see only theirs."],

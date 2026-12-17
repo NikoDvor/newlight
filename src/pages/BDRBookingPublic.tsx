@@ -191,7 +191,7 @@ export default function BDRBookingPublic({ mode = "discovery" }: { mode?: "disco
   const [requiresPayment, setRequiresPayment] = useState(false);
 
   // Step 2 (time slot + contact) state
-  // Prefill from the link when a rep opens Form 1 for a specific lead (Dialer / Calendar "Forms" menu).
+  // Prefill from the link when a rep opens Discovery Meeting (1) for a specific lead (Dialer / Calendar "Forms" menu).
   const [contact, setContact] = useState(() => {
     // The lead's details are handed over through this browser's storage (key in ?pf=), never in the link itself.
     const empty = { customer_name: "", business_name: "", phone: "", email: "", notes: "" };

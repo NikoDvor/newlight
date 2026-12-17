@@ -1,4 +1,4 @@
-// What Form 4 starts a firm with, per firm type: templates, playbook and forms (Dec 17 2026).
+// What Activation Meeting (4) starts a firm with, per firm type: templates, playbook and forms (Dec 17 2026).
 // Snapshotted to supabase/functions/_shared/firmDemoContent.ts for edge functions (scripts/gen-firm-demo-content.ts);
 // src/test/firmDemoContent.test.ts keeps the snapshot in step with these sources.
 import { TEMPLATE_KINDS } from "@/lib/firmWorkspace";

@@ -1,4 +1,4 @@
-// Shared helpers for Form 3 (Pay & Sign) notifications:
+// Shared helpers for Pay & Sign (3) (Pay & Sign) notifications:
 //  - sendPaymentConfirmation: ops SMS + ops/payer/rep email + client invoice receipt
 //  - sendWelcomeDocument: warm client welcome, only once paid + signed + scheduled
 // Both are idempotent via boolean flags on invoices / crm_deals.

@@ -124,7 +124,7 @@ Deno.serve(async (req) => {
       if (deal?.assigned_user) {
         const { data: ep } = await sb.from("employee_profiles").select("email").eq("user_id", deal.assigned_user).maybeSingle();
         await sendEmail([ep?.email], `Price ${status} — ${deal.deal_name}`, emailHtml(`Your custom price was ${status}`, [
-          status === "approved" ? "You can now send the Pay & Sign link." : "Update the price on Form 2 or talk to your team leader.",
+          status === "approved" ? "You can now send the Pay & Sign link." : "Update the price on Onboarding Prep (2) or talk to your team leader.",
         ]));
       }
       return json({ ok: true });

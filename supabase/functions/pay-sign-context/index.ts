@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
     }
   }
 
-  // The firm's own record (Form 1 made it) names the client; NewLight deals carry no client_id of their own.
+  // The firm's own record (Discovery Meeting (1) made it) names the client; NewLight deals carry no client_id of their own.
   // clients has no "name" column: read business_name as name (Dec 16 2026 fix; the old lookup always failed).
   const clientRecordId = envelope.client_id || deal?.provisioned_client_id || null;
   if (clientRecordId) {
@@ -90,7 +90,7 @@ Deno.serve(async (req) => {
     client = c;
   }
 
-  // Resolve the assigned rep (the same rep who ran Form 2) + their calendar availability.
+  // Resolve the assigned rep (the same rep who ran Onboarding Prep (2)) + their calendar availability.
   async function resolveRepAndCalendar() {
     const uid = deal?.assigned_user as string | null;
     if (!uid) return { rep: null, calendar: null };
@@ -151,7 +151,7 @@ Deno.serve(async (req) => {
       .eq("envelope_id", envelope.id)
       .order("display_order");
 
-    // Proposal locked in on Form 2 — surfaced so Form 3 shows the same numbers.
+    // Proposal locked in on Onboarding Prep (2) — surfaced so Pay & Sign (3) shows the same numbers.
     let proposal: any = null;
     if (deal?.proposal_id_current) {
       const { data: p } = await supabase
@@ -756,7 +756,7 @@ Deno.serve(async (req) => {
   if (action === "send_pay_sign_email") {
     if (!deal) return json({ error: "No deal linked to this envelope" }, 404);
     if (deal.price_approval_status === "pending") return json({ error: "This custom price needs admin approval before the Pay & Sign link can be sent." }, 409);
-    if (deal.price_approval_status === "rejected") return json({ error: "This custom price was rejected. Redo Form 2 with a new price." }, 409);
+    if (deal.price_approval_status === "rejected") return json({ error: "This custom price was rejected. Redo Onboarding Prep (2) with a new price." }, 409);
 
     const authHeader = req.headers.get("Authorization") || "";
     if (!authHeader.startsWith("Bearer ")) return json({ error: "Unauthorized" }, 401);

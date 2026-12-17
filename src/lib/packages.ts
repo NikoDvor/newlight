@@ -3,7 +3,7 @@
  * Pure TypeScript (no imports): this exact file is copied to supabase/functions/_shared/packages.ts
  * so the app, Pay & Sign and the billing runner always agree. Keep the two copies identical.
  *
- * Packages (prices re-set Dec 4, 2026 by Niko; no price floors, no ceilings — salesmen can edit prices on Form 2):
+ * Packages (prices re-set Dec 4, 2026 by Niko; no price floors, no ceilings — salesmen can edit prices on Onboarding Prep (2)):
  *   growth          Steps 1+2 (Get Found + Fill the Calendar).  Setup = 1 × average client value. 90-day guarantee.
  *                   Then 0.5 × average client per month (retainer, raised Dec 5 2026) OR commission 25% yr-1 / 10% after.
  *   command_center  Step 3.  setup = 1 × average client value, monthly = 0.75 × average client value. No guarantee, no commission.

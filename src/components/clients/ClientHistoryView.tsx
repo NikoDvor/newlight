@@ -15,8 +15,8 @@ const pretty = (k: string | null) => (k ? k.replace(/[_-]+/g, " ").replace(/^\w/
 export function ClientJourney({ h }: { h: ClientHistory }) {
   const j = h.journey;
   const steps: [string, string | null][] = [
-    ["First touch", j.firstTouch], ["Form 1 booked", j.firstBooked], ["Discovery held", j.discoveryHeld], ["Form 2 · Close Prep", j.closePrep],
-    ["Pay & Sign sent", j.paySignSent], ["Signed & paid", j.paidSigned], ["Live (Form 4)", j.live],
+    ["First touch", j.firstTouch], ["Discovery Meeting (1) booked", j.firstBooked], ["Discovery held", j.discoveryHeld], ["Onboarding Prep (2)", j.closePrep],
+    ["Pay & Sign sent", j.paySignSent], ["Signed & paid", j.paidSigned], ["Live · Activation Meeting (4)", j.live],
   ];
   const t = j.touchesBeforeBooking;
   return (
@@ -99,7 +99,7 @@ function MeetingList({ title, rows, edit }: { title: string; rows: HistMeeting[]
   return (
     <div className={card}>
       <p className={h2}>{title} · {rows.length}</p>
-      {rows.length === 0 ? <ExampleRows note="None yet. They list like this:" rows={[{ primary: title.startsWith("Service") ? "Service meeting · weekly review" : title.startsWith("Onboarding") ? "Onboarding (Form 4)" : "Discovery (Form 1)", secondary: "With Dana Lee · Jordan Sunia", meta: "Attended" }]} /> : (
+      {rows.length === 0 ? <ExampleRows note="None yet. They list like this:" rows={[{ primary: title.startsWith("Service") ? "Service meeting · weekly review" : title.startsWith("Onboarding") ? "Activation Meeting (4)" : "Discovery Meeting (1)", secondary: "With Dana Lee · Jordan Sunia", meta: "Attended" }]} /> : (
         <ul className="divide-y divide-white/5 max-h-96 overflow-y-auto">
           {rows.map((m) => {
             const past = Date.parse(m.starts_at) <= Date.now();

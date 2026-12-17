@@ -614,9 +614,9 @@ Deno.serve(async (req) => {
       booking_source: string | null;
     } | null = null;
 
-    // A prospect booked by a NewLight rep (Form 1) is NewLight's lead, not a lead of their own
+    // A prospect booked by a NewLight rep · Discovery Meeting (1) is NewLight's lead, not a lead of their own
     // business. Don't seed them as a contact/deal/lead inside their own demo workspace CRM —
-    // NewLight's deal for them is created on NewLight's side by Form 2 (close-prep-submit).
+    // NewLight's deal for them is created on NewLight's side by Onboarding Prep (2) (close-prep-submit).
     const isBdrBooking = booking_source === "bdr_booking";
     if (!isBdrBooking) {
     const { data: existingContact, error: existingContactError } = await adminClient
@@ -797,7 +797,7 @@ Deno.serve(async (req) => {
     // must never issue/reset a password for a pre-existing account.
     let isNewUser = false;
 
-    // hold_login (Form 1 booking / Form 2 skip, Dec 2026): create the login silently — no invite email, no
+    // hold_login (Discovery Meeting (1) booking / Onboarding Prep (2) skip, Dec 2026): create the login silently — no invite email, no
     // handoff message. The admin gets the login details and sends the client a set-your-own-password link
     // from Admin → Clients → Prospects when ready.
     if (hold_login === true) {

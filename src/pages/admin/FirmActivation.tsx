@@ -89,20 +89,20 @@ export default function FirmActivation() {
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const [tplKind, setTplKind] = useState(TEMPLATE_KINDS[0].k);
   const [formKind, setFormKind] = useState<FormKind>("booking");
-  // Dec 16 2026: a real firm's Form 4 opens from its won-client record; a blank Form 4 is for demo firms only.
+  // Dec 16 2026: a real firm's Activation Meeting (4) opens from its won-client record; a blank Activation Meeting (4) is for demo firms only.
   const [queue, setQueue] = useState<QueueRow[] | null>(null);
   const [demoStart, setDemoStart] = useState(false);
   const [report, setReport] = useState<GoLiveReport | null>(null);
-  // Dec 17 2026: the paid prospect's Form 1 demo account. Activating it clears the sample clients and makes it theirs.
+  // Dec 17 2026: the paid prospect's Discovery Meeting (1) demo account. Activating it clears the sample clients and makes it theirs.
   const [prospectDemo, setProspectDemo] = useState(false);
-  // An already-activated firm's Form 4 opens on its go-live run sheet (the activation meeting), with a way back to the form.
+  // An already-activated firm's Activation Meeting (4) opens on its go-live run sheet (the activation meeting), with a way back to the form.
   const [activated, setActivated] = useState(false);
   useEffect(() => { if (!routeId) loadActivationQueue().then(setQueue).catch(() => setQueue([])); }, [routeId]);
   // Picking a firm from the list keeps this page mounted: follow the address to that firm's record.
   useEffect(() => { if (routeId) { setClientId(routeId); setStage("confirm"); setDoneMsg(null); setReport(null); setActivated(false); } }, [routeId]);
   const set = <K extends keyof Firm4State>(k: K, v: Firm4State[K]) => setS((p) => ({ ...p, [k]: v }));
 
-  // Load: saved Form 4 draft, else prefill from client + Forms 1–3 (lead and deal).
+  // Load: saved Activation Meeting (4) draft, else prefill from client + Discovery Meeting (1), Onboarding Prep (2) and Pay & Sign (3) (lead and deal).
   useEffect(() => {
     if (!routeId) return;
     (async () => {
@@ -131,9 +131,9 @@ export default function FirmActivation() {
 
   const ensureClient = async (): Promise<string | null> => {
     if (clientId) return clientId;
-    // Only a demo firm gets a new record here. A real firm already has one from Form 1 (or was set up by hand):
+    // Only a demo firm gets a new record here. A real firm already has one from Discovery Meeting (1) (or was set up by hand):
     // starting from it keeps its deal, payments and signed agreement on the same record.
-    if (!s.is_demo) { toast.error("Open Form 4 from the won client, or tick Demo firm."); return null; }
+    if (!s.is_demo) { toast.error("Open Activation Meeting (4) from the won client, or tick Demo firm."); return null; }
     const slugBase = s.business_name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "firm";
     let slug = slugBase;
     for (let n = 2; n < 60; n++) { const { data } = await db.from("clients").select("id").eq("workspace_slug", slug).maybeSingle(); if (!data) break; slug = `${slugBase}-${n}`; }
@@ -165,7 +165,7 @@ export default function FirmActivation() {
     setBusy(true);
     try {
       const id = await ensureClient(); if (!id) return;
-      // Dec 17 2026: every Form 4 save runs as one server step (all or nothing), so closing the tab mid-way can't
+      // Dec 17 2026: every Activation Meeting (4) save runs as one server step (all or nothing), so closing the tab mid-way can't
       // leave a half-set-up account. The emails and invites after it (goLive) are safe to repeat.
       const ownerEmail = s.owner_email.trim().toLowerCase();
       const team = s.team.filter((r) => r.name.trim() && /\S+@\S+\.\S+/.test(r.email.trim()))
@@ -233,7 +233,7 @@ export default function FirmActivation() {
             <ul className="mt-4 space-y-1.5 text-left text-xs">
               {([
                 ["Live date on the deal", report.liveStamped === "done" || report.liveStamped === "already", report.liveStamped === "no deal" ? "No paid deal linked to this firm" : report.liveStamped === "failed" ? "Couldn't stamp it; try Activate again" : "Stamped"],
-                ["Owner's sign-in invite", report.invite === "sent" || report.invite === "already", report.invite === "sent" ? `Emailed to ${s.owner_email}` : report.invite === "already" ? "Already invited" : report.invite === "no email" ? "No owner email on Form 4" : report.inviteDetail || "Didn't send"],
+                ["Owner's sign-in invite", report.invite === "sent" || report.invite === "already", report.invite === "sent" ? `Emailed to ${s.owner_email}` : report.invite === "already" ? "Already invited" : report.invite === "no email" ? "No owner email on Activation Meeting (4)" : report.inviteDetail || "Didn't send"],
                 ["Owner's booking link", !!report.bookingUrl, report.bookingUrl || "Made once the owner has a login"],
                 ["\"You're live\" email", report.welcome === "sent" || report.welcome === "already", report.welcome === "sent" ? "Sent" : report.welcome === "already" ? "Sent earlier" : report.welcome === "skipped" ? "Waits for the invite" : report.welcomeDetail || "Didn't send"],
               ] as [string, boolean, string][]).map(([label, ok, note]) => (
@@ -250,7 +250,7 @@ export default function FirmActivation() {
           <div className="mt-5 flex justify-center gap-2">
             <Button className="bg-[hsl(211,96%,55%)]" onClick={() => { setActiveClientId(clientId); try { sessionStorage.setItem("nl-firm-last", clientId!); } catch { /* storage off */ } navigate("/firm"); }}>Open their workspace</Button>
             <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { try { sessionStorage.setItem("nl-firm-last", clientId!); } catch { /* storage off */ } navigate("/firm/positions"); }}>Invite their team</Button>
-            {activated && <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { setDoneMsg(null); setActivated(false); }}>Edit Form 4</Button>}
+            {activated && <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { setDoneMsg(null); setActivated(false); }}>Edit Activation Meeting (4)</Button>}
             <Button variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => navigate("/admin/firm-activation")}>Activate another</Button>
           </div>
         </div>
@@ -278,9 +278,9 @@ export default function FirmActivation() {
         <div className="mx-auto max-w-2xl space-y-4">
           <div className="flex items-end justify-between gap-2">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">Form 4 · Activation meeting</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">Activation Meeting (4)</p>
               <h1 className="text-2xl font-bold text-white">Which firm are you activating?</h1>
-              <p className="text-sm text-white/50">Form 4 opens on the firm's own record, filled in from Forms 1–3.</p>
+              <p className="text-sm text-white/50">Activation Meeting (4) opens on the firm's own record, filled in from Discovery Meeting (1), Onboarding Prep (2) and Pay & Sign (3).</p>
             </div>
             <Button variant="ghost" className="text-white/50" onClick={() => navigate("/admin")}>Exit</Button>
           </div>
@@ -288,7 +288,7 @@ export default function FirmActivation() {
             <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Paid and signed, not live yet</p>
             {queue === null ? <p className="text-sm text-white/45">Loading…</p>
               : won.length ? <div className="space-y-2">{won.map((q) => <Row key={q.clientId} q={q} />)}</div>
-              : <p className="text-sm text-white/45">No one is waiting. A client shows here once they finish Pay &amp; Sign (Form 3).</p>}
+              : <p className="text-sm text-white/45">No one is waiting. A client shows here once they finish Pay &amp; Sign (3).</p>}
           </div>
           {other.length > 0 && (
             <div className={box}>
@@ -309,7 +309,7 @@ export default function FirmActivation() {
       <div className="mx-auto max-w-5xl">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">Form 4 · Activation meeting</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">Activation Meeting (4)</p>
             <h1 className="text-2xl font-bold text-white">{s.business_name || "New firm"}</h1>
             <p className="text-sm text-white/50">{[typeLabel, PACKAGES.find((p) => p.k === s.package)?.l, s.is_demo && "Demo"].filter(Boolean).join(" · ") || "Fill this in with the firm on the call."}</p>
             {prospectDemo && <p className="mt-2 rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">This is the demo account built when they booked. Activating removes the sample clients, documents and form answers and makes it their real account.</p>}
@@ -327,7 +327,7 @@ export default function FirmActivation() {
         {stage === "confirm" && (
           <div className="space-y-4">
             <div className={box}>
-              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">The firm · filled from Forms 1–3 where we have it</p>
+              <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">The firm · filled from Discovery Meeting (1), Onboarding Prep (2) and Pay & Sign (3) where we have it</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Firm name *"><Input className={inputCls} value={s.business_name} onChange={(e) => set("business_name", e.target.value)} /></Field>
                 <Field label="Legal name"><Input className={inputCls} value={s.legal_name} onChange={(e) => set("legal_name", e.target.value)} /></Field>

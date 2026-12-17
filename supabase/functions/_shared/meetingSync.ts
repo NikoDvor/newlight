@@ -264,7 +264,7 @@ async function handleCancel(sb: any, q: any): Promise<Outcome> {
 }
 
 /**
- * A meeting that was replaced by a new one (Form 2 sent again): its Zoom meeting is deleted with the owner's own Zoom
+ * A meeting that was replaced by a new one (Onboarding Prep (2) sent again): its Zoom meeting is deleted with the owner's own Zoom
  * (company Zoom as the fallback), the salesman gets the cancel invite, and the dead link comes off the old row.
  * Never throws — replacing a meeting must not fail because of Zoom or email.
  */

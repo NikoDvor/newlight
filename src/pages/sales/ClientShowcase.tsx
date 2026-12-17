@@ -12,7 +12,7 @@ import {
 /**
  * Client Showcase — /employee/showcase (salesmen) and /admin/showcase (admin).
  * What a salesman screen-shares in a meeting: the three steps, the client pipeline NewLight builds for the firm,
- * by type of firm and package. Content: src/lib/clientPipeline.ts. Prices: src/lib/packages.ts (same as Close Prep),
+ * by type of firm and package. Content: src/lib/clientPipeline.ts. Prices: src/lib/packages.ts (same as Onboarding Prep),
  * shown only from the faint dot in the bottom-right corner.
  */
 
@@ -67,7 +67,7 @@ export default function ClientShowcase() {
         </p>
       </header>
 
-      {/* Dec 17 2026: the prospects' own demo accounts (built at Form 1), above the generic walkthrough. */}
+      {/* Dec 17 2026: the prospects' own demo accounts (built at Discovery Meeting (1)), above the generic walkthrough. */}
       {!isAdmin && <div className="mb-4"><ProspectDemos mode="rep" /></div>}
 
       {/* controls */}
@@ -337,7 +337,7 @@ function Step3Extra({ niche, allKid }: { niche: Niche; allKid: boolean }) {
     <>
       <Section eyebrowText="After every meeting" title="The meeting loop" lede="Two meetings by default: Discovery, then Closing. Every meeting ends the same way, in two taps: did they show up, and how did it go. Need more meetings? Add them to the cadence.">
         <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {[["Won (moved forward)", COL.won, ["After Meeting 1: Form 2 and Meeting 2 booked on the call", "After Meeting 2: Form 3 sent on the call"]],
+          {[["Won (moved forward)", COL.won, ["After Meeting 1: Onboarding Prep (2) and Meeting 2 booked on the call", "After Meeting 2: Pay & Sign (3) sent on the call"]],
             ["Another meeting first", COL.warm, ["They came but want one more talk", "Counted as follow-up #1, #2… with the reason", "Not a reschedule"]],
             ["Rescheduled or no-show", COL.cold, ["The meeting didn't happen", "Rebook link and the 72-hour clock", "Counted as try 2, try 3"]],
             ["Lost", COL.bad, ["Main reason required", "\"Not now\" goes to a follow-up date instead"]]].map(([t, c, l]) => (
@@ -361,7 +361,7 @@ function Step3Extra({ niche, allKid }: { niche: Niche; allKid: boolean }) {
         </div>
         <h3 className="mb-2.5 mt-7 text-lg font-bold">The cadence</h3>
         <div className="grid gap-2.5 md:grid-cols-3">
-          {[["Default", "Two meetings", "Discovery → Closing. Proposal (Form 2) in between, signing (Form 3) during the close."],
+          {[["Default", "Two meetings", "Discovery → Closing. Proposal · Onboarding Prep (2) in between, signing · Pay & Sign (3) during the close."],
             ["Add", "More meetings", "A firm that runs a plan presentation or a data-gathering meeting adds it as a standard step."],
             ["Per prospect", "Extra meetings", "Any single prospect can get an extra meeting without changing the firm's cadence."]].map(([k, t, d]) => (
             <div key={t} className={card}><span className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-[hsl(197,100%,62%)]">{k}</span><b className="text-[16px]">{t}</b><p className="text-[14px] text-white/78">{d}</p></div>
@@ -372,8 +372,8 @@ function Step3Extra({ niche, allKid }: { niche: Niche; allKid: boolean }) {
       <Section eyebrowText="Behind the pipeline" title="How your prospects stay organized" lede="One board for the whole firm. Every person is in one column, has one advisor in charge, and always has a next step.">
         <div className="overflow-x-auto pb-1">
           <div className="grid min-w-[900px] grid-cols-6 gap-2">
-            {[["Booked", COL.cold, "Dana R. · website", "Meeting Tue 10am"], ["Met", COL.warm, "Lee family · referral", "Form 2 due"], ["Proposal", COL.hot, "M. Ortiz · ad", "Meeting 2 Thu"],
-              ["Signing", COL.hot, "K. Patel · event", "Form 3 sent"], [iv ? "Funding" : "Placing", COL.won, iv ? "J. Chen · CPA" : "J. Chen · partner", iv ? "Transfer started" : "Underwriting"], ["Client", COL.won, "A. Brooks · website", w + " Oct 30"]].map(([t, c, a, b]) => (
+            {[["Booked", COL.cold, "Dana R. · website", "Meeting Tue 10am"], ["Met", COL.warm, "Lee family · referral", "Onboarding Prep (2) due"], ["Proposal", COL.hot, "M. Ortiz · ad", "Meeting 2 Thu"],
+              ["Signing", COL.hot, "K. Patel · event", "Pay & Sign (3) sent"], [iv ? "Funding" : "Placing", COL.won, iv ? "J. Chen · CPA" : "J. Chen · partner", iv ? "Transfer started" : "Underwriting"], ["Client", COL.won, "A. Brooks · website", w + " Oct 30"]].map(([t, c, a, b]) => (
               <div key={t} className="grid content-start gap-1.5 rounded-xl border border-white/[0.16] bg-[hsla(220,40%,9%,.72)] backdrop-blur-[3px] p-2.5" style={{ borderTop: `4px solid ${c}` }}>
                 <b>{t}</b>
                 <div className="rounded-lg bg-[hsla(220,36%,15%,.8)] px-2 py-1.5 text-[12.5px]">{a}<small className="block text-[11px] text-white/68">{b}</small></div>
@@ -408,7 +408,7 @@ function Step3Extra({ niche, allKid }: { niche: Niche; allKid: boolean }) {
           {[["Show-up rate", "showed up ÷ booked", "Tells you if booking and reminders are working."],
             ["Close rate", w.toLowerCase() + " ÷ first meetings held", "Only decided prospects count, so open deals don't drag it down."],
             ["Meetings to close", "average meetings per " + w.toLowerCase() + " client", "Includes extra meetings, broken down by stage."],
-            ["Between the forms", "meetings until Form 2, until Form 3", "Shows where extra meetings stop paying off."],
+            ["Between the forms", "meetings until Onboarding Prep (2), until Pay & Sign (3)", "Shows where extra meetings stop paying off."],
             [iv ? "Signed to funded" : "Application to placed", iv ? "funded ÷ signed, and days to fund" : "placed ÷ applications, and days to place", "The leak most firms never measure."],
             ["By source", (iv ? "assets" : "premium") + " won per source", "Which channel actually produces clients."]].map(([t, f, d]) => (
             <div key={t} className={card}><b>{t}</b><span className="font-mono text-[13px] text-[hsl(197,100%,66%)]">{f}</span><p className="text-[13.5px] text-white/78">{d}</p></div>
@@ -422,11 +422,11 @@ function Step3Extra({ niche, allKid }: { niche: Niche; allKid: boolean }) {
             <thead><tr className="bg-[hsla(220,36%,13%,.78)] text-left font-mono text-[11px] uppercase tracking-wider text-white/68"><th className="p-2.5">What</th><th className="p-2.5">Saved on</th><th className="p-2.5">Who sees it</th></tr></thead>
             <tbody className="[&_td]:border-t [&_td]:border-white/[0.16] [&_td]:p-2.5 [&_td]:align-top">
               <tr><td>Booking and where they came from</td><td>Prospect record</td><td>Advisor, firm owner</td></tr>
-              <tr><td>Form 1 answers</td><td>Prospect record and meeting card</td><td>Advisor, firm owner</td></tr>
+              <tr><td>Discovery Meeting (1) answers</td><td>Prospect record and meeting card</td><td>Advisor, firm owner</td></tr>
               <tr><td>Every confirmation, reminder and text</td><td>Message history</td><td>Advisor, firm owner; exportable for compliance</td></tr>
               <tr><td>Every meeting outcome and objection</td><td>Meeting history</td><td>Advisor, firm owner, AI Insights</td></tr>
-              <tr><td>Proposal and price (Form 2)</td><td>Prospect record</td><td>Advisor, firm owner</td></tr>
-              <tr><td>Signed documents and delivery record (Form 3)</td><td>Document vault (planned)</td><td>Advisor, firm owner; exportable for compliance</td></tr>
+              <tr><td>Proposal and price · Onboarding Prep (2)</td><td>Prospect record</td><td>Advisor, firm owner</td></tr>
+              <tr><td>Signed documents and delivery record · Pay & Sign (3)</td><td>Document vault (planned)</td><td>Advisor, firm owner; exportable for compliance</td></tr>
               <tr><td>{iv ? "Account and funding" : "Underwriting and placement"} stages</td><td>Prospect record (planned)</td><td>Advisor, firm owner</td></tr>
             </tbody>
           </table>
@@ -450,7 +450,7 @@ function OrgCard({ k, t, d, kid, allKid }: { k: string; t: string; d: string; ki
   );
 }
 
-/** Discreet pricing: a faint dot in the corner. Same numbers as Close Prep (src/lib/packages.ts + saved overrides). */
+/** Discreet pricing: a faint dot in the corner. Same numbers as Onboarding Prep (src/lib/packages.ts + saved overrides). */
 function Pricing({ pkg }: { pkg: PackageKey }) {
   const [open, setOpen] = useState(false);
   const [avgText, setAvgText] = useState("10,000");
@@ -484,7 +484,7 @@ function Pricing({ pkg }: { pkg: PackageKey }) {
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13.5px]">
             {rows.map(([a, b]) => <div key={a} className="contents"><dt className="text-white/72">{a}</dt><dd className="text-right font-mono tabular-nums">{b}</dd></div>)}
           </dl>
-          <p className="text-[11.5px] text-white/60">Starting numbers. Final terms are set in Form 2.</p>
+          <p className="text-[11.5px] text-white/60">Starting numbers. Final terms are set in Onboarding Prep (2).</p>
         </div>
       )}
     </>

@@ -8,7 +8,7 @@ import { Link } from "react-router-dom";
 import { BackLink } from "@/components/ui/back-link";
 
 /**
- * Employee-facing Form 3 entry point.
+ * Employee-facing Pay & Sign (3) entry point.
  * Route: /employee/pay-sign/:leadId
  *
  * Resolves the deal's service_agreement envelope, then hands the salesman
@@ -89,7 +89,7 @@ export default function EmployeePaySign() {
     <div className="max-w-3xl mx-auto py-8 px-4 space-y-6">
       <div>
         <BackLink fallback={`/employee/close-prep/${leadId}`} className="mb-3 !text-muted-foreground hover:!text-foreground" />
-        <p className="text-xs text-muted-foreground">Form 3 · Pay &amp; Sign</p>
+        <p className="text-xs text-muted-foreground">Pay &amp; Sign (3)</p>
         <h1 className="text-2xl font-bold text-foreground">{deal.deal_name || "Untitled deal"}</h1>
         <p className="text-xs text-muted-foreground mt-1">
           Status: <span className="font-medium text-foreground">{deal.pay_sign_status || "pending"}</span>
@@ -98,12 +98,12 @@ export default function EmployeePaySign() {
 
       {!envelope ? (
         <Card className="p-5 border-amber-500/30 bg-amber-500/5">
-          <p className="text-sm font-medium">Form 2 not submitted yet</p>
+          <p className="text-sm font-medium">Onboarding Prep (2) not submitted yet</p>
           <p className="text-xs text-muted-foreground mt-1">
-            Complete Close Prep for this lead first — Form 2 generates the proposal, service agreement envelope, and closing meeting.
+            Complete Onboarding Prep for this lead first — Onboarding Prep (2) generates the proposal, service agreement envelope, and closing meeting.
           </p>
           <Button asChild size="sm" className="mt-3">
-            <Link to={`/employee/close-prep/${leadId}`}>Open Close Prep (Form 2)</Link>
+            <Link to={`/employee/close-prep/${leadId}`}>Open Onboarding Prep (2)</Link>
           </Button>
         </Card>
       ) : (
@@ -141,7 +141,7 @@ export default function EmployeePaySign() {
 
           <div className="flex gap-2 pt-2">
             <Button variant="ghost" size="sm" onClick={() => navigate(`/employee/close-prep/${leadId}`)}>
-              Back to Close Prep
+              Back to Onboarding Prep
             </Button>
             {publicUrl && (
               <Button size="sm" variant="secondary" onClick={() => navigate(`/pay-sign/${envelope.share_token}`)}>

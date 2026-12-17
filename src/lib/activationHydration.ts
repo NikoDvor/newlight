@@ -35,7 +35,7 @@ export async function hydrateWorkspaceFromActivation(
     if (form.primary_location) clientUpdate.primary_location = form.primary_location;
     if (form.default_timezone) clientUpdate.timezone = form.default_timezone;
     if (form.service_package) clientUpdate.service_package = form.service_package;
-    // Steps + niche from Form 4 (Dec 8 2026). Niche also marks the firm as financial for the SEO plan generator.
+    // Steps + niche from Activation Meeting (4) (Dec 8 2026). Niche also marks the firm as financial for the SEO plan generator.
     if (Array.isArray(form.active_steps) && form.active_steps.length) clientUpdate.active_steps = form.active_steps;
     if (form.firm_type) {
       clientUpdate.firm_type = form.firm_type;

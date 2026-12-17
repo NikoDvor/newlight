@@ -1,5 +1,5 @@
-// Sample data for demo firms (Dec 14 2026). Fictional people only. Used when a demo firm is activated (Form 4)
-// and when Form 1 builds a prospect's demo account (supabase/functions/prospect-demo, Dec 17 2026).
+// Sample data for demo firms (Dec 14 2026). Fictional people only. Used when a demo firm is activated · Activation Meeting (4)
+// and when Discovery Meeting (1) builds a prospect's demo account (supabase/functions/prospect-demo, Dec 17 2026).
 // Pure, with no imports, so the browser (src/lib/firmDemoSeed.ts re-exports it) and edge functions share one copy.
 type FirmTypeKey = "ria" | "advisor" | "hybrid" | "insurance" | "agency";
 

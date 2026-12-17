@@ -113,7 +113,7 @@ export function useBdrPipelineRevenue(
       }
       setRepNames(names);
 
-      // Only the deals BDR leads actually produced — the Form 2 linkage.
+      // Only the deals BDR leads actually produced — the Onboarding Prep (2) linkage.
       const dealIds = Array.from(
         new Set(leadRows.map((l) => l.crm_deal_id).filter(Boolean) as string[]),
       );

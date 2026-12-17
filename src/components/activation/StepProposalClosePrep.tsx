@@ -95,7 +95,7 @@ export function StepProposalClosePrep({ form, set, submitting, clientId }: Props
 
   return (
     <div className="space-y-4">
-      <ActivationHelp title="Close Prep" items={[
+      <ActivationHelp title="Onboarding Prep" items={[
         "Confirm the fee the client is agreeing to",
         "Pick a pricing model — flat retainer or commission on revenue",
         "Capture anything the closer needs to know",

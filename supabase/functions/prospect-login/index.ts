@@ -1,4 +1,4 @@
-// Prospect login (Admin → Clients → Prospects). Form 1 creates the prospect's app + login but sends them
+// Prospect login (Admin → Clients → Prospects). Discovery Meeting (1) creates the prospect's app + login but sends them
 // nothing; this lets an admin see the login email and send the client a link to set their OWN password.
 //   action "get"   → { email, has_logged_in, invite_status, app_url }
 //   action "link"  → same + a one-time set-password link (admin copies it and sends it themselves)

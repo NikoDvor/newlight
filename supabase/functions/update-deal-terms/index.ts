@@ -58,9 +58,9 @@ Deno.serve(async (req) => {
       return json({ error: "Forbidden" }, 403);
     }
 
-    // Package deals: price and agreement terms are fixed at Form 2 (price approval, plan terms, hash). Re-submit Form 2 before signing instead.
+    // Package deals: price and agreement terms are fixed at Onboarding Prep (2) (price approval, plan terms, hash). Re-submit Onboarding Prep (2) before signing instead.
     if ((deal as any).package) {
-      return json({ error: "Package deals can't be edited here. Re-submit Form 2 so pricing approval, plan terms and the agreement stay in sync." }, 400);
+      return json({ error: "Package deals can't be edited here. Re-submit Onboarding Prep (2) so pricing approval, plan terms and the agreement stay in sync." }, 400);
     }
     // Never rewrite a document the client has signed (or paid against).
     if (deal.service_agreement_envelope_id) {

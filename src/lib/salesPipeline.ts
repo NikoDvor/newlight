@@ -1,6 +1,6 @@
 /**
  * Pipeline Guide content (Training Center → Pipeline Guide) — NewLight's own sales pipeline, by role.
- * BDR = leads → Dialer → books the first meeting (Form 1). SDR = Discovery → Form 2 → Closing → Pay & Sign.
+ * BDR = leads → Dialer → books the first meeting · Discovery Meeting (1). SDR = Discovery → Onboarding Prep (2) → Closing → Pay & Sign.
  * Same layout as the Client Showcase: belt → stops with "Say it simply" + "Full details".
  * Who codes: rep = you, partner = the other role, lead = prospect/client, admin = NewLight admin, robot = automatic, data = saved.
  * Keep in step with: claude/meeting-outcomes-system.md, claude/lead-pool-plan.md, claude/contractor-reps-and-payouts.md.
@@ -66,7 +66,7 @@ export const ONBOARDING: GStop[] = [
     d: "Your booking links live in Your Forms. Practice the Discovery script and Calculator until you can run it without reading.",
     kid: "Your calendar is ready and you practice the meeting until it feels easy.", feat: ["Booking links", "Calculator practice", "Client Showcase"],
     hang: [["rep", "Check your booking links"], ["rep", "Practice the Calculator"]],
-    boxes: [b("You do", [["rep", "Open Your Forms: your Form 1 link and your meeting link"], ["rep", "Practice a full Discovery in Calculator → Practice"], ["rep", "Click through the Client Showcase so you can screen-share it"]])] },
+    boxes: [b("You do", [["rep", "Open Your Forms: your Discovery Meeting (1) link and your meeting link"], ["rep", "Practice a full Discovery in Calculator → Practice"], ["rep", "Click through the Client Showcase so you can screen-share it"]])] },
 ];
 
 /* ---------------- The pipeline ---------------- */
@@ -90,10 +90,10 @@ export const PIPELINE: GStop[] = [
     kid: "If they say call me later, the app reminds you. If they say no, they take a break and come back later.", feat: ["Callback alerts", "Rest by reason", "Fresh salesman later"],
     hang: [["rep", "Schedule a callback"], ["robot", "Pings you when it's due"], ["robot", "A \"no\" rests, then returns"]],
     boxes: [b("Automatic", [["robot", "Callback due: text, email and app alert with their number"], ["robot", "Every night: \"no\" leads rest 60 days to a year depending on why"], ["robot", "6+ calls with no real conversation: rests 60 days"], ["robot", "Friday 9pm: imported leads untouched for 10 work days go back to the pool"]])] },
-  { id: "form1", who: ["bdr"], z: "booked", small: "Form 1", t: "Book the first meeting",
-    d: "While they're still on the phone, send your Form 1 link. They pick a time, the meeting goes on the calendar with a Zoom link, and the lead turns Warm.",
+  { id: "form1", who: ["bdr"], z: "booked", small: "Discovery Meeting (1)", t: "Book the first meeting",
+    d: "While they're still on the phone, send your Discovery Meeting (1) link. They pick a time, the meeting goes on the calendar with a Zoom link, and the lead turns Warm.",
     kid: "While you're on the phone, they pick a time to meet.", feat: ["Book on the call", "Zoom link", "Lead turns Warm"],
-    hang: [["rep", "Send your Form 1 link"], ["lead", "They pick a time"], ["robot", "Zoom + confirmations"]],
+    hang: [["rep", "Send your Discovery Meeting (1) link"], ["lead", "They pick a time"], ["robot", "Zoom + confirmations"]],
     boxes: [b("You do", [["rep", "Send the link and stay on until they've booked"]]), b("Lead does", [["lead", "Picks a time and answers a few questions"]]),
       b("Automatic", [["robot", "Zoom link, calendar invite, confirmations to both sides"], ["robot", "Lead moves to Warm"], ["robot", "Started but didn't finish booking: you get a speed alert to call back"]]),
       b("Measured", [["data", "Meetings booked, dials per meeting"]])] },
@@ -109,22 +109,22 @@ export const PIPELINE: GStop[] = [
     boxes: [b("You do", [["rep", "Open the lead in the Calculator and run the script"], ["rep", "Log attendance and the result: won (moved forward), another meeting first, rescheduled or lost"], ["rep", "Lost: pick the main reason"]]),
       b("Automatic", [["robot", "A meeting with no outcome shows as overdue to you and admin"]]),
       b("Saved", [["data", "Attendance, result, objection, meeting number"]])] },
-  { id: "extra1", who: ["sdr"], z: "meet", small: "Extra", t: "Another meeting before Form 2", results: true,
+  { id: "extra1", who: ["sdr"], z: "meet", small: "Extra", t: "Another meeting before Onboarding Prep (2)", results: true,
     d: "They came but want one more talk first, often to bring the spouse or partner. Pick a time or send your meeting link. It's counted as its own extra meeting, not a reschedule.",
     kid: "They liked it but want to talk one more time first.", feat: ["Pick a time or send link", "Reason saved"],
     hang: [["rep", "Book it or send the link"], ["data", "Counted as follow-up #1, #2…"]],
-    boxes: [b("You do", [["rep", "Pick why: needs the decision maker, more info, wants to think, review numbers, ran out of time"]]), b("Measured", [["data", "Meetings it takes to reach Form 2"]])] },
+    boxes: [b("You do", [["rep", "Pick why: needs the decision maker, more info, wants to think, review numbers, ran out of time"]]), b("Measured", [["data", "Meetings it takes to reach Onboarding Prep (2)"]])] },
   { id: "missed", who: ["sdr"], z: "meet", small: "Detour", t: "No-show or reschedule",
     d: "The meeting didn't happen. Send your rebook link or pick a new time. A 72-hour clock starts: no new time by then and the lead goes back to Cold.",
     kid: "They missed it, so they get an easy way to pick a new time.", feat: ["Rebook link", "72-hour clock"],
     hang: [["robot", "Rebook link sent"], ["robot", "Warning at 67h"], ["robot", "Cold at 72h"]],
     boxes: [b("Automatic", [["robot", "Rebook link to the lead (text only with consent)"], ["robot", "Warning at 67 hours, back to Cold at 72"]]), b("Saved", [["data", "Try 2, try 3 of the same meeting"]])] },
-  { id: "form2", who: ["sdr"], z: "close", small: "Form 2", t: "Close Prep: package and price",
+  { id: "form2", who: ["sdr"], z: "close", small: "Onboarding Prep (2)", t: "Onboarding Prep: package and price",
     d: "Pick the package and price, and book the closing meeting with every decision maker before Discovery ends. The lead turns Hot.",
     kid: "You pick their package and price, and book the next meeting.", feat: ["Package + price", "Meeting 2 booked", "Lead turns Hot"],
     hang: [["rep", "Pick package + price"], ["rep", "Book Meeting 2 on the call"], ["robot", "Lead turns Hot"]],
     boxes: [b("You do", [["rep", "Growth, Command Center or Enterprise; prices start from their average client value"], ["rep", "Book Meeting 2 with every decision maker"]]),
-      b("Rules", [["", "Won the Discovery but no Form 2 within 24 hours: \"Expired — No Form 2\""]]),
+      b("Rules", [["", "Won the Discovery but no Onboarding Prep (2) within 24 hours: \"Expired — No Onboarding Prep (2)\""]]),
       b("Automatic", [["robot", "Deal created, Zoom for Meeting 2, emails to both sides, Pay & Sign link ready"]])] },
   { id: "closing", who: ["sdr"], z: "close", small: "Meeting 2", t: "Closing", results: true,
     d: "Walk them through the plan and the price, and close on the call. Won: send Pay & Sign while you're still on with them.",
@@ -136,7 +136,7 @@ export const PIPELINE: GStop[] = [
     kid: "They want one more look before they sign.", feat: ["Counted separately"],
     hang: [["rep", "Book it"], ["data", "Counted separately"]],
     boxes: [b("Measured", [["data", "Meetings it takes to reach Pay & Sign"]])] },
-  { id: "form3", who: ["sdr"], z: "close", small: "Form 3", t: "Pay & Sign",
+  { id: "form3", who: ["sdr"], z: "close", small: "Pay & Sign (3)", t: "Pay & Sign",
     d: "The client reviews the agreement, pays and signs online. Then they book their onboarding meeting themselves.",
     kid: "They pay and sign online, then pick a time to get started.", feat: ["Pay + sign online", "Speed alert", "Onboarding booked"],
     hang: [["lead", "Pays and signs"], ["robot", "Opened but stopped? You're alerted"], ["lead", "Books onboarding"]],
@@ -168,7 +168,7 @@ export const GCLOCK = (role: SalesRole): [GWho, string, string, ("bdr" | "sdr")[
     ["robot", "24h · 3h · 15m before", "Meeting reminders to you and the lead.", ["bdr", "sdr"]],
     ["robot", "When a meeting ends", "Outcome due. Not logged? Shows as overdue to you and admin.", ["sdr"]],
     ["robot", "Every hour", "No-show clock: warning at 67 hours, back to Cold at 72.", ["sdr"]],
-    ["robot", "24h after a won Discovery", "No Form 2 yet: \"Expired — No Form 2\".", ["sdr"]],
+    ["robot", "24h after a won Discovery", "No Onboarding Prep (2) yet: \"Expired — No Onboarding Prep (2)\".", ["sdr"]],
     ["robot", "Every day", "Hot deals that went quiet too long are closed out.", ["sdr"]],
   ];
   return role === "both" ? all : all.filter((c) => c[3].includes(role));

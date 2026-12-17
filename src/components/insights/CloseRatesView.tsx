@@ -55,8 +55,8 @@ export function CloseRatesView({ pick, reps }: { pick: PickerState; reps: { id: 
     { k: "Close rate · booked → won", r: now.wonOfBooked, b: before?.wonOfBooked, sub: `${now.wonOfBooked.num} won of ${now.booked} first booked in ${pick.period.label}${now.openOfBooked ? ` · ${now.openOfBooked} still open` : ""}`, big: true },
     { k: "Per meeting held", r: now.perMeeting, b: before?.perMeeting, sub: `${now.wins} won ÷ ${now.held} meetings held` },
     { k: "Show-up rate", r: now.showUp, b: before?.showUp, sub: `${now.showUp.num} attended of ${now.showUp.den} that were due` },
-    { k: "Discovery → Form 2", r: now.discToForm2, b: before?.discToForm2, sub: `${now.discToForm2.num} of ${now.discToForm2.den} discoveries held` },
-    { k: "Form 2 → paid & signed", r: now.form2ToWon, b: before?.form2ToWon, sub: `${now.form2ToWon.num} of ${now.form2ToWon.den} Form 2s` },
+    { k: "Discovery → Onboarding Prep (2)", r: now.discToForm2, b: before?.discToForm2, sub: `${now.discToForm2.num} of ${now.discToForm2.den} discoveries held` },
+    { k: "Onboarding Prep (2) → paid & signed", r: now.form2ToWon, b: before?.form2ToWon, sub: `${now.form2ToWon.num} of ${now.form2ToWon.den} Onboarding Preps (2)` },
   ];
   const maxBooked = Math.max(1, ...v.trend.map((x) => x.r.booked));
 

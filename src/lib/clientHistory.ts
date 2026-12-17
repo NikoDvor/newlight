@@ -5,8 +5,8 @@ import type { ClientFile } from "@/lib/clientFile";
  * Complete client history (Dec 10 2026, Niko): every form answer, every interaction and every meeting —
  * from the first cold touch through closing, onboarding and every service meeting since.
  *
- * Sources: nl_bdr_leads (+ outcome_history, notes), crm_deals (Close Prep / Pay & Sign fields), form_submissions
- * (Form 1 answers, matched by the client's email/phone), bdr_calendar_events (+ metadata, attendees, outcomes,
+ * Sources: nl_bdr_leads (+ outcome_history, notes), crm_deals (Onboarding Prep / Pay & Sign fields), form_submissions
+ * (Discovery Meeting (1) answers, matched by the client's email/phone), bdr_calendar_events (+ metadata, attendees, outcomes,
  * recordings), bdr_call_outcomes, nl_text_sends (message text), nl_email_leads (cold email), notification_send_log
  * (emails/texts the app sent), crm_activities (notes, confirm texts), nl_bdr_objections, proposals,
  * document_envelopes, onboarding_progress, nl_billing_schedule (payments).
@@ -51,11 +51,11 @@ const show = (v: any): string => {
   return String(v);
 };
 const phoneFmt = (v: any) => { const d = String(v || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); return d.length === 10 ? `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}` : String(v || ""); };
-/** "won" on a discovery means they moved on to Form 2; on a closing it means they signed. */
-const resultLabel = (kind: string, r: string | null) => !r ? "" : r === "won" ? (kind === "discovery" ? "Moved on to Form 2" : kind === "closing" ? "Won — going to Pay & Sign" : "Done") : r === "another_meeting" ? "Needs another meeting" : pretty(r);
+/** "won" on a discovery means they moved on to Onboarding Prep (2); on a closing it means they signed. */
+const resultLabel = (kind: string, r: string | null) => !r ? "" : r === "won" ? (kind === "discovery" ? "Moved on to Onboarding Prep (2)" : kind === "closing" ? "Won — going to Pay & Sign" : "Done") : r === "another_meeting" ? "Needs another meeting" : pretty(r);
 export { resultLabel };
 const usd = (n: any) => (n == null || n === "" ? null : `$${Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 })}`);
-const KIND: Record<string, string> = { discovery: "Discovery (Form 1)", closing: "Closing (Form 2)", pay_sign: "Pay & Sign (Form 3)", onboarding: "Onboarding (Form 4)", check_in: "Check-in", service: "Service meeting", phone_call: "Phone call" };
+const KIND: Record<string, string> = { discovery: "Discovery Meeting (1)", closing: "Closing · Onboarding Prep (2)", pay_sign: "Pay & Sign (3)", onboarding: "Activation Meeting (4)", check_in: "Check-in", service: "Service meeting", phone_call: "Phone call" };
 export const meetingKindLabel = (k: string) => KIND[k] || pretty(k || "meeting");
 
 async function batchIn(table: string, cols: string, key: string, ids: string[], extra?: (q: any) => any) {
@@ -138,7 +138,7 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
 
   // ---- Forms ----
   const forms: FormAnswers[] = [];
-  // Form 1 — the booking: who booked, contact details, and the booking form's answers.
+  // Discovery Meeting (1) — the booking: who booked, contact details, and the booking form's answers.
   const disc = events.filter((e) => e.meeting_kind === "discovery").sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
   const f1rows: { q: string; a: string }[] = [];
   if (disc?.metadata) {
@@ -189,9 +189,9 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
       }
     }
   }
-  forms.unshift({ label: "Form 1 · Discovery booking", at: disc?.created_at || null, rows: f1rows, note: disc ? undefined : lead?.skipped_discovery ? "Skipped — went straight to Form 2." : "No discovery booking on file." });
+  forms.unshift({ label: "Discovery Meeting (1) booking", at: disc?.created_at || null, rows: f1rows, note: disc ? undefined : lead?.skipped_discovery ? "Skipped — went straight to Onboarding Prep (2)." : "No discovery booking on file." });
 
-  // Form 2 — Close Prep (deal + lead fields it writes).
+  // Onboarding Prep (2) — Onboarding Prep (deal + lead fields it writes).
   const pkg: Record<string, string> = { growth: "Growth", command_center: "Command Center", enterprise: "Enterprise" };
   const f2: { q: string; a: string }[] = [];
   const add = (q: string, v: any) => { if (v != null && v !== "" && !(Array.isArray(v) && !v.length)) f2.push({ q, a: show(v) }); };
@@ -218,9 +218,9 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
     add("Sales team size", lead.sales_team_size);
     add("Booking system", lead.booking_system_platform || lead.booking_platform);
   }
-  forms.splice(forms.findIndex((x) => x.label.startsWith("Form 1")) + 1, 0, { label: "Form 2 · Close Prep", at: deal?.close_prep_completed_at || null, rows: f2, note: deal?.close_prep_completed_at ? undefined : "Not filled in yet." });
+  forms.splice(forms.findIndex((x) => x.label.startsWith("Discovery Meeting (1)")) + 1, 0, { label: "Onboarding Prep (2)", at: deal?.close_prep_completed_at || null, rows: f2, note: deal?.close_prep_completed_at ? undefined : "Not filled in yet." });
 
-  // Form 3 — Pay & Sign.
+  // Pay & Sign (3) — Pay & Sign.
   const docs = f.documents || [];
   const agreement = docs.find(({ env }) => env.id === deal?.service_agreement_envelope_id) || docs[0];
   const f3: { q: string; a: string }[] = [];
@@ -236,9 +236,9 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
     (agreement?.signatures || []).forEach((s: any) => add3("Signature", `${s.signer_name} (${s.signer_email}) · ${new Date(s.signed_at).toLocaleString()}${s.ip_address ? ` · IP ${s.ip_address}` : ""}`));
   }
   ((proposals || []) as any[]).forEach((p) => add3(`Proposal · ${p.proposal_title || "Proposal"}`, `${pretty(String(p.proposal_status || ""))}${p.setup_fee ? ` · setup ${usd(p.setup_fee)}` : ""}${p.monthly_fee ? ` · ${usd(p.monthly_fee)}/mo` : ""}${p.offer_summary ? ` · ${p.offer_summary}` : ""}`));
-  forms.splice(forms.findIndex((x) => x.label.startsWith("Form 2")) + 1, 0, { label: "Form 3 · Pay & Sign", at: deal?.paid_signed_at || deal?.pay_sign_sent_at || null, rows: f3, note: deal?.pay_sign_sent_at ? undefined : "Not sent yet." });
+  forms.splice(forms.findIndex((x) => x.label.startsWith("Onboarding Prep (2)")) + 1, 0, { label: "Pay & Sign (3)", at: deal?.paid_signed_at || deal?.pay_sign_sent_at || null, rows: f3, note: deal?.pay_sign_sent_at ? undefined : "Not sent yet." });
 
-  // Form 4 — Live / onboarding.
+  // Activation Meeting (4) — Live.
   const ob = ((onboarding || []) as any[])[0];
   const f4: { q: string; a: string }[] = [];
   if (deal?.fully_activated_at) f4.push({ q: "Live since", a: new Date(deal.fully_activated_at).toLocaleString() });
@@ -248,7 +248,7 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
   }
   const obm = meetings.filter((m) => m.phase === "onboarding");
   if (obm.length) f4.push({ q: "Onboarding meetings", a: obm.map((m) => `${new Date(m.starts_at).toLocaleDateString()} · ${m.attendance || "pending"}`).join(" | ") });
-  forms.splice(forms.findIndex((x) => x.label.startsWith("Form 3")) + 1, 0, { label: "Form 4 · Live / onboarding", at: deal?.fully_activated_at || null, rows: f4, note: f4.length ? undefined : "Not live yet." });
+  forms.splice(forms.findIndex((x) => x.label.startsWith("Pay & Sign (3)")) + 1, 0, { label: "Activation Meeting (4) · Live", at: deal?.fully_activated_at || null, rows: f4, note: f4.length ? undefined : "Not live yet." });
 
   // ---- Every interaction ----
   const I: Interaction[] = [];
@@ -272,7 +272,7 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
   ((acts || []) as any[]).forEach((a) => I.push({ at: a.created_at, kind: "note", title: pretty(String(a.activity_type || "Note")), detail: a.activity_note, who: nm.get(a.created_by) || null }));
   ((objs || []) as any[]).forEach((o) => I.push({ at: o.created_at, kind: "objection", title: `Objection · ${pretty(String(o.objection_category))}`, detail: o.meeting_kind ? `On the ${meetingKindLabel(o.meeting_kind)}` : null }));
   (Array.isArray(lead?.outcome_history) ? lead.outcome_history : []).forEach((h: any) => { if (h?.timestamp) I.push({ at: h.timestamp, kind: "system", title: h.label || pretty(String(h.outcome || "Update")), detail: h.notes || h.note || null }); });
-  forms.forEach((x) => { if (x.at && x.label.startsWith("Form")) I.push({ at: x.at, kind: "form", title: `${x.label} ${x.label.startsWith("Form 3") ? "— signed & paid" : "completed"}` }); });
+  forms.forEach((x) => { if (x.at && x.label.startsWith("Form")) I.push({ at: x.at, kind: "form", title: `${x.label} ${x.label.startsWith("Pay & Sign (3)") ? "— signed & paid" : "completed"}` }); });
   docs.forEach(({ env }) => {
     if (env.sent_at) I.push({ at: env.sent_at, kind: "document", title: `Sent: ${env.title}` });
     if (env.viewed_at) I.push({ at: env.viewed_at, kind: "document", title: `Opened: ${env.title}` });

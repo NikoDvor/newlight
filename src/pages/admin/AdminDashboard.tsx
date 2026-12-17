@@ -148,7 +148,7 @@ export default function AdminDashboard() {
         <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <CardTitle className="text-sm font-semibold text-white/80">All Sub-Accounts</CardTitle>
-            <p className="text-[11px] text-white/35 mt-1">Every provisioned workspace, including unpaid prospects from Form 1 bookings</p>
+            <p className="text-[11px] text-white/35 mt-1">Every provisioned workspace, including unpaid prospects from Discovery Meeting (1) bookings</p>
           </div>
           <div className="relative w-full sm:w-64">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/30" />
@@ -286,7 +286,7 @@ export default function AdminDashboard() {
           </CardHeader>
           <CardContent className="space-y-1">
             {[
-              { label: "Activate a Firm (Form 4)", path: "/admin/firm-activation" },
+              { label: "Activation Meeting (4)", path: "/admin/firm-activation" },
               { label: "Provision Queue", path: "/admin/provision" },
               { label: "Deploy Template", path: "/admin/templates" },
               { label: "Review Fix Now Items", path: "/admin/fix-now" },

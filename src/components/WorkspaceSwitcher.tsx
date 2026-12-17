@@ -23,8 +23,8 @@ export function WorkspaceSwitcher() {
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    // Only live clients (paid + signed on Pay & Sign, activated on Form 4) and the demo account. Firm accounts first.
-    // Prospects created at the Form 1 booking live in Admin → Clients → Prospects.
+    // Only live clients (paid + signed on Pay & Sign, activated on Activation Meeting (4)) and the demo account. Firm accounts first.
+    // Prospects created at the Discovery Meeting (1) booking live in Admin → Clients → Prospects.
     loadClientTiers().then(({ live }) => setClients([...live.filter((c) => c.firm), ...live.filter((c) => !c.firm)]));
   }, []);
 
@@ -43,7 +43,7 @@ export function WorkspaceSwitcher() {
   };
 
   const handleClientSwitch = (client: ClientItem) => {
-    // Form 4 firm accounts open in the firm app.
+    // Activation Meeting (4) firm accounts open in the firm app.
     if (client.firm) {
       try { sessionStorage.setItem("nl-firm-last", client.id); } catch { /* storage off */ }
       navigate("/firm");

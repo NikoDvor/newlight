@@ -11,8 +11,8 @@ import { periodAt, stepPeriod, type Period } from "@/lib/periods";
  *  - Close rate  = of the leads first booked in the period, how many are won (whenever they closed).
  *  - Per meeting = wins in the period ÷ meetings held (attended) in the period.
  *  - Show-up     = attended ÷ (attended + no-show) for meetings that started in the period.
- *  - Discovery → Form 2: leads whose discovery was held in the period that have Form 2 done.
- *  - Form 2 → won: deals with Form 2 done in the period that are paid + signed.
+ *  - Discovery → Onboarding Prep (2): leads whose discovery was held in the period that have Onboarding Prep (2) done.
+ *  - Onboarding Prep (2) → won: deals with Onboarding Prep (2) done in the period that are paid + signed.
  *  - Days to close: first booking → paid + signed, median, for wins in the period.
  */
 const db = supabase as any;

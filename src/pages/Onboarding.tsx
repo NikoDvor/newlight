@@ -480,17 +480,17 @@ export default function Onboarding() {
   return (
     <div>
       <PageHeader
-        title={isAdminOps ? "Onboarding · Form 4 Admin View" : "Workspace Setup"}
+        title={isAdminOps ? "Onboarding · Activation Meeting (4) Admin View" : "Workspace Setup"}
         description={
           isAdminOps
-            ? "Admin-side view of the Form 4 activation flow. The client-facing unified version lives at /activation."
+            ? "Admin-side view of the Activation Meeting (4) activation flow. The client-facing unified version lives at /activation."
             : "Complete your master onboarding form to auto-configure your workspace"
         }
       />
       {isAdminOps && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
           <span className="text-foreground">
-            This is the admin-side onboarding surface. The client-facing unified Form 4 lives at{" "}
+            This is the admin-side onboarding surface. The client-facing unified Activation Meeting (4) lives at{" "}
             <code className="rounded bg-muted px-1.5 py-0.5 text-xs">/activation</code>.
           </span>
           <Button variant="outline" size="sm" onClick={() => navigate("/activation")}>

@@ -8,10 +8,10 @@ import { weekStart as pWeekStart } from "@/lib/salesBoard";
 /**
  * "Today" strip — the first thing to read each morning, on admin Pipeline
  * (scope="team", optional salesman) and the salesman's My Pipeline (scope="mine").
- *   Meetings today · Outcomes overdue · Form 1s this week · Form 2s this week ·
+ *   Meetings today · Outcomes overdue · Form 1s this week · Onboarding Preps (2) this week ·
  *   Pay & Signs waiting · Won this month. Each tile links to where you act on it.
  *   Admin Dashboard (scope "team", Dec 8 2026): "Outcomes overdue" moved into each salesman's profile,
- *   replaced by "Form 3s this week" (Pay & Signs sent this week). The salesman portal keeps "Outcomes overdue".
+ *   replaced by "Pay & Signs (3) this week" (Pay & Signs sent this week). The salesman portal keeps "Outcomes overdue".
  */
 const TRACKED = ["discovery", "closing", "onboarding", "check_in"];
 
@@ -91,8 +91,8 @@ export default function TodayStrip({ scope, repUserId }: { scope: "team" | "mine
     { k: "today", label: "Meetings today", icon: CalendarClock, to: team ? "/admin/staff-calendars" : "/employee/calendar", color: "hsl(199,90%,62%)" },
     ...(team ? [] : [{ k: "overdue", label: "Outcomes overdue", icon: AlertTriangle, to: "/employee", color: "hsl(0,72%,64%)", alert: true }]),
     { k: "form1", label: "Form 1s this week", icon: CalendarPlus, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(38,92%,58%)" },
-    { k: "form2", label: "Form 2s this week", icon: ClipboardCheck, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(14,90%,62%)" },
-    ...(team ? [{ k: "form3", label: "Form 3s this week", icon: FileSignature, to: "/admin/sales-pipeline", color: "hsl(290,70%,68%)" }] : []),
+    { k: "form2", label: "Onboarding Preps (2) this week", icon: ClipboardCheck, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(14,90%,62%)" },
+    ...(team ? [{ k: "form3", label: "Pay & Signs (3) this week", icon: FileSignature, to: "/admin/sales-pipeline", color: "hsl(290,70%,68%)" }] : []),
     { k: "waiting", label: "Pay & Signs waiting", icon: FileSignature, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(268,82%,72%)", alert: true },
     { k: "won", label: "Won this month", icon: Trophy, to: team ? "/admin/sales-pipeline" : "/employee/leads", color: "hsl(142,72%,50%)" },
   ];

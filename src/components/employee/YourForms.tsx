@@ -47,7 +47,7 @@ export function YourForms() {
 
   if (!cal) return null;
 
-  // Firm accounts: one public booking link on the firm's own calendar; no Close Prep or Pay & Sign (NewLight's).
+  // Firm accounts: one public booking link on the firm's own calendar; no Onboarding Prep or Pay & Sign (NewLight's).
   const firm = !!getAccountScope();
   const firmLink = `${origin}/meet/${cal.booking_slug || (cal as any).id}`;
   const meetingUrl = firm ? firmLink : cal.booking_slug ? `${origin}/sales/meet/${cal.booking_slug}` : "";
@@ -55,7 +55,7 @@ export function YourForms() {
     {
       kind: "link",
       key: "form-1",
-      label: "Form 1",
+      label: "Discovery Meeting (1)",
       icon: Users,
       name: "Discovery Form",
       badge: "Books Meeting 1",
@@ -66,22 +66,22 @@ export function YourForms() {
     {
       kind: "action",
       key: "form-2",
-      label: "Form 2",
+      label: "Onboarding Prep (2)",
       icon: ClipboardCheck,
-      name: "Close Prep",
+      name: "Onboarding Prep",
       badge: "Books Meeting 2",
       pickerKind: "close-prep",
-      hint: "Fill it at the end of discovery — package, terms, and book Meeting 2 with them. (Cold leads can skip Form 1.)",
+      hint: "Fill it at the end of discovery — package, terms, and book Meeting 2 with them. (Cold leads can skip Discovery Meeting (1).)",
     },
     {
       kind: "action",
       key: "form-3",
-      label: "Form 3",
+      label: "Pay & Sign (3)",
       icon: ScrollText,
       name: "Pay & Sign",
       badge: "During Meeting 2",
       pickerKind: "pay-sign",
-      hint: "Pick a lead that finished Form 2 — send their Pay & Sign link during the closing meeting and walk them through it.",
+      hint: "Pick a lead that finished Onboarding Prep (2) — send their Pay & Sign link during the closing meeting and walk them through it.",
     },
   ];
   const forms: FormItem[] = firm
@@ -139,7 +139,7 @@ export function YourForms() {
         <BookingLinkCard name="Meeting link · Any extra meeting" badge="Before the next form" url={meetingUrl} />
         <div className="mt-1.5 flex items-start gap-2 text-[10px] text-muted-foreground">
           <CalendarPlus className="h-3 w-3 shrink-0 mt-px" />
-          <span>Send this when a lead wants another meeting before Form 2 or Pay &amp; Sign. They enter name, phone, email and notes and pick a time; they get the Zoom link and reminders. It's logged on their lead as a follow-up.</span>
+          <span>Send this when a lead wants another meeting before Onboarding Prep (2) or Pay &amp; Sign. They enter name, phone, email and notes and pick a time; they get the Zoom link and reminders. It's logged on their lead as a follow-up.</span>
         </div>
       </div>
       <LogExternalMeetingDialog open={logOpen} lead={null} onClose={() => setLogOpen(false)} />

@@ -28,7 +28,7 @@ const empty: AttendeeDraft = { name: "", email: "", phone: "" };
 
 /**
  * Draft list of extra attendees for a meeting that doesn't exist yet
- * (Form 2, + Meeting). Shows people from this lead's earlier meetings for
+ * (Onboarding Prep (2), + Meeting). Shows people from this lead's earlier meetings for
  * one-tap reuse.
  */
 export default function AttendeesEditor({

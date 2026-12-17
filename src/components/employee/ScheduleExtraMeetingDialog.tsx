@@ -21,7 +21,7 @@ import { computeAvailableSlots, weeklyMapToRows } from "@/lib/availabilitySlots"
  * "Away from our Zoom" = no Zoom link and nothing sent to the client/attendees.
  */
 export const EXTRA_MEETING_TYPES = [
-  { key: "discovery_followup", label: "Discovery follow-up", kind: "discovery", hint: "Another strategy call before Form 2" },
+  { key: "discovery_followup", label: "Discovery follow-up", kind: "discovery", hint: "Another strategy call before Onboarding Prep (2)" },
   { key: "closing_followup", label: "Closing follow-up", kind: "closing", hint: "Another closing call before Pay & Sign" },
   { key: "onboarding", label: "Onboarding", kind: "onboarding", hint: "Extra onboarding session" },
   { key: "check_in", label: "Check-in", kind: "check_in", hint: "General check-in with the client" },

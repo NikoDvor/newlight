@@ -8,7 +8,7 @@ import { pt, ptMidnight, iso, ymd } from "@/lib/pacific";
  * "Today" is the Pacific day (the team's day), whatever the viewer's clock says.
  * Rules match the widgets the stops jump to: outcome overdue = no outcome 2h after the meeting (salesBoard);
  * no-shows = logged no-show outcomes, 72h ghost clock from when it was logged (NoShowsFollowUpsWidget);
- * "Expired — No Form 2" = leads currently in stage expired_no_close_prep.
+ * "Expired — No Onboarding Prep (2)" = leads currently in stage expired_no_close_prep.
  * Any failed query throws, so the belt shows an error instead of a quiet zero.
  */
 export interface BeltCell { n: number | null; sub?: string; late?: number; lateLabel?: string; lateText?: string }
@@ -142,7 +142,7 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
     disc: meet("discovery", false),
     extra1: meet("discovery", true),
     missed: { n: rebook.length, sub: "to rebook (72h)", late: rebookLate, lateLabel: "under 24h left" },
-    form2: { n: (form2 as any).count ?? 0, sub: "filled today", late: (expired as any).count ?? 0, lateLabel: "expired, no Form 2" },
+    form2: { n: (form2 as any).count ?? 0, sub: "filled today", late: (expired as any).count ?? 0, lateLabel: "expired, no Onboarding Prep (2)" },
     closing: meet("closing", false),
     extra2: meet("closing", true),
     form3: { n: waiting.length, sub: "waiting to pay & sign", late: waitingLate, lateLabel: "waiting 24h+" },

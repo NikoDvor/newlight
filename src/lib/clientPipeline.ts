@@ -1,7 +1,7 @@
 /**
  * Client Showcase content — the pipeline NewLight builds for a client firm, by type of firm and package.
  * Used by the Client Showcase page (/employee/showcase, /admin/showcase). Prices are NOT here: they come from
- * src/lib/packages.ts so the showcase always matches Close Prep and Pay & Sign.
+ * src/lib/packages.ts so the showcase always matches Onboarding Prep and Pay & Sign.
  * Who codes: lead = prospect, rep = advisor, admin = firm owner, nl = NewLight team, robot = automatic, data = saved/measured.
  */
 export type Niche = "advisor" | "ria" | "hybrid" | "insurance";
@@ -107,7 +107,7 @@ const S2 = (n: Niche, growth: boolean): Station[] => {
         box("Measured", [["data", "Cost per click, cost per booked meeting"], ["data", "Which ad booked which meeting"]]),
         box("Goal", [["", "Put the firm in front of the right people every day."]])] },
     { id: "landing", z: "s2", t: "Landing page and booking form", small: "Step 2",
-      d: "One page with one job: book a meeting. It shows the firm's real open times and works fast on phones." + (growth ? "" : " The booking form is Form 1, the first stop of Step 3."),
+      d: "One page with one job: book a meeting. It shows the firm's real open times and works fast on phones." + (growth ? "" : " The booking form is Discovery Meeting (1), the first stop of Step 3."),
       kid: "When someone clicks the ad, they land on a simple page where they can pick a time to talk.",
       feat: ["One clear offer", "Real calendar", "Fast on phones"],
       hang: [["lead", "Prospect lands on the page"], ["lead", "Picks a time"]],
@@ -153,7 +153,7 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
         box("Saved", [["data", "Prospect record, meeting, source, advisor, time booked"]]),
         box("Shows up", [["rep", "Advisor's calendar and the Booked column"], ["admin", "Firm owner's dashboard: new meetings this week"]]),
         box("Measured", [["data", "Meetings booked by source and by advisor"]])] },
-    { id: "form1", z: "booked", t: "Form 1 · Qualifying questions", small: "Form 1", tag: ["tpl", "Template"] as [string, string],
+    { id: "form1", z: "booked", t: "Discovery Meeting (1) · Qualifying questions", small: "Discovery Meeting (1)", tag: ["tpl", "Template"] as [string, string],
       d: "The booking page asks a few questions before they confirm. The advisor walks into the first meeting already knowing what matters, and anyone below the firm's minimum gets a polite not-a-fit path.",
       kid: "Before you meet, they answer a few questions so you know how you can help.",
       feat: ["Editable questions", "Minimum check", "Answers on the meeting card"],
@@ -169,7 +169,7 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
       feat: ["24 hours", "3 hours", "15 minutes", "Self-reschedule"],
       hang: [["robot", "Reminders 24h · 3h · 15m"], ["lead", "Can move it from the link"], ["rep", "Advisor gets a prep summary"]],
       boxes: [box("Automatic", [["robot", "Confirmation right away"], ["robot", "Reminders 24 hours, 3 hours and 15 minutes before"], ["robot", "Texts only to people who agreed to get them"], ["robot", "A reschedule link in every message"]]),
-        box("Advisor gets", [["rep", "The same reminders, plus the Form 1 answers to prepare"]]),
+        box("Advisor gets", [["rep", "The same reminders, plus the Discovery Meeting (1) answers to prepare"]]),
         box("Saved", [["data", "Every message sent, with the time it went out"]]),
         box("Measured", [["data", "Show-up rate, by source and by how far out it was booked"]])] },
     { id: "m1", z: "meet", t: "Meeting 1 · Discovery", small: "Meeting 1", results: true,
@@ -177,7 +177,7 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
       kid: "You meet, you listen, and then you tell the app how it went.",
       feat: ["Outcome in two taps", "Objection saved", "Next meeting booked on the call"],
       hang: [["rep", "Runs the meeting"], ["rep", "Logs: showed up? how did it go?"], ["data", "Result + objection saved"], ["robot", "No outcome? Flagged overdue"]],
-      boxes: [box("Advisor does", [["rep", "Runs the meeting"], ["rep", "Logs attendance and the result: won (moved forward), another meeting first, rescheduled, or lost"], ["rep", "Picks the main objection, if there was one"], ["rep", "Won: fills Form 2 and books Meeting 2 before hanging up"]]),
+      boxes: [box("Advisor does", [["rep", "Runs the meeting"], ["rep", "Logs attendance and the result: won (moved forward), another meeting first, rescheduled, or lost"], ["rep", "Picks the main objection, if there was one"], ["rep", "Won: fills Onboarding Prep (2) and books Meeting 2 before hanging up"]]),
         box("Automatic", [["robot", "A meeting with no outcome shows as overdue"], ["robot", "Firm owner sees every overdue outcome"]]),
         box("Saved", [["data", "Attendance, result, objection, notes and meeting number"]]),
         box("Shows up", [["rep", "Advisor's 'Needs an outcome' list"], ["admin", "Firm owner's results page"]]),
@@ -201,7 +201,7 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
         box("Automatic", [["robot", "Rebook link goes out right away"], ["robot", "Advisor reminded before the 72 hours run out"], ["robot", "No new time after 72 hours: moved to the follow-up lane"]]),
         box("Saved", [["data", "Try 2, try 3 of the same meeting"]]),
         box("Measured", [["data", "No-show rate"], ["data", "Share rebooked within 72 hours"]])] },
-    { id: "form2", z: "prop", t: "Form 2 · " + f2.t, small: "Form 2", tag: ["tpl", "Template"] as [string, string],
+    { id: "form2", z: "prop", t: "Onboarding Prep (2) · " + f2.t, small: "Onboarding Prep (2)", tag: ["tpl", "Template"] as [string, string],
       d: f2.d + " The closing meeting is booked before the first meeting ends.",
       kid: f2.kid,
       feat: ["Editable template", "Pricing rules", "Meeting 2 booked"],
@@ -215,8 +215,8 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
       d: "The advisor walks them through the proposal and they decide, ideally while still on the call.",
       kid: "You show them the plan, answer their questions, and they decide.",
       feat: ["Same outcome in two taps", "Objection saved", "Sign on the call"],
-      hang: [["rep", "Presents the proposal"], ["lead", "Decides"], ["rep", "Yes? Sends Form 3 on the call"], ["robot", "Goes quiet too long? Closed out"]],
-      boxes: [box("Advisor does", [["rep", "Presents the proposal"], ["rep", "Logs the result and objection"], ["rep", "Yes: sends Form 3 while still on the call"]]),
+      hang: [["rep", "Presents the proposal"], ["lead", "Decides"], ["rep", "Yes? Sends Pay & Sign (3) on the call"], ["robot", "Goes quiet too long? Closed out"]],
+      boxes: [box("Advisor does", [["rep", "Presents the proposal"], ["rep", "Logs the result and objection"], ["rep", "Yes: sends Pay & Sign (3) while still on the call"]]),
         box("Automatic", [["robot", "A proposal that goes quiet too long is closed out as 'went silent' and moved to follow-up, so the numbers stay honest"]]),
         box("Saved", [["data", "Result, objection and notes"]]),
         box("Measured", [["data", "Close rate"], ["data", "Top objections at the close"]])] },
@@ -227,7 +227,7 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
       hang: [["lead", "Wants one more look"], ["rep", "Books it"], ["data", "Counted separately"]],
       boxes: [box("Advisor does", [["rep", "Books it now or sends the meeting link"], ["rep", "Picks the reason"]]),
         box("Measured", [["data", "Meetings it takes to reach the signature"], ["data", "Where extra meetings stop paying off"]])] },
-    { id: "form3", z: "prop", t: "Form 3 · " + f3.t, small: "Form 3", tag: ["plan", "Planned"] as [string, string],
+    { id: "form3", z: "prop", t: "Pay & Sign (3) · " + f3.t, small: "Pay & Sign (3)", tag: ["plan", "Planned"] as [string, string],
       d: "They review and sign everything online while the advisor is still on the call. Every document delivery is time-stamped" + (inv(n) ? ", which is exactly the record an examiner asks for." : ", so there's a record if anyone asks later."),
       kid: "They sign everything online while you're still on the call.",
       feat: ["E-sign", "Delivery record", "Stall alert"],

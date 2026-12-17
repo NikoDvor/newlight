@@ -113,7 +113,7 @@ export interface ActivationFormState {
   monthly_fee: string;
   contract_term: string;
   service_package: string;
-  /** Steps the client pays for (Form 4, Dec 8 2026): 1 Get Found, 2 Fill the Calendar, 3 Win the Client. */
+  /** Steps the client pays for (Activation Meeting (4), Dec 8 2026): 1 Get Found, 2 Fill the Calendar, 3 Win the Client. */
   active_steps: number[];
   /** Niche: ria | hybrid | advisor | insurance. */
   firm_type: string;
@@ -400,7 +400,7 @@ export const LEGACY_STEPS = [
 // ── New 7-stage sales spine wizard ──
 export const WIZARD_STAGES = [
   { id: 1, title: "Qualification", icon: "Target" },
-  { id: 2, title: "Proposal + Close Prep", icon: "FileText" },
+  { id: 2, title: "Proposal + Onboarding Prep", icon: "FileText" },
   { id: 3, title: "Close Outcome", icon: "Gavel" },
   { id: 4, title: "Activation Details", icon: "CreditCard" },
   { id: 5, title: "Branding / CRM / Calendar / Services", icon: "Palette" },

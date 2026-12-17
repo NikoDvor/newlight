@@ -1,5 +1,5 @@
 // Firm account (Dec 15 2026 restart): NewLight's admin layout, sidebar and pages, limited to one firm.
-// The firm's package (Form 4) decides which admin modules show; its firm type decides the wording.
+// The firm's package · Activation Meeting (4) decides which admin modules show; its firm type decides the wording.
 // Data scoping is done once, in src/lib/accountScope.ts — pages render only after the scope is set.
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -68,7 +68,7 @@ export default function FirmAdminLayout() {
 
   // Each firm gets its own query cache, so nothing cached on an admin page can show here.
   const queryClient = useMemo(() => new QueryClient(), [scope]);
-  // Shared sales pages say "Form 1", "Pay & Sign": plain steps for a firm (NewLight Account keeps NewLight's words).
+  // Shared sales pages say "Discovery Meeting (1)", "Pay & Sign": plain steps for a firm (NewLight Account keeps NewLight's words).
   const [mainEl, mainRef] = useState<HTMLElement | null>(null);
   const plainWords = !!scope && scope.firmType !== "agency";
   useEffect(() => { if (plainWords && mainEl) return watchFirmWords(mainEl); }, [plainWords, mainEl, scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -138,7 +138,7 @@ export default function FirmAdminLayout() {
               </div>}
             </div>
             {firms === null && <p className="text-sm text-white/40">Loading…</p>}
-            {firms?.length === 0 && <p className="text-sm text-white/40">{isAdmin ? "No firms yet. Activate one on Form 4 with a firm type." : "Your account isn't linked to a firm yet. Ask your NewLight contact."}</p>}
+            {firms?.length === 0 && <p className="text-sm text-white/40">{isAdmin ? "No firms yet. Activate one on Activation Meeting (4) with a firm type." : "Your account isn't linked to a firm yet. Ask your NewLight contact."}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
               {(firms || []).map((f) => (
                 <button key={f.id} onClick={() => setFirmId(f.id)} className="rounded-xl border border-white/10 p-4 text-left transition-colors hover:border-[hsl(211,96%,60%)]/50" style={{ background: "hsla(218,42%,10%,.75)" }}>

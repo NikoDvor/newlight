@@ -122,10 +122,10 @@ function JobFlow() {
       <FlowSteps steps={[
         { title: "Leads arrive", sub: "6pm, your cities" },
         { title: "Dial", sub: "Your own pace" },
-        { title: "Book", sub: "Form 1" },
+        { title: "Book", sub: "Discovery Meeting (1)" },
         { title: "Discovery", sub: "Their numbers", tone: "sdr" },
-        { title: "Close", sub: "Form 2", tone: "sdr" },
-        { title: "Pay & Sign", sub: "Form 3", tone: "won" },
+        { title: "Close", sub: "Onboarding Prep (2)", tone: "sdr" },
+        { title: "Pay & Sign", sub: "Pay & Sign (3)", tone: "won" },
       ]} />
     </Frame>
   );
@@ -168,9 +168,9 @@ function KpiFunnel() {
   const rows = [
     { l: "Dials", w: 100, note: "your pace" },
     { l: "Conversations", w: 72 },
-    { l: "First meetings (Form 1)", w: 50 },
-    { l: "Close Preps (Form 2)", w: 32 },
-    { l: "Won (Form 3)", w: 20 },
+    { l: "First meetings · Discovery Meeting (1)", w: 50 },
+    { l: "Onboarding Preps (2)", w: 32 },
+    { l: "Won · Pay & Sign (3)", w: 20 },
   ];
   return (
     <Frame caption="Each step feeds the next. A drop shows you where to work.">
@@ -208,7 +208,7 @@ function CommissionSplit() {
 
 const APP_ITEMS = [
   { t: "My Pipeline", d: "Home. Today strip, meetings needing an outcome, your board by stage, Your Forms, dial goal." },
-  { t: "My Leads", d: "Every lead you own. Buttons for Numbers, + Meeting, Booked elsewhere, Close Prep." },
+  { t: "My Leads", d: "Every lead you own. Buttons for Numbers, + Meeting, Booked elsewhere, Onboarding Prep." },
   { t: "My Calendar", d: "Your meetings. Open one to set it away from our Zoom or add attendees." },
   { t: "Dialer", d: "Where you call. Tap a row for every decision maker. Mark Dialed when done." },
   { t: "Lead Sourcing", d: "Pull extra leads when you run out. New ones arrive by themselves at about 6pm Pacific, Sun–Thu." },
@@ -294,19 +294,19 @@ function StageFlow() {
         steps={[
           { title: "Cold", sub: "Calling", tone: "muted" },
           { title: "Warm", sub: "First meeting booked" },
-          { title: "Hot", sub: "Close Prep done", tone: "sdr" },
+          { title: "Hot", sub: "Onboarding Prep done", tone: "sdr" },
           { title: "Won", sub: "Paid + signed", tone: "won" },
         ]}
-        connectors={["Form 1", "Form 2", "Form 3"]}
+        connectors={["Discovery Meeting (1)", "Onboarding Prep (2)", "Pay & Sign (3)"]}
       />
     </Frame>
   );
 }
 
 const GAME = [
-  { e: "A prospect books through your Form 1 link.", a: "Warm" },
+  { e: "A prospect books through your Discovery Meeting (1) link.", a: "Warm" },
   { e: "Great call — they said \"sounds interesting\" but didn't book.", a: "Cold" },
-  { e: "You fill Close Prep after a discovery you won.", a: "Hot" },
+  { e: "You fill Onboarding Prep after a discovery you won.", a: "Hot" },
   { e: "A Warm lead's discovery is rescheduled.", a: "Warm" },
   { e: "You log Lost on a Hot lead's closing meeting.", a: "Cold" },
   { e: "The client pays and signs on Pay & Sign.", a: "Won" },
@@ -362,9 +362,9 @@ function Forms() {
   return (
     <Frame>
       <FlowSteps steps={[
-        { title: "Form 1 · Discovery", sub: "Booking link → Warm" },
-        { title: "Form 2 · Close Prep", sub: "Price + terms → Hot", tone: "sdr" },
-        { title: "Form 3 · Pay & Sign", sub: "Paid + signed → Won", tone: "won" },
+        { title: "Discovery Meeting (1)", sub: "Booking link → Warm" },
+        { title: "Onboarding Prep (2)", sub: "Price + terms → Hot", tone: "sdr" },
+        { title: "Pay & Sign (3)", sub: "Paid + signed → Won", tone: "won" },
       ]} connectors={["Meeting 1", "Meeting 2"]} />
     </Frame>
   );
@@ -754,8 +754,8 @@ function BreakEven() {
 
 function FullStack() {
   const [tab, setTab] = useState<"call" | "meeting">("call");
-  const call = ["Breathe", "Opener", "Read & match", "Interrupt", "Rapport", "Mine", "Trial close", "Ask + silence", "Book with Form 1"];
-  const meet = ["Setup + numbers open", "Rapport", "Discovery numbers", "Mine the gap", "Show the app", "Pre-close", "Real urgency", "Offer + guarantee", "Close + Form 2"];
+  const call = ["Breathe", "Opener", "Read & match", "Interrupt", "Rapport", "Mine", "Trial close", "Ask + silence", "Book with Discovery Meeting (1)"];
+  const meet = ["Setup + numbers open", "Rapport", "Discovery numbers", "Mine the gap", "Show the app", "Pre-close", "Real urgency", "Offer + guarantee", "Close + Onboarding Prep (2)"];
   const list = tab === "call" ? call : meet;
   return (
     <Frame>
@@ -794,7 +794,7 @@ function OptionClose() {
             style={{ borderColor: pick === t ? "hsl(152,70%,50%)" : "hsla(211,96%,60%,.2)", color: "white" }}>{t}</button>
         ))}
       </div>
-      {pick && <p className="mt-3 text-[13px] text-[hsl(152,70%,62%)]">Booked. Now send your Form 1 link while you're still on the call.</p>}
+      {pick && <p className="mt-3 text-[13px] text-[hsl(152,70%,62%)]">Booked. Now send your Discovery Meeting (1) link while you're still on the call.</p>}
     </Frame>
   );
 }

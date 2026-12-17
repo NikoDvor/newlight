@@ -1,5 +1,5 @@
 // Speed alerts (pg_cron every 10 minutes). Tells the salesman the moment a lead shows buying intent but stops:
-//   A) Booking page: the lead entered their details on Form 1 but didn't pick a time (10+ minutes ago).
+//   A) Booking page: the lead entered their details on Discovery Meeting (1) but didn't pick a time (10+ minutes ago).
 //   B) Pay & Sign: the client opened their Pay & Sign page but hasn't paid and signed (15+ minutes later).
 //   C) Callback due: a callback the salesman scheduled in the Dialer is due within 10 minutes.
 // Each alert is sent once (nl_speed_alerts), by text (if the rep has a phone on file), email, and in-app notification.
@@ -53,7 +53,7 @@ Deno.serve(async (req) => {
     });
   }
 
-  // A) Form 1 details entered, no time picked.
+  // A) Discovery Meeting (1) details entered, no time picked.
   const { data: cals } = await admin.from("bdr_calendars").select("id, user_id, client_id, booking_form_id").not("booking_form_id", "is", null);
   const byForm = new Map<string, any[]>();
   for (const c of cals || []) { const a = byForm.get(c.booking_form_id) || []; a.push(c); byForm.set(c.booking_form_id, a); }
@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
     sent.push(`callback:${l.id}`);
   }
 
-  // Hand off to the sales nudges (outcome overdue, Pay & Sign unopened, expired no Form 2, morning summary).
+  // Hand off to the sales nudges (outcome overdue, Pay & Sign unopened, expired no Onboarding Prep (2), morning summary).
   // Runs in the background so this cron call still returns fast; same cron headers are forwarded.
   if (req.headers.get("x-cron-secret")) {
     const fwd: Record<string, string> = { "Content-Type": "application/json", "x-cron-secret": req.headers.get("x-cron-secret")! };

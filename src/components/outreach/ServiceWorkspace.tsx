@@ -97,7 +97,7 @@ export default function ServiceWorkspace({ m }: { m: OutreachModule }) {
       {err && <p className="text-sm text-red-300">{err}</p>}
       {!clients && !err && <p className="text-sm text-white/45">Loading…</p>}
       {clients && clients.length === 0 && (
-        <div className={`${card} p-5 text-sm text-white/60`}>No live client pays for {m.step === "Step One" ? "Step One (Get Found)" : "Step Two (Fill the Calendar)"} yet. Clients show here once Form 4 activates them on a package that includes it.</div>
+        <div className={`${card} p-5 text-sm text-white/60`}>No live client pays for {m.step === "Step One" ? "Step One (Get Found)" : "Step Two (Fill the Calendar)"} yet. Clients show here once Activation Meeting (4) activates them on a package that includes it.</div>
       )}
 
       {/* BOARD */}

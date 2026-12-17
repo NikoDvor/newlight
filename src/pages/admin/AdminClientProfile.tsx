@@ -336,7 +336,7 @@ export default function AdminClientProfile() {
                 <Field label="Recurring Fee" value={`${money(deal.recurring_fee)}/mo`} />
                 <Field label="Retainer KPI" value={deal.retainer_kpi || "—"} />
                 <Field label="Pay & Sign Status" value={<Pill className={deal.pay_sign_status === "paid_signed" ? "bg-[hsla(152,60%,44%,.15)] text-[hsl(152,60%,55%)]" : "bg-[hsla(40,96%,60%,.15)] text-[hsl(40,96%,68%)]"}>{String(deal.pay_sign_status || "—").replace(/_/g, " ")}</Pill>} />
-                <Field label="Close Prep Completed" value={dt(deal.close_prep_completed_at)} />
+                <Field label="Onboarding Prep Completed" value={dt(deal.close_prep_completed_at)} />
                 <Field label="Fully Activated" value={dt(deal.fully_activated_at)} />
                 <Field label="Assigned Rep" value={repName(deal.assigned_user)} />
                 <Field label="Created" value={d(deal.created_at)} />

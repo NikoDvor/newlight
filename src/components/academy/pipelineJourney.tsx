@@ -20,16 +20,16 @@ const LEAD = "Harbor Light Family Office";
 const HAPPY: Step[] = [
   { t: "Cold — calling", where: "Dialer", tap: "Call → close for the meeting", stage: "cold", hi: ["cold"], tiles: [0, 0, 0, 0, 0, 0],
     d: "Cold leads live in the Dialer, not on the board. The banner shows how many you have to call." },
-  { t: "Form 1 — first meeting booked", where: "Your Forms → Form 1", tap: "They book on your link while you're on the phone", stage: "warm", hi: ["f1", "board", "tiles"], tiles: [1, 0, 1, 0, 0, 0],
+  { t: "Discovery Meeting (1) — first meeting booked", where: "Your Forms → Discovery Meeting (1)", tap: "They book on your link while you're on the phone", stage: "warm", hi: ["f1", "board", "tiles"], tiles: [1, 0, 1, 0, 0, 0],
     d: "The card appears in Warm. Booked another way, or ran discovery on the call? My Leads → Booked elsewhere (→ We're talking now)." },
   { t: "Meeting 1 ends", where: "My Pipeline", tap: "Nothing yet — it's waiting on you", stage: "warm", hi: ["outcome", "tiles"], tiles: [1, 1, 1, 0, 0, 0],
     d: "The moment a meeting ends without an outcome, it shows here and on NewLight's admin screen as overdue." },
-  { t: "Log the outcome", where: "Needs an outcome → Log outcome", tap: "Attended → Won → Fill out Form 2", stage: "warm", hi: ["outcome"], tiles: [1, 0, 1, 0, 0, 0],
-    outcome: { kind: "Discovery", att: "Attended", res: "Won", btn: "Fill out Form 2" },
-    d: "Two questions: did it happen, and how did it go. Won on a discovery takes you straight into Form 2." },
-  { t: "Form 2 — Close Prep", where: "Your Forms → Form 2", tap: "Package, terms, book Meeting 2 with them", stage: "hot", hi: ["f2", "board", "tiles"], tiles: [1, 0, 1, 1, 0, 0],
+  { t: "Log the outcome", where: "Needs an outcome → Log outcome", tap: "Attended → Won → Fill out Onboarding Prep (2)", stage: "warm", hi: ["outcome"], tiles: [1, 0, 1, 0, 0, 0],
+    outcome: { kind: "Discovery", att: "Attended", res: "Won", btn: "Fill out Onboarding Prep (2)" },
+    d: "Two questions: did it happen, and how did it go. Won on a discovery takes you straight into Onboarding Prep (2)." },
+  { t: "Onboarding Prep (2) — Onboarding Prep", where: "Your Forms → Onboarding Prep (2)", tap: "Package, terms, book Meeting 2 with them", stage: "hot", hi: ["f2", "board", "tiles"], tiles: [1, 0, 1, 1, 0, 0],
     d: "Book Meeting 2 with them before discovery ends — every decision maker on it. The card moves to Hot." },
-  { t: "Meeting 2 — Pay & Sign live", where: "Your Forms → Form 3", tap: "Send the link during the meeting, walk them through it", stage: "hot", hi: ["f3", "tiles"], tiles: [1, 0, 1, 1, 1, 0],
+  { t: "Meeting 2 — Pay & Sign live", where: "Your Forms → Pay & Sign (3)", tap: "Send the link during the meeting, walk them through it", stage: "hot", hi: ["f3", "tiles"], tiles: [1, 0, 1, 1, 1, 0],
     d: "They review, pay and sign while you stay on. Until it's signed, it counts as a Pay & Sign waiting." },
   { t: "Log the outcome", where: "Needs an outcome → Log outcome", tap: "Attended → Won", stage: "hot", hi: ["outcome"], tiles: [1, 0, 1, 1, 1, 0],
     outcome: { kind: "Closing", att: "Attended", res: "Won", btn: "Won — send Pay & Sign" },
@@ -46,8 +46,8 @@ const DETOURS: Step[] = [
     outcome: { kind: "Discovery", att: "Attended", res: "Reschedule" }, d: "Pick the new time and why. A new Zoom link goes out. The stage doesn't change." },
   { t: "Lost", where: "Log outcome", tap: "Lost → main reason", stage: "cold", hi: ["outcome", "cold"], tiles: [1, 0, 1, 0, 0, 0],
     outcome: { kind: "Closing", att: "Attended", res: "Lost" }, d: "Pick the main reason (required). The lead goes back to Cold." },
-  { t: "No Form 2", where: "My Pipeline", tap: "Fill Form 2 after a won discovery", stage: "warm", hi: ["board"], tiles: [1, 0, 1, 0, 0, 0], flag: "Expired — No Form 2",
-    d: "Won the discovery but never filled Form 2? The card is marked Expired — No Form 2." },
+  { t: "No Onboarding Prep (2)", where: "My Pipeline", tap: "Fill Onboarding Prep (2) after a won discovery", stage: "warm", hi: ["board"], tiles: [1, 0, 1, 0, 0, 0], flag: "Expired — No Onboarding Prep (2)",
+    d: "Won the discovery but never filled Onboarding Prep (2)? The card is marked Expired — No Onboarding Prep (2)." },
   { t: "Pay & Sign stalled", where: "My Pipeline", tap: "Lost, or Still waiting", stage: "hot", hi: ["outcome", "tiles"], tiles: [1, 0, 1, 1, 1, 0],
     outcome: { kind: "Pay & Sign stalled" }, d: "Opened but not finished? You get a speed alert after 15 minutes. Not signed after 7 days? The app asks you: Lost or Still waiting." },
 ];
@@ -83,7 +83,7 @@ export function PipelineJourney() {
       <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-[hsl(222,40%,5%)] p-2 sm:p-3">
         <Box on={hi("tiles")}>
           <div className="grid-preserve grid grid-cols-3 gap-1.5 sm:grid-cols-6">
-            {["Meetings today", "Overdue", "Form 1s", "Form 2s", "Pay & Signs", "Won"].map((l, k) => (
+            {["Meetings today", "Overdue", "Form 1s", "Onboarding Preps (2)", "Pay & Signs", "Won"].map((l, k) => (
               <div key={l} className="rounded-md border px-2 py-1.5" style={{ borderColor: k === 1 && s.tiles[1] ? "hsla(0,80%,60%,.6)" : "rgba(255,255,255,.08)" }}>
                 <p className="truncate text-[8px] font-bold uppercase tracking-wider text-white/45">{l}</p>
                 <motion.p key={s.tiles[k]} initial={{ scale: 1.25 }} animate={{ scale: 1 }} className="text-[14px] font-bold tabular-nums text-white">{s.tiles[k]}</motion.p>
@@ -125,7 +125,7 @@ export function PipelineJourney() {
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold text-[hsl(197,100%,70%)]">Cold · to call</p>
-              <p className="truncate text-[10px] text-white/45">No Form 1 yet — they live in the Dialer</p>
+              <p className="truncate text-[10px] text-white/45">No Discovery Meeting (1) yet — they live in the Dialer</p>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[15px] font-bold tabular-nums text-white">{s.stage === "cold" ? 41 : 40}</span>
@@ -139,7 +139,7 @@ export function PipelineJourney() {
             {(["warm", "hot", "won"] as const).map((c) => (
               <div key={c} className="min-w-0 rounded-md border border-white/[0.07] p-1.5" style={{ borderTop: `2px solid ${COL[c]}` }}>
                 <p className="text-[10px] font-bold capitalize" style={{ color: COL[c] }}>{c}</p>
-                <p className="truncate text-[8px] text-white/40">{c === "warm" ? "Form 1 booked" : c === "hot" ? "Form 2 done" : "Paid + signed"}</p>
+                <p className="truncate text-[8px] text-white/40">{c === "warm" ? "Discovery Meeting (1) booked" : c === "hot" ? "Onboarding Prep (2) done" : "Paid + signed"}</p>
                 <div className="mt-1 space-y-1">
                   <AnimatePresence>
                     {s.stage === c && (
@@ -158,7 +158,7 @@ export function PipelineJourney() {
         </Box>
 
         <div className="grid-preserve grid grid-cols-3 gap-1.5">
-          {[["f1", "Form 1", "Booking link"], ["f2", "Form 2", "Close Prep"], ["f3", "Form 3", "Pay & Sign"]].map(([k, a, b]) => (
+          {[["f1", "Discovery Meeting (1)", "Booking link"], ["f2", "Onboarding Prep (2)", "Onboarding Prep"], ["f3", "Pay & Sign (3)", "Pay & Sign"]].map(([k, a, b]) => (
             <Box key={k} on={hi(k as Area)}>
               <p className="text-[10px] font-bold text-white">{a}</p>
               <p className="truncate text-[9px] text-white/50">{b}</p>

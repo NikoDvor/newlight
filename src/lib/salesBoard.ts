@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
  *  - Outcome overdue (Option B): a tracked meeting with no outcome 2 hours after it ended.
  *    (Moving it to Expired / No-Shows at the end of that day is a separate scheduled job.)
  *  - Follow-ups = "call me back" requests (nl_bdr_leads.callback_at).
- *  - Lost by form: lost outcomes on discovery = after Form 1, closing = after Form 2, pay_sign = at Form 3.
+ *  - Lost by form: lost outcomes on discovery = after Discovery Meeting (1), closing = after Onboarding Prep (2), pay_sign = at Pay & Sign (3).
  */
 export const TRACKED = ["discovery", "closing", "onboarding", "check_in"];
 export const OVERDUE_AFTER_MS = 2 * 3600_000;

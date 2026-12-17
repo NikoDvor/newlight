@@ -199,8 +199,8 @@ function ArchiveDetailView({ id }: { id: string }) {
         )}
       </Block>
 
-      <Block title="Form 1 · booking answers"><Pairs empty="No booking answers on file for this lead." rows={d.form1} /></Block>
-      <Block title="Form 2 · closing prep"><Pairs empty="Form 2 was never filled in for this lead." rows={d.form2} /></Block>
+      <Block title="Discovery Meeting (1) · booking answers"><Pairs empty="No booking answers on file for this lead." rows={d.form1} /></Block>
+      <Block title="Onboarding Prep (2)"><Pairs empty="Onboarding Prep (2) was never filled in for this lead." rows={d.form2} /></Block>
 
       <Block title="Deal">
         <Pairs empty="No deal was opened for this lead." rows={deal ? [

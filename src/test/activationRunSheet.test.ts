@@ -32,7 +32,7 @@ describe("runSheet", () => {
     expect(s.find((x) => x.k === "import")?.title).toBe("Bring in their policyholder list");
     expect(s.find((x) => x.k === "import")?.auto?.status).toBe("1 policyholder in");
   });
-  it("lists the open Form 4 items in the wrap-up", () => {
+  it("lists the open Activation Meeting (4) items in the wrap-up", () => {
     const w = runSheet({ ...base, steps: [3] }).find((x) => x.k === "waiting")!;
     expect(w.do[0]).toBe("Compliance contact: who sends it, and by when?");
   });

@@ -1460,7 +1460,7 @@ export default function BDRDialer() {
                           ))}
                         </optgroup>
                       </select>
-                      {/* Forms on every lead: Form 1 (booking, filled in for this lead) and Form 2 (Close Prep). */}
+                      {/* Forms on every lead: Discovery Meeting (1) (booking, filled in for this lead) and Onboarding Prep (2) (Onboarding Prep). */}
                       <div className="mt-2 flex justify-end">
                         <FormsMenu lead={{
                           id: lead.id, business_name: lead.business_name, owner_name: (lead as any).owner_name,

@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { emptyFirm4, stagesFor, waitingItems, prefillFirm4, payWarning, firmTypeFromNiche } from "@/lib/firmActivation";
 
-describe("firm Form 4", () => {
+describe("firm Activation Meeting (4)", () => {
   it("trims stages by package", () => {
     expect(stagesFor("growth").map((s) => s.id)).toEqual(["confirm", "business", "found", "ads", "review"]);
     expect(stagesFor("command_center").map((s) => s.id)).toEqual(["confirm", "business", "team", "templates", "phone", "review"]);
@@ -15,7 +15,7 @@ describe("firm Form 4", () => {
     s.access1["Google Search Console"].status = "granted";
     expect(waitingItems(s).some((x) => x.includes("Search Console"))).toBe(false);
   });
-  it("prefills from Forms 1–3 without overwriting typed values", () => {
+  it("prefills from Discovery Meeting (1), Onboarding Prep (2) and Pay & Sign (3) without overwriting typed values", () => {
     const s = { ...emptyFirm4(), owner_name: "Typed" };
     const p = prefillFirm4(s, { lead: { business_name: "Acme Wealth", owner_name: "Lead Owner", niche: "RIA", city: "Austin", crd: "123" }, deal: { package: "growth" } });
     expect(p.business_name).toBe("Acme Wealth");

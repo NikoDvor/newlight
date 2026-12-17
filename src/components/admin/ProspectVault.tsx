@@ -10,7 +10,7 @@ import { loadClientTiers, PROSPECT_STAGE_LABEL, type TierClient } from "@/lib/cl
 
 /**
  * Small "Prospects" button → searchable vault of sub-accounts that aren't live yet
- * (mostly auto-created at the Form 1 booking). Live clients are in the workspace switcher.
+ * (mostly auto-created at the Discovery Meeting (1) booking). Live clients are in the workspace switcher.
  */
 export function ProspectVault() {
   const { setViewMode, setActiveClientId } = useWorkspace();
@@ -61,7 +61,7 @@ export function ProspectVault() {
   }, [items, q]);
 
   const openWorkspace = (c: TierClient) => {
-    if (c.firm) { // a Form 1 prospect demo: it's a firm account
+    if (c.firm) { // a Discovery Meeting (1) prospect demo: it's a firm account
       try { sessionStorage.setItem("nl-firm-last", c.id); } catch { /* storage off */ }
       setOpen(false); navigate("/firm"); return;
     }
@@ -87,7 +87,7 @@ export function ProspectVault() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-white"><Users className="h-4 w-4" /> Prospects</DialogTitle>
             <DialogDescription className="text-white/50">
-              Sub-accounts created at the Form 1 booking that aren't live yet. They move to the client switcher once paid, signed and activated.
+              Sub-accounts created at the Discovery Meeting (1) booking that aren't live yet. They move to the client switcher once paid, signed and activated.
             </DialogDescription>
           </DialogHeader>
           <div className="relative">

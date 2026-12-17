@@ -31,7 +31,7 @@ export const adminGroups: NavGroup[] = [
     ungrouped: true,
     items: [
       { title: "AI Insights", description: "Your day: the live pipeline belt, what's late and who's on it.", url: "/admin", icon: LayoutDashboard },
-      { title: "AI Growth Advisor", description: "Every client's services, results, payments and contract, and activations (Form 4). Do the work in Outreach; track it here.", url: "/admin/growth-advisor", icon: Rocket },
+      { title: "AI Growth Advisor", description: "Every client's services, results, payments and contract, and activations · Activation Meeting (4). Do the work in Outreach; track it here.", url: "/admin/growth-advisor", icon: Rocket },
       { title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses, objections and salesmen.", url: "/admin/statistics", icon: BarChart3 },
     ],
   },
@@ -54,7 +54,7 @@ export const adminGroups: NavGroup[] = [
       { title: "Clients", description: "Every client's file: business, people, deal, payments with due-date timers, signed documents, meetings, contact history, app access.", url: "/admin/won-clients", icon: FileText },
       { title: "Billing", description: "Invoices, charges, subscriptions and contracts.", url: "/admin/billing", icon: Wallet },
       { title: "Client Accounts", description: "Sub-accounts, the Prospects vault and the Archive.", url: "/admin/clients", icon: Users },
-      // Dec 17 2026: Form 4 (activation) lives in AI Insights → AI Growth Advisor.
+      // Dec 17 2026: Activation Meeting (4) (activation) lives in AI Insights → AI Growth Advisor.
       { title: "Firm Workspaces", description: "Every firm account at a glance: health, sales, team, payments and compliance. Open any firm from here.", url: "/admin/firm-workspaces", icon: Building2 },
     ],
   },

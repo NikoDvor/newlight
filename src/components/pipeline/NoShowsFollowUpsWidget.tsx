@@ -16,7 +16,7 @@ import { TRACKED, overdueEvents } from "@/lib/salesBoard";
  *  sweep already moved the lead back to Cold) · Rebook (still open).
  * Follow-Ups = "call me back" requests only (nl_bdr_leads.callback_at; cleared when the salesman calls back).
  *  A call-back still open after its time = Expired.
- * The existing 72h unattended rule and 24h "Expired — No Form 2" rule are unchanged.
+ * The existing 72h unattended rule and 24h "Expired — No Onboarding Prep (2)" rule are unchanged.
  */
 const db = supabase as any;
 const PAGE = 10;

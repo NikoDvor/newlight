@@ -1,5 +1,5 @@
 // Firm accounts (Dec 16 2026): what "moved forward" and "won" mean for a firm's salesperson. NewLight's own path
-// goes to Close Prep (Form 2) and Pay & Sign (Form 3) for NewLight's packages and Stripe; a firm has neither.
+// goes to Onboarding Prep (2) and Pay & Sign (3) for NewLight's packages and Stripe; a firm has neither.
 // Discovery moved forward → the lead becomes a prospect deal in the firm's pipeline (hot), next step a closing meeting.
 // Closing won → the deal is won, the lead is won, and the person becomes one of the firm's households/clients.
 // All writes go through the firm scope (firm_ tables, the firm's client_id). Pure helpers tested in src/test/firmClose.test.ts.

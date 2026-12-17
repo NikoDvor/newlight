@@ -193,7 +193,7 @@ function FileView({ userId }: { userId: string }) {
           <Stat k="Outcomes overdue" v={w.overdue.length} tone={w.overdue.length ? "bad" : undefined} />
           <Stat k="Callbacks today" v={t.followUps.length} />
         </div>
-        <p className="mt-2 text-xs text-white/45">Lost this week: {w.lostByForm.form1} after Form 1 · {w.lostByForm.form2} after Form 2 · {w.lostByForm.form3} at Pay & Sign · {w.objections} objections logged</p>
+        <p className="mt-2 text-xs text-white/45">Lost this week: {w.lostByForm.form1} after Discovery Meeting (1) · {w.lostByForm.form2} after Onboarding Prep (2) · {w.lostByForm.form3} at Pay & Sign · {w.objections} objections logged</p>
       </div>
 
       <div className="grid gap-3 lg:grid-cols-2">

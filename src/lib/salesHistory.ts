@@ -5,7 +5,7 @@ import { inPeriod, type Period } from "@/lib/periods";
  * NewLight sales history (admin-owned rows only). The app doesn't store "became warm/hot" moments,
  * so each lead's milestones are rebuilt from timestamps it does store:
  *   warm  = first discovery meeting booked (bdr_calendar_events.created_at)
- *   hot   = Form 2 done (crm_deals.close_prep_completed_at), else first closing meeting booked
+ *   hot   = Onboarding Prep (2) done (crm_deals.close_prep_completed_at), else first closing meeting booked
  *   won   = paid + signed on Pay & Sign (crm_deals.paid_signed_at)
  *   lost  = crm_deals.lost_at, else the lead's close-out time when its stage is lost
  */
@@ -165,7 +165,7 @@ export function statsFor(d: HistData, p: Period): PeriodStats {
 }
 
 export type Milestone = "new" | "warm" | "hot" | "won" | "lost";
-export const MILESTONE_LABEL: Record<Milestone, string> = { new: "New leads", warm: "Became warm (first meeting booked)", hot: "Became hot (Form 2 / closing meeting)", won: "Won (paid & signed)", lost: "Lost" };
+export const MILESTONE_LABEL: Record<Milestone, string> = { new: "New leads", warm: "Became warm (first meeting booked)", hot: "Became hot (Onboarding Prep (2) / closing meeting)", won: "Won (paid & signed)", lost: "Lost" };
 
 /** The leads behind a milestone count, for drill-down lists. */
 export function leadsFor(d: HistData, p: Period, m: Milestone): HistLead[] {

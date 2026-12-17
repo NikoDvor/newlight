@@ -28,7 +28,7 @@ function useBookingSlug() {
   return slug;
 }
 
-/** Opens Form 1 (the rep's booking page) in a new tab, filled in with the lead's details when a lead is given. */
+/** Opens Discovery Meeting (1) (the rep's booking page) in a new tab, filled in with the lead's details when a lead is given. */
 export function openForm1(bookingUrl: string, lead?: FormsLead | null) {
   if (!bookingUrl) { toast({ title: "No booking link yet", description: "Set one up under My Calendar → Settings." }); return; }
   let url = bookingUrl;
@@ -53,8 +53,8 @@ const copy = async (url: string, what: string) => {
 
 /**
  * Small "Forms" button with a dropdown of the four forms:
- *   Form 1 · Discovery (booking link) · Form 2 · Close Prep · Form 3 · Pay & Sign · Meeting link (any extra meeting).
- * With a lead, each opens for that lead; without one (calendar header), Form 2 and 3 ask which lead.
+ *   Discovery Meeting (1) (booking link) · Onboarding Prep (2) · Pay & Sign (3) · Meeting link (any extra meeting).
+ * With a lead, each opens for that lead; without one (calendar header), Onboarding Prep (2) and 3 ask which lead.
  */
 export default function FormsMenu({ lead, onManage, align = "end", className = "" }: {
   lead?: FormsLead | null; onManage?: () => void; align?: "start" | "end"; className?: string; bookingUrl?: string;
@@ -63,7 +63,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
   const slug = useBookingSlug();
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const firm = !!getAccountScope();
-  // Firm accounts have one booking page (/meet/<slug>) and no Close Prep / Pay & Sign.
+  // Firm accounts have one booking page (/meet/<slug>) and no Onboarding Prep / Pay & Sign.
   const form1Url = slug ? (firm ? `${origin}/meet/${slug}` : `${origin}/sales/book/${slug}`) : "";
   const meetUrl = slug ? (firm ? `${origin}/meet/${slug}` : `${origin}/sales/meet/${slug}`) : "";
   const firmStep = (step: "forward" | "won") => async () => {
@@ -77,7 +77,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
     if (!user) return;
     try {
       const rows = await fetchEligible(user.id, kind);
-      if (!rows.length) toast({ title: kind === "close-prep" ? "No leads yet" : "No deals ready yet — complete Form 2 first." });
+      if (!rows.length) toast({ title: kind === "close-prep" ? "No leads yet" : "No deals ready yet — complete Onboarding Prep (2) first." });
       else setPicker({ kind, rows });
     } catch (e: any) { toast({ title: "Couldn't load leads", description: e?.message, variant: "destructive" }); }
   };
@@ -88,7 +88,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
       const { data } = await (supabase as any).from("nl_bdr_leads").select("crm_deal_id").eq("id", lead.id).maybeSingle();
       deal = data?.crm_deal_id ?? null;
     }
-    if (!deal) { toast({ title: "Pay & Sign opens after Form 2", description: "Fill in Close Prep for this lead first." }); return; }
+    if (!deal) { toast({ title: "Pay & Sign opens after Onboarding Prep (2)", description: "Fill in Onboarding Prep for this lead first." }); return; }
     navigate(`/employee/pay-sign/${deal}`);
   };
 
@@ -104,24 +104,24 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
         <DropdownMenuContent align={align} className="min-w-[240px]" onClick={(e) => e.stopPropagation()}>
           {lead?.business_name && <DropdownMenuLabel className="truncate text-[11px] text-muted-foreground">{lead.business_name}</DropdownMenuLabel>}
           <DropdownMenuItem onClick={() => openForm1(form1Url, lead)} disabled={!form1Url}>
-            <Users className="mr-2 h-4 w-4" /> {firm ? "Booking page" : "Form 1 · Discovery"}
+            <Users className="mr-2 h-4 w-4" /> {firm ? "Booking page" : "Discovery Meeting (1)"}
           </DropdownMenuItem>
           {firm ? (lead && <>
             <DropdownMenuItem onClick={firmStep("forward")}><ClipboardCheck className="mr-2 h-4 w-4" /> Moved forward</DropdownMenuItem>
             <DropdownMenuItem onClick={firmStep("won")}><ScrollText className="mr-2 h-4 w-4" /> Mark won</DropdownMenuItem>
           </>) : <>
           <DropdownMenuItem onClick={() => (lead ? navigate(`/employee/close-prep/${lead.id}`) : pick("close-prep"))}>
-            <ClipboardCheck className="mr-2 h-4 w-4" /> Form 2 · Close Prep
+            <ClipboardCheck className="mr-2 h-4 w-4" /> Onboarding Prep (2)
           </DropdownMenuItem>
           <DropdownMenuItem onClick={openForm3}>
-            <ScrollText className="mr-2 h-4 w-4" /> Form 3 · Pay &amp; Sign
+            <ScrollText className="mr-2 h-4 w-4" /> Pay &amp; Sign (3)
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => meetUrl && window.open(meetUrl, "_blank", "noopener")} disabled={!meetUrl}>
-            <CalendarPlus className="mr-2 h-4 w-4" /> Form 4 · Meeting link (extra meeting)
+            <CalendarPlus className="mr-2 h-4 w-4" /> Meeting link (extra meeting)
           </DropdownMenuItem>
           </>}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => copy(form1Url, firm ? "Booking" : "Form 1")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> {firm ? "Copy booking link" : "Copy Form 1 link"}</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => copy(form1Url, firm ? "Booking" : "Discovery Meeting (1)")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> {firm ? "Copy booking link" : "Copy Discovery Meeting (1) link"}</DropdownMenuItem>
           {!firm && <DropdownMenuItem onClick={() => copy(meetUrl, "Meeting")} disabled={!meetUrl}><Copy className="mr-2 h-4 w-4" /> Copy meeting link</DropdownMenuItem>}
           {onManage && <DropdownMenuItem onClick={onManage}><Settings2 className="mr-2 h-4 w-4" /> Manage booking links</DropdownMenuItem>}
         </DropdownMenuContent>
@@ -129,7 +129,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
 
       <Dialog open={!!picker} onOpenChange={(v) => !v && setPicker(null)}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>{picker?.kind === "close-prep" ? "Pick a lead for Form 2 · Close Prep" : "Pick a deal for Form 3 · Pay & Sign"}</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{picker?.kind === "close-prep" ? "Pick a lead for Onboarding Prep (2)" : "Pick a deal for Pay & Sign (3)"}</DialogTitle></DialogHeader>
           <div className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
             {(picker?.rows || []).map((l) => (
               <button key={l.id} onClick={() => {

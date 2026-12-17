@@ -250,7 +250,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
     const evById = new Map(fEvents.map((e) => [e.id, e]));
     const fu = (o: Out) => o.followup_number ?? evById.get(o.event_id)?.followup_number ?? 0;
     const tryOf = (o: Out) => o.attempt_number ?? 1;
-    const NEXT_FORM: Record<string, string> = { discovery: "Form 2", closing: "Pay & Sign" };
+    const NEXT_FORM: Record<string, string> = { discovery: "Onboarding Prep (2)", closing: "Pay & Sign" };
     const rowOf = (label: string, os: Out[]) => {
       const att = os.filter((o) => o.attendance === "attended" || o.attendance === "no_show");
       const n = os.length;
@@ -324,7 +324,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
     return { byFollowup, byTry, needed };
   }, [fEvents, fOuts, leads, deals]);
 
-  /* Between the forms: every meeting in order between Form 1 → Form 2 (discovery) and Form 2 → Form 3 (closing),
+  /* Between the forms: every meeting in order between Discovery Meeting (1) → Onboarding Prep (2) (discovery) and Onboarding Prep (2) → Pay & Sign (3) (closing),
      counting no-shows, reschedules and extra meetings. How many it took, what happened at each, where leads were lost. */
   const between = useMemo(() => {
     const outByEv = new Map(fOuts.map((o) => [o.event_id, o]));
@@ -377,13 +377,13 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
       const dist = BUCKETS.map((b) => ({ b, n: reached.filter((x) => bucket(x.n) === b).length }));
       const topLost = Array.from(lostReasons.entries()).sort((a, b2) => b2[1] - a[1])[0] || null;
       return {
-        kind: k, from: k === "discovery" ? "Form 1" : "Form 2", to: k === "discovery" ? "Form 2" : "Form 3",
+        kind: k, from: k === "discovery" ? "Discovery Meeting (1)" : "Onboarding Prep (2)", to: k === "discovery" ? "Onboarding Prep (2)" : "Pay & Sign (3)",
         rows, dist, reachedN: reached.length, reachedItems,
         avgAll: avg(reached.map((x) => x.n)), avgHeld: avg(reached.map((x) => x.held)),
         lostN: lostItems.length, lostItems, lostAt: BUCKETS.map((b) => ({ b, n: lostAt.get(b) || 0 })), topLost,
       };
     });
-    // Whole way: Form 1 → Form 3 paid, for won clients.
+    // Whole way: Discovery Meeting (1) → Pay & Sign (3) paid, for won clients.
     const won = Array.from(leads.values()).filter((l) => l.crm_deal_id && deals.get(l.crm_deal_id)?.pay_sign_status === "paid_signed");
     const toClose = won.map((l) => {
       const evs = fEvents.filter((e) => e.lead_id === l.id && (e.meeting_kind === "discovery" || e.meeting_kind === "closing"));
@@ -417,7 +417,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
     const funnel: [string, Set<string>][] = [
       ["Discovery booked", discBooked],
       ["Discovery held", leadsWithEv("discovery", attendedEv)],
-      ["Form 2", leadsWithOut("discovery", "won")],
+      ["Onboarding Prep (2)", leadsWithOut("discovery", "won")],
       ["Closing held", leadsWithEv("closing", attendedEv)],
       ["Pay & Sign sent", leadsWithOut("closing", "won")],
       ["Paid + signed", new Set(Array.from(allLeads).filter((l) => dealOf(l)?.pay_sign_status === "paid_signed"))],
@@ -461,7 +461,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
     { key: "meetings", label: "Meetings" }, { key: "attended", label: "Attended" }, { key: "noShows", label: "No-shows" },
     { key: "reschedules", label: "Reschedules" }, { key: "cancellations", label: "Cancellations" },
     { key: "attendance", label: "Attendance %" },
-    { key: "toForm2", label: "Discovery mtgs → Form 2" }, { key: "toPaySign", label: "Closing mtgs → Pay & Sign" },
+    { key: "toForm2", label: "Discovery mtgs → Onboarding Prep (2)" }, { key: "toPaySign", label: "Closing mtgs → Pay & Sign" },
     { key: "extras", label: "Extra mtgs" }, { key: "lastOutcome", label: "Last outcome" }, { key: "objection", label: "Objection" },
     { key: "furthest", label: "Furthest stage" }, { key: "status", label: "Status" },
   ];
@@ -469,7 +469,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
 
   const tiles: { label: string; r: Rate }[] = [
     { label: "Discovery show rate", r: m.discShow },
-    { label: "Discovery → Form 2", r: m.discForm2 },
+    { label: "Discovery → Onboarding Prep (2)", r: m.discForm2 },
     { label: "Closing show rate", r: m.closShow },
     { label: "Closing → Pay & Sign sent", r: m.closPS },
     { label: "Pay & Sign → Paid + signed", r: m.psPaid },
@@ -480,7 +480,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
 
   const COLS: { key: string; label: string }[] = [
     { key: "name", label: "Salesman" }, { key: "discMeetings", label: "Discovery mtgs" },
-    { key: "discShow", label: "Disc show %" }, { key: "discForm2", label: "Disc → Form 2 %" },
+    { key: "discShow", label: "Disc show %" }, { key: "discForm2", label: "Disc → Onboarding Prep (2) %" },
     { key: "closShow", label: "Closing show %" }, { key: "closPS", label: "Closing → P&S %" },
     { key: "psPaid", label: "P&S → Paid %" }, { key: "overall", label: "Close rate %" },
     { key: "lost", label: "Lost" }, { key: "topLost", label: "Top lost reason" }, { key: "missing", label: "Outcomes missing" },
@@ -586,7 +586,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
                 </p>
               </div>
               <div className="rounded-xl bg-white/[0.04] p-4">
-                <p className="text-[10px] text-white/40 uppercase tracking-wider font-semibold">Meetings to close · Form 1 → Form 3 paid</p>
+                <p className="text-[10px] text-white/40 uppercase tracking-wider font-semibold">Meetings to close · Discovery Meeting (1) → Pay & Sign (3) paid</p>
                 <p className="text-2xl font-bold text-white mt-1">
                   {between.toCloseAll == null ? "—" : between.toCloseAll.toFixed(1)}
                   <span className="text-sm font-normal text-white/45"> booked · {between.toCloseHeld == null ? "—" : between.toCloseHeld.toFixed(1)} held</span>
@@ -653,7 +653,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
               <div>
                 <p className="text-[10px] uppercase tracking-wider text-white/40 font-semibold">Extra meetings before the next form</p>
                 <p className="text-[11px] text-white/40 mt-0.5">
-                  When a lead attends but wants another meeting before Form 2 or Pay &amp; Sign. Not a reschedule — the meeting happened.
+                  When a lead attends but wants another meeting before Onboarding Prep (2) or Pay &amp; Sign. Not a reschedule — the meeting happened.
                 </p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -725,7 +725,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
                   </div>
                 </div>
               ))}
-              <p className="text-[11px] text-white/35">"Moved forward" = discovery → Form 2, closing → Pay &amp; Sign sent. Percentages are of logged outcomes for that meeting.</p>
+              <p className="text-[11px] text-white/35">"Moved forward" = discovery → Onboarding Prep (2), closing → Pay &amp; Sign sent. Percentages are of logged outcomes for that meeting.</p>
             </div>
             </>)}
 

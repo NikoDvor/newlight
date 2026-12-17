@@ -16,7 +16,7 @@ describe("firm team", () => {
     expect(inviteRoleFor("Chief compliance officer (CCO)")).toBe("client_team");
   });
 
-  it("lists Form 4 people not added yet, once each", () => {
+  it("lists Activation Meeting (4) people not added yet, once each", () => {
     const roster = [{ name: "A", email: "a@x.com" }, { name: "B", email: "B@x.com" }, { name: "B2", email: "b@x.com" }, { name: "No email" }];
     expect(rosterNotAdded(roster, [{ email: "A@X.com", status: "invited" }]).map((p) => p.name)).toEqual(["B"]);
     expect(rosterNotAdded(roster, [{ email: "a@x.com", status: "removed" }]).map((p) => p.name)).toEqual(["A", "B"]);

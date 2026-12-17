@@ -1,7 +1,7 @@
-// Prospect demo accounts (Dec 17 2026). Form 1 builds each booked prospect an Enterprise demo firm account filled with
+// Prospect demo accounts (Dec 17 2026). Discovery Meeting (1) builds each booked prospect an Enterprise demo firm account filled with
 // sample clients. Salesmen open their own prospects' demos from Showcase (view-only) to show on the call; admins see
 // every one under Firm Workspaces → Prospect demos, where they're sorted by where the deal stands and the ones nobody
-// needs can be deleted. Form 4 turns a paid prospect's demo into their real account.
+// needs can be deleted. Activation Meeting (4) turns a paid prospect's demo into their real account.
 // Sorting rules: src/lib/prospectDemos.ts. Data: prospect_demo_list(), leads_needing_demo(), admin_delete_prospect_demos().
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -100,15 +100,15 @@ export default function ProspectDemos({ mode }: { mode: "rep" | "admin" }) {
 
   const title = admin ? "Prospect demos (not activated)" : "My prospects' demo accounts";
   const sub = admin
-    ? "Built at Form 1 for every booked prospect. Paid ones are ready for Form 4. Delete the ones nobody needs to keep this tidy."
-    : "Built when you book Form 1: their own firm account with sample clients. Open it on the call to show them their system. View-only.";
+    ? "Built at Discovery Meeting (1) for every booked prospect. Paid ones are ready for Activation Meeting (4). Delete the ones nobody needs to keep this tidy."
+    : "Built when you book Discovery Meeting (1): their own firm account with sample clients. Open it on the call to show them their system. View-only.";
 
   return (
     <section className="rounded-2xl border border-white/[0.12] bg-[hsla(222,44%,6%,.62)] p-4 [text-shadow:none]">
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 text-left">
         <MonitorPlay className="h-4 w-4 text-[hsl(197,92%,68%)]" />
         <span className="text-sm font-bold text-white">{title}</span>
-        {rows && <span className="text-xs text-white/40">· {rows.length}{counts.ready ? ` · ${counts.ready} ready for Form 4` : ""}{admin && counts.cleanup ? ` · ${counts.cleanup} to clean up` : ""}</span>}
+        {rows && <span className="text-xs text-white/40">· {rows.length}{counts.ready ? ` · ${counts.ready} ready for Activation Meeting (4)` : ""}{admin && counts.cleanup ? ` · ${counts.cleanup} to clean up` : ""}</span>}
         <ChevronDown className={`ml-auto h-4 w-4 text-white/40 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && <>
@@ -174,7 +174,7 @@ export default function ProspectDemos({ mode }: { mode: "rep" | "admin" }) {
                 const meta = DEMO_STATUS[st];
                 return (
                   <div key={d.client_id} className="flex flex-wrap items-center gap-2 py-2">
-                    {admin && <input type="checkbox" disabled={!deletable(d)} checked={picked.has(d.client_id)} onChange={() => toggle(d.client_id)} title={deletable(d) ? "Select" : "Paid: run Form 4 instead"} className="h-3.5 w-3.5 accent-red-500" />}
+                    {admin && <input type="checkbox" disabled={!deletable(d)} checked={picked.has(d.client_id)} onChange={() => toggle(d.client_id)} title={deletable(d) ? "Select" : "Paid: run Activation Meeting (4) instead"} className="h-3.5 w-3.5 accent-red-500" />}
                     <div className="min-w-[180px] flex-1">
                       <p className="truncate text-sm font-semibold text-white">{d.business_name}</p>
                       <p className="truncate text-[11px] text-white/45">
@@ -185,7 +185,7 @@ export default function ProspectDemos({ mode }: { mode: "rep" | "admin" }) {
                     </div>
                     <span title={meta.note} className={`rounded border px-1.5 py-0.5 text-[10px] font-semibold ${TONE[meta.tone]}`}>{meta.label}</span>
                     <button onClick={() => openFirm(navigate, d.client_id)} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/5">Open<ArrowUpRight className="h-3 w-3" /></button>
-                    {admin && st === "ready" && <button onClick={() => navigate(`/admin/firm-activation/${d.client_id}`)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"><Sparkles className="h-3 w-3" />Form 4</button>}
+                    {admin && st === "ready" && <button onClick={() => navigate(`/admin/firm-activation/${d.client_id}`)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"><Sparkles className="h-3 w-3" />Activation Meeting (4)</button>}
                     {admin && deletable(d) && <button disabled={!!busy} onClick={() => remove([d.client_id], `the demo for ${d.business_name}`)} title="Delete this demo" className="rounded-lg p-1.5 text-white/35 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-50"><Trash2 className="h-3.5 w-3.5" /></button>}
                   </div>
                 );
@@ -194,7 +194,7 @@ export default function ProspectDemos({ mode }: { mode: "rep" | "admin" }) {
             {shown.length > PAGE && <button onClick={() => setShowAll(!showAll)} className="text-xs text-white/55 underline hover:text-white">{showAll ? "Show fewer" : `Show all ${shown.length}`}</button>}
           </div>
         )}
-        {rows && !rows.length && !needs.length && <p className="mt-3 text-xs text-white/45">{admin ? "None yet." : "None yet. Book a prospect with Form 1 and their demo shows up here."}</p>}
+        {rows && !rows.length && !needs.length && <p className="mt-3 text-xs text-white/45">{admin ? "None yet." : "None yet. Book a prospect with Discovery Meeting (1) and their demo shows up here."}</p>}
       </>}
     </section>
   );

@@ -234,7 +234,7 @@ const show = (v: any): string => v == null || v === "" ? "—" : typeof v === "b
 const usd = (n: any) => (n == null || n === "" ? null : `$${Number(n).toLocaleString(undefined, { maximumFractionDigits: 0 })}`);
 const q = (p: Promise<any> | any) => Promise.resolve(p).then((r: any) => r?.data || []).catch(() => []);
 
-/** Form 1: what was typed when the meeting was booked. */
+/** Discovery Meeting (1): what was typed when the meeting was booked. */
 async function form1Of(event: any): Promise<{ q: string; a: string }[]> {
   const m = event?.metadata || {};
   const form1: { q: string; a: string }[] = [];
@@ -253,7 +253,7 @@ async function form1Of(event: any): Promise<{ q: string; a: string }[]> {
   return form1;
 }
 
-/** Everything ever recorded on one lead: calls, texts, LinkedIn, emails, notes, meetings, outcomes, objections, Form 2 and the deal. */
+/** Everything ever recorded on one lead: calls, texts, LinkedIn, emails, notes, meetings, outcomes, objections, Onboarding Prep (2) and the deal. */
 async function loadLeadFile(leadId: string | null, names: Map<string, string>): Promise<LeadFile> {
   if (!leadId) return { lead: null, deal: null, leadEvents: [], allOutcomes: [], objections: [], form2: [], numbers: null, timeline: [] };
   const [leadRows, leadEvents, objections, callLog, callOutcomes, acts, leadTexts, numbers, allOutcomes, textLeads, emailLeads] = await Promise.all([
@@ -273,7 +273,7 @@ async function loadLeadFile(leadId: string | null, names: Map<string, string>): 
   const deal = lead?.crm_deal_id ? (await q(db.from("crm_deals").select("*").eq("id", lead.crm_deal_id)))[0] || null : null;
   const sends = textLeads.length ? await byIds("nl_text_sends", "text_lead_id,rep_user_id,channel,body,sent_at,created_at", "text_lead_id", (textLeads as any[]).map((t) => t.id)).catch(() => []) : [];
 
-  // Form 2: the closing prep, kept on the deal.
+  // Onboarding Prep (2): the closing prep, kept on the deal.
   const form2: { q: string; a: string }[] = [];
   const f2 = (qq: string, v: any) => { if (v != null && v !== "") form2.push({ q: qq, a: show(v) }); };
   if (deal?.close_prep_completed_at) {
@@ -315,7 +315,7 @@ async function loadLeadFile(leadId: string | null, names: Map<string, string>): 
     detail: [o.primary_lost_reason ? `Reason: ${pretty(o.primary_lost_reason)}` : null, o.next_step ? `Next: ${pretty(o.next_step)}` : null, o.notes].filter(Boolean).join(" · ") || null, who: names.get(o.rep_user_id) || null }));
   (objections as any[]).forEach((o) => T.push({ at: o.created_at, title: `Objection · ${pretty(o.objection_category)}`, who: names.get(o.user_id) || null }));
   (Array.isArray(lead?.outcome_history) ? lead.outcome_history : []).forEach((h: any) => { if (h?.timestamp) T.push({ at: h.timestamp, title: h.label || pretty(String(h.outcome || "Update")), detail: h.notes || h.note || null }); });
-  if (deal?.close_prep_completed_at) T.push({ at: deal.close_prep_completed_at, title: "Form 2 (closing prep) filled in" });
+  if (deal?.close_prep_completed_at) T.push({ at: deal.close_prep_completed_at, title: "Onboarding Prep (2) (closing prep) filled in" });
   if (deal?.paid_signed_at) T.push({ at: deal.paid_signed_at, title: "Paid & signed — won" });
   if (deal?.lost_at) T.push({ at: deal.lost_at, title: `Deal lost${deal.lost_reason ? ` · ${pretty(deal.lost_reason)}` : ""}` });
   if (lead?.released_at) T.push({ at: lead.released_at, title: "Lead released — moved to the archive, history kept" });

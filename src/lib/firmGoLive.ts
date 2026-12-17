@@ -1,8 +1,8 @@
-// Form 4 starts from a won client and finishes the job (Dec 16 2026).
-//  - activationQueue: which client records Form 4 may open (paid + signed and not yet live first, then real
-//    client records set up by hand with no deal, such as Squarely; never a Form 1 prospect workspace). Pure; tested in
+// Activation Meeting (4) starts from a won client and finishes the job (Dec 16 2026).
+//  - activationQueue: which client records Activation Meeting (4) may open (paid + signed and not yet live first, then real
+//    client records set up by hand with no deal, such as Squarely; never a Discovery Meeting (1) prospect workspace). Pure; tested in
 //    src/test/firmGoLive.test.ts.
-//  - goLive: after Form 4 saves the firm, stamps the deal live, invites the owner, gives them a calendar and
+//  - goLive: after Activation Meeting (4) saves the firm, stamps the deal live, invites the owner, gives them a calendar and
 //    booking link, and sends the "you're live" email. Every step checks what's already done, so pressing
 //    Activate again only fills the gaps.
 import { supabase } from "@/integrations/supabase/client";
@@ -22,7 +22,7 @@ const paid = (d: QueueDeal) => !!d.paid_signed_at || d.pay_sign_status === "paid
 
 export function activationQueue(deals: QueueDeal[], clients: QueueClient[]): QueueRow[] {
   const byId = new Map(clients.map((c) => [c.id, c]));
-  // Dec 17 2026: a paid prospect's Form 1 demo account is the account that becomes theirs, so it counts as real here.
+  // Dec 17 2026: a paid prospect's Discovery Meeting (1) demo account is the account that becomes theirs, so it counts as real here.
   const isProspectDemo = (c: QueueClient) => !!c.is_demo && c.onboarding_stage === "prospect_demo";
   const real = (c: QueueClient | undefined): c is QueueClient => !!c && (!c.is_demo || isProspectDemo(c)) && c.status !== "archived" && !NOT_A_FIRM.includes(c.id);
   const won: QueueRow[] = [];
@@ -36,7 +36,7 @@ export function activationQueue(deals: QueueDeal[], clients: QueueClient[]): Que
     if (!real(c) || d.fully_activated_at) continue;
     won.push({ clientId: id, name: c.business_name || "Client", owner: c.owner_name, pkg: d.package, paidAt: d.paid_signed_at, dealId: d.id, kind: "won", ...(isProspectDemo(c) ? { demo: true } : {}) });
   }
-  // Real client records set up by hand (no deal at all, not a Form 1 prospect workspace) and never activated.
+  // Real client records set up by hand (no deal at all, not a Discovery Meeting (1) prospect workspace) and never activated.
   const withDeal = new Set(deals.map((x) => x.provisioned_client_id).filter(Boolean));
   const other = clients
     .filter((c) => real(c) && !c.is_demo && !withDeal.has(c.id) && !c.firm_type && !c.provisional_profile)
@@ -91,7 +91,7 @@ export interface GoLiveReport {
 export async function goLive(a: { clientId: string; ownerName: string; ownerEmail: string; ownerPhone: string; ownerRole: string; timezone?: string | null; origin: string }): Promise<GoLiveReport> {
   const r: GoLiveReport = { liveStamped: "no deal", invite: "no email", bookingUrl: null, welcome: "skipped" };
 
-  // 1. The deal behind this firm shows "Live (Form 4)".
+  // 1. The deal behind this firm shows "Live · Activation Meeting (4)".
   const { data: deals } = await db.from("crm_deals").select("id, fully_activated_at").eq("provisioned_client_id", a.clientId)
     .order("paid_signed_at", { ascending: false, nullsFirst: false }).limit(1);
   const deal = deals?.[0];

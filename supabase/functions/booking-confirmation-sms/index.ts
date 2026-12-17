@@ -420,8 +420,8 @@ async function runNotifications(
     if (isManualEvent) {
       console.log(`[provision-from-booking] skipped — manual event ${recordId}`);
     }
-    // Dec 17 2026: Form 1 builds the prospect's Enterprise demo account (a firm account filled with sample clients,
-    // unactivated) for the salesman to show in the meeting. No login is made for the prospect; Form 4 turns the same
+    // Dec 17 2026: Discovery Meeting (1) builds the prospect's Enterprise demo account (a firm account filled with sample clients,
+    // unactivated) for the salesman to show in the meeting. No login is made for the prospect; Activation Meeting (4) turns the same
     // account into their real one once they pay. (Replaces the old workspace + held login from provision-from-booking.)
     if (!isManualEvent && leadId) {
       try {
@@ -436,7 +436,7 @@ async function runNotifications(
         if (provisionOk && demo?.created) {
           const businessName = clientBusinessName || meta.business_name || meta.company_name || clientName || "New prospect";
           const title = `Demo ready: ${businessName}`;
-          const message = `${businessName} booked Form 1, so their Enterprise demo account was built. Show it from Showcase (salesman) or Firm Workspaces → Prospect demos (admin). It becomes their real account when Form 4 is run after they pay.`;
+          const message = `${businessName} booked Discovery Meeting (1), so their Enterprise demo account was built. Show it from Showcase (salesman) or Firm Workspaces → Prospect demos (admin). It becomes their real account when Activation Meeting (4) is run after they pay.`;
           await supabase.from("notifications").insert({
             client_id: null, recipient_user_id: null, type: "info", title, message,
             linked_type: "client", linked_id: demo.client_id, is_read: false,

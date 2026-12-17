@@ -26,10 +26,10 @@ const ICONS: Record<string, any> = {
   "activation": Rocket,
 };
 
-// Launcher tiles inside Form 4 (Activation). These aren't separate forms — they
+// Launcher tiles inside Activation Meeting (4) (Activation). These aren't separate forms — they
 // consolidate the existing admin launchers into one entry point.
 const LAUNCHERS = [
-  { key: "master", label: "Form 4 · Activate a firm", desc: "Activate a paid and signed client: firm type, package, team, templates and forms.", route: "/admin/firm-activation", icon: Rocket },
+  { key: "master", label: "Activation Meeting (4)", desc: "Activate a paid and signed client: firm type, package, team, templates and forms.", route: "/admin/firm-activation", icon: Rocket },
   { key: "onboarding", label: "Onboarding Command Center", desc: "Post-sale pipeline & handoff tracking.", route: "/admin/onboarding-command-center", icon: CalendarCheck2 },
   
   { key: "webinars", label: "Webinar Registrations", desc: "Manage webinar events & sign-ups.", route: "/admin/webinars", icon: GraduationCap },
@@ -56,7 +56,7 @@ export default function Activation() {
     <div>
       <PageHeader
         title="Activation"
-        description="Form 4 · Unified entry point for onboarding, intake, webinars, and master activation."
+        description="Activation Meeting (4) · Unified entry point for onboarding, intake, webinars, and master activation."
       />
 
       <div className="grid gap-4 md:grid-cols-2 mb-8">
@@ -83,7 +83,7 @@ export default function Activation() {
         <div className="flex items-center justify-between mb-4">
           <div>
             <h2 className="text-base font-semibold">Registered NewLight Forms</h2>
-            <p className="text-xs text-muted-foreground">The 5-form company structure (Form 0 utility + Forms 1-4).</p>
+            <p className="text-xs text-muted-foreground">The 5-form company structure (Form 0 utility + the four forms (1–4)).</p>
           </div>
           <Badge variant="outline">{forms.length} registered</Badge>
         </div>

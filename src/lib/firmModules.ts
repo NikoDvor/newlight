@@ -1,5 +1,5 @@
 // Firm account modules (Dec 15 2026): the sidebar a firm sees, grouped into dropdowns, trimmed by package
-// (steps from Form 4) and by position (what each job needs). Admin pages are reused where they exist ("live");
+// (steps from Activation Meeting (4)) and by position (what each job needs). Admin pages are reused where they exist ("live");
 // new firm-only modules show their plan until built ("soon"). Pure; tested in src/test/firmModules.test.ts.
 import {
   Phone, ListChecks, CalendarDays, Target, Sun, Download, Database,
@@ -198,7 +198,7 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
   ];
 }
 
-// ── Positions: what each job can open. Matched on the position name, so Form 4's titles work as-is. ──
+// ── Positions: what each job can open. Matched on the position name, so Activation Meeting (4)'s titles work as-is. ──
 export const ALL_ACCESS = "all" as const;
 export type Access = ModuleKey[] | typeof ALL_ACCESS;
 const COMPLIANCE: ModuleKey[] = ["approvals", "library", "disclosures", "contact-rules", "reviews-policy", "exam-export"];

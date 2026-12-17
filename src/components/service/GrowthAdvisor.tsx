@@ -1,6 +1,6 @@
 // AI Insights → AI Growth Advisor (Dec 17 2026): where NewLight tracks every client's services. The work itself is
 // done in Outreach (one module per service); this page is the overview and operations:
-//   Activations    paid & signed clients waiting for Form 4, activation meetings in progress, prospect demos.
+//   Activations    paid & signed clients waiting for Activation Meeting (4), activation meetings in progress, prospect demos.
 //   Numbers        live clients, monthly revenue, work late / due / waiting on clients, at-risk, the 90-day return.
 //   Client monitor one row per client: health, services and stages, work, results vs goal, the 90-day return,
 //                  payments and contract; open a client for the reasons, each service, their goal and check-in.
@@ -124,7 +124,7 @@ export default function GrowthAdvisor() {
       {/* header actions */}
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-white/60">Every client's services in one place. Do the work in <b className="text-white/80">Outreach</b>; track it here.</p>
-        <button onClick={() => navigate("/admin/firm-activation")} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"><Rocket className="h-3.5 w-3.5" />Activate a firm (Form 4)</button>
+        <button onClick={() => navigate("/admin/firm-activation")} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"><Rocket className="h-3.5 w-3.5" />Activate a firm · Activation Meeting (4)</button>
         <Link to="/admin/firm-workspaces" className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/5">Firm Workspaces</Link>
         <button onClick={load} title="Refresh" className="rounded-lg p-1.5 text-white/40 hover:text-white"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>
       </div>
@@ -135,7 +135,7 @@ export default function GrowthAdvisor() {
         {[
           { l: "Live clients", v: clients ? clients.length : "…", s: `${rows.filter((r) => r.c.steps.includes(1)).length} Step One · ${rows.filter((r) => r.c.steps.includes(2)).length} Step Two`, I: Building2 },
           { l: "Monthly revenue", v: usd(mrr), s: "retainers on live deals", I: Wallet },
-          { l: "Ready for Form 4", v: queue ? queue.length : "…", s: "paid & signed, not live", I: Rocket, warn: (queue?.length || 0) > 0 },
+          { l: "Ready for Activation Meeting (4)", v: queue ? queue.length : "…", s: "paid & signed, not live", I: Rocket, warn: (queue?.length || 0) > 0 },
           { l: "Work late", v: all.late, s: `${all.open} open`, I: AlertTriangle, warn: all.late > 0 },
           { l: "Due this week", v: all.dueSoon, s: `${all.doneMonth} done this month`, I: Clock },
           { l: "Waiting on clients", v: all.waiting, s: all.waitingOld ? `${all.waitingOld} over a week` : "approvals", I: Send, warn: all.waitingOld > 0 },
@@ -153,18 +153,18 @@ export default function GrowthAdvisor() {
       {/* activations */}
       <div className={`${card} p-4`}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><Rocket className="h-3.5 w-3.5 text-emerald-300" />Activations · Form 4</p>
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><Rocket className="h-3.5 w-3.5 text-emerald-300" />Activations · Activation Meeting (4)</p>
           <span className="text-[11px] text-white/40">Paid and signed → activation meeting → live</span>
           <Link to="/admin/firm-workspaces" className="ml-auto text-[11px] text-white/50 hover:text-white">{demos.total} prospect demo{demos.total === 1 ? "" : "s"}{demos.ready ? ` · ${demos.ready} paid` : ""} →</Link>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           <div>
-            <p className="mb-1.5 text-[11px] font-semibold text-white/55">Ready for Form 4</p>
+            <p className="mb-1.5 text-[11px] font-semibold text-white/55">Ready for Activation Meeting (4)</p>
             {queue === null ? <p className="text-xs text-white/40">Loading…</p> : queue.length === 0 ? <p className="text-xs text-white/45">Nobody waiting. A client shows here once they finish Pay & Sign.</p> : (
               <div className="space-y-1.5">{queue.map((x) => (
                 <div key={x.clientId} className="flex items-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.05] px-3 py-2">
                   <span className="min-w-0 flex-1 truncate text-sm text-white">{x.name}<span className="text-[11px] text-white/45"> · {PKG[x.pkg || ""] || x.pkg || "—"}{x.paidAt ? ` · paid ${short(x.paidAt)}` : ""}{x.demo ? " · demo built" : ""}</span></span>
-                  <button onClick={() => navigate(`/admin/firm-activation/${x.clientId}`)} className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">Run Form 4</button>
+                  <button onClick={() => navigate(`/admin/firm-activation/${x.clientId}`)} className="rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700">Run Activation Meeting (4)</button>
                 </div>
               ))}</div>
             )}
@@ -195,7 +195,7 @@ export default function GrowthAdvisor() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search clients" className="w-44 rounded-lg border border-white/10 bg-white/[0.03] py-1.5 pl-7 pr-2 text-xs text-white outline-none" /></div>
         </div>
         {!clients ? <p className="text-xs text-white/40">Loading…</p> : rows.length === 0 ? (
-          <p className="text-sm text-white/55">No live clients on Step One or Step Two yet. They show here once Form 4 activates them.</p>
+          <p className="text-sm text-white/55">No live clients on Step One or Step Two yet. They show here once Activation Meeting (4) activates them.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] text-sm">
@@ -380,7 +380,7 @@ function ClientRow({ r, open, onToggle, items, metrics, services, now, today, us
             <div className="space-y-3">
               <div className="rounded-xl border border-white/10 p-3">
                 <p className="mb-2 text-[11px] font-semibold text-white/55">Goal and check-in</p>
-                <textarea rows={2} value={plan.goal || ""} onChange={(e) => setPlan({ ...plan, goal: e.target.value })} placeholder="Their goal (from Form 2 and the activation meeting)" className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-white outline-none" />
+                <textarea rows={2} value={plan.goal || ""} onChange={(e) => setPlan({ ...plan, goal: e.target.value })} placeholder="Their goal (from Onboarding Prep (2) and the activation meeting)" className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[12px] text-white outline-none" />
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <label className="text-[10.5px] text-white/45">Goal number (e.g. meetings a month)<input inputMode="decimal" value={plan.goal_target ?? ""} onChange={(e) => setPlan({ ...plan, goal_target: e.target.value === "" ? null : Number(e.target.value.replace(/[^0-9.]/g, "")) })} className="mt-0.5 w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[12px] text-white outline-none" /></label>
                   <label className="text-[10.5px] text-white/45">Next check-in<input type="date" value={plan.next_checkin || ""} onChange={(e) => setPlan({ ...plan, next_checkin: e.target.value || null })} className="mt-0.5 w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-[12px] text-white outline-none" /></label>
@@ -398,7 +398,7 @@ function ClientRow({ r, open, onToggle, items, metrics, services, now, today, us
               </div>
               <div className="flex flex-wrap gap-2">
                 <button onClick={openFirm} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/5">{c.firm ? "Open their account" : "Open client file"}<ArrowUpRight className="h-3 w-3" /></button>
-                <Link to={`/admin/firm-activation/${c.id}`} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/5">Form 4 & run sheet</Link>
+                <Link to={`/admin/firm-activation/${c.id}`} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/5">Activation Meeting (4) & run sheet</Link>
               </div>
             </div>
           </div>

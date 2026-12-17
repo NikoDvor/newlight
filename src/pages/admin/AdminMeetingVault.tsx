@@ -214,9 +214,9 @@ function VaultDetailView({ id, row }: { id: string; row: VaultRow | null }) {
         )}
       </Block>
 
-      <Block title="Form 1 · booking answers"><Pairs empty="No booking answers on file for this meeting." rows={d.form1} /></Block>
-      <Block title="Form 2 · closing prep">
-        <Pairs empty="Form 2 was never filled in for this lead." rows={d.form2} />
+      <Block title="Discovery Meeting (1) · booking answers"><Pairs empty="No booking answers on file for this meeting." rows={d.form1} /></Block>
+      <Block title="Onboarding Prep (2)">
+        <Pairs empty="Onboarding Prep (2) was never filled in for this lead." rows={d.form2} />
         {d.numbers && <p className="mt-2 text-xs text-white/70"><span className="text-white/50">Discovery numbers: </span>
           {[["Goal revenue", usd(d.numbers.goal_revenue)], ["Current revenue", usd(d.numbers.current_revenue)], ["Goal clients", d.numbers.goal_clients], ["Current clients", d.numbers.current_clients], ["Their number", usd(d.numbers.their_number)]]
             .filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k}: ${v}`).join(" · ") || "—"}</p>}

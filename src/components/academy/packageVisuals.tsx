@@ -9,7 +9,7 @@ import {
 /**
  * Training visuals for Module 4 (Our Offer): the three packages, the Growth-only guarantee,
  * Growth's two ongoing options, who pays how, and a payment simulator.
- * Numbers come from src/lib/packages.ts — the same engine Close Prep, Pay & Sign and billing use.
+ * Numbers come from src/lib/packages.ts — the same engine Onboarding Prep, Pay & Sign and billing use.
  */
 
 const money = (n: number | null | undefined) => (n == null ? "—" : "$" + Math.round(n).toLocaleString("en-US"));
@@ -85,7 +85,7 @@ export function Packages() {
   const p = defaultPrices(d, avg);
   const info = PKG_INFO[k];
   return (
-    <Frame caption="Default prices. Every number is negotiable — type the real one into Form 2.">
+    <Frame caption="Default prices. Every number is negotiable — type the real one into Onboarding Prep (2).">
       <Tabs items={PKG_TABS} value={k} onChange={(v) => setK(v)} />
       <AnimatePresence mode="wait">
         <motion.div key={k} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} className="mt-4">
@@ -236,7 +236,7 @@ export function PaymentSim() {
   const shown = items.slice(0, 9);
 
   return (
-    <Frame caption="Default prices. The same engine builds the real schedule in Form 2 and on the client's Pay & Sign page.">
+    <Frame caption="Default prices. The same engine builds the real schedule in Onboarding Prep (2) and on the client's Pay & Sign page.">
       <div className="space-y-3">
         <Tabs items={PKG_TABS} value={k} onChange={(v) => { setK(v); if (v !== "growth") setOngoing("retainer"); }} />
         <AvgSlider avg={avg} setAvg={setAvg} />

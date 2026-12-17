@@ -11,7 +11,7 @@ const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
 type Metric = { label: string; hint: string; get: (s: PeriodStats) => number | null; fmt?: (v: number | null) => string; rate?: boolean; invert?: boolean };
 const METRICS: Metric[] = [
   { label: "Became warm", hint: "First meeting booked", get: (s) => s.warm },
-  { label: "Became hot", hint: "Form 2 done / closing meeting booked", get: (s) => s.hot },
+  { label: "Became hot", hint: "Onboarding Prep (2) done / closing meeting booked", get: (s) => s.hot },
   { label: "Won", hint: "Paid & signed", get: (s) => s.won },
   { label: "Lost", hint: "Closed lost", get: (s) => s.lost, invert: true },
   { label: "Meetings held", hint: "Attended, any meeting", get: (s) => s.meetingsHeld },

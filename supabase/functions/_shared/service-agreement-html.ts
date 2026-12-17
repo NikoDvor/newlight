@@ -336,10 +336,10 @@ const STEP2_HTML = (growth: boolean, minAdBudget: number | null) => `<h3>Step 2 
 const STEP3_HTML = (standalone: boolean) => `<h3>Step 3 · Win the Client</h3>
   <ul>
     <li><strong>Client's own Command Center.</strong> A private, branded workspace for Client's firm that Client's team can install on a desktop or phone home screen, with accounts for Client's team members.</li>
-    <li><strong>Booking page and Form 1.</strong> A booking page that shows Client's real open times and asks qualifying questions that Client can edit, including a minimum check with a polite not-a-fit path.</li>
+    <li><strong>Booking page and Discovery Meeting (1).</strong> A booking page that shows Client's real open times and asks qualifying questions that Client can edit, including a minimum check with a polite not-a-fit path.</li>
     <li><strong>Reminders and show-up.</strong> Automatic confirmations and reminders before each meeting, with a reschedule link in every message. Text messages are sent only to people who have agreed to receive them.</li>
     <li><strong>Client pipeline.</strong> Every prospect tracked from booked meeting to won client: meeting outcomes logged, missed and rescheduled meetings followed up, and extra meetings counted.</li>
-    <li><strong>Form 2 and Form 3.</strong> Editable templates for Client's recommendation and pricing, and for the disclosures, agreements, and account or application forms that Client's prospects review and sign online. These are templates only. Client, with its own compliance personnel and counsel, decides what they say and is responsible for them (Sections 25.3 and 27).</li>
+    <li><strong>Onboarding Prep (2) and Pay & Sign (3).</strong> Editable templates for Client's recommendation and pricing, and for the disclosures, agreements, and account or application forms that Client's prospects review and sign online. These are templates only. Client, with its own compliance personnel and counsel, decides what they say and is responsible for them (Sections 25.3 and 27).</li>
     <li><strong>Follow-through.</strong> Tracking of signed prospects through account opening and funding (or, for insurance, underwriting and placement) until they are counted as won clients, with each client credited to the source that produced it.</li>
     <li><strong>Reporting and adjustments.</strong> Reports on where prospects are lost and which objections come up, and Agency's recommended adjustments based on that data.</li>
   </ul>${standalone ? `

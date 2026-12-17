@@ -2,7 +2,7 @@
  * Meeting-by-meeting close rates for a workspace's pipeline (crm_deals + sales_meetings).
  *
  * Definitions (decided with Niko, Nov 7 2026):
- *  - MAIN close rate = first booked meeting (Form 1 / discovery) → won client, decided deals only
+ *  - MAIN close rate = first booked meeting (Discovery Meeting (1) / discovery) → won client, decided deals only
  *    (won ÷ won + lost). Deals still in progress are counted separately, never as losses.
  *  - Every meeting also gets its own close rate, show-up rate and reschedule breakdown:
  *      First meeting   → did it move to a closing meeting?

@@ -1,5 +1,5 @@
-// The activation-meeting run sheet (Dec 17 2026), shown in Form 4 after Activate and whenever an activated firm's
-// Form 4 is reopened. Steps come from runSheet() in src/lib/activationRunSheet.ts; live checks from
+// The activation-meeting run sheet (Dec 17 2026), shown in Activation Meeting (4) after Activate and whenever an activated firm's
+// Activation Meeting (4) is reopened. Steps come from runSheet() in src/lib/activationRunSheet.ts; live checks from
 // firm_activation_status(), refreshed every 20 seconds while it's open. Ticks and notes are saved on the firm
 // (activation_drafts, draft "firm-form-4-golive") so the meeting can be picked up later or by someone else.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -66,7 +66,7 @@ export default function ActivationRunSheet({ clientId, firmName, ownerName, step
   return (
     <div className="space-y-4 text-left">
       <div className="rounded-2xl border border-white/10 bg-[hsla(218,42%,10%,.75)] p-5 backdrop-blur-xl">
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">Form 4 · Activation meeting</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">Activation Meeting (4)</p>
         <h2 className="mt-1 text-xl font-bold text-white">Go live with {firmName}</h2>
         <p className="mt-1 text-sm text-white/55">Do these together on the call, in order. About {totalMinutes(sheet)} minutes. Green checks come from their account automatically; tick the rest yourself. Your ticks and notes save as you go.</p>
         <div className="mt-3 flex items-center gap-3">

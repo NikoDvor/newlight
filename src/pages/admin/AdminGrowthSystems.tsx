@@ -8,7 +8,7 @@ import { SERVICES, STEP_LABEL, loadServiceClients, type ServiceClient, type Serv
 /**
  * Growth Systems (Dec 8 2026). Since Dec 17 2026 only inside firm accounts (/firm/growth); removed from NewLight admin, where the AI Growth Advisor took its place. Pick a company at the top, then
  * Step 1 · Get Found (Website · SEO / AI Visibility · LinkedIn), Step 2 · Fill the Calendar (Ads & Funnels), Results.
- * Only the steps the client pays for show (clients.active_steps, set on Form 4).
+ * Only the steps the client pays for show (clients.active_steps, set on Activation Meeting (4)).
  * The tabs reuse the existing module pages; they read the active client, which the picker sets.
  * Deep links: /admin/growth?client=<id>&tab=website|seo_ai|ads|linkedin|results[&sub=seo|ai]
  */
@@ -113,7 +113,7 @@ export default function AdminGrowthSystems() {
       )}
 
       {client && !client.stepsSaved && (
-        <p className="text-[11px] text-amber-300/80">Steps not set on Form 4 yet — showing {client.steps.map((n) => `Step ${n}`).join(" + ")} from the package. Set them in the client's activation (Form 4).</p>
+        <p className="text-[11px] text-amber-300/80">Steps not set on Activation Meeting (4) yet — showing {client.steps.map((n) => `Step ${n}`).join(" + ")} from the package. Set them in the client's activation · Activation Meeting (4).</p>
       )}
 
       {/* key = client, so each page reloads cleanly when the company changes */}

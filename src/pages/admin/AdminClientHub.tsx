@@ -85,7 +85,7 @@ function ClientList() {
         ))}
       </div>
       {shown.length === 0 ? (
-        <p className={`${card} text-sm text-white/45 text-center`}>{rows.length ? "No clients match." : <ExampleRows note="No paid + signed clients yet. They appear here once they finish Pay & Sign (Form 3), like this:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Growth · monthly · Niko Dvortcsak", meta: "Next payment in 12d · $15,000 paid" }, { primary: "Harbor Financial", secondary: "Sam Ortiz · Command Center · annual", meta: "Renews Mar 3" }]} />}</p>
+        <p className={`${card} text-sm text-white/45 text-center`}>{rows.length ? "No clients match." : <ExampleRows note="No paid + signed clients yet. They appear here once they finish Pay & Sign (3), like this:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Growth · monthly · Niko Dvortcsak", meta: "Next payment in 12d · $15,000 paid" }, { primary: "Harbor Financial", secondary: "Sam Ortiz · Command Center · annual", meta: "Renews Mar 3" }]} />}</p>
       ) : (
         <div className={`${card} p-0 overflow-x-auto`}>
           <table className="w-full text-sm">
@@ -199,10 +199,10 @@ function ClientFileView({ clientId }: { clientId: string }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {/* Dec 16 2026: Form 4 opens on this client's own record (filled from Forms 1–3). */}
+          {/* Dec 16 2026: Activation Meeting (4) opens on this client's own record (filled from Discovery Meeting (1), Onboarding Prep (2) and Pay & Sign (3)). */}
           {d?.fully_activated_at
-            ? <Button size="sm" variant="outline" className="h-8 border-white/10 text-white/80" onClick={() => navigate(`/admin/firm-activation/${clientId}`)}>Form 4 (live {day(d.fully_activated_at)})</Button>
-            : <Button size="sm" className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => navigate(`/admin/firm-activation/${clientId}`)}>Activate (Form 4)</Button>}
+            ? <Button size="sm" variant="outline" className="h-8 border-white/10 text-white/80" onClick={() => navigate(`/admin/firm-activation/${clientId}`)}>Activation Meeting (4) (live {day(d.fully_activated_at)})</Button>
+            : <Button size="sm" className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => navigate(`/admin/firm-activation/${clientId}`)}>Activate · Activation Meeting (4)</Button>}
           <Button size="sm" variant="outline" className="h-8 border-white/10 text-white/80" onClick={openApp}><ExternalLink className="h-3.5 w-3.5 mr-1" /> Open their app</Button>
           <Button size="sm" variant="outline" className="h-8 border-white/10 text-white/80" onClick={() => navigate(`/admin/clients/${clientId}`)}>Account settings</Button>
           <Button size="sm" variant="ghost" className="h-8 text-white/50" onClick={() => setFormer(!c.former_client_at)}>{c.former_client_at ? "Mark current" : "Mark former"}</Button>
@@ -257,7 +257,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
             <Field k="Setup fee" v={d?.initial_fee != null ? usd(d.initial_fee) : null} />
             <Field k={d?.billing_cadence === "annual" ? "Annual amount" : "Monthly"} v={d?.billing_cadence === "annual" ? usd(d?.annual_amount_first) : d?.recurring_fee != null ? usd(d.recurring_fee) : null} />
             <Field k="Signed & paid" v={day(d?.paid_signed_at)} />
-            <Field k="Live (Form 4)" v={day(d?.fully_activated_at)} />
+            <Field k="Live · Activation Meeting (4)" v={day(d?.fully_activated_at)} />
             <Field k="Salesman" v={f.salesman} />
             <Field k="Commission" v={f.commission ? `${usd(f.commission.owed)} owed · ${usd(f.commission.paid)} paid` : null} />
             <Field k="Payment type" v={method} />

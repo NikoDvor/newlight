@@ -1,8 +1,8 @@
 // Builds a booked prospect's Enterprise demo account (Dec 17 2026).
-// Form 1 (booking-confirmation-sms) and a Form 2 that skipped Form 1 (close-prep-submit) call this for the lead.
-// The account is a firm account with the prospect's name, firm type and Form 4's starting templates, playbook and
+// Discovery Meeting (1) (booking-confirmation-sms) and a Onboarding Prep (2) that skipped Discovery Meeting (1) (close-prep-submit) call this for the lead.
+// The account is a firm account with the prospect's name, firm type and Activation Meeting (4)'s starting templates, playbook and
 // forms, filled with fictional sample clients. It stays unactivated (is_demo, onboarding_stage 'prospect_demo')
-// until the prospect pays and Form 4 activates the same record (sample data cleared then).
+// until the prospect pays and Activation Meeting (4) activates the same record (sample data cleared then).
 // The lead's own salesman may view it (database rules, prospect_demos migration); nobody else outside admin.
 // Callers: internal (service-role key or cron secret), an admin/operator, or the salesman who owns the lead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
@@ -78,12 +78,12 @@ Deno.serve(async (req) => {
   const step = async (label: string, p: PromiseLike<{ error: any }>) => { const { error } = await p; if (error) { failed.push(`${label}: ${error.message}`); console.error("[prospect-demo]", label, error.message); } };
 
   await step("lead link", sb.from("nl_bdr_leads").update({ provisioned_client_id: id }).eq("id", lead.id));
-  // Booked before demos existed: a deal already pointing at the old-style workspace moves to the demo, so Form 4 opens it.
+  // Booked before demos existed: a deal already pointing at the old-style workspace moves to the demo, so Activation Meeting (4) opens it.
   if (lead.provisioned_client_id && lead.provisioned_client_id !== id) {
     await step("deal link", sb.from("crm_deals").update({ provisioned_client_id: id }).eq("provisioned_client_id", lead.provisioned_client_id));
   }
 
-  // Form 4's starting templates, playbook and forms for this firm type (snapshot of src/lib, kept in step by a test).
+  // Activation Meeting (4)'s starting templates, playbook and forms for this firm type (snapshot of src/lib, kept in step by a test).
   const now = new Date().toISOString();
   const playbook = { ...content.playbook, profile: { ...content.playbook.profile, "Firm name": name }, updated_at: now };
   await step("templates", sb.from("firm_templates").insert([
@@ -96,7 +96,7 @@ Deno.serve(async (req) => {
     client_id: id, kind, title: f.title, intro: f.intro, fields: f.fields, slug: formSlug(name, kind), updated_by: by, updated_at: now,
   }))));
 
-  // Fictional sample clients, as Form 4 seeds a demo firm.
+  // Fictional sample clients, as Activation Meeting (4) seeds a demo firm.
   const stages: string[] = content.templates.pipeline_stages || [];
   const { households } = demoRows(id, type, stages);
   const { data: hh, error: he } = await sb.from("firm_households").insert(households).select("id, name, status");

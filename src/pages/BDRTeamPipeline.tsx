@@ -57,7 +57,7 @@ const STAGE_META: Record<Stage, { label: string; bar: string; text: string; bg: 
   warm: { label: "Warm",  bar: "hsl(38,92%,55%)",   text: "hsl(38,95%,65%)",  bg: "hsla(38,92%,55%,.15)" },
   hot:  { label: "Hot",   bar: "hsl(14,90%,58%)",   text: "hsl(14,95%,68%)",  bg: "hsla(14,90%,58%,.15)" },
   won:  { label: "Won",   bar: "hsl(142,72%,42%)",  text: "hsl(142,72%,55%)", bg: "hsla(142,72%,42%,.18)" },
-  expired_no_close_prep: { label: "Expired — No Form 2", bar: "hsl(215,12%,55%)", text: "hsl(215,12%,68%)", bg: "hsla(215,15%,55%,.14)" },
+  expired_no_close_prep: { label: "Expired — No Onboarding Prep (2)", bar: "hsl(215,12%,55%)", text: "hsl(215,12%,68%)", bg: "hsla(215,15%,55%,.14)" },
 };
 
 function derivePipelineStage(lead: RawLead): Stage {

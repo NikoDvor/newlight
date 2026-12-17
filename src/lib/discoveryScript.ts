@@ -90,7 +90,7 @@ Tap **Calculations** and **share your screen now**.
 Always confirm this before moving on.
 > "And just so I know who to include — are you the one who makes the final call on this, or is anyone else involved?"
 
-- **If someone else is involved:** "Great — let's make sure they're on our next meeting, so you're not stuck relaying everything." Get their name and add them as an attendee on Form 2.
+- **If someone else is involved:** "Great — let's make sure they're on our next meeting, so you're not stuck relaying everything." Get their name and add them as an attendee on Onboarding Prep (2).
 
 ## 8.
 **8a.** "Then what would stop us from moving forward today?"
@@ -101,5 +101,5 @@ Always confirm this before moving on.
 
 ---
 
-> **Note:** The numbers save to the lead automatically. Reopen them on Meeting 2 to recap their own words. Form 2 gets filled at the **end of this meeting** to schedule Meeting 2.
+> **Note:** The numbers save to the lead automatically. Reopen them on Meeting 2 to recap their own words. Onboarding Prep (2) gets filled at the **end of this meeting** to schedule Meeting 2.
 `;

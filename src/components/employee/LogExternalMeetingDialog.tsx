@@ -21,10 +21,10 @@ export interface ExternalMeetingLead {
 
 /**
  * "Log meeting booked elsewhere" — a first meeting booked outside the app
- * (in person, by phone, on the client's own calendar). Counts as Form 1:
+ * (in person, by phone, on the client's own calendar). Counts as Discovery Meeting (1):
  * the lead moves to Warm and the meeting is tracked as Discovery #1 with an
  * outcome to log afterwards. It's away from our Zoom, so the client gets no
- * emails or texts now; their login goes out with Form 2.
+ * emails or texts now; their login goes out with Onboarding Prep (2).
  * Pass a lead to log it on an existing lead, or null to create a new lead.
  */
 export default function LogExternalMeetingDialog({
@@ -113,7 +113,7 @@ export default function LogExternalMeetingDialog({
           <DialogTitle>Log first meeting</DialogTitle>
           <DialogDescription>
             Booked or held outside your booking link — by phone, in person, on Zoom, or on their calendar. Also use this when the
-            owner had time on the call and you ran discovery right then. Counts as Form 1 (lead → Warm). Then log the outcome like any meeting.
+            owner had time on the call and you ran discovery right then. Counts as Discovery Meeting (1) (lead → Warm). Then log the outcome like any meeting.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3">

@@ -1,8 +1,18 @@
-// Firm accounts (Dec 16 2026): NewLight's own meeting-form names in shared sales pages ("Form 1 booked",
+// Firm accounts (Dec 16 2026): NewLight's own meeting-form names in shared sales pages ("Discovery Meeting (1) booked",
 // "waiting on Pay & Sign") read as plain steps for a firm. Applied to on-screen text only (never inputs).
 // NewLight Account (agency) keeps NewLight's words. Tested in src/test/firmWords.test.ts.
+// Dec 17 2026: NewLight's forms are Discovery Meeting (1), Onboarding Prep (2), Pay & Sign (3), Activation Meeting (4);
+// the old "Form N" names are still understood.
 const RULES: [RegExp, string][] = [
   [/\s*\((Form [1-4])\)/g, ""],
+  [/\s*·\s*(Discovery Meeting \(1\)|Onboarding Prep \(2\)|Pay & Sign \(3\)|Activation Meeting \(4\))/g, ""],
+  [/\bno Discovery Meeting \(1\)/g, "no first meeting"],
+  [/\bno Onboarding Prep \(2\)/g, "no second meeting"],
+  [/\bNo Onboarding Prep \(2\)/g, "No second meeting"],
+  [/\bDiscovery Meeting \(1\)/g, "First meeting"],
+  [/\bOnboarding Prep \(2\)/g, "Second meeting"],
+  [/\bPay & Sign \(3\)/g, "Agreement"],
+  [/\bActivation Meeting \(4\)/g, "Activation"],
   [/\bno Form 1\b/g, "no first meeting"],
   [/\bno Form 2\b/g, "no second meeting"],
   [/\bNo Form 2\b/g, "No second meeting"],
@@ -15,7 +25,7 @@ const RULES: [RegExp, string][] = [
 ];
 
 export function firmWords(text: string): string {
-  if (!/Form [1-4]|Pay & Sign|pay & sign|Zoom link and/.test(text)) return text;
+  if (!/Form [1-4]|Discovery Meeting \(1\)|Onboarding Prep \(2\)|Activation Meeting \(4\)|Pay & Sign|pay & sign|Zoom link and/.test(text)) return text;
   let t = text;
   for (const [re, to] of RULES) t = t.replace(re, to);
   // Lower-case the step name after a word ("waiting on First meeting" → "waiting on first meeting").

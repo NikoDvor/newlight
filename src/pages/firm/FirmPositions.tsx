@@ -1,5 +1,5 @@
 // Positions & Access (Dec 15 2026): the firm's team by position, what each position can open, and setting the
-// team up: add people (or pull them from Form 4), pick their position, send their invite.
+// team up: add people (or pull them from Activation Meeting (4)), pick their position, send their invite.
 // Invites use the invite-user function (NewLight admins, or the firm's owner/managers for their own firm); a person's position decides their access.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Eye, Mail, Trash2, UserPlus, X } from "lucide-react";
@@ -133,7 +133,7 @@ export default function FirmPositions() {
           <p className="text-[11px] text-white/40">{canManageTeam ? "Invites send a branded email with a setup link" : "Set up by your firm and NewLight"}</p>
         </div>
         {members === null ? <p className="mt-3 text-sm text-white/40">Loading…</p> : members.length === 0 ? (
-          <p className="mt-3 text-sm text-white/45">No one on the team yet.{fromForm4.length ? " Add the people from Form 4 below, or add someone new." : ""}</p>
+          <p className="mt-3 text-sm text-white/45">No one on the team yet.{fromForm4.length ? " Add the people from Activation Meeting (4) below, or add someone new." : ""}</p>
         ) : (
           <div className="mt-2 divide-y divide-white/5">
             {members.map((m) => (
@@ -163,7 +163,7 @@ export default function FirmPositions() {
         )}
         {canManageTeam && fromForm4.length > 0 && (
           <div className="mt-4 rounded-xl border border-dashed border-white/10 p-3">
-            <p className="text-[10px] font-bold uppercase tracking-wider text-white/40">From Form 4 · not on the team yet</p>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-white/40">From Activation Meeting (4) · not on the team yet</p>
             {fromForm4.map((p) => (
               <div key={p.email} className="mt-2 flex flex-wrap items-center justify-between gap-2">
                 <p className="min-w-0 truncate text-sm text-white/80">{p.name || p.email} <span className="text-xs text-white/40">· {p.role || "no position"}</span></p>

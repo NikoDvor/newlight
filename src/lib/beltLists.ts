@@ -94,7 +94,7 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
     });
   }
 
-  // ── Meetings (Form 1, reminders, discovery, closing, extras) ──
+  // ── Meetings (Discovery Meeting (1), reminders, discovery, closing, extras) ──
   const MEETING_STOPS: Record<string, { kind?: string; extra?: boolean }> = {
     disc: { kind: "discovery", extra: false }, extra1: { kind: "discovery", extra: true },
     closing: { kind: "closing", extra: false }, extra2: { kind: "closing", extra: true }, remind: {}, form1: {},
@@ -160,7 +160,7 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
     }).sort((a, b) => (a.tone === "late" ? 0 : 1) - (b.tone === "late" ? 0 : 1));
   }
 
-  // ── Form 2: filled today + expired (no Form 2) ──
+  // ── Onboarding Prep (2): filled today + expired (no Onboarding Prep (2)) ──
   if (stop === "form2") {
     const [{ data: done }, { data: exp }] = await Promise.all([
       by(db.from("crm_deals").select("id, deal_name, assigned_user, close_prep_completed_at, package").gte("close_prep_completed_at", S).lt("close_prep_completed_at", E), "assigned_user").then(ok),
@@ -169,10 +169,10 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
     const dealLeads = (done || []).length ? ok(await db.from("nl_bdr_leads").select("id, crm_deal_id").in("crm_deal_id", (done as any[]).map((d) => d.id))).data as any[] : [];
     const nm = await names([...(done || []).map((d: any) => d.assigned_user), ...(exp || []).map((l: any) => l.user_id)]);
     return [
-      ...((exp || []) as any[]).map((l) => ({ key: `x-${l.id}`, title: nameOf(l), detail: "Won the discovery, no Form 2", who: nm.get(l.user_id),
-        state: "Expired — fill Form 2 or mark lost", tone: "late" as const, leadId: l.id, phone: phoneOf(l) })),
+      ...((exp || []) as any[]).map((l) => ({ key: `x-${l.id}`, title: nameOf(l), detail: "Won the discovery, no Onboarding Prep (2)", who: nm.get(l.user_id),
+        state: "Expired — fill Onboarding Prep (2) or mark lost", tone: "late" as const, leadId: l.id, phone: phoneOf(l) })),
       ...((done || []) as any[]).map((d) => ({ key: d.id, title: d.deal_name || "Deal", detail: d.package || undefined, when: time(d.close_prep_completed_at),
-        who: nm.get(d.assigned_user), state: "Form 2 filled", tone: "ok" as const, leadId: dealLeads.find((l) => l.crm_deal_id === d.id)?.id || null })),
+        who: nm.get(d.assigned_user), state: "Onboarding Prep (2) filled", tone: "ok" as const, leadId: dealLeads.find((l) => l.crm_deal_id === d.id)?.id || null })),
     ];
   }
 

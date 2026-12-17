@@ -76,7 +76,7 @@ export function StepCloseOutcome({ form, set, submitting }: StepProps) {
           <div><label className={labelCls}>What needs to change?</label><Textarea value={form.revision_notes} onChange={e => set("revision_notes", e.target.value)} placeholder="Describe what the revised proposal should address" className={`${inputCls} min-h-[60px]`} disabled={submitting} /></div>
           <div><label className={labelCls}>Next Follow-Up Date</label><Input type="date" value={form.next_follow_up_at} onChange={e => set("next_follow_up_at", e.target.value)} className={inputCls} disabled={submitting} /></div>
           <div className="rounded-lg bg-blue-500/10 border border-blue-500/20 px-3 py-2 text-xs text-blue-300">
-            After saving, you can return to Stage 2 (Proposal + Close Prep) to revise the terms.
+            After saving, you can return to Stage 2 (Proposal + Onboarding Prep) to revise the terms.
           </div>
         </div>
       )}

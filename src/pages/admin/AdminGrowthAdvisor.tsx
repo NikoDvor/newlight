@@ -1,5 +1,5 @@
 // AI Growth Advisor (Dec 17 2026): its own always-visible page, second in the sidebar under AI Insights, in the
-// place Growth Systems had. It used to be a tab on AI Insights. Every client's services, results and Form 4
+// place Growth Systems had. It used to be a tab on AI Insights. Every client's services, results and Activation Meeting (4)
 // activations; the work itself is done in Outreach. Content: src/components/service/GrowthAdvisor.tsx.
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import GrowthAdvisor from "@/components/service/GrowthAdvisor";

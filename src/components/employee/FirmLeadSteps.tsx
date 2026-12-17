@@ -1,4 +1,4 @@
-// Firm accounts: the buttons that replace NewLight's Close Prep (Form 2) and Pay & Sign (Form 3) on a lead.
+// Firm accounts: the buttons that replace NewLight's Onboarding Prep (2) and Pay & Sign (3) on a lead.
 // A firm has no NewLight packages or Stripe checkout, so "moved forward" and "won" move the firm's own pipeline
 // (src/lib/firmClose.ts): moved forward → hot prospect deal; won → deal won + added to the firm's households/clients.
 import { useState } from "react";

@@ -4,7 +4,7 @@ import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 
 /**
  * NewLight's services by step (Dec 8 2026, Jordan + Niko). Each client account stores the steps it pays for
- * (clients.active_steps, set on Form 4 at activation); admin Growth Systems shows only those steps' tabs.
+ * (clients.active_steps, set on Activation Meeting (4) at activation); admin Growth Systems shows only those steps' tabs.
  *   Step 1 · Get Found (organic): Website · SEO / AI Visibility · LinkedIn
  *   Step 2 · Fill the Calendar (paid → booked meetings): Ads & Funnels (ads, landing pages, LinkedIn funnels)
  *   Step 3 · Win the Client: the client's Command Center app (no Growth Systems tab)

@@ -1,4 +1,4 @@
-// Firm Form 4 (activation meeting, Dec 14 2026): state, package-trimmed stages, prefill from Forms 1–3,
+// Firm Activation Meeting (4) (activation meeting, Dec 14 2026): state, package-trimmed stages, prefill from Discovery Meeting (1), Onboarding Prep (2) and Pay & Sign (3),
 // and the "waiting on client" list. Pure; tested in src/test/firmActivation.test.ts.
 import { DEFAULT_TEMPLATES, TEMPLATE_KINDS, type TemplateKind } from "@/lib/firmWorkspace";
 import { formTemplate, type FormField, type FormKind } from "@/lib/firmForms";
@@ -133,7 +133,7 @@ export function firmTypeFromNiche(niche?: string | null): FirmTypeKey | "" {
   return hit ? NICHE[hit] : "";
 }
 
-/** Fills Form 4 from Forms 1–3 (lead + deal) and the client record, without overwriting anything already typed. */
+/** Fills Activation Meeting (4) from Discovery Meeting (1), Onboarding Prep (2) and Pay & Sign (3) (lead + deal) and the client record, without overwriting anything already typed. */
 export function prefillFirm4(s: Firm4State, src: { client?: any; lead?: any; deal?: any }): Firm4State {
   // null (no row found) as well as undefined falls back to {}: a firm with no lead or deal (set up by hand) still fills in.
   const c = src.client || {}, l = src.lead || {}, d = src.deal || {};

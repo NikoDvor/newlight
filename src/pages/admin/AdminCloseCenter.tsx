@@ -325,7 +325,7 @@ export default function AdminCloseCenter() {
   const createAgreement = async () => {
     if (!window.confirm(
       "LEGACY FLOW — Are you sure?\n\n" +
-      "New deals should use Form 2 (Close Prep) → Form 3 (Pay & Sign), " +
+      "New deals should use Onboarding Prep (2) (Onboarding Prep) → Pay & Sign (3) (Pay & Sign), " +
       "which creates a real service_agreement e-sign envelope and Stripe invoice automatically.\n\n" +
       "Only use this legacy 'Create Agreement' action for historical cleanup or edge cases " +
       "the new flow doesn't cover. Continue?"
@@ -384,7 +384,7 @@ export default function AdminCloseCenter() {
   const createInvoice = async () => {
     if (!window.confirm(
       "LEGACY FLOW — Are you sure?\n\n" +
-      "New deals should use Form 3 (Pay & Sign) which generates a real Stripe checkout session " +
+      "New deals should use Pay & Sign (3) (Pay & Sign) which generates a real Stripe checkout session " +
       "via pay-sign-context automatically.\n\n" +
       "Only use this legacy 'Create Invoice' action for historical cleanup. Continue?"
     )) return;
@@ -547,7 +547,7 @@ export default function AdminCloseCenter() {
         <AlertTriangle className="h-4 w-4 text-amber-300 shrink-0 mt-0.5" />
         <div className="flex-1 text-xs text-amber-100/90 leading-relaxed">
           <div className="font-semibold text-amber-200 mb-0.5">Legacy Close Center</div>
-          For any <span className="font-semibold">new deal</span>, use the real end-to-end flow: <span className="font-mono">Form 2 · Close Prep</span> → <span className="font-mono">Form 3 · Pay &amp; Sign</span>. That path creates a real Stripe invoice and a signable <span className="font-mono">service_agreement</span> envelope automatically. This page remains available to view existing <span className="font-mono">client_agreements</span>/invoices and for historical edge cases only.
+          For any <span className="font-semibold">new deal</span>, use the real end-to-end flow: <span className="font-mono">Onboarding Prep (2)</span> → <span className="font-mono">Pay &amp; Sign (3)</span>. That path creates a real Stripe invoice and a signable <span className="font-mono">service_agreement</span> envelope automatically. This page remains available to view existing <span className="font-mono">client_agreements</span>/invoices and for historical edge cases only.
         </div>
       </div>
 

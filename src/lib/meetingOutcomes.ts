@@ -5,9 +5,9 @@ export type MeetingResult = "won" | "rescheduled" | "lost" | "another_meeting";
 export type NextStep = "form_2" | "form_3" | "activated" | "completed" | "extra_meeting";
 
 export const MEETING_KINDS: Record<MeetingKind, string> = {
-  discovery: "Discovery (Form 1)",
-  closing: "Closing (Form 2)",
-  onboarding: "Onboarding (Form 3)",
+  discovery: "Discovery Meeting (1)",
+  closing: "Closing · Onboarding Prep (2)",
+  onboarding: "Onboarding · Pay & Sign (3)",
   pay_sign: "Pay & Sign",
   check_in: "Check-in",
 };

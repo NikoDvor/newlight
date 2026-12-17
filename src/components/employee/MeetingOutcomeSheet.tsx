@@ -56,7 +56,7 @@ export const OUTCOME_SELECT =
 export const OUTCOME_KINDS = ["discovery", "closing", "onboarding", "check_in"] as const;
 
 const KIND_SHORT: Record<string, string> = { discovery: "Discovery", closing: "Closing", onboarding: "Onboarding", pay_sign: "Pay & Sign", check_in: "Check-in" };
-const NEXT_LABEL: Record<string, string> = { form_2: "Form 2", form_3: "Pay & Sign", activated: "Activated", completed: "Completed", extra_meeting: "another meeting" };
+const NEXT_LABEL: Record<string, string> = { form_2: "Onboarding Prep (2)", form_3: "Pay & Sign", activated: "Activated", completed: "Completed", extra_meeting: "another meeting" };
 
 export function kindAttemptLabel(kind: string | null | undefined, attempt: number | null | undefined, followup?: number | null) {
   return meetingLabel(kind, attempt, followup);
@@ -229,7 +229,7 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
   };
 
   const saveWon = () => run(async () => {
-    // Firm accounts: no Close Prep / Pay & Sign (NewLight's packages and Stripe); the firm's own pipeline moves instead.
+    // Firm accounts: no Onboarding Prep / Pay & Sign (NewLight's packages and Stripe); the firm's own pipeline moves instead.
     if (getAccountScope() && (kind === "discovery" || kind === "closing")) {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Sign in again");
@@ -444,7 +444,7 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
           {result === "won" && attendance === "attended" && !isPaySign && (
             <Button className="w-full" disabled={saving} onClick={saveWon}>
               {saving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
-              {kind === "discovery" ? "Fill out Form 2" : kind === "closing" ? "Won — send Pay & Sign" : kind === "check_in" ? "Log check-in as completed" : "Completed — activate client"}
+              {kind === "discovery" ? "Fill out Onboarding Prep (2)" : kind === "closing" ? "Won — send Pay & Sign" : kind === "check_in" ? "Log check-in as completed" : "Completed — activate client"}
             </Button>
           )}
 
@@ -496,7 +496,7 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
           {result === "another_meeting" && canAskForMore && (
             <div className="space-y-3">
               <p className="text-xs text-muted-foreground">
-                They came, but aren't ready for {kind === "closing" ? "Pay & Sign" : "Form 2"} yet. This books a {kind === "closing" ? "closing" : "discovery"} follow-up
+                They came, but aren't ready for {kind === "closing" ? "Pay & Sign" : "Onboarding Prep (2)"} yet. This books a {kind === "closing" ? "closing" : "discovery"} follow-up
                 (not a reschedule). The lead stays where it is until the form is filled.
               </p>
               <div className="space-y-1.5">

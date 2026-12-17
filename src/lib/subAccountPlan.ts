@@ -1,4 +1,4 @@
-// Sub-account plan (rough draft, Dec 12 2026). Form 4 picks a firm type and a package.
+// Sub-account plan (rough draft, Dec 12 2026). Activation Meeting (4) picks a firm type and a package.
 // The account starts from Enterprise (everything); each package removes what it doesn't include.
 // Display only for now: nothing here changes what a sub-account shows yet.
 

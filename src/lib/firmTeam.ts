@@ -16,7 +16,7 @@ export const inviteRoleFor = (position: string) => (/owner/i.test(position) ? "c
 export const emailKey = (e: string | null | undefined) => (e || "").trim().toLowerCase();
 export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.trim());
 
-/** Form 4 people who aren't on the team yet (matched by email). */
+/** Activation Meeting (4) people who aren't on the team yet (matched by email). */
 export function rosterNotAdded(roster: RosterPerson[], members: Pick<TeamMember, "email" | "status">[]): RosterPerson[] {
   const have = new Set(members.filter((m) => m.status !== "removed").map((m) => emailKey(m.email)));
   const seen = new Set<string>();

@@ -72,8 +72,8 @@ export default function PipelineGuide() {
 
       {/* role summary */}
       <div className="grid gap-3 pt-5 md:grid-cols-2">
-        <RoleCard on={has("bdr")} title="The call" pay="15% of the setup fee" lines={["Get leads every work night", "Call firms in the Dialer", "Book the first meeting (Form 1)", "Run discovery on the spot if they have time"]} c={COL.cold} />
-        <RoleCard on={has("sdr")} title="The meeting" pay="20% of the setup fee" lines={["Run Discovery with the Calculator", "Fill Form 2 and book the close", "Close and send Pay & Sign", "Log every meeting's outcome"]} c={COL.hot} />
+        <RoleCard on={has("bdr")} title="The call" pay="15% of the setup fee" lines={["Get leads every work night", "Call firms in the Dialer", "Book the first meeting · Discovery Meeting (1)", "Run discovery on the spot if they have time"]} c={COL.cold} />
+        <RoleCard on={has("sdr")} title="The meeting" pay="20% of the setup fee" lines={["Run Discovery with the Calculator", "Fill Onboarding Prep (2) and book the close", "Close and send Pay & Sign", "Log every meeting's outcome"]} c={COL.hot} />
       </div>
 
       <Section eyebrowText="Before your first call" title="Getting started" lede="Your first days, step by step.">
@@ -105,7 +105,7 @@ export default function PipelineGuide() {
               ["Dialer lists", "Leads land in lists named by city. Filter by firm type, state and city together, or search by name or phone.", "Your leads are sorted by town, and you can find anyone fast."],
               ["Resting", "A \"no\" rests 60 days to a year depending on why, then goes to a different salesman. Closed businesses and do-not-call numbers leave for good.", "If they say no, they take a break and someone else tries later."],
               ["Friday clean-up", "Imported leads nobody touched for 10 work days go back to the pool at 9pm Friday.", "Leads you don't call go back so someone else can."],
-              ["Temperature", "Cold while you call. Warm once Form 1 is booked. Hot at Form 2. Won when they pay and sign.", "The color shows how close they are to saying yes."]]
+              ["Temperature", "Cold while you call. Warm once Discovery Meeting (1) is booked. Hot at Onboarding Prep (2). Won when they pay and sign.", "The color shows how close they are to saying yes."]]
               .map(([t, d, kid]) => <Info key={t} t={t} d={d} kid={kid} allKid={allKid} />)}
           </div>
         </Section>
@@ -114,7 +114,7 @@ export default function PipelineGuide() {
       {has("sdr") && (
         <Section eyebrowText="After every meeting" title="The meeting loop" lede="Two meetings by default: Discovery, then Closing. Every meeting ends the same way, in two taps.">
           <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            {[["Won (moved forward)", COL.won, ["After Discovery: fill Form 2, book Meeting 2", "After Closing: send Pay & Sign on the call"]],
+            {[["Won (moved forward)", COL.won, ["After Discovery: fill Onboarding Prep (2), book Meeting 2", "After Closing: send Pay & Sign on the call"]],
               ["Another meeting first", COL.warm, ["They came but want one more talk", "Counted as follow-up #1, #2… with the reason"]],
               ["Rescheduled or no-show", COL.cold, ["The meeting didn't happen", "Rebook link and the 72-hour clock", "Counted as try 2, try 3"]],
               ["Lost", COL.bad, ["Main reason required", "Lead goes back to Cold"]]].map(([t, c, l]) => (

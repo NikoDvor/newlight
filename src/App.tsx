@@ -117,7 +117,7 @@ const AdminChannelTracking = lazyP(() => import("./pages/admin/AdminChannelTrack
 const AdminClientSOP = lazyP(() => import("./pages/admin/AdminClientSOP"));
 const AdminWelcome = lazyP(() => import("./pages/admin/AdminWelcome"));
 const AdminAppSettings = lazyP(() => import("./pages/admin/AdminAppSettings"));
-// Dec 16 2026: the old Master Activation (first Form 4) is retired; its addresses open the firm Form 4.
+// Dec 16 2026: the old Master Activation (first Activation Meeting (4)) is retired; its addresses open the firm Activation Meeting (4).
 const ToFirmForm4 = () => { const { clientId } = useParams(); return <Navigate to={clientId ? `/admin/firm-activation/${clientId}` : "/admin/firm-activation"} replace />; };
 const AdminSalesPipeline = lazyP(() => import("./pages/admin/AdminSalesPipeline"));
 const AdminDealDetail = lazyP(() => import("./pages/admin/AdminDealDetail"));

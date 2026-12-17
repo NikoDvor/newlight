@@ -702,7 +702,7 @@ export function PipelineRevenueOpportunity({
             </p>
             <p className="text-[11px] text-white/45 leading-snug mt-2">
               Main close rate: first booked meeting → won client, decided leads only. Not split by
-              reschedules — onboarding (Form 3) has no reschedule flow yet.
+              reschedules — onboarding · Pay & Sign (3) has no reschedule flow yet.
             </p>
           </div>
         </motion.div>

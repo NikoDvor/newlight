@@ -3,17 +3,17 @@
  *
  * NewLight's own pipeline does NOT live in `crm_deals`. A BDR lead
  * (`nl_bdr_leads`) never becomes a "deal" in NewLight's workspace — it becomes
- * an entirely new *client* via Form 2 (close-prep-submit) / Form 3 (Pay & Sign).
+ * an entirely new *client* via Onboarding Prep (2) (close-prep-submit) / Pay & Sign (3) (Pay & Sign).
  * These stay separate domains: this module simply projects `nl_bdr_leads`
  * (+ the `crm_deals` row that close-prep-submit creates for a converting lead)
  * onto the SAME Cold/Warm/Hot/Won/Lost shape the shared compute layer already
  * understands, so the widget maths is never forked.
  *
  * Linkage (verified against supabase/functions/close-prep-submit/index.ts):
- *   nl_bdr_leads.crm_deal_id  →  crm_deals.id     (written on Form 2 submit)
+ *   nl_bdr_leads.crm_deal_id  →  crm_deals.id     (written on Onboarding Prep (2) submit)
  *   close_prep_links(lead_id, deal_id)            (audit mirror of the above)
  *   crm_deals.initial_fee / recurring_fee / pricing_model / commission_rate
- *   crm_deals.pay_sign_status = 'paid_signed'     (Form 3 completed → Won)
+ *   crm_deals.pay_sign_status = 'paid_signed'     (Pay & Sign (3) completed → Won)
  */
 
 import {
@@ -114,7 +114,7 @@ export function bdrDealValue(deal: BdrLinkedDealRow | undefined | null): number 
   return fees > 0 ? fees : num(deal.deal_value);
 }
 
-/** Whether a lead's linked deal proves Form 3 (pay + sign) completed. */
+/** Whether a lead's linked deal proves Pay & Sign (3) (pay + sign) completed. */
 function isConverted(deal: BdrLinkedDealRow | undefined): boolean {
   if (!deal) return false;
   return (
@@ -130,7 +130,7 @@ function isConverted(deal: BdrLinkedDealRow | undefined): boolean {
  * new_lead/contacted/appointment_booked/closed_won/closed_lost, the forms
  * writes cold/warm/hot/won — and `toCanonStage` already maps every one of
  * those. On top of that we escalate using hard evidence: a booked meeting
- * proves Warm, a close-prep meeting or Form 2 artefact proves Hot, and a
+ * proves Warm, a close-prep meeting or Onboarding Prep (2) artefact proves Hot, and a
  * paid+signed deal proves Won.
  */
 export function bdrLeadStage(
@@ -234,8 +234,8 @@ export function computeBdrPipelineRevenue(input: BdrComputeInput): BdrPipelineRe
 
   /**
    * Show-up rates come from the BDR's own calendar, not `sales_meetings`:
-   * a `closing_meeting` event is the Form 2 (second/final) meeting, anything
-   * else booked against a lead is the Form 1 discovery meeting.
+   * a `closing_meeting` event is the Onboarding Prep (2) (second/final) meeting, anything
+   * else booked against a lead is the Discovery Meeting (1) discovery meeting.
    */
   const meetings: MeetingRow[] = input.events
     .filter((e) => !!e.lead_id)
@@ -268,16 +268,16 @@ export function computeBdrPipelineRevenue(input: BdrComputeInput): BdrPipelineRe
  *
  * A "reschedule" is inferred from the calendar: a lead with N events of a given
  * meeting kind was rescheduled N-1 times for that kind. Discovery-kind = every
- * event whose `source` is NOT "closing_meeting" (Form 1); closing_meeting-kind
- * = the Form 2 close-prep call.
+ * event whose `source` is NOT "closing_meeting" · Discovery Meeting (1); closing_meeting-kind
+ * = the Onboarding Prep (2) close-prep call.
  *
- * NOTE — no reschedule tier exists for the final stage. Form 3 (onboarding)
+ * NOTE — no reschedule tier exists for the final stage. Pay & Sign (3) (onboarding)
  * currently has NO reschedule mechanism at all: `schedule_onboarding` in
  * supabase/functions/pay-sign-context hard-blocks a second scheduling call once
  * `onboarding_meeting_id` is set on the deal, so a lead can never accumulate
  * more than one onboarding event. `finalClose` is therefore a flat overall rate
  * (first booked meeting → won), not reschedule-stratified, until a reschedule
- * flow is built for Form 3 separately.
+ * flow is built for Pay & Sign (3) separately.
  * ──────────────────────────────────────────────────────────────────────────── */
 
 /** Sample size below which the UI should mark a rate as low confidence. */
@@ -388,7 +388,7 @@ export function computeBdrStageCloseRates(
     byReschedule: tierBreakdown(secondPool, (r) => r.closingTier, (r) => r.won),
   };
 
-  // Final = THE main close rate: first booked meeting (Form 1) → won client.
+  // Final = THE main close rate: first booked meeting · Discovery Meeting (1) → won client.
   // Decided leads only (won ÷ won + lost); leads still in progress don't count yet.
   const finalPool = rows.filter((r) => r.booked && (r.stage === "won" || r.stage === "lost"));
   const finalClose = rateOf(finalPool.filter((r) => r.won).length, finalPool.length);

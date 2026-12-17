@@ -1,4 +1,4 @@
-// The "you're live" email a firm owner gets once Form 4 activates their account (Dec 16 2026).
+// The "you're live" email a firm owner gets once Activation Meeting (4) activates their account (Dec 16 2026).
 // Pure: builds the subject, text and HTML. Sent once per firm by supabase/functions/firm-welcome.
 // Tested in src/test/firmWelcome.test.ts.
 

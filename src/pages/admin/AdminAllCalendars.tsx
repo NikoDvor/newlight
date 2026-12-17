@@ -283,11 +283,11 @@ export default function AdminAllCalendars({
             hours: `${hoursSummary(c.availability)}${c.timezone ? ` · ${String(c.timezone).split("/").pop()?.replace("_", " ")}` : ""}`,
             links: c.booking_slug
               ? [
-                  { label: "Discovery Booking (Form 1)", path: `/sales/book/${c.booking_slug}` },
+                  { label: "Discovery Meeting (1) booking page", path: `/sales/book/${c.booking_slug}` },
                   { label: "Meeting Link (no form)", path: `/sales/meet/${c.booking_slug}` },
                 ]
               : [],
-            note: c.calendar_type === "service" ? "Hosts Pay & Sign onboarding meetings" : "Also receives: Close Prep closing meetings",
+            note: c.calendar_type === "service" ? "Hosts Pay & Sign onboarding meetings" : "Also receives: Onboarding Prep closing meetings",
           } as UnifiedCalendar;
         }),
         ...genCals.map((c) => {

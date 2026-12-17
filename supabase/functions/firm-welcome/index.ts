@@ -1,4 +1,4 @@
-// Sends a firm owner the "you're live" email once Form 4 has activated their account (Dec 16 2026).
+// Sends a firm owner the "you're live" email once Activation Meeting (4) has activated their account (Dec 16 2026).
 // Admin/operator only. Once per firm: a second call is skipped unless resend is true.
 // Wording lives in _shared/firmWelcome.ts; the send goes through deliverEmail (logged in email_send_log).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";

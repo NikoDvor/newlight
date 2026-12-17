@@ -10,7 +10,7 @@ import { AdminDealPlan } from "@/components/packages/PlanAccount";
 
 /**
  * Client Records — every client who has paid + signed, split into Current and
- * Former. One row per client: salesman, signed date, the Form 2 terms, the
+ * Former. One row per client: salesman, signed date, the Onboarding Prep (2) terms, the
  * signed service agreement, total paid to date (lifetime value), last
  * payment, subscription status. "Mark former" keeps the full record.
  * Sources: crm_deals (paid_signed), clients (provisioned workspace),
@@ -125,7 +125,7 @@ export default function AdminClientRecords() {
         <table className="w-full text-xs">
           <thead>
             <tr className="text-left text-white/50">
-              {["Client", "Salesman", "Signed", "Terms (Form 2)", "Paid to date", "Last payment", "Subscription", "Agreement", ""].map((h) => (
+              {["Client", "Salesman", "Signed", "Terms · Onboarding Prep (2)", "Paid to date", "Last payment", "Subscription", "Agreement", ""].map((h) => (
                 <th key={h} className="py-2 pr-3 font-medium whitespace-nowrap">{h}</th>
               ))}
             </tr>

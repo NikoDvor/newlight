@@ -5,7 +5,7 @@
 //     B) Pay & Sign never opened: the client's Pay & Sign link was sent 24h+ ago (within 72h) and never opened
 //        → the client gets one friendly email with the link (email only — no texts until A2P is decided);
 //          the salesman gets an in-app note that it went out.
-//     C) Expired, no Form 2: a lead expired because the discovery happened but no Form 2 was filled
+//     C) Expired, no Onboarding Prep (2): a lead expired because the discovery happened but no Onboarding Prep (2) was filled
 //        → the salesman and admin get an in-app notification (+ the salesman an email).
 //   Morning (sent once a day on the first run between 7 and 11am PT; or force with mode=morning):
 //     D) Admin morning summary: today's meetings, what's late, Pay & Sign waiting, overdue payments, yesterday's dials
@@ -116,7 +116,7 @@ Deno.serve(async (req) => {
       `Callbacks due today: ${cbs.count ?? 0}`,
       `Pay & Sign waiting: ${w.length}${waitingLate ? ` (${waitingLate} for 24h+)` : ""}`,
       `Client payments overdue: ${payOverdue.count ?? 0}`,
-      `Expired, no Form 2: ${expired.count ?? 0}`,
+      `Expired, no Onboarding Prep (2): ${expired.count ?? 0}`,
       `Dials yesterday: ${dialsY.count ?? 0}`,
     ];
     const list = ms.map((m) => `${ptTime(m.starts_at)} · ${KIND[m.meeting_kind] || m.meeting_kind} · ${nm.get(m.lead_id) || "Lead"}`);
@@ -153,7 +153,7 @@ Deno.serve(async (req) => {
       if (!(await claim("outcome_overdue", e.id))) continue;
       const kind = e.meeting_kind === "closing" ? "closing" : "discovery";
       const title = "Log the meeting outcome";
-      const msg = `Your ${kind} meeting with ${nm.get(e.lead_id) || "your lead"} at ${ptTime(e.starts_at)} PT has no outcome yet. Log it so the next step (Form 2 / Pay & Sign / rebook) goes out.`;
+      const msg = `Your ${kind} meeting with ${nm.get(e.lead_id) || "your lead"} at ${ptTime(e.starts_at)} PT has no outcome yet. Log it so the next step (Onboarding Prep (2) / Pay & Sign / rebook) goes out.`;
       await notify(e.user_id, title, msg, "bdr_calendar_event", e.id);
       await emailRep(e.user_id, title, msg);
       sent.push(`outcome:${e.id}`);
@@ -183,16 +183,16 @@ Deno.serve(async (req) => {
     sent.push(`pay_sign_unopened:${deal.id}`);
   }
 
-  // C) Expired, no Form 2 (expired in the last 7 days).
+  // C) Expired, no Onboarding Prep (2) (expired in the last 7 days).
   const { data: exp } = await admin.from("nl_bdr_leads")
     .select("id, user_id, business_name, owner_name").eq("pipeline_stage", "expired_no_close_prep")
     .gte("updated_at", new Date(now - 7 * 24 * H).toISOString()).limit(200);
   for (const l of (exp || []) as any[]) {
     if (!(await claim("expired_no_form2", l.id))) continue;
     const who = l.business_name || l.owner_name || "A lead";
-    const msg = `${who} had their discovery meeting but no Form 2 was filled, so the lead expired. Fill Form 2 to book the closing, or mark it lost.`;
-    if (l.user_id) { await notify(l.user_id, "Lead expired: no Form 2", msg, "nl_bdr_lead", l.id); await emailRep(l.user_id, "Lead expired: no Form 2", msg); }
-    await notify(null, "Lead expired: no Form 2", msg, "nl_bdr_lead", l.id);
+    const msg = `${who} had their discovery meeting but no Onboarding Prep (2) was filled, so the lead expired. Fill Onboarding Prep (2) to book the closing, or mark it lost.`;
+    if (l.user_id) { await notify(l.user_id, "Lead expired: no Onboarding Prep (2)", msg, "nl_bdr_lead", l.id); await emailRep(l.user_id, "Lead expired: no Onboarding Prep (2)", msg); }
+    await notify(null, "Lead expired: no Onboarding Prep (2)", msg, "nl_bdr_lead", l.id);
     sent.push(`expired:${l.id}`);
   }
 

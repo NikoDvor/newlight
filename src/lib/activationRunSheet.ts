@@ -1,4 +1,4 @@
-// The activation-meeting run sheet (Dec 17 2026): what NewLight does live with the firm on the Form 4 call, in order,
+// The activation-meeting run sheet (Dec 17 2026): what NewLight does live with the firm on the Activation Meeting (4) call, in order,
 // after pressing Activate. Each step says what to say, what to do, how long it takes, and, where the app can tell,
 // whether it's already done (from firm_activation_status). Package-aware: sales steps only when the firm has Step 3,
 // marketing steps only when it has Steps 1–2. Pure; tested in src/test/activationRunSheet.test.ts.
@@ -105,7 +105,7 @@ export function runSheet(i: RunSheetInput): RunStep[] {
   add({ k: "team", phase: "call", title: "Invite the team", minutes: 5,
     say: `"Each person's position decides what they can open, so a salesperson never sees the firm's finances."`,
     do: [
-      "Check everyone from Form 4 is listed with the right position. Add anyone missing.",
+      "Check everyone from Activation Meeting (4) is listed with the right position. Add anyone missing.",
       "Press Invite for each person. They get their own sign-in email and calendar.",
       "Agree who on their side is the main contact for NewLight.",
     ],
@@ -128,12 +128,12 @@ export function runSheet(i: RunSheetInput): RunStep[] {
 
   add(sells && { k: "texting", phase: "call", title: "Texting registration (NewLight does this)", minutes: 2, newlight: true,
     say: `"Phone carriers have to approve your texting number. We file it for you; it usually takes one to three weeks. Email reminders work until then."`,
-    do: ["Confirm the business details we file with (legal name, EIN, website) are right on Form 4.", "NewLight submits after the call."],
+    do: ["Confirm the business details we file with (legal name, EIN, website) are right on Activation Meeting (4).", "NewLight submits after the call."],
     auto: f ? { done: f.a2p_status === "approved" || f.a2p_status === "submitted", status: f.a2p_status ? `Status: ${f.a2p_status}` : "Not submitted yet" } : null });
 
   add(markets && { k: "growth", phase: "call", title: "What NewLight builds next for them", minutes: 5, newlight: true,
     do: [
-      "Walk through the access they're giving us (Google Business Profile, website, ad accounts) from Form 4 and who sends it.",
+      "Walk through the access they're giving us (Google Business Profile, website, ad accounts) from Activation Meeting (4) and who sends it.",
       "Tell them what they'll see first and when: their Google profile, then the site and booking page, then ads once approved.",
       "Ad wording goes through their compliance lead before anything runs.",
     ],
@@ -141,7 +141,7 @@ export function runSheet(i: RunSheetInput): RunStep[] {
 
   add({ k: "waiting", phase: "wrap", title: "Go through what we still need from them", minutes: 3,
     do: [
-      ...(i.waiting.length ? i.waiting.slice(0, 8).map((w) => `${w}: who sends it, and by when?`) : ["Nothing was left open on Form 4."]),
+      ...(i.waiting.length ? i.waiting.slice(0, 8).map((w) => `${w}: who sends it, and by when?`) : ["Nothing was left open on Activation Meeting (4)."]),
       "These sit on their dashboard's checklist and in the welcome email.",
     ],
     auto: f ? { done: f.setup_open === 0, status: f.setup_open === 0 ? "Nothing open" : `${plural(f.setup_open, "item")} open${f.setup_done ? ` · ${f.setup_done} done` : ""}` } : null });

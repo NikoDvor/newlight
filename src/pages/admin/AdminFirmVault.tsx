@@ -122,7 +122,7 @@ export default function AdminFirmVault() {
 
       {error && <p className="text-sm text-red-300">{error}</p>}
       {!rows && !error && <p className="text-sm text-white/40">Opening the vault…</p>}
-      {rows && !shown.length && <div className={box} style={boxBg}><p className="text-sm text-white/60">{pool.length ? "No firms match." : "No firm accounts yet. Activate one with Form 4, or tick Show demos."}</p></div>}
+      {rows && !shown.length && <div className={box} style={boxBg}><p className="text-sm text-white/60">{pool.length ? "No firms match." : "No firm accounts yet. Activate one with Activation Meeting (4), or tick Show demos."}</p></div>}
 
       <div className="space-y-2">
         {shown.map(({ f, h, sells }) => {

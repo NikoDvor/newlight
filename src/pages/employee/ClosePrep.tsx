@@ -18,7 +18,7 @@ import PlanBuilder, { initialPlanState, type PlanState } from "@/components/pack
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
 import { defaultPrices } from "@/lib/packages";
 
-// What an earlier Form 2 submission saved on the deal (re-opening Form 2 starts from these numbers).
+// What an earlier Onboarding Prep (2) submission saved on the deal (re-opening Onboarding Prep (2) starts from these numbers).
 interface SavedDeal {
   package: string | null;
   avg_client_value: number | null;
@@ -83,9 +83,9 @@ export default function ClosePrep() {
   const [away, setAway] = useState(false);
   const [awayWhen, setAwayWhen] = useState("");
   const [attendees, setAttendees] = useState<AttendeeDraft[]>([]);
-  // Times already taken on the rep's calendar, so Form 2 never offers a booked slot.
+  // Times already taken on the rep's calendar, so Onboarding Prep (2) never offers a booked slot.
   const [booked, setBooked] = useState<{ start: Date; end: Date }[]>([]);
-  // A Form 2 that was already submitted for this lead.
+  // A Onboarding Prep (2) that was already submitted for this lead.
   const [saved, setSaved] = useState<SavedDeal | null>(null);
   const [savedMeetingAt, setSavedMeetingAt] = useState<string | null>(null);
 
@@ -189,7 +189,7 @@ export default function ClosePrep() {
     const base = initialPlanState(defs, discoveryAvg ?? 0);
     const pkg = saved?.package as PlanState["pkg"] | null;
     if (saved && pkg && defs[pkg]) {
-      // Re-opened Form 2: start from what was saved, not from blank defaults.
+      // Re-opened Onboarding Prep (2): start from what was saved, not from blank defaults.
       const avg = Number(saved.avg_client_value) || base.avgClient;
       const d = defaultPrices(defs[pkg], avg);
       const setup = saved.initial_fee != null ? Number(saved.initial_fee) : d.setup;
@@ -286,7 +286,7 @@ export default function ClosePrep() {
     setShareToken((data as any)?.envelope_share_token || null);
     setApprovalPending((data as any)?.price_approval_status === "pending");
     setDone(true);
-    toast({ title: "Close prep complete", description: away ? "Closing meeting scheduled (away from our Zoom — nothing sent to the client)." : "Closing meeting scheduled and notifications sent." });
+    toast({ title: "Onboarding prep complete", description: away ? "Closing meeting scheduled (away from our Zoom — nothing sent to the client)." : "Closing meeting scheduled and notifications sent." });
   };
 
   const sendPaySignEmail = async () => {
@@ -326,7 +326,7 @@ export default function ClosePrep() {
         <div className="mx-auto h-12 w-12 rounded-full bg-[hsl(142,72%,42%)]/20 flex items-center justify-center">
           <Check className="h-6 w-6 text-[hsl(142,72%,42%)]" />
         </div>
-        <h1 className="text-xl font-bold text-white">Close prep complete</h1>
+        <h1 className="text-xl font-bold text-white">Onboarding prep complete</h1>
         <p className="text-sm text-white/60">
           Closing meeting scheduled with {lead.business_name}. Check your email — we sent you the deal terms and contact info to bring to the meeting.
         </p>
@@ -367,7 +367,7 @@ export default function ClosePrep() {
       <div>
         <BackLink fallback="/employee/leads" className="mb-3" />
         <div className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-white/45 mb-1">
-          <CalIcon className="h-3.5 w-3.5" /> Form 2 · Close Prep
+          <CalIcon className="h-3.5 w-3.5" /> Onboarding Prep (2)
         </div>
         <h1 className="text-2xl font-bold text-white">{lead.business_name}</h1>
         <div className="text-sm text-white/60 mt-1 space-x-3">
@@ -381,7 +381,7 @@ export default function ClosePrep() {
       {saved && (
         <section className={`p-4 rounded-xl border text-sm ${lockedSigned ? "border-[hsla(142,72%,42%,.4)] bg-[hsla(142,72%,42%,.08)]" : "border-[hsla(38,92%,55%,.35)] bg-[hsla(38,92%,55%,.06)]"}`}>
           <div className="font-semibold text-white">
-            {lockedSigned ? "This client already signed or paid" : "Form 2 was already submitted"}
+            {lockedSigned ? "This client already signed or paid" : "Onboarding Prep (2) was already submitted"}
             {saved.close_prep_completed_at && <span className="font-normal text-white/55"> · {new Date(saved.close_prep_completed_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
           </div>
           {savedMeetingAt && (
@@ -402,7 +402,7 @@ export default function ClosePrep() {
           <div>
             <h2 className="text-sm font-semibold text-white">Client details</h2>
             <p className="text-xs text-white/55 mt-0.5">
-              This lead skipped Form 1, so we need these to create their account and send their login. They'll get emails only until they turn on text reminders on their Pay &amp; Sign page.
+              This lead skipped Discovery Meeting (1), so we need these to create their account and send their login. They'll get emails only until they turn on text reminders on their Pay &amp; Sign page.
             </p>
           </div>
           <div>
@@ -546,11 +546,11 @@ export default function ClosePrep() {
         disabled={submitting || !canSubmit}
         className="w-full bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]"
       >
-        {submitting ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Working…</> : saved ? "Update Close Prep" : "Complete Close Prep"}
+        {submitting ? <><Loader2 className="h-4 w-4 animate-spin mr-2" />Working…</> : saved ? "Update Onboarding Prep" : "Complete Onboarding Prep"}
       </Button>
       {submitting && (
         <p className="text-xs text-white/60 text-center">
-          Saving Form 2, creating the Zoom meeting and sending the invites. This can take up to 30 seconds — keep this page open.
+          Saving Onboarding Prep (2), creating the Zoom meeting and sending the invites. This can take up to 30 seconds — keep this page open.
         </p>
       )}
       {!canSubmit && !lockedSigned && (

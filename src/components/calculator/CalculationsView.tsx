@@ -230,7 +230,7 @@ function Stat({ icon: Icon, label, value, f, sub, color }: { icon: any; label: s
 /** Hidden until tapped: what the target is worth next to each package's first year. */
 /**
  * Value (Dec 6): our fee and the client's return. The rep picks the package and how they pay; prices fill in
- * from their average client value exactly like Form 2 (and can be edited). Return = what the plan adds over
+ * from their average client value exactly like Onboarding Prep (2) (and can be edited). Return = what the plan adds over
  * today's pace — our contribution — against what they pay us.
  */
 function ValuePanel({ calc }: { calc: Calc }) {
@@ -288,7 +288,7 @@ function ValuePanel({ calc }: { calc: Calc }) {
         </>}
       </div>
 
-      {/* Rep-only: prices fill in from their average client value (same as Form 2); open "Adjust" for a negotiated number */}
+      {/* Rep-only: prices fill in from their average client value (same as Onboarding Prep (2)); open "Adjust" for a negotiated number */}
       <div className="mt-2 flex justify-center">
         <button onClick={() => setAdjust((a) => !a)} aria-expanded={adjust}
           className="text-[11px] font-semibold text-white/30 underline-offset-2 transition hover:text-white/70 hover:underline">{adjust ? "Done" : "Adjust"}</button>

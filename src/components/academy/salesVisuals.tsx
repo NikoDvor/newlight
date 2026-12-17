@@ -19,10 +19,10 @@ type Step = { k: string; t: string; who: string; stage: string; form?: string; c
 const STEPS: Step[] = [
   { k: "1", t: "The call", who: "You, on the call", stage: "Cold", close: "Option + assignment close", d: "Dial the owner. Get to the 15-minute meeting. Close for the time and send your booking link while you're still on the phone." ,
     branch: "They say \"I have time now\"? Don't book it — run the discovery right then, wherever you are (phone, in person or Zoom). Afterwards log it with Booked elsewhere → We're talking now, then log the outcome." },
-  { k: "2", t: "Meeting 1 — Discovery", who: "You, on the call or in a meeting", stage: "Warm", form: "Form 1", close: "Pre-close, then assignment close", d: "Their goal, where they are, the gap — in the Calculator. Confirm the decision maker." },
-  { k: "3", t: "Book the closing meeting", who: "Whoever ran discovery", stage: "Hot", form: "Form 2", close: "Assignment close", d: "Before you leave the meeting: fill Form 2 (package and terms) and book Meeting 2 with every decision maker on it." },
+  { k: "2", t: "Meeting 1 — Discovery", who: "You, on the call or in a meeting", stage: "Warm", form: "Discovery Meeting (1)", close: "Pre-close, then assignment close", d: "Their goal, where they are, the gap — in the Calculator. Confirm the decision maker." },
+  { k: "3", t: "Book the closing meeting", who: "Whoever ran discovery", stage: "Hot", form: "Onboarding Prep (2)", close: "Assignment close", d: "Before you leave the meeting: fill Onboarding Prep (2) (package and terms) and book Meeting 2 with every decision maker on it." },
   { k: "4", t: "Meeting 2 — Closing", who: "You", stage: "Hot", close: "Feature → Benefit → Trial, then option close", d: "Recap their numbers, show the package, show exactly what they pay and when, handle the objection, ask." },
-  { k: "5", t: "Pay & Sign — live", who: "You", stage: "Won", form: "Form 3", close: "Assumptive close", d: "Send the Pay & Sign link during the meeting and stay on while they finish. Then book the kickoff before you hang up." },
+  { k: "5", t: "Pay & Sign — live", who: "You", stage: "Won", form: "Pay & Sign (3)", close: "Assumptive close", d: "Send the Pay & Sign link during the meeting and stay on while they finish. Then book the kickoff before you hang up." },
 ];
 
 export function SalesSystem() {

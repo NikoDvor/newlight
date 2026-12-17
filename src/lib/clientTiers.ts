@@ -11,14 +11,14 @@ export interface TierClient {
   created_at: string;
   /** Where the client is in the funnel, for the Prospects vault. */
   stage: "live" | "demo" | "booked" | "paid_signed" | "paid";
-  /** Dec 17 2026: a firm account (Form 4). It opens at /firm, not the old client workspace. */
+  /** Dec 17 2026: a firm account · Activation Meeting (4). It opens at /firm, not the old client workspace. */
   firm?: boolean;
 }
 
 /**
  * A sub-account is "live" (shown in the workspace switcher) only when the client has
- * paid AND signed on Pay & Sign (Form 3) AND been activated on Form 4 (steps set).
- * Everything else — mostly sub-accounts auto-created at the Form 1 booking — is a prospect,
+ * paid AND signed on Pay & Sign (3) AND been activated on Activation Meeting (4) (steps set).
+ * Everything else — mostly sub-accounts auto-created at the Discovery Meeting (1) booking — is a prospect,
  * kept in the Prospects vault on Admin → Clients. Archived clients are in the Archive vault.
  */
 export async function loadClientTiers(): Promise<{ live: TierClient[]; prospects: TierClient[] }> {
@@ -47,9 +47,9 @@ export async function loadClientTiers(): Promise<{ live: TierClient[]; prospects
     const paidSigned = ps === "paid_signed";
     const activated = Array.isArray(c.active_steps) && c.active_steps.length > 0;
     const isFirm = !!c.firm_type && c.firm_type !== "agency";
-    // A Form 1 prospect demo is never live, even once paid: Form 4 must clear its sample data first.
+    // A Discovery Meeting (1) prospect demo is never live, even once paid: Activation Meeting (4) must clear its sample data first.
     const prospectDemo = !!c.is_demo && c.onboarding_stage === "prospect_demo";
-    // A Form 4 firm account is live once activated (status active) and paid, or set up by hand with no deal.
+    // A Activation Meeting (4) firm account is live once activated (status active) and paid, or set up by hand with no deal.
     const liveFirm = isFirm && !c.is_demo && activated && c.status === "active" && (paidSigned || !hasDeal.has(c.id));
     if (liveFirm) live.push({ ...c, stage: "live", firm: true });
     else if (!prospectDemo && !isFirm && paidSigned && activated) live.push({ ...c, stage: "live" });

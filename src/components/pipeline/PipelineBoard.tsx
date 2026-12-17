@@ -15,17 +15,17 @@ import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
  * Every card says what needs doing — flags: outcome overdue, no-show timer,
  * Pay & Sign waiting, no next meeting — and flagged deals sort to the top.
  * Money on a card: Warm = their gap to goal (discovery numbers), Hot = the
- * Form 2 price, Won = the Form 2 price they paid.
+ * Onboarding Prep (2) price, Won = the Onboarding Prep (2) price they paid.
  * `scope="team"` = all salesmen (admin, optional filter); `"mine"` = the salesman.
  */
 type StageKey = "cold" | "warm" | "hot" | "won" | "expired_no_close_prep";
 const BOARD: { key: StageKey; label: string; color: string; hint: string }[] = [
-  { key: "warm", label: "Warm", color: "hsl(38,92%,55%)", hint: "Form 1 booked" },
-  { key: "hot", label: "Hot", color: "hsl(14,90%,58%)", get hint() { return scopedText("Form 2 done"); } },
+  { key: "warm", label: "Warm", color: "hsl(38,92%,55%)", hint: "Discovery Meeting (1) booked" },
+  { key: "hot", label: "Hot", color: "hsl(14,90%,58%)", get hint() { return scopedText("Onboarding Prep (2) done"); } },
   { key: "won", label: "Won", color: "hsl(142,72%,42%)", hint: "Paid + signed" },
 ];
-const EXPIRED = { key: "expired_no_close_prep" as StageKey, label: "Expired — No Form 2", color: "hsl(215,12%,55%)", hint: "Form 1 but no Form 2 in time" };
-const COLD = { key: "cold" as StageKey, label: "Cold", color: "hsl(211,90%,60%)", hint: "No Form 1 yet" };
+const EXPIRED = { key: "expired_no_close_prep" as StageKey, label: "Expired — No Onboarding Prep (2)", color: "hsl(215,12%,55%)", hint: "Discovery Meeting (1) but no Onboarding Prep (2) in time" };
+const COLD = { key: "cold" as StageKey, label: "Cold", color: "hsl(211,90%,60%)", hint: "No Discovery Meeting (1) yet" };
 const PER_COLUMN = 150;
 const TRACKED = ["discovery", "closing", "onboarding", "check_in"];
 
@@ -223,7 +223,7 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
           style={{ boxShadow: `inset 3px 0 0 ${COLD.color}` }}>
           <div>
             <div className="text-xs font-semibold" style={{ color: COLD.color }}>Cold · to call</div>
-            <div className="text-[11px] text-muted-foreground">Leads with no Form 1 yet — they live in the Dialer, not on the board.</div>
+            <div className="text-[11px] text-muted-foreground">Leads with no Discovery Meeting (1) yet — they live in the Dialer, not on the board.</div>
           </div>
           <div className="flex items-center gap-3">
             <span className="text-xl font-bold tabular-nums">{(cols.cold?.count ?? 0).toLocaleString()}</span>

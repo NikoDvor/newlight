@@ -98,17 +98,17 @@ interface PipelineStageDef {
 const PIPELINE_STAGES: PipelineStageDef[] = [
   { key: "cold", label: "Cold Lead",            description: "Not booked yet, or lost",
     bg: "hsla(211,80%,60%,.15)", text: "hsl(211,90%,70%)", border: "hsla(211,80%,60%,.4)", bar: "hsl(211,90%,60%)" },
-  { key: "warm", label: "Contacted / Warm Lead", description: "Form 1 booked — discovery stage",
+  { key: "warm", label: "Contacted / Warm Lead", description: "Discovery Meeting (1) booked — discovery stage",
     bg: "hsla(38,92%,55%,.15)",  text: "hsl(38,95%,65%)",  border: "hsla(38,92%,55%,.4)",  bar: "hsl(38,92%,55%)" },
-  { key: "hot",  label: "Follow Up / Hot Lead",  description: "Form 2 done — closing stage",
+  { key: "hot",  label: "Follow Up / Hot Lead",  description: "Onboarding Prep (2) done — closing stage",
     bg: "hsla(14,90%,58%,.15)",  text: "hsl(14,95%,68%)",  border: "hsla(14,90%,58%,.4)",  bar: "hsl(14,90%,58%)" },
   { key: "won",  label: "Won",                   description: "Paid & signed",
     bg: "hsla(142,72%,42%,.18)", text: "hsl(142,72%,55%)", border: "hsla(142,72%,42%,.5)", bar: "hsl(142,72%,42%)" },
 ];
 /** Terminal stage set by the hourly expiration job — rendered as a label but never offered as a column/target. */
 const EXPIRED_STAGE: PipelineStageDef = {
-  key: "expired_no_close_prep", label: "Expired — No Form 2",
-  description: "24h passed after discovery with no Close Prep",
+  key: "expired_no_close_prep", label: "Expired — No Onboarding Prep (2)",
+  description: "24h passed after discovery with no Onboarding Prep",
   bg: "hsla(215,15%,55%,.14)", text: "hsl(215,12%,68%)", border: "hsla(215,15%,55%,.35)", bar: "hsl(215,12%,55%)",
 };
 const STAGE_BY_KEY: Record<PipelineStageKey, PipelineStageDef> =
@@ -561,7 +561,7 @@ export default function BDRMyLeads() {
     const scope = listScopedLeads;
     const total = scope.length;
     const contacted = scope.filter(l => l.status === "contacted").length;
-    // A lead counts as booked once it has a meeting: a Form 1 booking moves it to Warm without changing
+    // A lead counts as booked once it has a meeting: a Discovery Meeting (1) booking moves it to Warm without changing
     // its call status, so read the pipeline stage too, not only the "Booked" call outcome.
     const booked = scope.filter(l => l.status === "appointment_booked" || l.status === "closed_won" ||
       ["warm", "hot", "won", "expired_no_close_prep"].includes(derivePipelineStage(l))).length;
@@ -605,9 +605,9 @@ export default function BDRMyLeads() {
     } as any).select("id").single();
     if (ctErr) console.warn("crm_contacts insert failed:", ctErr.message);
     if (!contact) return null;
-    // No deal here: a lead only gets a deal when Form 2 is submitted
+    // No deal here: a lead only gets a deal when Onboarding Prep (2) is submitted
     // (close-prep-submit). An empty deal made the lead look like it had
-    // reached Form 2 (Pay & Sign button, expiry skipped, pickers).
+    // reached Onboarding Prep (2) (Pay & Sign button, expiry skipped, pickers).
     await (supabase as any).from("nl_bdr_leads").update({ crm_contact_id: contact.id }).eq("id", leadId);
     return null;
   };
@@ -1391,13 +1391,13 @@ export default function BDRMyLeads() {
                           <Button size="sm" variant="outline" className="text-xs h-7" onClick={(e) => { e.stopPropagation(); setOutcomeLead(lead); }}>Log Outcome</Button>
                         )}
                         {!selectMode && getAccountScope() && <FirmLeadSteps lead={lead as any} onDone={fetchLeads} />}
-                        {!getAccountScope() && <>{!selectMode && ( /* Close Prep on every lead — Cold leads can skip Form 1 */
+                        {!getAccountScope() && <>{!selectMode && ( /* Onboarding Prep on every lead — Cold leads can skip Discovery Meeting (1) */
                           <Button
                             size="sm"
                             className="text-xs h-7 bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]"
                             onClick={(e) => { e.stopPropagation(); navigate(`/employee/close-prep/${lead.id}`); }}
                           >
-                            Close Prep
+                            Onboarding Prep
                           </Button>
                         )}
                         {!selectMode && lead.crm_deal_id && (
@@ -1416,7 +1416,7 @@ export default function BDRMyLeads() {
                             variant="outline"
                             className="text-xs h-7"
                             onClick={(e) => { e.stopPropagation(); setExternalLead(lead); }}
-                            title="First meeting booked in person, by phone, or on their calendar — counts as Form 1"
+                            title="First meeting booked in person, by phone, or on their calendar — counts as Discovery Meeting (1)"
                           >
                             Booked elsewhere
                           </Button>

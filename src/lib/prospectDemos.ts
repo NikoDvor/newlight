@@ -20,7 +20,7 @@ export interface DemoRow {
 export type DemoStatus = "ready" | "upcoming" | "met" | "quiet" | "cleanup";
 
 export const DEMO_STATUS: Record<DemoStatus, { label: string; note: string; tone: "green" | "blue" | "white" | "amber" | "red" }> = {
-  ready: { label: "Paid · run Form 4", note: "They paid and signed. Form 4 turns this demo into their account.", tone: "green" },
+  ready: { label: "Paid · run Activation Meeting (4)", note: "They paid and signed. Activation Meeting (4) turns this demo into their account.", tone: "green" },
   upcoming: { label: "Meeting coming up", note: "Keep: the salesman shows it on the next call.", tone: "blue" },
   met: { label: "Met · following up", note: "Keep while the deal is open.", tone: "white" },
   quiet: { label: "Gone quiet", note: "No meeting on the calendar for a while. Delete it if the deal is cold.", tone: "amber" },

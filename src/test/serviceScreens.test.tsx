@@ -36,7 +36,7 @@ describe("AI Growth Advisor", () => {
     render(<MemoryRouter><GrowthAdvisor /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText("Harbor Wealth")).toBeTruthy());
     expect(screen.getByText("Summit Advisors")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Run Form 4" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Run Activation Meeting (4)" })).toBeTruthy();
     expect(screen.getByText("Step One · Get Found")).toBeTruthy();
     expect(screen.getByText("Step Two · Fill the Calendar")).toBeTruthy();
     expect(screen.getAllByText("Ad copy and creative").length).toBeGreaterThan(0);

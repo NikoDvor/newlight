@@ -312,9 +312,9 @@ export function SalesmanProfileDialog({ man, photo, onClose, onChanged, initial 
               <section>
                 <p className="text-[10px] uppercase tracking-wider text-white/45 font-semibold mb-1.5">Lost · {label}, by form</p>
                 <div className="grid grid-cols-3 gap-2">
-                  {tile("After Form 1", String(stats.lostByForm.form1))}
-                  {tile("After Form 2", String(stats.lostByForm.form2))}
-                  {tile("At Form 3", String(stats.lostByForm.form3))}
+                  {tile("After Discovery Meeting (1)", String(stats.lostByForm.form1))}
+                  {tile("After Onboarding Prep (2)", String(stats.lostByForm.form2))}
+                  {tile("At Pay & Sign (3)", String(stats.lostByForm.form3))}
                 </div>
               </section>
               <section>

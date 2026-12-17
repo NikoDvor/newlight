@@ -114,7 +114,7 @@ export default function ScriptView({ script, calc, title, onBack, onCalculations
               </div>
             )}
             {s.key === "7b" && (
-              <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-white/45"><Users className="h-3.5 w-3.5" />Add anyone else as an attendee on Form 2.</p>
+              <p className="mt-3 inline-flex items-center gap-1.5 text-[12px] text-white/45"><Users className="h-3.5 w-3.5" />Add anyone else as an attendee on Onboarding Prep (2).</p>
             )}
           </motion.section>
         ))}

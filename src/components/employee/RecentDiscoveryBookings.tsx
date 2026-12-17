@@ -94,7 +94,7 @@ export function RecentDiscoveryBookings() {
     return () => { cancelled = true; };
   }, [user?.id]);
 
-  // Firm accounts: no Close Prep; outcomes are logged on the meeting instead.
+  // Firm accounts: no Onboarding Prep; outcomes are logged on the meeting instead.
   if (getAccountScope() || loading || bookings.length === 0) return null;
 
   return (
@@ -102,7 +102,7 @@ export function RecentDiscoveryBookings() {
       <div className="flex items-center justify-between mb-4">
         <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
           <CalendarCheck className="h-4 w-4 text-primary" />
-          Just Booked — Ready for Close Prep
+          Just Booked — Ready for Onboarding Prep
         </h2>
         <Badge variant="outline" className="text-[10px]">{bookings.length} pending</Badge>
       </div>
@@ -131,7 +131,7 @@ export function RecentDiscoveryBookings() {
               onClick={() => navigate(`/employee/close-prep/${b.leadId}`)}
               className="shrink-0 text-xs h-8 bg-primary/90 hover:bg-primary"
             >
-              Start Close Prep
+              Start Onboarding Prep
               <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
             </Button>
           </div>

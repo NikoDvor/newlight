@@ -32,7 +32,7 @@ export function LeadHistory() {
   return (
     <div className="space-y-4">
       <p className="text-xs text-white/45">
-        How many leads moved into each stage during the period. Warm = first meeting booked, hot = Form 2 / closing meeting, won = paid & signed.
+        How many leads moved into each stage during the period. Warm = first meeting booked, hot = Onboarding Prep (2) / closing meeting, won = paid & signed.
         Close rates and objections over time are in Statistics.
       </p>
       <PeriodPicker value={state} onChange={setState} reps={data.reps} />

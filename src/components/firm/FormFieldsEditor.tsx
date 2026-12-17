@@ -6,7 +6,7 @@ import { FIELD_TYPES, type FormField, type FieldType } from "@/lib/firmForms";
 const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
 const HAS_OPTIONS: FieldType[] = ["select", "multiselect"];
 
-/** Edits a form's fields in place: label, type, required, options, help. Shared by Form 4 and the firm's Forms page. */
+/** Edits a form's fields in place: label, type, required, options, help. Shared by Activation Meeting (4) and the firm's Forms page. */
 export function FormFieldsEditor({ fields, onChange, compact }: { fields: FormField[]; onChange: (f: FormField[]) => void; compact?: boolean }) {
   const set = (i: number, patch: Partial<FormField>) => onChange(fields.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const move = (i: number, d: number) => { const n = [...fields]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };

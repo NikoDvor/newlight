@@ -313,7 +313,7 @@ Deno.serve(async (req) => {
       if (!existingLead.owner_name && customer_name) patch.owner_name = customer_name;
       if (!existingLead.phone && phone) patch.phone = phone;
       if (!existingLead.email && email) patch.email = email;
-      // Form 1 booked → Warm. Never downgrade hot/won.
+      // Discovery Meeting (1) booked → Warm. Never downgrade hot/won.
       if (!existingLead.pipeline_stage || ["cold", "expired_no_close_prep"].includes(existingLead.pipeline_stage)) patch.pipeline_stage = "warm";
       if (Object.keys(patch).length) {
         await supabase.from("nl_bdr_leads").update(patch).eq("id", existingLead.id);
@@ -324,8 +324,8 @@ Deno.serve(async (req) => {
           (existingLead.user_id !== assignedCal.user_id ? " (claimed by another rep)" : "")
       );
     } else {
-      // Form 1 pipeline value placeholder = the price of the pipeline + app offer.
-      // The real deal value (initial fee + retainer or commission) is entered on Form 2.
+      // Discovery Meeting (1) pipeline value placeholder = the price of the pipeline + app offer.
+      // The real deal value (initial fee + retainer or commission) is entered on Onboarding Prep (2).
       const FORM1_ESTIMATED_ANNUAL_VALUE = 34997; // price of the pipeline + app offer
       const baseLead: Record<string, any> = {
         user_id: assignedCal.user_id,
