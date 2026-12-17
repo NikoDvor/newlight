@@ -61,6 +61,10 @@ export function ProspectVault() {
   }, [items, q]);
 
   const openWorkspace = (c: TierClient) => {
+    if (c.firm) { // a Form 1 prospect demo: it's a firm account
+      try { sessionStorage.setItem("nl-firm-last", c.id); } catch { /* storage off */ }
+      setOpen(false); navigate("/firm"); return;
+    }
     setViewMode("workspace");
     setActiveClientId(c.id);
     setOpen(false);

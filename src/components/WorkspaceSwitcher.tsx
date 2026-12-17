@@ -12,6 +12,7 @@ interface ClientItem {
   business_name: string;
   workspace_slug: string;
   status: string;
+  firm?: boolean;
 }
 
 export function WorkspaceSwitcher() {
@@ -22,9 +23,9 @@ export function WorkspaceSwitcher() {
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    // Only live clients (paid + signed on Pay & Sign, activated on Form 4) and the demo account.
+    // Only live clients (paid + signed on Pay & Sign, activated on Form 4) and the demo account. Firm accounts first.
     // Prospects created at the Form 1 booking live in Admin → Clients → Prospects.
-    loadClientTiers().then(({ live }) => setClients(live));
+    loadClientTiers().then(({ live }) => setClients([...live.filter((c) => c.firm), ...live.filter((c) => !c.firm)]));
   }, []);
 
   const filteredClients = useMemo(() => {
@@ -42,6 +43,12 @@ export function WorkspaceSwitcher() {
   };
 
   const handleClientSwitch = (client: ClientItem) => {
+    // Form 4 firm accounts open in the firm app.
+    if (client.firm) {
+      try { sessionStorage.setItem("nl-firm-last", client.id); } catch { /* storage off */ }
+      navigate("/firm");
+      return;
+    }
     setViewMode("workspace");
     setActiveClientId(client.id);
     navigate("/dashboard");
@@ -112,8 +119,8 @@ export function WorkspaceSwitcher() {
               <Building2 className="h-3.5 w-3.5 text-[hsl(var(--nl-sky))]" />
               <span className="truncate">{c.business_name}</span>
               <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full ${
-                c.status === "active" ? "bg-[hsla(197,92%,68%,.15)] text-[hsl(var(--nl-sky))]" : "bg-white/5 text-white/30"
-              }`}>{c.status}</span>
+                c.firm ? "bg-emerald-400/15 text-emerald-300" : c.status === "active" ? "bg-[hsla(197,92%,68%,.15)] text-[hsl(var(--nl-sky))]" : "bg-white/5 text-white/30"
+              }`}>{c.firm ? "firm" : c.status}</span>
             </DropdownMenuItem>
           ))}
         </div>
