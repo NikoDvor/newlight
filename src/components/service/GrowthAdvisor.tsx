@@ -23,6 +23,8 @@ import {
 import { loadMetrics, loadPlans, loadServices, loadSvcClients, loadWork, saveMetric, savePlan, type SvcClient, type SvcPlan, type SvcService } from "@/lib/serviceData";
 import WorkItemSheet from "@/components/outreach/WorkItemSheet";
 import ServiceDashboard from "@/components/service/ServiceDashboard";
+import ModuleOverview from "@/components/service/ModuleOverview";
+import TodayHub from "@/components/service/TodayHub";
 
 const db = supabase as any;
 const card = "rounded-2xl border border-white/10 bg-white/[0.035]";
@@ -36,10 +38,16 @@ interface Row {
   c: SvcClient; flag: Flag; reasons: { flag: "red" | "yellow"; text: string }[]; work: ReturnType<typeof rollup>; started: string[];
   g: ReturnType<typeof guarantee>; money: ReturnType<typeof moneyFor>; renews: string | null; daysToRenewal: number | null; plan: SvcPlan | null; pipelineMonth: number | null;
 }
-interface GoLive { client_id: string; name: string; finished: boolean; ticked: number; updated_at: string }
+export interface GoLive { client_id: string; name: string; finished: boolean; ticked: number; updated_at: string }
 
-export default function GrowthAdvisor() {
+export type AdvisorView = "today" | "services" | "clients" | "activations" | "results";
+const VIEWS: { k: AdvisorView; l: string }[] = [
+  { k: "today", l: "Today" }, { k: "services", l: "Services" }, { k: "clients", l: "Clients" }, { k: "activations", l: "Activations" }, { k: "results", l: "Results" },
+];
+
+export default function GrowthAdvisor({ view = "today", slug }: { view?: AdvisorView; slug?: string } = {}) {
   const navigate = useNavigate();
+  const go = (v: AdvisorView, s?: string) => navigate(`/admin/growth-advisor/${v}${s ? `/${s}` : ""}`);
   const { user } = useWorkspace();
   const [clients, setClients] = useState<SvcClient[] | null>(null);
   const [services, setServices] = useState<SvcService[]>([]);
@@ -130,6 +138,16 @@ export default function GrowthAdvisor() {
       </div>
       {err && <p className="text-sm text-red-300">{err}</p>}
 
+      {/* the hub's tabs (Dec 17 2026): Today is the daily hub; Services opens each module's overview */}
+      <div className="flex flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+        {VIEWS.map((v) => (
+          <button key={v.k} onClick={() => go(v.k)} className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${view === v.k ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.2)]" : "text-white/55 hover:text-white"}`}>
+            {v.l}{v.k === "today" && (all.late + all.waiting) > 0 ? <span className="ml-1.5 rounded-full bg-amber-400/20 px-1.5 text-[10px] text-amber-200">{all.late + all.waiting}</span> : null}
+            {v.k === "activations" && (queue?.length || 0) > 0 ? <span className="ml-1.5 rounded-full bg-emerald-400/20 px-1.5 text-[10px] text-emerald-200">{queue!.length}</span> : null}
+          </button>
+        ))}
+      </div>
+
       {/* numbers */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
         {[
@@ -150,8 +168,11 @@ export default function GrowthAdvisor() {
         ))}
       </div>
 
+      {view === "today" && <TodayHub rows={rows} items={items} queue={queue} golive={golive} plans={plans} today={today} userId={user?.id} name={name}
+        onItem={setItem} onActivate={(id) => navigate(`/admin/firm-activation/${id}`)} onOpenView={go} />}
+
       {/* activations */}
-      <div className={`${card} p-4`}>
+      {view === "activations" && <div className={`${card} p-4`}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><Rocket className="h-3.5 w-3.5 text-emerald-300" />Activations · Activation Meeting (4)</p>
           <span className="text-[11px] text-white/40">Paid and signed → activation meeting → live</span>
@@ -182,10 +203,10 @@ export default function GrowthAdvisor() {
             )}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* client monitor */}
-      <div className={`${card} p-4`}>
+      {view === "clients" && <div className={`${card} p-4`}>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><Gauge className="h-3.5 w-3.5 text-sky-300" />Client monitor</p>
           {([["all", `All · ${rows.length}`], ["attention", `Needs attention · ${rows.filter((r) => r.flag !== "green").length}`], ["1", "Step One"], ["2", "Step Two"]] as const).map(([k, l]) => (
@@ -214,10 +235,10 @@ export default function GrowthAdvisor() {
             </table>
           </div>
         )}
-      </div>
+      </div>}
 
       {/* late + waiting */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {view === "today" && <div className="grid gap-4 lg:grid-cols-2">
         <div className={`${card} p-4`}>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-300/90"><AlertTriangle className="h-3.5 w-3.5" />Late work · {all.late}</p>
           {lateList.length === 0 ? <p className="text-xs text-white/45">Nothing late.</p> : lateList.map((i) => (
@@ -238,10 +259,15 @@ export default function GrowthAdvisor() {
             </button>
           ))}
         </div>
-      </div>
+      </div>}
+
+      {view === "services" && slug && clients && (
+        <ModuleOverview slug={slug} rows={rows.map((r) => ({ id: r.c.id, name: r.c.name, flag: r.flag, eligible: r.c.services.includes(slug as any) }))}
+          services={services} items={items} metrics={metrics} now={now} today={today} onItem={setItem} onBack={() => go("services")} />
+      )}
 
       {/* services */}
-      <div className="space-y-3">
+      {view === "services" && !slug && <div className="space-y-3">
         {(["Step One", "Step Two"] as const).map((step) => (
           <div key={step}>
             <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">{step === "Step One" ? "Step One · Get Found" : "Step Two · Fill the Calendar"}</p>
@@ -253,7 +279,7 @@ export default function GrowthAdvisor() {
                 const hm = headlineMetric(m.slug)!;
                 const tot = (p: string) => metrics.filter((x) => x.module === m.slug && x.metric === hm.k && x.period === p).reduce((n, x) => n + x.value, 0);
                 return (
-                  <Link key={m.slug} to={`/admin/outreach/${m.slug}`} className={`${card} block p-3.5 transition-colors hover:bg-white/[0.06]`}>
+                  <Link key={m.slug} to={`/admin/growth-advisor/services/${m.slug}`} className={`${card} block p-3.5 transition-colors hover:bg-white/[0.06]`}>
                     <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: `hsl(${m.hue},90%,70%)` }}><m.icon className="h-3.5 w-3.5" />{m.title}</p>
                     <p className="mt-1.5 text-lg font-bold text-white">{fmt(tot(now), hm.unit)} <span className="text-[11px] font-normal text-white/45">{hm.l.toLowerCase()}</span></p>
                     <p className="text-[11px] text-white/45">last month {fmt(tot(prevMonth(now)), hm.unit)}</p>
@@ -265,10 +291,10 @@ export default function GrowthAdvisor() {
             </div>
           </div>
         ))}
-      </div>
+      </div>}
 
       {/* results this month */}
-      <div className={`${card} p-4`}>
+      {view === "results" && <div className={`${card} p-4`}>
         <p className="mb-3 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><CalendarCheck className="h-3.5 w-3.5 text-emerald-300" />Results · {monthLabel(now)}</p>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           {[
@@ -289,13 +315,13 @@ export default function GrowthAdvisor() {
           })}
         </div>
         {(() => { const sp = sumMetric(["ads"], "spend", now), bk = sumMetric(["ads", "funnels"], "booked", now); return sp && bk ? <p className="mt-2 text-xs text-white/55">Cost per booked meeting this month: <b className="text-white">{usd(sp / bk)}</b></p> : null; })()}
-      </div>
+      </div>}
 
       {/* the existing service day: automatic checks, my meetings, tasks */}
-      <div>
+      {view === "today" && <div>
         <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">Automatic checks, my meetings and tasks</p>
         <ServiceDashboard hideServiceCards />
-      </div>
+      </div>}
 
       <WorkItemSheet item={item} clientName={item ? name(item.client_id) : undefined} open={!!item} onClose={() => setItem(null)} onChanged={load} />
     </div>

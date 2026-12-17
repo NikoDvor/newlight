@@ -454,6 +454,8 @@ const App = () => {
                 {/* Dec 17 2026: Growth Systems removed from admin; the AI Growth Advisor took its place. */}
                 <Route path="growth" element={<Navigate to="/admin/growth-advisor" replace />} />
                 <Route path="growth-advisor" element={<AdminGrowthAdvisor />} />
+                <Route path="growth-advisor/:view" element={<AdminGrowthAdvisor />} />
+                <Route path="growth-advisor/:view/:slug" element={<AdminGrowthAdvisor />} />
                 {/* NewLight's own system (admin) */}
                 <Route path="inbound" element={<AdminInbound />} />
                 <Route path="onboarding-calendars" element={<Navigate to="/admin/staff-calendars" replace />} />

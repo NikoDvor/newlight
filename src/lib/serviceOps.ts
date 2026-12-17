@@ -168,7 +168,7 @@ export interface WorkItem {
   id: string; client_id: string; module: string; stage: number; title: string; details?: string | null; status: ItemStatus;
   due_on: string | null; done_at?: string | null; needs_approval: boolean; approval_status: Approval; approval_note?: string | null;
   sent_for_approval_at?: string | null; approved_at?: string | null; recurrence?: string | null; link_url?: string | null; position?: number;
-  client_visible?: boolean; created_at?: string;
+  client_visible?: boolean; created_at?: string; assigned_to?: string | null; created_by?: string | null; done_by?: string | null;
 }
 export const STATUS_LABEL: Record<ItemStatus, string> = { todo: "To do", doing: "In progress", waiting_client: "Waiting on client", done: "Done" };
 
