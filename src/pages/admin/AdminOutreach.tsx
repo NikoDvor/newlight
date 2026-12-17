@@ -3,12 +3,15 @@ import { Link, Navigate, useParams } from "react-router-dom";
 import { getAccountScope } from "@/lib/accountScope";
 import { firmText } from "@/lib/firmAdminNav";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { motion } from "framer-motion";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { OUTREACH_MODULES, outreachModule } from "@/lib/outreachModules";
+import ServiceWorkspace from "@/components/outreach/ServiceWorkspace";
+import FirmServicePanel from "@/components/outreach/FirmServicePanel";
 
-// Display only: no data, no backend, no actions.
+// Dec 17 2026: each Outreach module is where NewLight runs that service for every client (ServiceWorkspace:
+// board, clients, results, playbook). Inside a firm account it shows the firm its progress, work waiting for its
+// approval and its numbers (FirmServicePanel), above the detailed results page.
 // Inside a firm account (Dec 16 2026) each Outreach page shows the firm's real results: the same module pages
 // NewLight's service team works in from admin Growth Systems, read on the firm's own rows (view only here).
 const LIVE: Record<string, React.LazyExoticComponent<() => JSX.Element>> = {
@@ -43,13 +46,14 @@ export default function AdminOutreach() {
   if (!m) return <Navigate to="/admin/outreach/seo" replace />;
   const accent = (a: number) => `hsla(${m.hue},90%,62%,${a})`;
   const siblings = OUTREACH_MODULES.filter((x) => x.step === m.step);
+  const firm = !!getAccountScope();
 
   return (
     <div className="mx-auto max-w-6xl">
       <NewLightHero title={m.title} subtitle={m.tagline}>
         <span className="rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-widest"
           style={{ borderColor: accent(0.5), color: accent(1), background: accent(0.1) }}>
-          Outreach · {m.step}
+          Outreach · {m.step === "Step One" ? "Step One · Get Found" : "Step Two · Fill the Calendar"}
         </span>
       </NewLightHero>
 
@@ -66,21 +70,10 @@ export default function AdminOutreach() {
         })}
       </div>
 
-      {getAccountScope() && LIVE[m.slug] ? <FirmResults slug={m.slug} /> : <div className="grid gap-4 sm:grid-cols-3">
-        {m.kpis.map((k, i) => (
-          <motion.div key={k} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 * i }}
-            className="relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5">
-            <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full blur-2xl" style={{ background: accent(0.25) }} />
-            <p className="text-[11px] font-bold uppercase tracking-wider text-white/55">{k}</p>
-            <p className="mt-2 text-3xl font-bold text-white">—</p>
-            <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-              <div className="h-full w-1/3 rounded-full" style={{ background: `linear-gradient(90deg, ${accent(0.3)}, ${accent(0.9)})` }} />
-            </div>
-          </motion.div>
-        ))}
-      </div>}
-
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
+      {!firm && <ServiceWorkspace m={m} />}
+      {firm && <FirmServicePanel m={m} />}
+      {firm && LIVE[m.slug] && <FirmResults slug={m.slug} />}
+      {firm && <div className="mt-6 grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 lg:col-span-2">
           <p className="mb-4 text-xs font-bold uppercase tracking-wider text-white/60">How it runs</p>
           <div className="grid gap-3 sm:grid-cols-4">
@@ -111,7 +104,7 @@ export default function AdminOutreach() {
           </ul>
           <p className="mt-5 border-t border-white/10 pt-4 text-xs leading-5 text-white/45">{(() => { const sc = getAccountScope(); return sc ? firmText(m.description, sc.firmType, sc.name, true) : m.description; })()}</p>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

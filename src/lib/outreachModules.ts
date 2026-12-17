@@ -1,6 +1,9 @@
 import { Search, Sparkles, Globe, Share2, Megaphone, GitBranch, LayoutTemplate, LineChart } from "lucide-react";
 
-// Admin "Outreach" menu. Display only for now: no data, no backend.
+// Admin "Outreach" menu: the services NewLight runs for clients, in the two steps on newlightgen.com (Dec 17 2026):
+//   Step One · Get Found: market research, website, SEO, AI visibility, content and social.
+//   Step Two · Fill the Calendar: ads, landing pages, and funnels (booking forms, qualifying questions,
+//   confirmations, reminders and follow-up). The work itself runs on src/lib/serviceOps.ts.
 export interface OutreachModule {
   slug: string;
   step: "Step One" | "Step Two";
@@ -15,6 +18,32 @@ export interface OutreachModule {
 }
 
 export const OUTREACH_MODULES: OutreachModule[] = [
+  {
+    slug: "market-research", step: "Step One", title: "Market Research", icon: LineChart, hue: 180,
+    description: "Competitors, local demand and audience insight per client.",
+    tagline: "Know the market before spending a dollar on it.",
+    kpis: ["Competitors tracked", "Markets analyzed", "Reports delivered"],
+    stages: [
+      { title: "Market", body: "Size, demand and who's searching." },
+      { title: "Competitors", body: "Who's winning, and with what offers." },
+      { title: "Audience", body: "What prospects care about and ask." },
+      { title: "Plan", body: "Where to focus first." },
+    ],
+    includes: ["Competitor scan", "Demand by city", "Audience profile", "Focus plan"],
+  },
+  {
+    slug: "website", step: "Step One", title: "Website", icon: Globe, hue: 197,
+    description: "Builds, updates, uptime and conversion for every client site.",
+    tagline: "A fast, clear site that turns visitors into booked meetings.",
+    kpis: ["Visitors", "Booking rate", "Load time"],
+    stages: [
+      { title: "Plan", body: "Pages, offers and the one action each page drives." },
+      { title: "Build", body: "Design, copy and booking built in." },
+      { title: "Launch", body: "Domain, tracking and compliance review." },
+      { title: "Improve", body: "Test headlines, forms and calls to action." },
+    ],
+    includes: ["Design and build", "Hosting and uptime", "Booking integration", "Ongoing edits"],
+  },
   {
     slug: "seo", step: "Step One", title: "SEO", icon: Search, hue: 211,
     description: "Rankings, local listings and search traffic for every client.",
@@ -40,19 +69,6 @@ export const OUTREACH_MODULES: OutreachModule[] = [
       { title: "Track", body: "Re-run the prompts and measure share of answers." },
     ],
     includes: ["Prompt tracking", "Schema markup", "Citation building", "Competitor comparison"],
-  },
-  {
-    slug: "website", step: "Step One", title: "Website", icon: Globe, hue: 197,
-    description: "Builds, updates, uptime and conversion for every client site.",
-    tagline: "A fast, clear site that turns visitors into booked meetings.",
-    kpis: ["Visitors", "Booking rate", "Load time"],
-    stages: [
-      { title: "Plan", body: "Pages, offers and the one action each page drives." },
-      { title: "Build", body: "Design, copy and booking built in." },
-      { title: "Launch", body: "Domain, tracking and compliance review." },
-      { title: "Improve", body: "Test headlines, forms and calls to action." },
-    ],
-    includes: ["Design and build", "Hosting and uptime", "Booking integration", "Ongoing edits"],
   },
   {
     slug: "social-media", step: "Step One", title: "Social Media", icon: Share2, hue: 330,
@@ -81,19 +97,6 @@ export const OUTREACH_MODULES: OutreachModule[] = [
     includes: ["Google Ads", "Meta Ads", "LinkedIn Ads", "Weekly spend review"],
   },
   {
-    slug: "funnels", step: "Step Two", title: "Funnels", icon: GitBranch, hue: 152,
-    description: "The path from first click to booked meeting, step by step.",
-    tagline: "Every click has a next step, and every step is measured.",
-    kpis: ["Entries", "Step conversion", "Meetings booked"],
-    stages: [
-      { title: "Map", body: "Offer, landing page, form, follow-up, booking." },
-      { title: "Build", body: "Pages, forms and automated follow-up." },
-      { title: "Connect", body: "CRM, calendar and reminders wired in." },
-      { title: "Measure", body: "Drop-off at every step." },
-    ],
-    includes: ["Lead magnets", "Follow-up sequences", "Booking step", "Drop-off report"],
-  },
-  {
     slug: "landing-pages", step: "Step Two", title: "Landing Pages", icon: LayoutTemplate, hue: 45,
     description: "Single-offer pages built for each campaign.",
     tagline: "One page, one offer, one button.",
@@ -107,17 +110,17 @@ export const OUTREACH_MODULES: OutreachModule[] = [
     includes: ["Campaign pages", "Form builder", "A/B testing", "Compliance review"],
   },
   {
-    slug: "market-research", step: "Step Two", title: "Market Research", icon: LineChart, hue: 180,
-    description: "Competitors, local demand and audience insight per client.",
-    tagline: "Know the market before spending a dollar on it.",
-    kpis: ["Competitors tracked", "Markets analyzed", "Reports delivered"],
+    slug: "funnels", step: "Step Two", title: "Funnels", icon: GitBranch, hue: 152,
+    description: "Booking forms, qualifying questions, confirmations, reminders and follow-up.",
+    tagline: "Booked meetings worth taking, and people who show up.",
+    kpis: ["Entries", "Step conversion", "Meetings booked"],
     stages: [
-      { title: "Market", body: "Size, demand and who's searching." },
-      { title: "Competitors", body: "Who's winning, and with what offers." },
-      { title: "Audience", body: "What prospects care about and ask." },
-      { title: "Plan", body: "Where to focus first." },
+      { title: "Map", body: "Offer, landing page, form, follow-up, booking." },
+      { title: "Build", body: "Pages, forms and automated follow-up." },
+      { title: "Connect", body: "CRM, calendar and reminders wired in." },
+      { title: "Measure", body: "Drop-off at every step." },
     ],
-    includes: ["Competitor scan", "Demand by city", "Audience profile", "Focus plan"],
+    includes: ["Lead magnets", "Follow-up sequences", "Booking step", "Drop-off report"],
   },
 ];
 

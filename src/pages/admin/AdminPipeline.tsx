@@ -14,7 +14,7 @@ import MeetingsWidget from "@/components/pipeline/MeetingsWidget";
 import TaskBox from "@/components/pipeline/TaskBox";
 import SalesmanTrackingTable from "@/components/pipeline/SalesmanTrackingTable";
 import NoShowsFollowUpsWidget from "@/components/pipeline/NoShowsFollowUpsWidget";
-import ServiceDashboard from "@/components/service/ServiceDashboard";
+import GrowthAdvisor from "@/components/service/GrowthAdvisor";
 import { loadSalesmen } from "@/lib/salesBoard";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/hooks/useEmployeeClientId";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
@@ -145,7 +145,7 @@ export default function AdminPipeline() {
           {!getAccountScope() && <SetupNeeded />}
         </>
       )}
-      {tab === "service" && <ServiceDashboard />}
+      {tab === "service" && <GrowthAdvisor />}
     </div>
   );
 }

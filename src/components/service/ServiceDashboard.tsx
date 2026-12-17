@@ -32,7 +32,8 @@ function bounds(p: Period): [Date, Date] {
 
 interface Action { id: string; client_id: string; module: string; title: string; why: string | null; priority: string; rule_key: string | null; source: string; created_at: string; status: string; done_at: string | null }
 
-export default function ServiceDashboard() {
+/** hideServiceCards: inside the AI Growth Advisor, which has its own per-service overview (Dec 17 2026). */
+export default function ServiceDashboard({ hideServiceCards = false }: { hideServiceCards?: boolean } = {}) {
   const { user } = useWorkspace();
   const [period, setPeriod] = useState<Period>("today");
   const [clients, setClients] = useState<ServiceClient[] | null>(null);
@@ -140,7 +141,7 @@ export default function ServiceDashboard() {
       </div>
 
       {/* Service cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {!hideServiceCards && <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {perService.map((s) => {
           const I = ICON[s.key];
           const active = filter === s.key;
@@ -161,7 +162,7 @@ export default function ServiceDashboard() {
             </div>
           );
         })}
-      </div>
+      </div>}
 
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         {/* Priority actions */}

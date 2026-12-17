@@ -62,8 +62,10 @@ export function firmSelect(columns: unknown): unknown {
 
 /** Tables with no customer data that firm accounts may read unfiltered. Empty on purpose: add only after review. */
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
+/** NewLight's service work for the firm (Dec 17 2026): read inside the firm account, filtered to the firm, never written. */
+export const SERVICE_TABLES: ReadonlySet<string> = new Set<string>(["svc_client_services", "svc_work_items", "svc_metrics", "svc_client_plan"]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
-export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_team_logins", "log_app_error"]);
+export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_team_logins", "log_app_error", "svc_client_decide"]);
 /** NewLight functions the admin pages call → the firm versions on the firm's own tables (each takes p_client_id). */
 export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   nl_rep_scorecard: "firm_rep_scorecard",
@@ -132,7 +134,7 @@ export function firmFilters(b: any, clientId: string): any {
 export function scopedFrom(scope: AccountScope, table: string, real: (name: string) => any): any {
   const isClients = table === "clients";
   const copy = FIRM_TABLES[table];
-  if (!copy && !isClients && !TENANT_TABLES.has(table) && !SHARED_TABLES.has(table)) {
+  if (!copy && !isClients && !TENANT_TABLES.has(table) && !SHARED_TABLES.has(table) && !SERVICE_TABLES.has(table)) {
     return { select: () => stubQuery(ok([])), insert: () => stubQuery(fail(NOT_READY_MESSAGE)), upsert: () => stubQuery(fail(NOT_READY_MESSAGE)), update: () => stubQuery(fail(NOT_READY_MESSAGE)), delete: () => stubQuery(fail(NOT_READY_MESSAGE)) };
   }
   const qb = real(copy || table);

@@ -12,7 +12,9 @@ import { Building2, Calculator, Film, Presentation } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
 
 const outreachItem = (m: (typeof OUTREACH_MODULES)[number]): NavItem => ({ title: m.title, description: m.description, url: `/admin/outreach/${m.slug}`, icon: m.icon });
-const outreachSections = (["Step One", "Step Two"] as const).map((step) => ({ label: step, items: OUTREACH_MODULES.filter((m) => m.step === step).map(outreachItem) }));
+// The two steps on newlightgen.com. Each module is where the team runs that service for every client.
+const STEP_NAME = { "Step One": "Step One · Get Found", "Step Two": "Step Two · Fill the Calendar" } as const;
+const outreachSections = (["Step One", "Step Two"] as const).map((step) => ({ label: STEP_NAME[step], items: OUTREACH_MODULES.filter((m) => m.step === step).map(outreachItem) }));
 
 export interface NavItem { title: string; description: string; url: string; icon: any }
 export interface NavGroup {
@@ -28,7 +30,7 @@ export const adminGroups: NavGroup[] = [
     label: "Dashboard",
     ungrouped: true,
     items: [
-      { title: "AI Insights", description: "Your day: the live pipeline belt, what's late and who's on it. Dashboard and AI Growth Advisor tabs.", url: "/admin", icon: LayoutDashboard },
+      { title: "AI Insights", description: "Your day: the live pipeline belt, what's late and who's on it. AI Growth Advisor: every client's services, results and activations (Form 4).", url: "/admin", icon: LayoutDashboard },
       { title: "Growth Systems", description: "Each client's Website, SEO / AI Visibility, Ads, LinkedIn and Results — pick a company, do the work.", url: "/admin/growth", icon: Rocket },
       { title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses, objections and salesmen.", url: "/admin/statistics", icon: BarChart3 },
     ],
@@ -52,7 +54,7 @@ export const adminGroups: NavGroup[] = [
       { title: "Clients", description: "Every client's file: business, people, deal, payments with due-date timers, signed documents, meetings, contact history, app access.", url: "/admin/won-clients", icon: FileText },
       { title: "Billing", description: "Invoices, charges, subscriptions and contracts.", url: "/admin/billing", icon: Wallet },
       { title: "Client Accounts", description: "Sub-accounts, the Prospects vault and the Archive.", url: "/admin/clients", icon: Users },
-      { title: "Activate a Firm (Form 4)", description: "Run the activation meeting: firm type, package, access, team & pay, templates and forms.", url: "/admin/firm-activation", icon: Building2 },
+      // Dec 17 2026: Form 4 (activation) lives in AI Insights → AI Growth Advisor.
       { title: "Firm Workspaces", description: "Every firm account at a glance: health, sales, team, payments and compliance. Open any firm from here.", url: "/admin/firm-workspaces", icon: Building2 },
     ],
   },
