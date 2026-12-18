@@ -477,6 +477,13 @@
       "when": 1797553884199,
       "tag": "0067_compliance_checker",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797569454783,
+      "tag": "0068_setup_item_reminder_scan_fix",
+      "breakpoints": true
     }
   ]
 }
