@@ -1,7 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, Navigate, useParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
-import PipelineRevenueOpportunity from "@/components/pipeline/PipelineRevenueOpportunity";
 import { StatisticsRevenue } from "@/components/insights/StatisticsRevenue";
 import AdminBdrMeetingAnalytics from "@/pages/admin/AdminBdrMeetingAnalytics";
 import AdminRepScorecard from "@/pages/admin/AdminRepScorecard";
@@ -10,11 +9,11 @@ import { ColdOutreachView } from "@/components/results/ColdOutreachView";
 import { HowItWorks } from "@/components/results/ResultsParts";
 import { SalesHistoryStats } from "@/components/insights/SalesHistoryStats";
 import { CloseRatesView } from "@/components/insights/CloseRatesView";
+import { ConversionView } from "@/components/insights/ConversionView";
 import { PeriodPicker, initialPicker, type PickerState } from "@/components/insights/PeriodPicker";
 import { useResultsData, type DateWindow } from "@/lib/resultsData";
 import { loadSalesHistory } from "@/lib/salesHistory";
 import { periodAt } from "@/lib/periods";
-import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /**
@@ -49,7 +48,7 @@ const ALL_TIME: TabKey[] = ["revenue", "scorecard"];
 const HOW: Partial<Record<TabKey, string[]>> = {
   overview: ["The chosen period at a glance, compared with the previous period or the same period last year.", "Use the arrows to step back through any past day, week, month, quarter or year. The trend chart shows whether it's improving."],
   revenue: ["MRR, cash collected this month, what's due and what's overdue, plus revenue by period.", "Moved here from the old Revenue & Cash page."],
-  "close-rates": ["Real close rates for the period you pick: of the leads whose first meeting was booked in that period, how many became paid + signed clients (whenever they closed). Also per meeting held, show-up, Discovery → Onboarding Prep (2) and Onboarding Prep (2) → paid & signed.", "The all-time line and a 12-period trend sit underneath. Nothing is estimated: a rate shows — until there's a real number. The planning model at the bottom is for what-if modelling only."],
+  "close-rates": ["Real close rates for the period you pick: of the leads whose first meeting was booked in that period, how many became paid + signed clients (whenever they closed). Also per meeting held, show-up, Discovery → Onboarding Prep (2) and Onboarding Prep (2) → paid & signed.", "Top: conversion at every stage, Cold → Warm → Hot → Won, for the company, a team or one salesman, with every call outcome, each channel and each meeting number (1, 2, 3 … as many as a lead has). Below: the close rate by booking date with its trend. Nothing is estimated: a rate shows — until there's a real number."],
   meetings: ["How leads move through the meeting stages: show-up rates, reschedules, extra meetings and how many advance."],
   losses: ["Where leads are lost, on which meeting, and the reason the salesman recorded.", "Use it to find the objection costing you the most deals and coach against it."],
   reps: ["Each salesman's meeting effort, discovery numbers and lead journeys. Pick a salesman in the picker to see only theirs."],
@@ -120,10 +119,10 @@ export default function AdminStatistics() {
       {t === "revenue" && <StatisticsRevenue />}
       {t === "close-rates" && (
         <>
+          {/* Dec 18 2026 (Niko): the what-if planning model is gone; conversion at every stage, by salesman / team / company. */}
+          <ConversionView pick={pick} reps={reps} onRep={(id) => setPick({ ...pick, rep: id })} />
+          <p className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-white/45">Close rate by booking date · trend</p>
           <CloseRatesView pick={pick} reps={reps} />
-          <p className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-white/45">Planning model · drag to model what-ifs</p>
-          <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr"
-            sections={["model", "stages", "showup", "leaderboard", "winback"]} />
         </>
       )}
       {(t === "funnel" || t === "cold") && <Live key={`${t}-${win.since}-${rep}`} tab={t} win={win} rep={rep} />}

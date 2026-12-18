@@ -53,6 +53,8 @@ export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>([
   "svc_assets", "svc_records",
   // Compliance checker (Dec 17 2026): every check run in a firm account is logged to the firm's own rows.
   "compliance_scan_log",
+  // Sales teams (Dec 18 2026): a firm groups its own salespeople for Statistics → Close Rates.
+  "nl_sales_teams", "nl_sales_team_members",
 ]);
 
 const MAPPED = Object.keys(FIRM_TABLES).sort((a, b) => b.length - a.length).join("|");

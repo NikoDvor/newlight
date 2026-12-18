@@ -267,11 +267,10 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
     const kinds = ["discovery", "closing"] as const;
     const byFollowup = kinds.flatMap((k) => {
       const os = fOuts.filter((o) => o.meeting_kind === k);
+      const top = Math.max(2, ...os.map((o) => fu(o))); // Dec 18 2026: extra meeting 1, 2, 3 … no "3+" cap
       return [
         rowOf(`${SHORT[k]} — the form's meeting`, os.filter((o) => fu(o) === 0)),
-        rowOf(`${SHORT[k]} — extra meeting 1`, os.filter((o) => fu(o) === 1)),
-        rowOf(`${SHORT[k]} — extra meeting 2`, os.filter((o) => fu(o) === 2)),
-        rowOf(`${SHORT[k]} — extra meeting 3+`, os.filter((o) => fu(o) >= 3)),
+        ...Array.from({ length: top }, (_, i) => rowOf(`${SHORT[k]} — extra meeting ${i + 1}`, os.filter((o) => fu(o) === i + 1))),
       ].map((row) => ({ ...row, kind: k, next: NEXT_FORM[k] }));
     });
     const byTry = kinds.flatMap((k) => {
@@ -290,10 +289,12 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
       const byLead = new Map<string, Out[]>();
       fOuts.filter((o) => o.meeting_kind === k && o.lead_id).forEach((o) => { const a = byLead.get(o.lead_id!) || []; a.push(o); byLead.set(o.lead_id!, a); });
       const lostLeads = new Set(fOuts.filter((o) => o.result === "lost" && o.lead_id).map((o) => o.lead_id!));
-      const buckets = ["0", "1", "2", "3+"].map((b) => {
+      // Dec 18 2026 (Niko): as many rows as the most extra meetings any lead needed (no "3+" cap).
+      const extras = Array.from(byLead.values()).map((os) => os.filter((o) => o.result === "another_meeting").length);
+      const buckets = Array.from({ length: Math.max(3, ...extras) + 1 }, (_, i) => String(i)).map((b) => {
         const ids = Array.from(byLead.entries()).filter(([, os]) => {
           const x = os.filter((o) => o.result === "another_meeting").length;
-          return b === "3+" ? x >= 3 : x === Number(b);
+          return x === Number(b);
         }).map(([id]) => id);
         const moved = ids.filter((id) => byLead.get(id)!.some((o) => o.result === "won"));
         const decidedStage = ids.filter((id) => byLead.get(id)!.some((o) => o.result === "won" || o.result === "lost"));
@@ -329,14 +330,16 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
   const between = useMemo(() => {
     const outByEv = new Map(fOuts.map((o) => [o.event_id, o]));
     const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
-    const bucket = (n: number) => (n >= 4 ? "4+" : String(n));
-    const BUCKETS = ["1", "2", "3", "4+"];
     const leadEvents = (k: string) => {
       const m = new Map<string, Ev[]>();
       fEvents.filter((e) => e.meeting_kind === k && e.lead_id).forEach((e) => { const a = m.get(e.lead_id!) || []; a.push(e); m.set(e.lead_id!, a); });
       m.forEach((a) => a.sort((x, y) => String(x.starts_at).localeCompare(String(y.starts_at))));
       return m;
     };
+    // Dec 18 2026 (Niko): Meeting 1, 2, 3 … as many as any lead had at a stage (at least 3 rows), no "4+" cap.
+    const most = Math.max(3, ...(["discovery", "closing"] as const).flatMap((k) => Array.from(leadEvents(k).values()).map((a) => a.length)));
+    const bucket = (n: number) => String(n);
+    const BUCKETS = Array.from({ length: most }, (_, i) => String(i + 1));
     const stages = (["discovery", "closing"] as const).map((k) => {
       const byLead = leadEvents(k);
       const rowsMap = new Map<string, { ev: Ev; out?: Out }[]>(BUCKETS.map((b) => [b, []]));
@@ -404,8 +407,9 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
     const onResched = m.lost.filter((o) => o.meeting_kind !== "pay_sign" && (o.attempt_number ?? 1) > 1);
     const cancelled = fEvents.filter((e) => e.attendance === "cancelled" || fOuts.some((o) => o.event_id === e.id && o.attendance === "cancelled"));
     const attDen = fOuts.filter((o) => o.attendance === "attended" || o.attendance === "no_show");
-    const buckets = ["1", "2", "3", "4", "5+"].map((b) => {
-      const os = meetingLost.filter((o) => { const s = seqOf(o); if (!s) return false; return b === "5+" ? s >= 5 : s === Number(b); });
+    const maxSeq = Math.max(3, ...meetingLost.map((o) => seqOf(o) || 0));
+    const buckets = Array.from({ length: maxSeq }, (_, i) => String(i + 1)).map((b) => {
+      const os = meetingLost.filter((o) => { const s = seqOf(o); if (!s) return false; return s === Number(b); });
       return { b, os, first: os.filter((o) => (o.attempt_number ?? 1) <= 1), resched: os.filter((o) => (o.attempt_number ?? 1) > 1) };
     });
     const leadsWithEv = (k: string, pred: (e: Ev) => boolean = () => true) => new Set(fEvents.filter((e) => e.lead_id && e.meeting_kind === k && pred(e)).map((e) => e.lead_id!));

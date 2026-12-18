@@ -1,6 +1,8 @@
 // Generated from src/integrations/supabase/types.ts: every public table with a client_id column.
 // Regenerate with scripts/gen-tenant-tables.py after schema changes.
 export const TENANT_TABLES: ReadonlySet<string> = new Set([
+  "nl_sales_teams", // Dec 18 2026: hand-added until types.ts is regenerated
+  "nl_sales_team_members", // Dec 18 2026: hand-added until types.ts is regenerated
   "activation_drafts",
   "ad_account_connections",
   "ad_campaigns",
