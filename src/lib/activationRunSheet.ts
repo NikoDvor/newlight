@@ -131,13 +131,19 @@ export function runSheet(i: RunSheetInput): RunStep[] {
     do: ["Confirm the business details we file with (legal name, EIN, website) are right on Activation Meeting (4).", "NewLight submits after the call."],
     auto: f ? { done: f.a2p_status === "approved" || f.a2p_status === "submitted", status: f.a2p_status ? `Status: ${f.a2p_status}` : "Not submitted yet" } : null });
 
+  // Dec 18 2026: what they already use (website, CRM, calendar…) — connect theirs or NewLight builds it. Filled in on the step itself.
+  add({ k: "tools", phase: "call", title: "Their current tools: connect or we build", minutes: 4,
+    say: `"What do you use today for your website, client records and calendar? We can work inside what you have, or set it up for you."`,
+    do: ["For each tool pick: they have one (and which), NewLight builds it, or not needed.", "Logins go in their vault, never in notes."],
+    auto: null });
+
   add(markets && { k: "growth", phase: "call", title: "What NewLight builds next for them", minutes: 5, newlight: true,
     do: [
       "Walk through the access they're giving us (Google Business Profile, website, ad accounts) from Activation Meeting (4) and who sends it.",
       "Tell them what they'll see first and when: their Google profile, then the site and booking page, then ads once approved.",
       "Ad wording goes through their compliance lead before anything runs.",
     ],
-    auto: null, link: { to: "/firm/growth", label: "Growth Systems" } });
+    auto: null, link: { to: "/firm/growth", label: "AI Growth Advisor" } });
 
   add({ k: "waiting", phase: "wrap", title: "Go through what we still need from them", minutes: 3,
     do: [

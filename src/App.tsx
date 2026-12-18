@@ -154,6 +154,7 @@ const AdminWebinars = lazyP(() => import("./pages/admin/AdminWebinars"));
 const WebinarRegistration = lazyP(() => import("./pages/WebinarRegistration"));
 const MeetingCancel = lazyP(() => import("./pages/MeetingCancel"));
 const CheckinReschedule = lazyP(() => import("./pages/CheckinReschedule"));
+const TodosPage = lazyP(() => import("./pages/TodosPage"));
 const Onboarding = lazyP(() => import("./pages/Onboarding"));
 const Enterprise = lazyP(() => import("./pages/Enterprise"));
 const ClientSetup = lazyP(() => import("./pages/ClientSetup"));
@@ -456,6 +457,7 @@ const App = () => {
                 {/* Dec 17 2026: Growth Systems removed from admin; the AI Growth Advisor took its place. */}
                 <Route path="growth" element={<Navigate to="/admin/growth-advisor" replace />} />
                 <Route path="growth-advisor" element={<AdminGrowthAdvisor />} />
+                <Route path="todos" element={<TodosPage />} />
                 <Route path="forms-wizard" element={<FormsWizard />} />
                 <Route path="forms-wizard/:leadId" element={<FormsWizard />} />
                 <Route path="growth-advisor/:view" element={<AdminGrowthAdvisor />} />
@@ -536,6 +538,7 @@ const App = () => {
                 <Route path="leads" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRMyLeads /></ClientFlagGate>} />
                 <Route path="lead-organization" element={<ClientFlagGate flag="has_sales_team" source="employee"><LeadOrganization /></ClientFlagGate>} />
                 <Route path="my-stats" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRMyStats /></ClientFlagGate>} />
+                <Route path="todos" element={<TodosPage />} />
                 <Route path="lead-sourcing" element={<ClientFlagGate flag="has_sales_team" source="employee"><BDRLeadSourcing /></ClientFlagGate>} />
                 <Route path="dialer" element={<ClientFlagGate flag="has_sales_team" source="employee"><SellGate><BDRDialer /></SellGate></ClientFlagGate>} />
                 <Route path="email" element={<Navigate to="/employee/dialer" replace />} />

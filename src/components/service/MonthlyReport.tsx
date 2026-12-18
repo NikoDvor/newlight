@@ -1,6 +1,6 @@
 import { getAccountScope } from "@/lib/accountScope";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, ClipboardCopy, FileBarChart2, Loader2, Printer, RefreshCw, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ClipboardCopy, FileBarChart2, Loader2, Printer, RefreshCw, Send, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ExampleRows } from "@/components/ui/ExampleRows";
@@ -51,6 +51,29 @@ export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClien
     else toast.success(`Search Console refreshed (${(data as any)?.keywords_updated ?? 0} keywords)`);
     setTick((t) => t + 1);
   };
+  // Dec 18 2026: Jordan reviews, then sends it to the client's owner email from team@newlightgen.com.
+  const [sent, setSent] = useState<{ at: string; to: string } | null>(null);
+  const [sending, setSending] = useState(false);
+  const staff = !getAccountScope();
+  useEffect(() => {
+    setSent(null);
+    if (!client || !staff) return;
+    const [y, m] = month.split("-").map(Number);
+    (supabase as any).from("client_reports").select("report_data, created_at").eq("client_id", client.id).eq("report_type", "monthly").eq("status", "sent")
+      .eq("period_start", new Date(Date.UTC(y, m - 1, 1)).toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
+      .then(({ data }: any) => data && setSent({ at: data.report_data?.sent_at || data.created_at, to: data.report_data?.to || "" }));
+  }, [client?.id, month, staff]); // eslint-disable-line react-hooks/exhaustive-deps
+  const send = async () => {
+    if (!r || !client) return;
+    const note = window.prompt(`Send the ${monthLabel(month)} report to ${client.name}'s owner email.\n\nAdd a short personal note at the top? (optional)`, "");
+    if (note === null) return;
+    setSending(true);
+    const { data, error } = await supabase.functions.invoke("client-report-send", { body: { client_id: client.id, month, text: reportEmailText(r), note } });
+    setSending(false);
+    if (error || !(data as any)?.ok) return toast.error((data as any)?.error || "Couldn't send the report");
+    setSent({ at: new Date().toISOString(), to: (data as any).to });
+    toast.success(`Sent to ${(data as any).to}`);
+  };
   const copy = async () => { if (r) { await navigator.clipboard.writeText(reportEmailText(r)).catch(() => {}); toast.success("Email text copied"); } };
 
   return (
@@ -72,6 +95,9 @@ export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClien
           </select>
           {!getAccountScope() && <button type="button" onClick={pull} disabled={!client || pulling} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40">{pulling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}Refresh from Google</button>}
           <button type="button" onClick={copy} disabled={!r} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"><ClipboardCopy className="h-3.5 w-3.5" />Copy as email</button>
+          {staff && (sent
+            ? <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-200 text-xs font-semibold" title={sent.to}>Sent {new Date(sent.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
+            : <button type="button" onClick={send} disabled={!r || sending || !client} className="px-3 py-1.5 rounded-lg bg-[hsl(211,96%,55%)] hover:opacity-90 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40">{sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Send to client</button>)}
           <button type="button" onClick={() => window.print()} disabled={!r} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"><Printer className="h-3.5 w-3.5" />Print / PDF</button>
         </div>
       </div>

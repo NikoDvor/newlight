@@ -8,7 +8,7 @@ import {
   SidebarHeader, SidebarFooter
 } from "@/components/ui/sidebar";
 import { useState } from "react";
-import { Building2, Calculator, Film, Presentation } from "lucide-react";
+import { Building2, Calculator, Film, ListTodo, Presentation } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
 
 const outreachItem = (m: (typeof OUTREACH_MODULES)[number]): NavItem => ({ title: m.title, description: m.description, url: `/admin/outreach/${m.slug}`, icon: m.icon });
@@ -32,6 +32,7 @@ export const adminGroups: NavGroup[] = [
     items: [
       { title: "AI Insights", description: "Your day: the live pipeline belt, what's late and who's on it.", url: "/admin", icon: LayoutDashboard },
       { title: "AI Growth Advisor", description: "Every client's services, results, payments and contract, and activations · Activation Meeting (4). Do the work in Outreach; track it here.", url: "/admin/growth-advisor", icon: Rocket },
+      { title: "My To-do List", description: "Your own to-do list: today's items, what carried over, repeating items, Claude's suggestions. Open anyone's list from it.", url: "/admin/todos", icon: ListTodo },
       { title: "Statistics", description: "Every sales number for any day, week, month, quarter or year, compared and trended: close rates, funnel, cold outreach, meetings, losses, objections and salesmen.", url: "/admin/statistics", icon: BarChart3 },
     ],
   },

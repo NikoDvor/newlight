@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CalendarClock, Plus, ShieldCheck, Target, Trash2, Video } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { ExistingTools } from "@/components/service/ExistingTools";
 import { AdminDealPlan } from "@/components/packages/PlanAccount";
 import { moduleTitle } from "@/lib/serviceOps";
 import { CONTENT_KINDS, DELIVERABLE_KINDS, STAGES, contentText, deliverableProgress, stageOf, type Deliverable, type VaultStage } from "@/lib/contentVault";
@@ -24,6 +25,7 @@ export function ClientExtras({ clientId, dealId, services, userId }: { clientId:
   const [add, setAdd] = useState<Deliverable>({ module: services[0] || "social-media", kind: "post", per_month: 4 });
   const [showBilling, setShowBilling] = useState(false);
   const [access, setAccess] = useState<string | null>(null);
+  const [showTools, setShowTools] = useState(false);
 
   const load = useCallback(async () => {
     const [{ data: plan }, { data: rs }, { data: as }, { data: ev }] = await Promise.all([
@@ -71,7 +73,9 @@ export function ClientExtras({ clientId, dealId, services, userId }: { clientId:
         </button>
       ))}
       {access === "mixed" && <span className="text-[10.5px] text-amber-200">Different per service</span>}
+      <button type="button" onClick={() => setShowTools(!showTools)} className="ml-auto rounded-md border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/75 hover:bg-white/5">{showTools ? "Hide" : "Their tools: connect or build"}</button>
     </div>
+    {showTools && <div className="mt-3"><ExistingTools clientId={clientId} /></div>}
     <div className="mt-3 grid gap-3 lg:grid-cols-3">
       <div className={box}>
         <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-white/55"><Target className="h-3.5 w-3.5" />Deliverables this month</p>

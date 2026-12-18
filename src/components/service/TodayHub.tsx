@@ -3,6 +3,7 @@
 // run sheets in progress and clients flagged red. Opening a task opens the same work sheet as Outreach.
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { IssuesQueue } from "@/components/service/IssuesQueue";
+import { TodoBoard } from "@/components/todos/TodoBoard";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, Clock, Flame, Rocket, Send, User, Users } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
@@ -60,6 +61,8 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
     <div className="space-y-4">
       {/* Dec 18 2026: one issues queue across the Content Vault, deliverables and website/ad issues. */}
       <IssuesQueue clientIds={rows.map((r) => r.c.id)} name={name} onOpenView={onOpenView} />
+      {/* Dec 18 2026: the signed-in person's own to-do list (full list in the sidebar → My To-do List). */}
+      <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4"><p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">My to-dos</p><TodoBoard compact /></div>
       {/* the day in numbers */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[

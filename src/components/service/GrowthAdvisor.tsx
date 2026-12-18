@@ -78,7 +78,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const cs = await loadSvcClients();
+      const cs = await loadSvcClients({ includeCommandCenterOnly: true });
       const ids = cs.map((c) => c.id);
       const monthStart = new Date(); monthStart.setDate(1); monthStart.setHours(0, 0, 0, 0);
       const [sv, wk, mt, pl, ch, ov, qu, gl, dm] = await Promise.all([
@@ -184,7 +184,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
 
       {/* Compliance (Dec 17 2026): the guide, the checker, banned terms, disclosures and the compliance log. */}
       {/* Monthly client reports (Dec 17 2026): real data, print/PDF, copy as email. */}
-      {view === "reports" && <MonthlyReport clients={(clients || []).map((c) => ({ id: c.id, name: c.name, services: c.services, guaranteeStart: c.guaranteeStart, initialFee: c.initialFee }))} />}
+      {view === "reports" && <MonthlyReport clients={(clients || []).filter((c) => c.services.length > 0).map((c) => ({ id: c.id, name: c.name, services: c.services, guaranteeStart: c.guaranteeStart, initialFee: c.initialFee }))} />}
       {/* Content Vault (Dec 17 2026): every client's content through compliance → firm → final approval. */}
       {view === "vault" && <ContentVault />}
       {view === "compliance" && <ComplianceGuide defaultTab={slug || "check"} key={slug || "check"} />}
@@ -363,7 +363,7 @@ function ClientRow({ r, open, onToggle, items, metrics, services, now, today, us
       <tr onClick={onToggle} className="cursor-pointer border-t border-white/[0.06] align-top hover:bg-white/[0.025]">
         <td className="py-2.5 pr-3">
           <div className="flex items-start gap-2"><span className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[r.flag]}`} />
-            <div><p className="font-semibold text-white">{c.name}</p><p className="text-[11px] text-white/45">{PKG[c.package || ""] || "—"} · Step {c.steps.filter((s) => s < 3).join(" + ")}{c.steps.includes(3) ? " + 3" : ""}</p>
+            <div><p className="font-semibold text-white">{c.name}{c.services.length === 0 && <span className="ml-2 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-white/70">Command Center only</span>}</p><p className="text-[11px] text-white/45">{PKG[c.package || ""] || "—"} · {c.services.length ? `Step ${c.steps.filter((s) => s < 3).join(" + ")}${c.steps.includes(3) ? " + 3" : ""}` : "Step 3"}</p>
               {r.reasons[0] && <p className={`text-[11px] ${r.reasons[0].flag === "red" ? "text-red-300" : "text-amber-200"}`}>{r.reasons[0].text}{r.reasons.length > 1 ? ` +${r.reasons.length - 1}` : ""}</p>}</div></div>
         </td>
         <td className="py-2.5 pr-3 text-[12px] text-white/70">{r.started.length}/{c.services.length} running</td>

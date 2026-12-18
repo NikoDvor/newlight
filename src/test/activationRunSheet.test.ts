@@ -10,10 +10,10 @@ const keys = (steps: number[]) => runSheet({ ...base, steps }).map((s) => s.k);
 
 describe("runSheet", () => {
   it("Enterprise gets every sales and marketing step, in meeting order", () => {
-    expect(keys([1, 2, 3])).toEqual(["prep", "login", "brand", "tour", "import", "calendar", "team", "compliance", "leads", "texting", "growth", "waiting", "goal", "support"]);
+    expect(keys([1, 2, 3])).toEqual(["prep", "login", "brand", "tour", "import", "calendar", "team", "compliance", "leads", "texting", "tools", "growth", "waiting", "goal", "support"]);
   });
   it("Growth skips the sales steps", () => {
-    expect(keys([1, 2])).toEqual(["prep", "login", "brand", "tour", "team", "growth", "waiting", "goal", "support"]);
+    expect(keys([1, 2])).toEqual(["prep", "login", "brand", "tour", "team", "tools", "growth", "waiting", "goal", "support"]);
   });
   it("Command Center skips the marketing step", () => {
     expect(keys([3])).not.toContain("growth");
@@ -50,6 +50,6 @@ describe("stepDone / totalMinutes", () => {
     expect(stepDone(login, { login: true })).toBe(true);
   });
   it("adds up the meeting length", () => {
-    expect(totalMinutes(runSheet({ ...base, steps: [1, 2, 3] }))).toBe(62);
+    expect(totalMinutes(runSheet({ ...base, steps: [1, 2, 3] }))).toBe(66);
   });
 });

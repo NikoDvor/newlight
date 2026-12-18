@@ -16,7 +16,7 @@ export interface SvcService { id: string; client_id: string; module: ModuleSlug;
 export interface SvcPlan { client_id: string; goal: string | null; goal_metric: string | null; goal_target: number | null; next_checkin: string | null; notes: string | null }
 
 /** Live clients NewLight serves on Steps 1–2 (paid, signed and activated), with what their deal says. */
-export async function loadSvcClients(): Promise<SvcClient[]> {
+export async function loadSvcClients(opts: { includeCommandCenterOnly?: boolean } = {}): Promise<SvcClient[]> {
   const { live } = await loadClientTiers();
   const real = live.filter((c) => !NEWLIGHT_DEMO_CLIENT_IDS.includes(c.id) && c.stage === "live");
   const ids = real.map((c) => c.id);
@@ -33,7 +33,9 @@ export async function loadSvcClients(): Promise<SvcClient[]> {
       signedAt: d?.paid_signed_at || null, guaranteeStart: d?.guarantee_started_at || d?.fully_activated_at || null, // Dec 18 2026: clock starts at the Activation Meeting (4)
       activatedAt: d?.fully_activated_at || null, kpi: d?.retainer_kpi || null, dealId: d?.id || null,
     };
-  }).filter((c) => c.services.length > 0);
+  // Dec 18 2026: Command Center-only clients (Step 3) have no services; the AI Growth Advisor still lists them,
+  // tagged, so their check-ins, billing and file stay in view.
+  }).filter((c) => opts.includeCommandCenterOnly || c.services.length > 0);
 }
 
 export async function loadServices(clientIds?: string[]): Promise<SvcService[]> {

@@ -2,6 +2,7 @@
 // Activation Meeting (4) is reopened. Steps come from runSheet() in src/lib/activationRunSheet.ts; live checks from
 // firm_activation_status(), refreshed every 20 seconds while it's open. Ticks and notes are saved on the firm
 // (activation_drafts, draft "firm-form-4-golive") so the meeting can be picked up later or by someone else.
+import { ExistingTools } from "@/components/service/ExistingTools";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowUpRight, CheckCircle2, Circle, Clock, MessageSquareQuote, RefreshCw } from "lucide-react";
@@ -103,6 +104,7 @@ export default function ActivationRunSheet({ clientId, firmName, ownerName, step
                       </div>
                       {s.say && <p className="mt-2 flex gap-1.5 text-[13px] italic text-white/75"><MessageSquareQuote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/35" />{s.say}</p>}
                       <ul className="mt-2 space-y-1">{s.do.map((d) => <li key={d} className="text-[13px] leading-snug text-white/65">• {d}</li>)}</ul>
+                      {s.k === "tools" && <div className="mt-3"><ExistingTools clientId={clientId} /></div>}
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         {s.link && <button onClick={() => open(s.link!.to)} className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-[11px] font-semibold text-white/80 hover:bg-white/5">{s.link.label}<ArrowUpRight className="h-3 w-3" /></button>}
                         <input value={saved.notes[s.k] || ""} onChange={(e) => note(s.k, e.target.value)} placeholder="Note (who, when, what they said)"
