@@ -18,7 +18,9 @@ export type StudioTab =
   | { id: string; label: string; type: "planner"; rk: RecordKind }
   | { id: string; label: string; type: "connections"; platforms: string[] }
   | { id: string; label: string; type: "video" }
-  | { id: string; label: string; type: "funnel" };
+  | { id: string; label: string; type: "funnel" }
+  /** Dec 17 2026: the module's Content Vault (Fix / Pending / Checked / Firm approved / Approved). */
+  | { id: string; label: string; type: "approvals" };
 
 export const PLATFORM_LABEL: Record<string, string> = {
   instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube", x: "X (Twitter)", threads: "Threads", pinterest: "Pinterest",

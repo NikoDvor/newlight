@@ -38,6 +38,8 @@ interface Action { id: string; client_id: string; module: string; title: string;
 export default function ServiceDashboard({ hideServiceCards = false }: { hideServiceCards?: boolean } = {}) {
   const { user } = useWorkspace();
   const [period, setPeriod] = useState<Period>("today");
+  // Dec 17 2026: "My meetings" has its own Today / This week / This month dropdown.
+  const [mPeriod, setMPeriod] = useState<Period>("today");
   const [clients, setClients] = useState<ServiceClient[] | null>(null);
   const [actions, setActions] = useState<Action[] | null>(null);
   const [doneInPeriod, setDoneInPeriod] = useState(0);
@@ -87,24 +89,30 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
       setStaff(Object.fromEntries((data || []).filter((e: any) => e.full_name).map((e: any) => [e.user_id, e.full_name]))));
   }, [loadActions, scan, hideServiceCards]);
 
-  // Period-dependent: my meetings, actions completed.
+  // Period-dependent: actions completed.
   useEffect(() => {
-    if (!user?.id || !clients) return;
+    if (!clients) return;
     const [s, e] = bounds(period);
+    db.from("growth_actions").select("id", { count: "exact", head: true }).in("client_id", clients.map((c) => c.id))
+      .eq("status", "done").gte("done_at", s.toISOString()).lt("done_at", e.toISOString())
+      .then((done: any) => setDoneInPeriod(done.count ?? 0));
+  }, [period, clients]);
+  // My meetings: their own period.
+  useEffect(() => {
+    if (!user?.id) return;
+    const [s, e] = bounds(mPeriod);
+    setMeetings(null);
     (async () => {
-      const [{ data: cal }, { data: evs }, done] = await Promise.all([
+      const [{ data: cal }, { data: evs }] = await Promise.all([
         db.from("bdr_calendars").select("id").eq("user_id", user.id).limit(1),
         db.from("bdr_calendar_events").select("id, title, starts_at, ends_at, meeting_kind, client_id, zoom_join_url")
           .eq("user_id", user.id).gte("starts_at", s.toISOString()).lt("starts_at", e.toISOString())
           .or("attendance.is.null,attendance.not.in.(rescheduled,cancelled)").order("starts_at").limit(200),
-        db.from("growth_actions").select("id", { count: "exact", head: true }).in("client_id", clients.map((c) => c.id))
-          .eq("status", "done").gte("done_at", s.toISOString()).lt("done_at", e.toISOString()),
       ]);
       setHasCalendar((cal || []).length > 0);
       setMeetings(evs || []);
-      setDoneInPeriod(done.count ?? 0);
     })();
-  }, [period, user?.id, clients]);
+  }, [mPeriod, user?.id]);
 
   const name = (id: string) => clients?.find((c) => c.id === id)?.business_name || "Client";
   const dismiss = async (a: Action) => {
@@ -213,7 +221,11 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
           <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
             <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
               <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(199,90%,62%)]"><CalendarClock className="h-3.5 w-3.5" /> My meetings</span>
-              <span className="text-[11px] text-white/40 ml-auto">{meetings ? meetings.length : "…"}</span>
+              <select value={mPeriod} onChange={(e) => setMPeriod(e.target.value as Period)} aria-label="Meetings period"
+                className="ml-auto rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-white">
+                <option value="today">Today</option><option value="week">This week</option><option value="month">This month</option>
+              </select>
+              <span className="text-[11px] text-white/40">{meetings ? meetings.length : "…"}</span>
             </div>
             {hasCalendar === false && (
               <div className="m-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200 flex gap-2">
@@ -223,11 +235,11 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
             )}
             <div className="max-h-[260px] overflow-y-auto p-2">
               {meetings === null ? <p className="text-center text-xs text-white/40 py-6">Loading…</p>
-                : meetings.length === 0 ? <ExampleRows className="py-2" note={`No meetings ${period === "today" ? "today" : period === "week" ? "this week" : "this month"}. They show like this:`} rows={[{ primary: "Monthly results review", secondary: "Cedar Point Wealth · Jordan", meta: "Tue 10:00" }]} />
+                : meetings.length === 0 ? <ExampleRows className="py-2" note={`No meetings ${mPeriod === "today" ? "today" : mPeriod === "week" ? "this week" : "this month"}. They show like this:`} rows={[{ primary: "Monthly results review", secondary: "Cedar Point Wealth · Jordan", meta: "Tue 10:00" }]} />
                 : meetings.map((m) => (
                   <div key={m.id} className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-white/[0.04]">
                     <div className="w-20 shrink-0 text-right">
-                      {period !== "today" && <div className="text-[10px] text-white/40">{new Date(m.starts_at).toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}</div>}
+                      {mPeriod !== "today" && <div className="text-[10px] text-white/40">{new Date(m.starts_at).toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}</div>}
                       <div className="text-xs font-semibold tabular-nums text-white">{new Date(m.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</div>
                     </div>
                     <div className="min-w-0 flex-1">

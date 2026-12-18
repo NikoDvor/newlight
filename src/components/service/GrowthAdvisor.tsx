@@ -11,8 +11,9 @@ import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ComplianceGuide } from "@/components/compliance/ComplianceGuide";
 import { MonthlyReport } from "@/components/service/MonthlyReport";
+import { ContentVault } from "@/components/service/ContentVault";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, Building2, CalendarCheck, ChevronDown, ClipboardCheck, Clock, Gauge, RefreshCw, Rocket, Search, Send, Sparkles, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Building2, CalendarCheck, ChevronDown, ClipboardCheck, Clock, Gauge, RefreshCw, Rocket, Search, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -43,10 +44,14 @@ interface Row {
 }
 export interface GoLive { client_id: string; name: string; finished: boolean; ticked: number; updated_at: string }
 
-export type AdvisorView = "today" | "services" | "clients" | "activations" | "results" | "reports" | "compliance";
-const VIEWS: { k: AdvisorView; l: string }[] = [
-  { k: "today", l: "Today" }, { k: "services", l: "Services" }, { k: "clients", l: "Clients" }, { k: "activations", l: "Activations" }, { k: "results", l: "Results" }, { k: "reports", l: "Reports" }, { k: "compliance", l: "Compliance" },
+export type AdvisorView = "today" | "services" | "clients" | "activations" | "results" | "reports" | "vault" | "compliance";
+/** Tabs grouped by job (Dec 17 2026 cleanup): the day's work, clients, and content & compliance. */
+const VIEW_GROUPS: { g: string; views: { k: AdvisorView; l: string; I: any }[] }[] = [
+  { g: "Work", views: [{ k: "today", l: "Today", I: CalendarCheck }, { k: "services", l: "Services", I: Gauge }] },
+  { g: "Clients", views: [{ k: "clients", l: "Clients", I: Building2 }, { k: "activations", l: "Activations", I: Rocket }, { k: "results", l: "Results", I: Sparkles }, { k: "reports", l: "Reports", I: ClipboardCheck }] },
+  { g: "Content", views: [{ k: "vault", l: "Content Vault", I: Send }, { k: "compliance", l: "Compliance", I: AlertTriangle }] },
 ];
+const VIEWS = VIEW_GROUPS.flatMap((g) => g.views);
 
 export default function GrowthAdvisor({ view = "today", slug }: { view?: AdvisorView; slug?: string } = {}) {
   const navigate = useNavigate();
@@ -123,7 +128,6 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
 
   const shownRows = rows.filter((r) => (filter === "all" || (filter === "attention" ? r.flag !== "green" : r.c.steps.includes(Number(filter)))) && (!q.trim() || r.c.name.toLowerCase().includes(q.trim().toLowerCase())));
   const all = rollup(items);
-  const mrr = (clients || []).reduce((n, c) => n + (c.recurringFee || 0), 0);
   const name = (id: string) => clients?.find((c) => c.id === id)?.name || "Client";
   const sumMetric = (mods: string[], metric: string, p: string) => metrics.filter((m) => mods.includes(m.module) && m.metric === metric && m.period === p).reduce((n, m) => n + m.value, 0);
   const lateList = items.filter((i) => isLate(i, today)).slice(0, 8);
@@ -142,20 +146,23 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
       {err && <p className="text-sm text-red-300">{err}</p>}
 
       {/* the hub's tabs (Dec 17 2026): Today is the daily hub; Services opens each module's overview */}
-      <div className="flex flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
-        {VIEWS.map((v) => (
-          <button key={v.k} onClick={() => go(v.k)} className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold ${view === v.k ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.2)]" : "text-white/55 hover:text-white"}`}>
-            {v.l}{v.k === "today" && (all.late + all.waiting) > 0 ? <span className="ml-1.5 rounded-full bg-amber-400/20 px-1.5 text-[10px] text-amber-200">{all.late + all.waiting}</span> : null}
+      <div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
+        {VIEW_GROUPS.map((grp, gi) => (<div key={grp.g} className="flex flex-wrap items-center gap-1">
+          {gi > 0 && <span className="mx-1 hidden h-5 w-px bg-white/10 sm:block" />}
+          <span className="hidden px-1 text-[9px] font-bold uppercase tracking-wider text-white/30 lg:block">{grp.g}</span>
+          {grp.views.map((v) => (
+          <button key={v.k} onClick={() => go(v.k)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${view === v.k ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.2)]" : "text-white/55 hover:text-white"}`}>
+            <v.I className="h-3.5 w-3.5" />{v.l}{v.k === "today" && (all.late + all.waiting) > 0 ? <span className="ml-1.5 rounded-full bg-amber-400/20 px-1.5 text-[10px] text-amber-200">{all.late + all.waiting}</span> : null}
             {v.k === "activations" && (queue?.length || 0) > 0 ? <span className="ml-1.5 rounded-full bg-emerald-400/20 px-1.5 text-[10px] text-emerald-200">{queue!.length}</span> : null}
           </button>
-        ))}
+          ))}
+        </div>))}
       </div>
 
       {/* numbers */}
-      {view !== "today" && view !== "compliance" && view !== "reports" && <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+      {(view === "clients" || view === "services") && <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
         {[
           { l: "Live clients", v: clients ? clients.length : "…", s: `${rows.filter((r) => r.c.steps.includes(1)).length} Step One · ${rows.filter((r) => r.c.steps.includes(2)).length} Step Two`, I: Building2 },
-          { l: "Monthly revenue", v: usd(mrr), s: "retainers on live deals", I: Wallet },
           { l: "Ready for Activation Meeting (4)", v: queue ? queue.length : "…", s: "paid & signed, not live", I: Rocket, warn: (queue?.length || 0) > 0 },
           { l: "Work late", v: all.late, s: `${all.open} open`, I: AlertTriangle, warn: all.late > 0 },
           { l: "Due this week", v: all.dueSoon, s: `${all.doneMonth} done this month`, I: Clock },
@@ -177,6 +184,8 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
       {/* Compliance (Dec 17 2026): the guide, the checker, banned terms, disclosures and the compliance log. */}
       {/* Monthly client reports (Dec 17 2026): real data, print/PDF, copy as email. */}
       {view === "reports" && <MonthlyReport clients={(clients || []).map((c) => ({ id: c.id, name: c.name, services: c.services, guaranteeStart: c.guaranteeStart, initialFee: c.initialFee }))} />}
+      {/* Content Vault (Dec 17 2026): every client's content through compliance → firm → final approval. */}
+      {view === "vault" && <ContentVault />}
       {view === "compliance" && <ComplianceGuide defaultTab={slug || "check"} key={slug || "check"} />}
 
       {/* activations */}

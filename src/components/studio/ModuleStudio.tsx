@@ -2,6 +2,7 @@
 // the client; inside a firm account it's the firm, with the access set at Activation Meeting (4) for this module:
 // view (see everything), approve (also approve or ask for changes) or collaborate (also upload, add and edit).
 // Tabs per module come from src/lib/studio.ts.
+import { ContentVault } from "@/components/service/ContentVault";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, Lock, PenLine, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -33,7 +34,7 @@ interface Pickable { id: string; name: string; demo: boolean }
 export default function ModuleStudio({ m }: { m: OutreachModule }) {
   const scope = getAccountScope();
   const { isAdmin } = useWorkspace();
-  const tabs = studioFor(m.slug);
+  const tabs = useMemo(() => { const t = studioFor(m.slug); return t.length && m.slug !== "market-research" ? [{ id: "approvals", label: "Approvals vault", type: "approvals" as const }, ...t] : t; }, [m.slug]);
   const [tab, setTab] = useState(tabs[0]?.id);
   const [clients, setClients] = useState<Pickable[] | null>(null);
   const [started, setStarted] = useState<Set<string>>(new Set());
@@ -112,6 +113,7 @@ export default function ModuleStudio({ m }: { m: OutreachModule }) {
         : current.type === "records" ? <RecordBoard clientId={clientId} module={m.slug} rk={current.rk} access={access} hue={m.hue} />
         : current.type === "planner" ? <Planner clientId={clientId} module={m.slug} rk={current.rk} access={access} hue={m.hue} />
         : current.type === "connections" ? <Connections clientId={clientId} platforms={current.platforms} access={access} />
+        : current.type === "approvals" ? <ContentVault key={clientId} clientId={clientId} module={m.slug} compact />
         : current.type === "funnel" ? <FunnelMap clientId={clientId} module={m.slug} access={access} hue={m.hue} />
         : current.type === "video" ? <VideoStudio key={clientId} clientId={clientId} module={m.slug} access={access} hue={m.hue} openAsset={videoAsset} onSavedToVault={() => setVaultTick((n) => n + 1)} />
         : null}
