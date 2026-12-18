@@ -498,6 +498,13 @@
       "when": 1797577980026,
       "tag": "0070_service_side_finish",
       "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797579645480,
+      "tag": "0071_client_delivery_read_only",
+      "breakpoints": true
     }
   ]
 }
