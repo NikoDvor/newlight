@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowDownRight, ArrowUpRight, ClipboardCopy, FileBarChart2, Loader2, Printer, Sparkles } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, ClipboardCopy, FileBarChart2, Loader2, Printer, RefreshCw, Sparkles } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { loadReport, reportEmailText, type Report, type ReportKpi } from "@/lib/clientReport";
@@ -28,6 +29,8 @@ export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClien
   const [month, setMonth] = useState(prevMonth(monthKey(new Date())));
   const [r, setR] = useState<Report | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tick, setTick] = useState(0);
+  const [pulling, setPulling] = useState(false);
   const client = clients.find((c) => c.id === (fixedClientId || clientId));
 
   useEffect(() => {
@@ -35,8 +38,18 @@ export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClien
     setBusy(true);
     loadReport({ clientId: client.id, clientName: client.name, month, services: client.services, guaranteeStart: client.guaranteeStart, initialFee: client.initialFee })
       .then(setR).catch(() => toast.error("Couldn't load the report")).finally(() => setBusy(false));
-  }, [client?.id, month]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [client?.id, month, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Pulls fresh Search Console data for this client now (no nightly job), then rebuilds the report. */
+  const pull = async () => {
+    if (!client) return;
+    setPulling(true);
+    const { data, error } = await supabase.functions.invoke("gsc-data-sync", { body: { client_id: client.id } });
+    setPulling(false);
+    if (error || (data as any)?.error) toast.error(`Search Console didn't refresh: ${(data as any)?.error || "not connected for this client"}`);
+    else toast.success(`Search Console refreshed (${(data as any)?.keywords_updated ?? 0} keywords)`);
+    setTick((t) => t + 1);
+  };
   const copy = async () => { if (r) { await navigator.clipboard.writeText(reportEmailText(r)).catch(() => {}); toast.success("Email text copied"); } };
 
   return (
@@ -56,6 +69,7 @@ export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClien
           <select value={month} onChange={(e) => setMonth(e.target.value)} className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </select>
+          <button type="button" onClick={pull} disabled={!client || pulling} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40">{pulling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}Refresh from Google</button>
           <button type="button" onClick={copy} disabled={!r} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"><ClipboardCopy className="h-3.5 w-3.5" />Copy as email</button>
           <button type="button" onClick={() => window.print()} disabled={!r} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"><Printer className="h-3.5 w-3.5" />Print / PDF</button>
         </div>

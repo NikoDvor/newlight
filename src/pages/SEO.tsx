@@ -1,5 +1,5 @@
 import { ExampleRows } from "@/components/ui/ExampleRows";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { CampaignsTab } from "@/components/growth/CampaignsTab";
 import { ModuleHelpPanel } from "@/components/ModuleHelpPanel";
@@ -240,7 +240,18 @@ export default function SEO() {
     }
   };
 
-  const syncGsc = async () => {
+  // Dec 17 2026: no nightly job; Search Console refreshes when the page opens (if the data is over 6 hours old)
+  // and whenever someone presses "Sync GSC". Google's own data runs about 2–3 days behind, so this is as live as it gets.
+  const autoSynced = useRef<string | null>(null);
+  useEffect(() => {
+    if (!activeClientId || gscConnection?.status !== "active" || autoSynced.current === activeClientId || loading) return;
+    const newest = Math.max(0, ...keywords.map((k: any) => (k.last_synced_at ? Date.parse(k.last_synced_at) : 0)));
+    if (Date.now() - newest < 6 * 3600_000) return;
+    autoSynced.current = activeClientId;
+    syncGsc(true);
+  }, [activeClientId, gscConnection, keywords, loading]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const syncGsc = async (quiet = false) => {
     if (!activeClientId) return;
     setSyncingGsc(true);
     try {
@@ -248,13 +259,13 @@ export default function SEO() {
         body: { client_id: activeClientId },
       });
       if (error) throw error;
-      toast({
+      if (!quiet) toast({
         title: "GSC sync complete",
         description: `${data.keywords_updated} keywords updated with real data.`,
       });
       fetchData();
     } catch (err: any) {
-      toast({ title: "GSC sync failed", description: err.message, variant: "destructive" });
+      if (!quiet) toast({ title: "GSC sync failed", description: err.message, variant: "destructive" });
     } finally {
       setSyncingGsc(false);
     }
@@ -505,7 +516,7 @@ export default function SEO() {
                 </p>
                 <div className="flex gap-2">
                   {gscConnection?.status === "active" ? (
-                    <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] gap-1" onClick={syncGsc} disabled={syncingGsc}>
+                    <Button size="sm" variant="outline" className="h-7 px-2 text-[11px] gap-1" onClick={() => syncGsc()} disabled={syncingGsc}>
                       {syncingGsc ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
                       {syncingGsc ? "Syncing…" : "Sync GSC"}
                     </Button>
@@ -574,7 +585,7 @@ export default function SEO() {
                   )}
                   {gscConnection?.status === "active" && keywords.some(k => k.last_synced_at) && (
                     <p className="text-xs text-muted-foreground mt-2 px-1">
-                      Last synced from Google Search Console · Showing last 28 days of data.
+                      Last synced from Google Search Console {(() => { const t = Math.max(...keywords.map((k: any) => (k.last_synced_at ? Date.parse(k.last_synced_at) : 0))); return t ? new Date(t).toLocaleString() : ""; })()} · refreshes when you open this page · Google's data runs 2–3 days behind · last 28 days.
                     </p>
                   )}
                 </>
