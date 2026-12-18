@@ -484,6 +484,13 @@
       "when": 1797569454783,
       "tag": "0068_setup_item_reminder_scan_fix",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797573652145,
+      "tag": "0069_content_vault_final_approval_guard",
+      "breakpoints": true
     }
   ]
 }
