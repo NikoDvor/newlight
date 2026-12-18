@@ -533,6 +533,13 @@
       "when": 1797624043425,
       "tag": "0075_voicemail_outcome_no_contact",
       "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1797624304700,
+      "tag": "0076_call_outcome_direction",
+      "breakpoints": true
     }
   ]
 }
