@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Chip, DataTable, Empty, HowItWorks, Kpi, Panel } from "@/components/results/ResultsParts";
-import { NO_CONTACT, pct, type ResultsData } from "@/lib/resultsData";
+import { NO_CONTACT, isOutbound, isTalk, pct, type ResultsData } from "@/lib/resultsData";
 
 export function ColdOutreachView({ data, outcome, setOutcome, byRep, adminLinks }: {
   data: ResultsData; outcome: string; setOutcome: (s: string) => void; byRep: boolean; adminLinks: boolean;
@@ -11,12 +11,12 @@ export function ColdOutreachView({ data, outcome, setOutcome, byRep, adminLinks 
     data.calls.forEach((c) => counts.set(c.outcome || "—", (counts.get(c.outcome || "—") || 0) + 1));
     const list = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
     const shown = outcome ? data.calls.filter((c) => c.outcome === outcome) : data.calls;
-    const talks = data.calls.filter((c) => !NO_CONTACT.includes(c.outcome)).length;
+    const talks = data.calls.filter((c) => isTalk(c)).length;
     const reps = Array.from(new Set(data.calls.map((c) => c.bdr_user_id)));
     const repRows = reps.map((id) => {
       const mine = data.calls.filter((c) => c.bdr_user_id === id);
       const sel = outcome ? mine.filter((c) => c.outcome === outcome) : mine;
-      const t = mine.filter((c) => !NO_CONTACT.includes(c.outcome)).length;
+      const t = mine.filter((c) => isTalk(c)).length;
       return { id, total: mine.length, sel: sel.length, talks: t };
     }).sort((a, b) => b.total - a.total);
     const byChannel = new Map<string, number>();

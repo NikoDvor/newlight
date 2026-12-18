@@ -15,6 +15,7 @@ export interface ToolChoice { route: ToolRoute; platform?: string; note?: string
 export const TOOL_KINDS: { k: string; l: string; examples: string; build: string }[] = [
   { k: "website", l: "Website", examples: "FMG Suite, Twenty Over Ten, Snappy Kraken, WordPress, Squarespace, Wix", build: "NewLight builds the site on their domain" },
   { k: "crm", l: "CRM", examples: "Redtail, Wealthbox, Salesforce, AgencyBloc, HubSpot", build: "Use the Command Center as their CRM" },
+  { k: "phone", l: "Phone system", examples: "RingCentral, Zoom Phone, Teams Phone, Dialpad, Quo", build: "NewLight provides business numbers in the Dialer" },
   { k: "calendar", l: "Calendar & booking", examples: "Google Calendar, Outlook, Calendly", build: "Booking page and calendar in the app" },
   { k: "email", l: "Email marketing", examples: "Mailchimp, Constant Contact, FMG, Marketing Pro", build: "NewLight runs their email and automations" },
   { k: "social", l: "Social & LinkedIn", examples: "LinkedIn, Hearsay, Smarsh, FINRA-approved archiving", build: "NewLight posts and archives for them" },

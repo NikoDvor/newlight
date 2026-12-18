@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Chip, DataTable, Empty, FunnelBars, HowItWorks, Kpi, Panel } from "@/components/results/ResultsParts";
-import { NO_CONTACT, RESULT_OPTIONS, STAGE_OPTIONS, pct, stageLabel, type ResultsData } from "@/lib/resultsData";
+import { NO_CONTACT, isOutbound, isTalk, RESULT_OPTIONS, STAGE_OPTIONS, pct, stageLabel, type ResultsData } from "@/lib/resultsData";
 
 const uniq = (a: (string | null)[]) => new Set(a.filter(Boolean) as string[]).size;
 
@@ -9,10 +9,10 @@ export function FunnelView({ data, stage, setStage, result, setResult, byRep }: 
 }) {
   const m = useMemo(() => {
     const held = (k: string) => data.meetings.filter((o) => o.meeting_kind === k && o.attendance === "attended");
-    const conv = data.calls.filter((c) => !NO_CONTACT.includes(c.outcome));
+    const conv = data.calls.filter((c) => isTalk(c));
     const steps = [
       // Every logged call outcome is a call too, so dials are never fewer than calls logged (was 183% conversations).
-      { label: "Dials", value: Math.max(data.dials.length, data.calls.length), note: "calls made" },
+      { label: "Dials", value: Math.max(data.dials.length, data.calls.filter(isOutbound).length), note: "calls made" },
       { label: "Conversations", value: conv.length, note: "a real person" },
       { label: "Discovery held", value: uniq(held("discovery").map((o) => o.lead_id)), note: "leads" },
       { label: "Closing held", value: uniq(held("closing").map((o) => o.lead_id)), note: "leads" },
@@ -34,8 +34,8 @@ export function FunnelView({ data, stage, setStage, result, setResult, byRep }: 
     const reps = new Set<string>([...data.calls.map((c) => c.bdr_user_id), ...data.meetings.map((o) => o.rep_user_id), ...data.dials.map((d) => d.bdr_user_id)]);
     const repRows = Array.from(reps).map((id) => {
       const calls = data.calls.filter((c) => c.bdr_user_id === id);
-      const talks = calls.filter((c) => !NO_CONTACT.includes(c.outcome)).length;
-      const dials = Math.max(data.dials.filter((d) => d.bdr_user_id === id).length, calls.length);
+      const talks = calls.filter((c) => isTalk(c)).length;
+      const dials = Math.max(data.dials.filter((d) => d.bdr_user_id === id).length, calls.filter(isOutbound).length);
       const outs = data.meetings.filter((o) => o.rep_user_id === id && (!stage || o.meeting_kind === stage));
       const heldN = outs.filter((o) => o.attendance === "attended").length;
       const wonN = outs.filter((o) => o.result === "won").length;

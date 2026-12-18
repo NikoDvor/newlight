@@ -4,7 +4,7 @@ import { fetchRepNames } from "@/lib/repNames";
 
 export type RangeKey = "30" | "90" | "365" | "all";
 
-export interface CallRow { bdr_user_id: string; lead_id: string | null; outcome: string; logged_at: string }
+export interface CallRow { bdr_user_id: string; lead_id: string | null; outcome: string; logged_at: string; direction?: string | null }
 export interface DialRow { bdr_user_id: string; dialed_at: string }
 export interface TextRow { rep_user_id: string; channel: string | null; sent_at: string }
 export interface MeetingOutRow { rep_user_id: string; lead_id: string | null; meeting_kind: string; attendance: string | null; result: string; logged_at: string; primary_lost_reason: string | null }
@@ -50,7 +50,7 @@ export function useResultsData(range: RangeKey, rep: string, win?: DateWindow): 
         return b;
       };
       const [calls, dials, texts, meetings, events] = await Promise.all([
-        all<CallRow>(q("bdr_call_outcomes", "bdr_user_id, lead_id, outcome, logged_at", "logged_at", "bdr_user_id")),
+        all<CallRow>(q("bdr_call_outcomes", "bdr_user_id, lead_id, outcome, logged_at, direction", "logged_at", "bdr_user_id")),
         all<DialRow>(q("nl_bdr_dial_log", "bdr_user_id, dialed_at", "dialed_at", "bdr_user_id")),
         all<TextRow>(q("nl_text_sends", "rep_user_id, channel, sent_at", "sent_at", "rep_user_id")),
         all<MeetingOutRow>(q("bdr_meeting_outcomes", "rep_user_id, lead_id, meeting_kind, attendance, result, logged_at, primary_lost_reason", "logged_at", "rep_user_id")),
@@ -98,5 +98,8 @@ export const RESULT_OPTIONS: { key: string; label: string }[] = [
 
 /** Call outcomes that mean nobody real was reached. */
 export const NO_CONTACT = ["Didn't Answer", "Left a Voicemail", "Gatekeeper", "Didn't Get Past Gatekeeper"];
+/** A real conversation the rep made happen (Dec 18 2026: their calls back to us — direction 'inbound' — don't count toward talk/connect rates). */
+export const isTalk = (c: { outcome: string; direction?: string | null }) => c.direction !== "inbound" && !NO_CONTACT.includes(c.outcome);
+export const isOutbound = (c: { direction?: string | null }) => c.direction !== "inbound";
 
 export const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
