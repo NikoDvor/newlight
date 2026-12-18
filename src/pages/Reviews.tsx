@@ -119,8 +119,8 @@ export default function ReviewsDashboard() {
 
       <ModuleHelpPanel
         moduleName="Reviews"
-        description="This is where review requests and feedback are managed. After appointments, customers receive requests to leave feedback — happy ones get directed to Google/Yelp, unhappy ones trigger recovery workflows."
-        tips={["Review requests are sent automatically after completed appointments", "Happy responses are directed to public review sites", "Unhappy responses are flagged for internal follow-up"]}
+        description="Review requests and feedback. Every client is asked the same way and gets the same public review link (no rewards, no filtering by rating), and low ratings open a follow-up task. Replies to public reviews must never confirm someone is a client."
+        tips={["Review requests are sent automatically after completed appointments", "Everyone gets the same public review link, whatever their rating (FTC review rule)", "Low ratings are also flagged for internal follow-up"]}
       />
 
       {!hasRealData && (
@@ -148,7 +148,7 @@ export default function ReviewsDashboard() {
               { step: "1", title: "Appointment Completes", desc: "Customer finishes their appointment", icon: CheckCircle },
               { step: "2", title: "Request Sent", desc: "SMS or email review request is sent automatically", icon: Send },
               { step: "3", title: "Feedback Collected", desc: "Customer submits private feedback and rating", icon: MessageSquare },
-              { step: "4", title: "Smart Routing", desc: "Happy customers get public review link, unhappy trigger recovery", icon: Sparkles },
+              { step: "4", title: "Same Link for Everyone", desc: "Every client gets the same public review link (no gating, per the FTC review rule); low ratings also open a follow-up task", icon: Sparkles },
             ].map((s, i) => (
               <motion.div key={i} className="text-center p-4" initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.08 }}>
                 <div className="h-10 w-10 rounded-xl flex items-center justify-center mx-auto mb-3" style={{ background: "hsla(211,96%,56%,.1)" }}>

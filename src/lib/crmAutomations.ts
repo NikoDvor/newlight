@@ -240,12 +240,13 @@ export async function onReviewFeedbackReceived(clientId: string, request: any, r
         status: "feedback_submitted",
       }).eq("id", request.id)
     ));
-    if (rating >= 4) {
-      promises.push(logActivity(clientId, "public_review_requested", `Public review requested from ${request.customer_name} (${rating}★)`, {
-        contactId: request.contact_id,
-      }));
-    }
   }
+  // Dec 17 2026: no review gating. The FTC Consumer Review Rule (16 CFR 465) bans steering only happy customers to
+  // public reviews, and curating reviews makes them the firm's testimonials under the SEC Marketing Rule. Everyone
+  // gets the same public review link; a low rating also opens a service-recovery task (above).
+  promises.push(logActivity(clientId, "public_review_requested", `Public review link offered to ${request.customer_name} (${rating}★)`, {
+    contactId: request.contact_id,
+  }));
 
   if (request.contact_id) {
     promises.push(exec(

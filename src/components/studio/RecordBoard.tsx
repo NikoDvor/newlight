@@ -7,6 +7,8 @@ import { Check, Columns3, Loader2, Pencil, Plus, Search, Send, Sparkles, Table2,
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PLATFORM_LABEL, STATUS_TONE, readValue, showValue, statusLabel, type Field, type RecordKind } from "@/lib/studio";
+import { scanContent } from "@/lib/compliance/scan";
+import { SEV_LABEL } from "@/lib/compliance/rules";
 import { aiFill, aiIdeas, deleteRecord, listRecords, review, saveRecord, type Rec } from "@/lib/studioData";
 import type { StudioAccess } from "@/components/studio/ModuleStudio";
 
@@ -163,6 +165,12 @@ export function RecordDialog({ rec, rk, access, hue, onClose, onSaved, save, ext
   }, [rec, rk]);
   if (!rec) return null;
   const accent = (a: number) => `hsla(${hue},90%,62%,${a})`;
+  // Dec 17 2026: live compliance check as people type or AI fills (rules only, instant). Block-level hits stop
+  // "Send for review" and the client's "Approve" (hard stop).
+  const mod = ai?.module || "";
+  const copyText = [title, ...rk.fields.filter((f) => f.type === "text" || f.type === "long").map((f) => String(data[f.k] || ""))].filter(Boolean).join("\n");
+  const cc = copyText.trim().length > 3 ? scanContent(copyText, { channel: mod === "ads" ? "ads" : mod === "social-media" ? "social" : mod === "website" || mod === "landing-pages" ? "website" : mod === "seo" || mod === "ai-visibility" ? "seo" : mod === "funnels" ? "email" : "research", regime: "ria" }) : null;
+  const ccBlocked = cc?.verdict === "blocked";
   const ro = !access.canEdit;
   const run = async (fn: () => Promise<any>, ok: string) => { setBusy(true); try { await fn(); toast.success(ok); onSaved(); } catch (e: any) { toast.error(e?.message || "Couldn't save"); } finally { setBusy(false); } };
   const body = (status = st): Partial<Rec> => {
@@ -200,14 +208,21 @@ export function RecordDialog({ rec, rk, access, hue, onClose, onSaved, save, ext
             } catch (e: any) { toast.error(e?.message || "AI couldn't fill this"); } finally { setFilling(false); }
           }} className="flex items-center gap-1 rounded-lg border border-violet-400/40 bg-violet-400/10 px-3 py-1.5 text-xs text-violet-100 disabled:opacity-50">
             {filling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}Fill empty fields with AI{!title.trim() ? " (add a title first)" : ""}</button>}
+          {cc && cc.hits.length > 0 && (
+            <div className={`rounded-lg border p-2 text-[12px] ${ccBlocked ? "border-red-500/60 bg-red-500/10 text-red-100" : "border-amber-400/40 bg-amber-400/10 text-amber-100"}`}>
+              <p className="font-semibold">{ccBlocked ? "Compliance: not allowed as written. Fix the red items before it's sent or approved." : "Compliance: check these before it goes out."}</p>
+              <ul className="mt-1 space-y-0.5">{cc.hits.slice(0, 5).map((h, i) => <li key={i}><b>{SEV_LABEL[h.sev]}:</b> {h.label}{h.text ? ` "${h.text}"` : ""}. <span className="opacity-80">{h.fix}</span></li>)}</ul>
+              {cc.hits.length > 5 && <p className="opacity-70 mt-1">+{cc.hits.length - 5} more. Run the full check (with AI) from the module's Compliance check panel.</p>}
+            </div>
+          )}
           {extra}
           {(rec.data as any)?.review_note && <p className="rounded-lg bg-amber-400/10 p-2 text-[12px] text-amber-100">Client's notes: {(rec.data as any).review_note}</p>}
           <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3">
             {access.canEdit && <button disabled={busy || !title.trim()} onClick={() => run(() => save(rec.id || null, body()), "Saved")} className="rounded-lg px-4 py-2 text-xs font-semibold text-white disabled:opacity-50" style={{ background: accent(0.4) }}>Save</button>}
-            {access.isStaff && rec.id && rk.statuses.includes("in_review") && rec.status !== "in_review" && <button disabled={busy || !title.trim()} onClick={() => run(() => save(rec.id!, body("in_review")), "Sent to the client for review")} className="flex items-center gap-1 rounded-lg bg-sky-500/80 px-3 py-2 text-xs font-semibold text-white"><Send className="h-3.5 w-3.5" />Send for review</button>}
+            {access.isStaff && rec.id && rk.statuses.includes("in_review") && rec.status !== "in_review" && <button disabled={busy || !title.trim() || ccBlocked} title={ccBlocked ? "Blocked by the compliance check" : undefined} onClick={() => run(() => save(rec.id!, body("in_review")), "Sent to the client for review")} className="flex items-center gap-1 rounded-lg bg-sky-500/80 px-3 py-2 text-xs font-semibold text-white"><Send className="h-3.5 w-3.5" />Send for review</button>}
             {!access.isStaff && access.canReview && rec.id && rec.status === "in_review" && <>
               <input className={input + " max-w-xs"} placeholder="Notes for NewLight" value={note} onChange={(e) => setNote(e.target.value)} />
-              <button disabled={busy} onClick={() => run(() => review("record", rec.id!, "approved", note), "Approved")} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white"><Check className="h-3.5 w-3.5" />Approve</button>
+              <button disabled={busy || ccBlocked} title={ccBlocked ? "Blocked by the compliance check" : undefined} onClick={() => run(() => review("record", rec.id!, "approved", note), "Approved")} className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white"><Check className="h-3.5 w-3.5" />Approve</button>
               <button disabled={busy || !note.trim()} onClick={() => run(() => review("record", rec.id!, "changes", note), "Sent back with your notes")} className="flex items-center gap-1 rounded-lg border border-amber-400/40 px-3 py-2 text-xs text-amber-200"><X className="h-3.5 w-3.5" />Ask for changes</button>
             </>}
             {access.isStaff && rec.id && <button disabled={busy} onClick={() => { if (window.confirm(`Delete this ${rk.noun}?`)) run(() => deleteRecord(rec.id!), "Deleted"); }} className="ml-auto flex items-center gap-1 text-[11px] text-red-300/80"><Trash2 className="h-3 w-3" />Delete</button>}
