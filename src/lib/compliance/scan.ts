@@ -153,3 +153,63 @@ export function reportText(r: ScanResult, content: string, title?: string): stri
 
 /** Mass-audience channel? (hypothetical performance never OK there). */
 export const isMass = (c: Channel) => MASS_CHANNELS.includes(c);
+
+// ───────────── Whole-website scan (Dec 17 2026) ─────────────
+export interface CrawledPage { url: string; title?: string; description?: string; text?: string; words?: number; error?: string }
+export interface SiteLinks { brokercheck?: boolean; finra?: boolean; sipc?: boolean; adviserinfo?: boolean; form_adv?: boolean; form_crs?: boolean }
+export interface PageScan { url: string; title: string; error?: string; result: ScanResult | null; text?: string }
+export interface SiteScan { site: string; pages: PageScan[]; siteHits: Hit[]; verdict: Verdict; counts: Record<Severity, number>; score: number; regime: Regime; scannedAt: string }
+
+/**
+ * Scans every crawled page with the website rules. Page-level disclosure checks (registration statement, BrokerCheck…)
+ * are judged across the whole site instead of per page, since a footer disclosure on every page counts.
+ * Score: 100 minus 15 per Block, 5 per Fix, 1 per Review (per unique rule), floored at 0. A screening signal only.
+ */
+export function scanSite(site: string, pages: CrawledPage[], links: SiteLinks, regime: Regime, firmName?: string): SiteScan {
+  const SITE_LEVEL = new Set(["DISC-RIA", "DISC-BD", "DISC-BROKERCHECK", "DISC-CRS"]);
+  const all = pages.map((p) => (p.text || "") + "\n" + (p.description || "")).join("\n");
+  const scanned: PageScan[] = pages.map((p) => {
+    if (p.error || !p.text) return { url: p.url, title: p.title || p.url, error: p.error || "No text", result: null };
+    const text = `${p.description ? p.description + "\n" : ""}${p.text}`;
+    const r = scanContent(text, { channel: "website", regime, firmName, disabledRules: [...SITE_LEVEL] });
+    return { url: p.url, title: p.title || p.url, result: r, text };
+  });
+  // Site-level checks over the combined text + links.
+  const siteHits: Hit[] = [];
+  const whole = scanContent(all, { channel: "website", regime, firmName });
+  whole.hits.filter((h) => SITE_LEVEL.has(h.ruleId)).forEach((h) => {
+    if (h.ruleId === "DISC-BROKERCHECK" && links.brokercheck) return;
+    if (h.ruleId === "DISC-CRS" && links.form_crs) return;
+    if (h.ruleId === "DISC-RIA" && (links.adviserinfo || links.form_adv)) return;
+    siteHits.push({ ...h, label: `${h.label} (whole site)` });
+  });
+  if ((regime === "bd" || regime === "hybrid") && !links.finra) {
+    siteHits.push({ ruleId: "SITE-FINRA-LINK", cat: "disclosure", sev: "fix", label: "No link to finra.org near the membership statement (whole site)", text: "", start: -1, end: -1,
+      why: "FINRA 2210(e): websites must hyperlink to finra.org near the \"Member FINRA\" statement.", fix: "Link \"FINRA\" in the footer membership statement to https://www.finra.org.", cites: ["2210(e)"] });
+  }
+  const counts: Record<Severity, number> = { block: 0, fix: 0, review: 0 };
+  const uniq = new Map<string, Severity>();
+  scanned.forEach((p) => p.result?.hits.forEach((h) => { counts[h.sev]++; if (!uniq.has(h.ruleId)) uniq.set(h.ruleId, h.sev); }));
+  siteHits.forEach((h) => { counts[h.sev]++; uniq.set(h.ruleId, h.sev); });
+  let score = 100;
+  uniq.forEach((s) => { score -= s === "block" ? 15 : s === "fix" ? 5 : 1; });
+  const verdict: Verdict = counts.block ? "blocked" : counts.fix ? "needs_fixes" : counts.review ? "review" : "clear";
+  return { site, pages: scanned, siteHits, verdict, counts, score: Math.max(0, score), regime, scannedAt: new Date().toISOString() };
+}
+
+/** Plain-text report of a whole-site scan (for emailing a prospect or the client's CCO). */
+export function siteReportText(s: SiteScan): string {
+  const L: string[] = [];
+  L.push(`WEBSITE COMPLIANCE SCAN — ${s.site}`);
+  L.push(`Scanned ${new Date(s.scannedAt).toLocaleString()} · ${s.pages.length} pages · screening score ${s.score}/100`);
+  L.push(`${s.counts.block} not allowed · ${s.counts.fix} need disclosure/proof · ${s.counts.review} to review`);
+  L.push("");
+  s.siteHits.forEach((h) => L.push(`[SITE] ${SEV_LABEL[h.sev]}: ${h.label}. ${h.fix}`));
+  s.pages.forEach((p) => {
+    if (!p.result || !p.result.hits.length) return;
+    L.push("", `${p.title} — ${p.url}`);
+    p.result.hits.forEach((h) => L.push(`  • ${SEV_LABEL[h.sev]}: ${h.label}${h.text ? ` — "${h.text}"` : ""}. ${h.fix}`));
+  });
+  L.push("", NOT_APPROVAL);
+  return L.join("\n");
+}

@@ -620,7 +620,8 @@ Deno.serve(async (req) => {
       const { data: clientsList, error: listErr } = await supabase
         .from("clients")
         .select("id")
-        .not("status", "in", "(churned,cancelled)");
+        .not("status", "in", "(churned,cancelled,archived)")
+        .is("former_client_at", null); // Dec 17 2026: former clients get no more work
       if (listErr) return json({ error: listErr.message }, 500);
 
       let totalIssues = 0;

@@ -169,7 +169,7 @@ export function ComplianceChecker({ module, clientId, firmType, firmName, defaul
 }
 
 /** The result of a check: verdict banner, highlighted text and every finding. Also used for saved scans. */
-export function ScanResultView({ out, onFix, aiRequested = true }: { out: CheckOutcome; onFix?: (h: Hit) => void; aiRequested?: boolean }) {
+export function ScanResultView({ out, onFix, aiRequested = true, snippets = false }: { out: CheckOutcome; onFix?: (h: Hit) => void; aiRequested?: boolean; snippets?: boolean }) {
   // AI quotes also get highlighted when they appear verbatim.
   const allHits = useMemo(() => {
     const base = out.result.hits;
@@ -204,7 +204,17 @@ export function ScanResultView({ out, onFix, aiRequested = true }: { out: CheckO
             <p className="text-[11px] mt-1.5 opacity-80">{counts.block} not allowed · {counts.fix} need disclosure/proof · {counts.review} to review{out.ai ? ` · AI review ran (${out.ai.length} finding${out.ai.length === 1 ? "" : "s"})` : aiRequested ? " · AI review didn't run" : ""}</p>
           </div>
 
-          {allHits.some((h) => h.start >= 0) && (
+          {snippets && allHits.some((h) => h.start >= 0) && (
+            <div className="space-y-1">
+              <p className="text-[11px] text-white/50 inline-flex items-center gap-1"><Eye className="h-3 w-3" />Where it appears on the page</p>
+              {allHits.filter((h) => h.start >= 0).slice(0, 30).map((h, i) => (
+                <p key={i} className="rounded-lg border border-white/10 bg-black/20 px-3 py-1.5 text-xs text-white/75 break-words">
+                  …{out.text.slice(Math.max(0, h.start - 90), h.start).replace(/\s+/g, " ")}<span className={SEV_STYLE[h.sev].mark}>{out.text.slice(h.start, h.end)}</span>{out.text.slice(h.end, h.end + 90).replace(/\s+/g, " ")}…
+                </p>
+              ))}
+            </div>
+          )}
+          {!snippets && allHits.some((h) => h.start >= 0) && (
             <div>
               <p className="text-[11px] text-white/50 mb-1 inline-flex items-center gap-1"><Eye className="h-3 w-3" />Your text with the problems highlighted</p>
               <div className="rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white/85 whitespace-pre-wrap break-words leading-relaxed">

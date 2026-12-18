@@ -184,10 +184,11 @@ Deno.serve(async (req) => {
 
     const { data: client, error: clientErr } = await supabase
       .from("clients")
-      .select("business_name, industry, primary_location, business_type, website_url")
+      .select("business_name, industry, primary_location, business_type, website_url, former_client_at")
       .eq("id", client_id)
       .maybeSingle();
     if (clientErr || !client) return json({ error: "Client not found" }, 404);
+    if ((client as any).former_client_at) return json({ error: "This is a former client; checks are off" }, 400);
 
     const businessName = (client.business_name || "").trim();
     if (!businessName) return json({ error: "Client has no business_name set" }, 400);

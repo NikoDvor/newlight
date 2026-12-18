@@ -78,7 +78,7 @@ export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   admin_reassign_leads: "firm_reassign_leads",
   nl_meeting_effort: "firm_meeting_effort",
 };
-export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder", "nl-billing", "studio-ai", "compliance-ai-review"]);
+export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder", "nl-billing", "studio-ai", "compliance-ai-review", "site-compliance-crawl"]);
 /** Roles a firm account may invite: the firm's own people only, never NewLight staff or admins. */
 export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_owner", "client_team"]);
 

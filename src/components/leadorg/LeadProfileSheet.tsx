@@ -4,6 +4,8 @@ import { CalendarClock, Copy, ExternalLink, Globe, Linkedin, Loader2, Mail, Mess
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { SiteScanner } from "@/components/compliance/SiteScanner";
 import FormsMenu from "@/components/employee/FormsMenu";
 import LeadFormProgress from "@/components/employee/LeadFormProgress";
 import { CHANNEL_LABEL, ago, type Touch, type TouchSummary } from "./touches";
@@ -33,6 +35,7 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
   const [pending, setPending] = useState<{ channel: "call" | "text" | "email" | "linkedin"; to: string } | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
   // After a call where they talked: optional objections (same list as the Dialer), logged for stats.
   const [askObj, setAskObj] = useState(false);
   const [objDone, setObjDone] = useState<string[]>([]);
@@ -77,6 +80,7 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
   const action = "inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/12 bg-white/[0.05] px-2.5 text-[12px] font-semibold text-white/85 transition hover:bg-white/[0.1] hover:text-white";
 
   return (
+    <>
     <Sheet open={open} onOpenChange={(v) => { if (!v) { setPending(null); onClose(); } }}>
       <SheetContent side="right" className="w-full overflow-y-auto border-white/10 bg-[hsl(215,45%,8%)] p-0 text-white sm:max-w-[520px]">
         {/* Header */}
@@ -122,6 +126,8 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
               <div className="flex flex-wrap gap-1.5">
                 {linkedin && <a href={linkedin} target="_blank" rel="noopener noreferrer" onClick={() => setPending({ channel: "linkedin", to: "LinkedIn" })} className={action}><Linkedin className="h-3.5 w-3.5" /> LinkedIn</a>}
                 {website && <a href={website} target="_blank" rel="noopener noreferrer" className={action}><Globe className="h-3.5 w-3.5" /> Website</a>}
+                {/* Dec 17 2026: sales hook: scan the prospect's site for SEC/FINRA marketing issues before the call. */}
+                {website && <button type="button" onClick={() => setScanOpen(true)} className={action}><Globe className="h-3.5 w-3.5" /> Compliance scan</button>}
               </div>
               {!phones.length && !lead.email && !linkedin && <p className="text-[12px] text-white/45">No contact details on file yet — add them in Full record.</p>}
             </div>
@@ -227,5 +233,12 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
         </div>
       </SheetContent>
     </Sheet>
+      {website && <Dialog open={scanOpen} onOpenChange={setScanOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto" style={{ background: "hsl(218 35% 12%)", border: "1px solid hsla(211,96%,60%,.15)", color: "white" }}>
+          <DialogTitle className="text-white">Website compliance scan</DialogTitle>
+          <SiteScanner defaultUrl={website} />
+        </DialogContent>
+      </Dialog>}
+    </>
   );
 }

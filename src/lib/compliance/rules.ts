@@ -653,7 +653,7 @@ export const DISCLOSURES: DisclosureCheck[] = [
     insert: "[Award name] by [rater], published [date], covering [period]. [No fee was paid / $X was paid] to be considered for or to use this recognition. Based on [criteria]; not indicative of future performance or client experience." },
   { id: "DISC-RIA", sev: "fix", label: "Missing SEC-registration disclosure", cites: ["208", "206(4)-1"], regimes: ["ria", "hybrid"],
     channels: ["website", "landing", "seo", "email"],
-    present: /registered investment advis[eo]r|registered with the (?:u\.?s\.? )?securities and exchange commission|sec[\s-]registered|form adv/i,
+    present: /registered investment advis[eo]r|registered with the (?:u\.?s\.? )?(?:securities and exchange commission|sec)\b|sec[\s-]registered|form adv/i,
     why: "Advertisements should identify the adviser's registration, with the skill-or-training statement and a Form ADV link.",
     fix: "Add the RIA disclosure.", insert: "{firm} is an investment adviser registered with the U.S. Securities and Exchange Commission. Registration does not imply a certain level of skill or training. See our Form ADV Part 2A for more information." },
   { id: "DISC-BD", sev: "fix", label: "Missing \"Member FINRA/SIPC\"", cites: ["2210", "2210(e)"], regimes: ["bd", "hybrid"],

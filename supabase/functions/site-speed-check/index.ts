@@ -68,8 +68,12 @@ Deno.serve(async (req) => {
     const { data: sites, error } = await q;
     if (error) return json({ error: error.message }, 500);
 
+    // Dec 17 2026: skip former and archived clients.
+    const ids = Array.from(new Set((sites || []).map((w: any) => w.client_id)));
+    const { data: gone } = ids.length ? await sb.from("clients").select("id").in("id", ids).or("former_client_at.not.is.null,status.eq.archived") : { data: [] };
+    const skip = new Set(((gone || []) as any[]).map((c) => c.id));
     const results: unknown[] = [];
-    for (const w of sites || []) {
+    for (const w of (sites || []).filter((x: any) => !skip.has(x.client_id))) {
       const url = siteUrl(w);
       if (!url) { results.push({ client_id: w.client_id, skipped: "no published URL" }); continue; }
       let mobileScore: number | null = null;

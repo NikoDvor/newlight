@@ -176,6 +176,18 @@ async function clientAction(sb: any, action: string, body: any, userId: string) 
   };
 }
 
+/** Dec 17 2026: a former client, or one with billing paused, is never charged or chased (offboarding fix). */
+const stoppedCache = new Map<string, boolean>();
+async function billingStopped(sb: any, deal: any): Promise<boolean> {
+  const cid = deal?.provisioned_client_id;
+  if (!cid) return false;
+  if (stoppedCache.has(cid)) return stoppedCache.get(cid)!;
+  const { data } = await sb.from("clients").select("former_client_at, billing_paused_at").eq("id", cid).maybeSingle();
+  const v = !!(data?.former_client_at || data?.billing_paused_at);
+  stoppedCache.set(cid, v);
+  return v;
+}
+
 async function runDaily(sb: any) {
   const today = pacificDate();
   const todayS = ymd(today);
@@ -232,6 +244,7 @@ async function runDaily(sb: any) {
     const deal = (deals || []).find((d: any) => d.id === row.deal_id) || (await sb.from("crm_deals").select("*").eq("id", row.deal_id).maybeSingle()).data;
     if (!stripe) break;
     if (!deal || !["paid", "paid_signed"].includes(deal.pay_sign_status)) continue; // nothing ongoing until the first payment lands
+    if (await billingStopped(sb, deal)) continue;
     await chargeRow(sb, stripe, row, deal); out.charged++;
   }
 
@@ -240,6 +253,7 @@ async function runDaily(sb: any) {
   for (const row of retry || []) {
     if (!stripe) break;
     const deal = (await sb.from("crm_deals").select("*").eq("id", row.deal_id).maybeSingle()).data;
+    if (await billingStopped(sb, deal)) continue;
     await chargeRow(sb, stripe, row, deal); out.retried++;
   }
 
@@ -247,6 +261,7 @@ async function runDaily(sb: any) {
   const { data: wires } = await sb.from("nl_billing_schedule").select("*").eq("method", "wire").eq("status", "scheduled");
   for (const row of wires || []) {
     const deal = (await sb.from("crm_deals").select("*").eq("id", row.deal_id).maybeSingle()).data;
+    if (await billingStopped(sb, deal)) continue;
     // Any wire (first payment included) still not in 3 days after its due date: admins are told once.
     if (wireIsOverdue(row.due_date, todayS) && await wireOverdueAlert(sb, row, deal)) out.overdue_wire_alerts++;
     if (!deal?.paid_signed_at && row.kind !== "annual_renewal") continue; // signing-time wires are handled on Pay & Sign

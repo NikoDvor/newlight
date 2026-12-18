@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, ClipboardList, Database, ExternalLink, FileCheck2, Search, ShieldCheck } from "lucide-react";
+import { BookOpen, ClipboardList, Database, ExternalLink, FileCheck2, Globe, Search, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CATEGORIES, CITES, DISCLOSURES, RULES, SEV_LABEL, REGIMES, type Severity, type Category } from "@/lib/compliance/rules";
 import { GUIDE, GUIDE_UPDATED, type GuidePage } from "@/lib/compliance/guide";
 import { NOT_APPROVAL, RULES_VERSION, VERDICT_LABEL, type Verdict } from "@/lib/compliance/scan";
 import { ComplianceChecker } from "./ComplianceChecker";
+import { SiteScanner } from "./SiteScanner";
 
 /**
  * Compliance Center (Dec 17 2026): the interactive compliance guide, the checker, the banned-terms database,
@@ -48,6 +49,7 @@ export function ComplianceGuide({ clientId, firmType, defaultTab = "check" }: { 
         <div className="space-y-0.5">
           <p className="px-2.5 text-[10px] uppercase tracking-wider text-white/35">Tools</p>
           {nav("check", "Run a compliance check", ShieldCheck)}
+          {nav("site", "Scan a website", Globe)}
           {nav("terms", "Banned & risky terms", Database)}
           {nav("disclosures", "Disclosure library", FileCheck2)}
           {nav("log", "Compliance log", ClipboardList)}
@@ -73,6 +75,7 @@ export function ComplianceGuide({ clientId, firmType, defaultTab = "check" }: { 
             <div className={`${card} text-xs text-white/60`}>{NOT_APPROVAL}</div>
           </>
         )}
+        {tab === "site" && <SiteScanner clientId={clientId} firmType={firmType} />}
         {tab === "terms" && <TermsDatabase />}
         {tab === "disclosures" && <DisclosureLibrary />}
         {tab === "log" && <ComplianceLog clientId={clientId} />}

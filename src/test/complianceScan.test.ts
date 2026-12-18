@@ -57,3 +57,23 @@ describe("compliance scanner", () => {
     expect(segments(t, r.hits).map((s) => s.t).join("")).toBe(t);
   });
 });
+
+import { scanSite } from "@/lib/compliance/scan";
+describe("website scan", () => {
+  it("judges disclosures across the whole site and scores it", () => {
+    const s = scanSite("https://x.test", [
+      { url: "https://x.test/", title: "Home", text: "The best financial advisor in Austin, TX. Guaranteed returns." },
+      { url: "https://x.test/about", title: "About", text: "Acme Wealth is an investment adviser registered with the SEC. Registration does not imply a certain level of skill or training." },
+      { url: "https://x.test/team", error: "HTTP 404" },
+    ], { form_crs: true }, "ria");
+    expect(s.verdict).toBe("blocked");
+    expect(s.pages[0].result!.hits.map((h) => h.ruleId)).toEqual(expect.arrayContaining(["SUP-LOC", "GUAR-RET"]));
+    expect(s.siteHits.find((h) => h.ruleId === "DISC-RIA")).toBeFalsy();
+    expect(s.score).toBeLessThan(80);
+    expect(s.pages[2].error).toBe("HTTP 404");
+  });
+  it("flags a broker-dealer site with no BrokerCheck link", () => {
+    const s = scanSite("https://y.test", [{ url: "https://y.test/", title: "Home", text: "Securities offered through Big BD, Member FINRA/SIPC. We help families plan." }], {}, "bd");
+    expect(s.siteHits.map((h) => h.ruleId)).toEqual(expect.arrayContaining(["DISC-BROKERCHECK", "SITE-FINRA-LINK"]));
+  });
+});

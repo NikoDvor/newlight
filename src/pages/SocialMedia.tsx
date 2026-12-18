@@ -1,5 +1,5 @@
 import { ExampleRows } from "@/components/ui/ExampleRows";
-import { useState, useEffect, lazy, Suspense } from "react";
+import { useState, useEffect } from "react";
 import { LinkedInStrategyTab } from "@/components/growth/LinkedInStrategyTab";
 import { PostResultsDialog } from "@/components/growth/PostResultsDialog";
 import { useStrategies, STRATEGY_CATEGORY_LABEL } from "@/lib/growth";
@@ -28,7 +28,6 @@ import { toast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 
-const ContentPlannerEmbed = lazy(() => import("@/pages/ContentPlanner"));
 
 const PLATFORM_ICONS: Record<string, any> = {
   Instagram: Heart, Facebook: ThumbsUp, LinkedIn: Users, "LinkedIn profile": Users, "LinkedIn company page": Users, "X (Twitter)": MessageSquare, TikTok: Eye, YouTube: Eye,
@@ -281,9 +280,11 @@ export default function SocialDashboard() {
           </TabsContent>
 
           <TabsContent value="planner" className="mt-4">
-            <Suspense fallback={<div className="py-8 text-center text-muted-foreground text-sm">Loading Content Planner…</div>}>
-              <ContentPlannerEmbed />
-            </Suspense>
+            {/* Dec 17 2026: the old planner showed made-up roofing ideas. The real posting calendar is the Social Media studio's Planner. */}
+            <DataCard title="Content Planner">
+              <p className="text-sm text-muted-foreground mb-3">Post ideas, drafts and the posting calendar live in Outreach → Social Media → Planner, where every post runs the compliance check and goes to the firm for approval.</p>
+              <ExampleRows tone="light" note="Planned posts show like this:" rows={[{ primary: "3 questions to ask before you retire", secondary: "LinkedIn · Tue 9:00 · compliance check passed · waiting on firm approval", meta: "Scheduled" }, { primary: "Year-end tax planning checklist", secondary: "Idea", meta: "Idea" }]} />
+            </DataCard>
           </TabsContent>
         </Tabs>
       </div>
