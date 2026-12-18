@@ -212,7 +212,7 @@ const APP_ITEMS = [
   { t: "My Calendar", d: "Your meetings. Open one to set it away from our Zoom or add attendees." },
   { t: "Dialer", d: "Where you call. Tap a row for every decision maker. Mark Dialed when done." },
   { t: "Lead Sourcing", d: "Pull extra leads when you run out. New ones arrive by themselves at about 6pm Pacific, Sun–Thu." },
-  { t: "Client Showcase", d: "What you screen-share in meetings: the three steps, the pipeline we build, the packages." },
+  { t: "Demo", d: "What you screen-share in meetings: the three steps, the pipeline we build, the packages." },
   { t: "My Stats", d: "Your numbers and close rates vs the team average." },
   { t: "My Recordings", d: "Every meeting you've had — video, audio and transcript. Upload meetings that weren't on our Zoom." },
   { t: "Training Center", d: "This. Ten modules, quizzes, your Why and certification." },
@@ -832,14 +832,14 @@ function OpenCalculator() {
 function OpenShowcase() {
   const navigate = useNavigate();
   const loc = useLocation();
-  const to = loc.pathname.startsWith("/admin") ? "/admin/showcase" : "/employee/showcase";
+  const to = loc.pathname.startsWith("/admin") ? "/admin/showcase" : "/employee/demo";
   return (
     <div className="my-4 grid gap-2 rounded-2xl border border-white/[0.14] bg-[hsla(220,40%,9%,.82)] p-4">
       <p className="text-[14.5px] text-white/85">See all three packages the way the client sees them: pick the firm type and package, and every step lights up.</p>
       <button onClick={() => navigate(to)}
         className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl text-[15px] font-black uppercase tracking-[0.12em] text-white shadow-[0_0_36px_-10px_hsla(197,100%,60%,.85)] transition active:scale-[.99]"
         style={{ background: "linear-gradient(120deg,hsl(217,90%,52%),hsl(197,100%,50%) 60%,hsl(187,90%,50%))" }}>
-        Open the Client Showcase →
+        Open the Demo →
       </button>
     </div>
   );

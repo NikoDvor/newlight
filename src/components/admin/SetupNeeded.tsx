@@ -23,10 +23,10 @@ async function findGaps(): Promise<Gap[]> {
   else if (!w9.data?.value)
     gaps.push({ key: "w9", title: "Secure link for payout bank details", to: "/admin/contractors",
       why: "Salesmen have nowhere to send the bank details their commissions are paid to (W-9s go through TaxBandits)." });
-  if (legal.error) unsure("legal", "Company documents", "/admin/legal-vault");
+  if (legal.error) unsure("legal", "Company documents", "/admin/company-records");
   else if ((legal.count ?? 0) === 0)
-    gaps.push({ key: "legal", title: "Company documents", to: "/admin/legal-vault",
-      why: "The Legal Vault has no company documents yet (operating agreement, EIN letter, insurance, state filings)." });
+    gaps.push({ key: "legal", title: "Company documents", to: "/admin/company-records",
+      why: "Company Records has no company documents yet (operating agreement, EIN letter, insurance, state filings)." });
   return gaps;
 }
 

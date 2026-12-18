@@ -94,7 +94,7 @@ const EMPLOYEE_NAV: NavEntry[] = [
   { title: "Salesman Certification", url: "/employee/training/m/10", icon: Award, groupLabel: "Onboarding" },
   { title: "My Paperwork & Pay", url: "/employee/paperwork", icon: FileSignature, groupLabel: "Onboarding" },
   { title: "Calculator", url: "/employee/calculator", icon: DollarSign, groupLabel: "Meetings" },
-  { title: "Client Showcase", url: "/employee/showcase", icon: Eye, groupLabel: "Meetings" },
+  { title: "Demo", url: "/employee/demo", icon: Eye, groupLabel: "Meetings" },
   { title: "My Recordings", url: "/employee/recordings", icon: Mic, groupLabel: "Meetings" },
   { title: "My Calendar", url: "/employee/calendar", icon: Calendar, groupLabel: "Meetings" },
   { title: "My Profile", url: "/employee/profile", icon: UserCircle, groupLabel: "Salesman Portal" },

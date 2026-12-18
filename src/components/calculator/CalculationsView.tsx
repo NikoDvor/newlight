@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowLeft, ArrowRight, CheckCircle2, Infinity as InfinityIcon, Gem, Rocket, RotateCcw, Send, Target, TrendingUp, Users, Wallet, X, Zap } from "lucide-react";
 import type { useDiscoveryNumbers } from "@/hooks/useDiscoveryNumbers";
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
+import { getDemoPkg, setDemoPkg } from "@/lib/demoPackage";
 import { PACKAGE_ORDER, buildPlan, defaultPrices, type PackageKey } from "@/lib/packages";
 import GrowthTree from "./GrowthTree";
 import ContentBar from "@/components/layout/ContentBar";
@@ -236,7 +237,9 @@ function Stat({ icon: Icon, label, value, f, sub, color }: { icon: any; label: s
 function ValuePanel({ calc }: { calc: Calc }) {
   const { defs } = usePackageDefaults();
   const { result, proj } = calc;
-  const [pkg, setPkg] = useState<PackageKey>("growth");
+  // Dec 18 2026: Enterprise first; the pick is shared with the Demo (it locks what the package lacks there).
+  const [pkg, setPkgState] = useState<PackageKey>(getDemoPkg);
+  const setPkg = (k: PackageKey) => { setPkgState(k); setDemoPkg(k); };
   const [cadence, setCadence] = useState<"monthly" | "annual">("monthly");
   const [ongoing, setOngoing] = useState<"retainer" | "commission">("retainer");
   const [life, setLife] = useState(false);

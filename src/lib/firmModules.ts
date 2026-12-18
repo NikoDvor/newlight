@@ -88,7 +88,6 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
     { label: "Sales", steps: [3], modules: [
       m("prospects", "sales-pipeline", "Prospects", ins ? "Every prospect from needs analysis to policy issued, by salesman." : "Every prospect from first call to " + w.client.toLowerCase() + " won, by salesman.", Briefcase, [3], true),
       m("lead-org", "lead-organization", "Lead Organization", "Every lead, meeting and follow-up by salesman, plus territories, sourcing and imports.", Globe, [3], true),
-      m("text-linkedin", "outreach-stats", "Text & LinkedIn", "Approved messages sent, replies and response rates by salesman.", MessageSquare, [3], true),
       m("meeting-vault", "meeting-vault", "Meeting Vault", "Every sales meeting ever, cancelled and no-shows too. Search, filter, export.", ShieldCheck, [3], true),
       m("performance", "salesmen-performance", "Salesmen Performance", "Dials, meetings, closes and training for any period.", TrendingUp, [3], true),
       m("lead-sourcing", "sales/lead-sourcing", "Lead Sourcing", "Load the lead pool from public registries or your list, and hand leads to salespeople.", Database, [3], true),

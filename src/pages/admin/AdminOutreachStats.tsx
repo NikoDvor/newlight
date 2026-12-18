@@ -6,7 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
-/** Admin: text + LinkedIn outreach results per rep and per template, and the template editor. */
+/** Admin: text + LinkedIn outreach results per rep and per template, and the template editor.
+ *  Dec 18 2026 (Niko): shown inside Statistics → Cold Outreach as the Text and LinkedIn sections (embedded, one channel,
+ *  the Statistics period); /admin/outreach-stats redirects there. */
 interface RepRow { rep_user_id: string; name: string; texts: number; li_requests: number; li_accepted: number; li_stale: number; li_messages: number; scheduled: number; replied: number; interested: number; booked: number; won: number; leads_touched: number }
 interface TplRow { id: string; name: string; channel: string; active: boolean; sent: number; replied: number; interested: number; booked: number; won: number; outcomes: Record<string, number> }
 interface Tpl { id: string; channel: string; name: string; body: string; active: boolean; position: number }
@@ -15,20 +17,23 @@ const pct = (a: number, b: number) => (b > 0 ? `${Math.round((a / b) * 100)}%` :
 const card = "rounded-2xl border border-border bg-card p-4";
 const inp = "rounded-lg border border-border bg-background px-2.5 py-1.5 text-sm";
 
-export default function AdminOutreachStats() {
+type Section = "text" | "linkedin";
+const CHANNELS: Record<Section, string[]> = { text: ["text"], linkedin: ["li_connect", "li_message"] };
+export default function AdminOutreachStats({ embedded = false, section, sinceIso }: { embedded?: boolean; section?: Section; sinceIso?: string | null } = {}) {
   const [days, setDays] = useState(30);
+  const inSection = (ch: string) => !section || CHANNELS[section].includes(ch);
   const [stats, setStats] = useState<{ reps: RepRow[]; templates: TplRow[]; outcomes: Record<string, number> } | null>(null);
   const [tpls, setTpls] = useState<Tpl[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState<Record<string, Tpl>>({});
-  const [nw, setNw] = useState({ channel: "text", name: "", body: "" });
+  const [nw, setNw] = useState({ channel: section === "linkedin" ? "li_message" : "text", name: "", body: "" });
   const [open, setOpen] = useState<string | null>(null);
   const [chan, setChan] = useState("all");
   const [ask, setAsk] = useState<{ kind: "reset" | "delete"; t: Tpl } | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
-    const since = new Date(Date.now() - days * 86400000).toISOString();
+    const since = embedded ? (sinceIso || "2000-01-01T00:00:00Z") : new Date(Date.now() - days * 86400000).toISOString();
     const [s, t] = await Promise.all([
       (supabase as any).rpc("nl_text_stats", { _since: since }),
       (supabase as any).from("nl_text_templates").select("*").order("channel").order("position"),
@@ -37,7 +42,7 @@ export default function AdminOutreachStats() {
     setStats(s.data || null);
     setTpls((t.data as Tpl[]) || []); setDraft({});
     setLoading(false);
-  }, [days]);
+  }, [days, embedded, sinceIso]);
   useEffect(() => { load(); }, [load]);
   useLiveRefresh(load, ["nl_text_sends", "nl_bdr_leads"], { debounceMs: 5000 });
 
@@ -62,26 +67,29 @@ export default function AdminOutreachStats() {
     const pos = Math.max(0, ...tpls.filter((t) => t.channel === nw.channel).map((t) => t.position)) + 1;
     const { error } = await (supabase as any).from("nl_text_templates").insert({ channel: nw.channel, name: nw.name.trim(), body: nw.body.trim(), position: pos });
     if (error) { toast({ title: "Couldn't add", description: error.message, variant: "destructive" }); return; }
-    setNw({ channel: "text", name: "", body: "" }); load();
+    setNw({ channel: section === "linkedin" ? "li_message" : "text", name: "", body: "" }); load();
   };
 
-  const reps = stats?.reps || [];
+  const reps = (stats?.reps || []).filter((r) => !section || (section === "text" ? r.texts > 0 : r.li_requests + r.li_messages > 0));
   const tot = reps.reduce((a, r) => ({ texts: a.texts + r.texts, req: a.req + r.li_requests, msg: a.msg + r.li_messages, touched: a.touched + r.leads_touched, replied: a.replied + r.replied, int: a.int + r.interested, booked: a.booked + r.booked }),
     { texts: 0, req: 0, msg: 0, touched: 0, replied: 0, int: 0, booked: 0 });
 
   return (
-    <div className="mx-auto grid max-w-[1100px] gap-4 pb-20">
-      <header className="flex flex-wrap items-center justify-between gap-2">
+    <div className={embedded ? "grid gap-4" : "mx-auto grid max-w-[1100px] gap-4 pb-20"}>
+      {!embedded && <header className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="flex items-center gap-2 text-2xl font-extrabold"><MessageSquare className="h-6 w-6" />Text &amp; LinkedIn outreach</h1>
         <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={inp} aria-label="Date range">
           <option value={7}>Last 7 days</option><option value={30}>Last 30 days</option><option value={90}>Last 90 days</option>
         </select>
-      </header>
+      </header>}
+      {section && <p className="text-xs text-muted-foreground">* Replies, interest and bookings are logged per lead, so they count {section === "text" ? "leads you texted" : "leads you messaged on LinkedIn"} that also got the other channel.</p>}
       <p className="max-w-[75ch] text-sm text-muted-foreground">Replies are logged by the reps (the app can't see them), so response rates are only as good as their logging. Response rate = leads with a logged reply ÷ leads messaged. Interested = Replied or Booked.</p>
       {loading ? <Loader2 className="mx-auto h-5 w-5 animate-spin" /> : (
         <>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[["Texts sent", tot.texts], ["LinkedIn requests", tot.req], ["LinkedIn messages", tot.msg], ["Response rate", pct(tot.replied, tot.touched)], ["Interested rate", pct(tot.int, tot.touched)], ["Booked", tot.booked]].map(([l, v]) => (
+            {(section === "text" ? [["Texts sent", tot.texts], ["Salesmen texting", reps.length], ["Response rate*", pct(tot.replied, tot.touched)], ["Interested rate*", pct(tot.int, tot.touched)], ["Booked*", tot.booked]]
+              : section === "linkedin" ? [["Connection requests", tot.req], ["Accepted", reps.reduce((a, r) => a + r.li_accepted, 0)], ["Accept rate", pct(reps.reduce((a, r) => a + r.li_accepted, 0), tot.req)], ["LinkedIn messages", tot.msg], ["Response rate*", pct(tot.replied, tot.touched)], ["Booked*", tot.booked]]
+              : [["Texts sent", tot.texts], ["LinkedIn requests", tot.req], ["LinkedIn messages", tot.msg], ["Response rate", pct(tot.replied, tot.touched)], ["Interested rate", pct(tot.int, tot.touched)], ["Booked", tot.booked]]).map(([l, v]) => (
               <div key={l as string} className={card}><div className="font-mono text-2xl font-bold">{v}</div><div className="text-xs text-muted-foreground">{l}</div></div>
             ))}
           </div>
@@ -109,7 +117,7 @@ export default function AdminOutreachStats() {
             <table className="w-full text-sm">
               <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Template</th><th>Channel</th><th>Sent</th><th>Replied</th><th>Response</th><th>Interested</th><th>Booked</th><th>Won</th><th>Win rate</th><th>Rotation</th></tr></thead>
               <tbody>
-                {(stats?.templates || []).filter((t) => chan === "all" || t.channel === chan).map((t) => {
+                {(stats?.templates || []).filter((t) => inSection(t.channel) && (chan === "all" || t.channel === chan)).map((t) => {
                   const peers = (stats?.templates || []).filter((x) => x.channel === t.channel && x.active);
                   const total = peers.reduce((a, x) => a + x.sent, 0);
                   const share = total ? t.sent / total : 0, even = peers.length ? 1 / peers.length : 0;
@@ -137,7 +145,7 @@ export default function AdminOutreachStats() {
           <section className={card + " grid gap-3"}>
             <h2 className="font-bold">Templates</h2>
             <p className="text-xs text-muted-foreground">Use {"{first}"} for their first name, {"{rep}"} for the rep's name, {"{firm}"} for the firm and {"{city}"} for the city. Reps get the active templates, split evenly across leads, so turning one off stops it going out (its numbers stay). Changing the wording or deleting a template removes its numbers, and the new wording starts fresh at zero.</p>
-            {tpls.map((t) => {
+            {tpls.filter((t) => inSection(t.channel)).map((t) => {
               const d = draft[t.id] || t;
               return (
                 <div key={t.id} className="grid gap-1.5 rounded-xl border border-border p-3">
@@ -155,7 +163,7 @@ export default function AdminOutreachStats() {
             <div className="grid gap-1.5 rounded-xl border border-dashed border-border p-3">
               <div className="text-sm font-semibold">Add a template</div>
               <div className="flex flex-wrap gap-2">
-                <select value={nw.channel} onChange={(e) => setNw({ ...nw, channel: e.target.value })} className={inp}>{Object.entries(CH).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+                <select value={nw.channel} onChange={(e) => setNw({ ...nw, channel: e.target.value })} className={inp}>{Object.entries(CH).filter(([k]) => inSection(k)).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
                 <input value={nw.name} onChange={(e) => setNw({ ...nw, name: e.target.value })} placeholder="Name, like E — short" className={inp + " flex-1"} />
               </div>
               <textarea value={nw.body} rows={2} onChange={(e) => setNw({ ...nw, body: e.target.value })} placeholder="Hey {first}, it's {rep}..." className={inp} />

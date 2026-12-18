@@ -406,7 +406,7 @@ function EndAgreement({ hire: h, onDone }: { hire: Hire; onDone: () => void }) {
   if (!open) return <Button size="sm" variant="ghost" className="text-[hsl(0,80%,72%)]" onClick={() => setOpen(true)}>End the agreement…</Button>;
   return (
     <div className="space-y-2 rounded-lg border border-[hsla(0,80%,66%,.45)] p-3">
-      <p className="text-white">This ends the agreement today, closes their territories and switches off their login. Commission on clients they signed keeps being paid as client money clears. Their records stay in the Legal Vault.</p>
+      <p className="text-white">This ends the agreement today, closes their territories and switches off their login. Commission on clients they signed keeps being paid as client money clears. Their records stay in Company Records.</p>
       <Input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason (for your records)" className="h-9" />
       <label className="flex items-center gap-2 text-xs text-white/85"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> Untouched leads go back to the pool; worked leads and deals move to my account</label>
       <div className="flex gap-2">
@@ -496,7 +496,7 @@ function HireDialog({ hire: h, sigs, docs, states, userId, onChanged, onClose }:
                   );
                 })}
                 {visible.length === 0 && <p>Nothing yet.</p>}
-                {need.some((d) => d.slug === "seattle-pre-work-notice") && <p className="text-[hsl(35,92%,70%)]">Seattle rep: before they start, also email them the City's official Notice of Rights for independent contractors (seattle.gov/laborstandards), and file a copy in the Legal Vault.</p>}
+                {need.some((d) => d.slug === "seattle-pre-work-notice") && <p className="text-[hsl(35,92%,70%)]">Seattle rep: before they start, also email them the City's official Notice of Rights for independent contractors (seattle.gov/laborstandards), and file a copy in Company Records.</p>}
               </Row>
               <Row done={!!h.countersigned_at} title="3. You countersign">
                 {h.countersigned_at ? <p>Countersigned by {h.countersign_name} on {new Date(h.countersigned_at).toLocaleDateString()}. The rep can download the fully signed copy.</p> : agreementSig ? (

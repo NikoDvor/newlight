@@ -50,7 +50,7 @@ const DROPDOWNS: { label: string; items: NavItem[] }[] = [
   ] },
   { label: "Meetings", items: [
     { title: "Calculator", url: "/employee/calculator", icon: Calculator },
-    { title: "Client Showcase", url: "/employee/showcase", icon: Presentation },
+    { title: "Demo", url: "/employee/demo", icon: Presentation },
     { title: "My Recordings", url: "/employee/recordings", icon: Film },
     { title: "My Calendar", url: "/employee/calendar", icon: CalendarDays },
   ] },

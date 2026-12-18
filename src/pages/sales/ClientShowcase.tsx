@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import { ChevronDown } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import ProspectDemos from "@/components/ProspectDemos";
+import DemoLauncher from "@/components/sales/DemoLauncher";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { mergeDefaults, defaultPrices, annualAmounts, DEFAULT_PACKAGES, type PackageDefaults, type PackageKey } from "@/lib/packages";
 import {
@@ -10,7 +11,8 @@ import {
 } from "@/lib/clientPipeline";
 
 /**
- * Client Showcase — /employee/showcase (salesmen) and /admin/showcase (admin).
+ * Demo (was Client Showcase; renamed Dec 18 2026) — /employee/demo (salesmen) and /admin/showcase (admin).
+ * Top: open the sample firm account (DemoLauncher) and the prospects' own demos. Below: the pipeline walkthrough.
  * What a salesman screen-shares in a meeting: the three steps, the client pipeline NewLight builds for the firm,
  * by type of firm and package. Content: src/lib/clientPipeline.ts. Prices: src/lib/packages.ts (same as Onboarding Prep),
  * shown only from the faint dot in the bottom-right corner.
@@ -40,13 +42,14 @@ function store(k: string, v: unknown) { try { localStorage.setItem(k, JSON.strin
 
 export default function ClientShowcase() {
   const [niche, setNiche] = useState<Niche>(() => load("nl-showcase-niche", "ria"));
-  const [pkg, setPkg] = useState<PkgKey>(() => load("nl-showcase-pkg", "cc"));
+  // Dec 18 2026: Enterprise by default (salesmen always lead with Enterprise).
+  const [pkg, setPkg] = useState<PkgKey>(() => load("nl-showcase-pkg2", "ent"));
   const [role, setRole] = useState<Role>("");
   const { isAdmin } = useWorkspace();
   const [allKid, setAllKid] = useState(false);
   const [allDet, setAllDet] = useState(false);
   useEffect(() => store("nl-showcase-niche", niche), [niche]);
-  useEffect(() => store("nl-showcase-pkg", pkg), [pkg]);
+  useEffect(() => store("nl-showcase-pkg2", pkg), [pkg]);
 
   const p = PKGS.find((x) => x.k === pkg)!;
   const st = useMemo(() => stationsFor(niche, pkg), [niche, pkg]);
@@ -68,6 +71,7 @@ export default function ClientShowcase() {
       </header>
 
       {/* Dec 17 2026: the prospects' own demo accounts (built at Discovery Meeting (1)), above the generic walkthrough. */}
+      <DemoLauncher />
       {!isAdmin && <div className="mb-4"><ProspectDemos mode="rep" /></div>}
 
       {/* controls */}

@@ -72,7 +72,7 @@ function Live({ tab, win, rep }: { tab: "funnel" | "cold"; win: DateWindow; rep:
   const [outcome, setOutcome] = useState("");
   return tab === "funnel"
     ? <FunnelView data={data} stage={stage} setStage={setStage} result={result} setResult={setResult} byRep={!rep} />
-    : <ColdOutreachView data={data} outcome={outcome} setOutcome={setOutcome} byRep={!rep} adminLinks />;
+    : <ColdOutreachView data={data} outcome={outcome} setOutcome={setOutcome} byRep={!rep} adminLinks sinceIso={win.since} />;
 }
 
 export default function AdminStatistics() {

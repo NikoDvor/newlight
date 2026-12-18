@@ -8,7 +8,7 @@ import {
   SidebarHeader, SidebarFooter
 } from "@/components/ui/sidebar";
 import { useState } from "react";
-import { Building2, Calculator, Film, Presentation } from "lucide-react";
+import { Building2, Calculator, Film, Lock, Presentation } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
 
 const outreachItem = (m: (typeof OUTREACH_MODULES)[number]): NavItem => ({ title: m.title, description: m.description, url: `/admin/outreach/${m.slug}`, icon: m.icon });
@@ -16,7 +16,8 @@ const outreachItem = (m: (typeof OUTREACH_MODULES)[number]): NavItem => ({ title
 const STEP_NAME = { "Step One": "Step One · Get Found", "Step Two": "Step Two · Fill the Calendar" } as const;
 const outreachSections = (["Step One", "Step Two"] as const).map((step) => ({ label: STEP_NAME[step], items: OUTREACH_MODULES.filter((m) => m.step === step).map(outreachItem) }));
 
-export interface NavItem { title: string; description: string; url: string; icon: any }
+/** locked (Dec 18 2026): shown faded with a lock (a demo account viewed as a smaller package). */
+export interface NavItem { title: string; description: string; url: string; icon: any; locked?: boolean }
 export interface NavGroup {
   label: string;
   ungrouped?: boolean;
@@ -45,7 +46,6 @@ export const adminGroups: NavGroup[] = [
       { title: "Deals", description: "Every lead from Warm to Won, by salesman — flagged deals first.", url: "/admin/sales-pipeline", icon: Briefcase },
       { title: "Lead Organization", description: "Every lead, meeting and follow-up by salesman, plus reassigning, territories and imports.", url: "/admin/lead-organization", icon: Globe },
       { title: "Forms (1–4)", description: "The forms wizard for any lead: Discovery Meeting (1), Onboarding Prep (2), Pay & Sign (3) and Activation Meeting (4), one or several at once, with each lead's progress and skips.", url: "/admin/forms-wizard", icon: FileSignature },
-      { title: "Text & LinkedIn", description: "Texts and LinkedIn messages sent, response rates by rep and template, and the message templates.", url: "/admin/outreach-stats", icon: MessageSquare },
       { title: "Meeting Vault", description: "Every sales meeting ever — cancelled, moved and no-shows too, removed salesmen and released leads included. Search, filter, open the full record, export.", url: "/admin/meeting-vault", icon: ShieldCheck },
       { title: "Salesmen Performance", description: "Dials, days and hours worked, quota hit, meetings booked, closes and training progress — any day, week, month, quarter, year or all time.", url: "/admin/salesmen-performance", icon: TrendingUp },
     ],
@@ -77,7 +77,8 @@ export const adminGroups: NavGroup[] = [
       { title: "Packages & Pricing", description: "Package prices, deals priced off the defaults, every charge and wire, the simulator and the rules.", url: "/admin/packages-pricing", icon: DollarSign },
       { title: "Contractor Paperwork", description: "Add a commission-only rep, see who has signed their agreement and sent their W-9.", url: "/admin/contractors", icon: FileSignature },
       { title: "Commissions & Payouts", description: "Who is owed what and by when, record the wires you send, match your bank statement, year-end 1099 totals.", url: "/admin/commissions", icon: Wallet },
-      { title: "Legal Vault", description: "Every signed agreement, payout, state filing and company document in one place, with legal hold and a change log.", url: "/admin/legal-vault", icon: ShieldCheck },
+      { title: "Legal Vault", description: "Every document a client signed: service agreements and anything else, who signed, when and the terms version.", url: "/admin/legal-vault", icon: ShieldCheck },
+      { title: "Company Records", description: "NewLight's own company documents, rep agreements, W-9 checks and payouts, with legal hold and a change log.", url: "/admin/company-records", icon: FileText },
     ],
   },
   {
@@ -136,7 +137,7 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
             boxShadow: "0 0 18px -4px hsla(211,96%,60%,.25), inset 0 0 0 1px hsla(211,96%,60%,.15)",
           } : undefined}
         >
-          <Link to={item.url} className="items-start">
+          <Link to={item.url} className={`items-start ${item.locked ? "opacity-45" : ""}`}>
             <item.icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 transition-all duration-200 ${
               active
                 ? "drop-shadow-[0_0_6px_hsla(211,96%,60%,.7)]"
@@ -144,7 +145,7 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
             }`} />
             {!collapsed && (
               <span className="min-w-0">
-                <span className="block text-[12px] font-semibold leading-4">{item.title}</span>
+                <span className="flex items-center gap-1 text-[12px] font-semibold leading-4">{item.title}{item.locked && <Lock className="h-3 w-3 text-amber-300" />}</span>
                 <span className="mt-0.5 block whitespace-normal text-[10px] font-normal leading-4 text-white/40">{item.description}</span>
               </span>
             )}

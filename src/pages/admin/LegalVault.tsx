@@ -12,7 +12,8 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { AgreementText, fmtDate, money, printSignedCopy, simpleMarkdownToHtml } from "@/lib/contractorPaperwork";
 
 /**
- * Legal Vault: every legal record in one place. Rep agreements and signatures, client service agreements,
+ * Company Records (was "Legal Vault" until Dec 18 2026; client signed documents now live in ClientLegalVault.tsx):
+ * NewLight's own legal records. Rep agreements and signatures, client service agreements,
  * W-9 / state-report records, commission payouts, company documents, and an activity log nobody can edit.
  * Never holds SSNs, bank numbers or ID images (W-9s live in TaxBandits, bank details in the bank).
  */
@@ -77,8 +78,8 @@ export default function LegalVault() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-white"><ShieldCheck className="h-6 w-6" /> Legal Vault</h1>
-          <p className="mt-1 max-w-2xl text-sm text-white/80">Every legal record in one place. Signed records can't be edited or deleted, and every change anyone makes is logged. W-9s stay in TaxBandits and bank details in your bank; neither is ever stored here.</p>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-white"><ShieldCheck className="h-6 w-6" /> Company Records</h1>
+          <p className="mt-1 max-w-2xl text-sm text-white/80">NewLight's own records: company documents, rep agreements and signatures, W-9 checks and payouts. Client contracts are in the Legal Vault. Signed records can't be edited or deleted, and every change anyone makes is logged. W-9s stay in TaxBandits and bank details in your bank; neither is ever stored here.</p>
         </div>
         <label className="flex items-center gap-3 rounded-xl border px-3 py-2" style={hold ? { borderColor: "hsla(35,92%,62%,.6)", background: "hsla(35,92%,40%,.12)" } : { borderColor: "rgba(255,255,255,.14)" }}>
           <Lock className={`h-4 w-4 ${hold ? "text-[hsl(35,92%,66%)]" : "text-white/70"}`} />

@@ -3,7 +3,7 @@
 // Data scoping is done once, in src/lib/accountScope.ts — pages render only after the scope is set.
 import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { Building2, ChevronDown, Eye, LogOut, ShieldCheck, UserCircle, Zap } from "lucide-react";
+import { Building2, ChevronDown, Eye, Lock, LogOut, ShieldCheck, UserCircle, Zap } from "lucide-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -16,7 +16,9 @@ import FirmGetStarted from "@/components/firm/FirmGetStarted";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
-import { firmPositions, isSalesperson } from "@/lib/firmModules";
+import { firmPositions, isSalesperson, moduleForPath } from "@/lib/firmModules";
+import { DEMO_PKGS, demoLocked, getDemoPkg, pkgLabelOf, setDemoPkg, unlockedBy } from "@/lib/demoPackage";
+import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
 import { watchFirmWords } from "@/lib/firmWords";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
@@ -116,7 +118,13 @@ export default function FirmAdminLayout() {
   }, [scope, user]);
   const position = effectivePosition({ isAdmin, preview: viewAs && positions.includes(viewAs) ? viewAs : null, myPosition, isOwnerRole: userRole === "client_owner" });
   const session = useMemo<FirmSession>(() => ({ position, myPosition, previewing: isAdmin && !!position, canManageTeam: isAdmin || managesTeam(myPosition) || (!myPosition && userRole === "client_owner") }), [position, myPosition, isAdmin, userRole]);
-  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position) : []), [firm, steps, firmType, position]);
+  // Dec 18 2026 (Niko): an Enterprise demo always shows the Enterprise UI; picking Growth or Command Center (here, in the
+  // Demo or in the Calculator) locks what that package lacks: still visible, faded, with a lock.
+  const [demoPkg, setDemoPkgState] = useState<PackageKey>(getDemoPkg);
+  useEffect(() => { const on = (e: Event) => setDemoPkgState((e as CustomEvent).detail as PackageKey); window.addEventListener("nl-demo-pkg", on); return () => window.removeEventListener("nl-demo-pkg", on); }, []);
+  const fullDemo = !!firm?.is_demo && [1, 2, 3].every((s) => steps.includes(s));
+  const lockPkg: PackageKey | null = fullDemo && demoPkg !== "enterprise" ? demoPkg : null;
+  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg) : []), [firm, steps, firmType, position, lockPkg]);
 
   if (isSessionLoading) return null;
   if (!user || !user.email_confirmed_at) return <Navigate to="/auth" replace />;
@@ -154,6 +162,8 @@ export default function FirmAdminLayout() {
   }
 
   const allowed = moduleAllowed(location.pathname, steps, firmType, position);
+  const pageModule = lockPkg ? moduleForPath(location.pathname, firmType) : null;
+  const pageLocked = !!pageModule && !!lockPkg && demoLocked(pageModule.steps, lockPkg);
   // Salespeople start on their own pipeline, not the firm's dashboard.
   if (isSalesperson(position) && (location.pathname === "/firm" || location.pathname === "/firm/")) return <Navigate to="/firm/my" replace />;
   // Growth-only firms have no sales pipeline: they start on the AI Growth Advisor.
@@ -231,11 +241,20 @@ export default function FirmAdminLayout() {
           {scope && allowed && session.canManageTeam && !(session.previewing && isSalesperson(position)) && (
             <QueryClientProvider client={queryClient}><PaymentDueBand /></QueryClientProvider>
           )}
-          {salesmanDemo && (
+          {firm.is_demo && (
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs sm:px-6" style={{ background: "hsla(38,92%,50%,.10)", borderColor: "hsla(38,92%,55%,.35)" }}>
               <Eye className="h-3.5 w-3.5 text-amber-300" />
-              <span className="flex-1 min-w-[200px] text-white/85"><b>View-only demo</b> of {firm.business_name}'s account, with sample clients. It becomes their real account when they sign up.</span>
-              <button onClick={() => { setAccountScope(null); navigate("/employee/showcase"); }} className="rounded-md border border-white/20 px-2.5 py-1 font-semibold text-white/80 hover:text-white">Back to Showcase</button>
+              <span className="flex-1 min-w-[200px] text-white/85"><b>{salesmanDemo ? "View-only demo" : "Demo"}</b> of {firm.business_name.replace(/\s*·\s*\w[\w ]*\(Demo\)$/, "")}'s account, with sample clients.</span>
+              {fullDemo && (
+                <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 p-0.5" role="tablist" aria-label="Show as package">
+                  <span className="px-1.5 text-white/55">Show as</span>
+                  {DEMO_PKGS.map((p) => (
+                    <button key={p.k} type="button" onClick={() => { setDemoPkg(p.k); setDemoPkgState(p.k); }}
+                      className={`rounded-md px-2 py-0.5 font-semibold ${demoPkg === p.k ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>{p.l}</button>
+                  ))}
+                </span>
+              )}
+              <button onClick={() => { setAccountScope(null); navigate(isAdmin ? "/admin/firm-workspaces" : "/employee/demo"); }} className="rounded-md border border-white/20 px-2.5 py-1 font-semibold text-white/80 hover:text-white">{isAdmin ? "Back to admin" : "Back to Demo"}</button>
             </div>
           )}
           <DbDownBanner />
@@ -246,7 +265,19 @@ export default function FirmAdminLayout() {
                   ? <QueryClientProvider client={queryClient}><FirmSessionContext.Provider value={session}>
                       {/* Owners and managers see what's left to set up on the dashboard (not while previewing a position). */}
                       {(location.pathname === "/firm" || (location.pathname === "/firm/growth" && !steps.includes(3))) && session.canManageTeam && !session.previewing && <FirmGetStarted key={`gs-${firm.id}`} />}
-                      <Outlet key={firm.id} />
+                      {pageLocked ? (
+                        <div className="relative">
+                          <div className="pointer-events-none select-none opacity-30 blur-[1.5px]" aria-hidden><Outlet key={firm.id} /></div>
+                          <div className="absolute inset-x-0 top-24 flex justify-center">
+                            <div className="max-w-sm rounded-2xl border border-amber-300/40 p-6 text-center shadow-2xl" style={{ background: "hsla(218,42%,9%,.95)" }}>
+                              <Lock className="mx-auto h-8 w-8 text-amber-300" />
+                              <p className="mt-2 text-lg font-bold text-white">Not in {pkgLabelOf(lockPkg!)}</p>
+                              <p className="mt-1 text-sm text-white/65">{pageModule!.title} comes with {unlockedBy(pageModule!.steps)}.</p>
+                              <button type="button" onClick={() => { setDemoPkg("enterprise"); setDemoPkgState("enterprise"); }} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Show as Enterprise</button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : <Outlet key={firm.id} />}
                     </FirmSessionContext.Provider></QueryClientProvider>
                   : (!isAdmin && me === null) ? null
                   : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} onHome={() => navigate("/firm")} />

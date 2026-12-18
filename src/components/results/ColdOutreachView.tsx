@@ -1,11 +1,16 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { Linkedin, MessageSquare, Phone } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Chip, DataTable, Empty, HowItWorks, Kpi, Panel } from "@/components/results/ResultsParts";
 import { NO_CONTACT, isOutbound, isTalk, pct, type ResultsData } from "@/lib/resultsData";
 
-export function ColdOutreachView({ data, outcome, setOutcome, byRep, adminLinks }: {
-  data: ResultsData; outcome: string; setOutcome: (s: string) => void; byRep: boolean; adminLinks: boolean;
+// Dec 18 2026 (Niko): Cold Outreach has three sections in order: Dialer, Text, LinkedIn (Text & LinkedIn used to be its own page).
+const ChannelStats = lazy(() => import("@/pages/admin/AdminOutreachStats"));
+type Section = "dialer" | "text" | "linkedin";
+export function ColdOutreachView({ data, outcome, setOutcome, byRep, adminLinks, sinceIso }: {
+  data: ResultsData; outcome: string; setOutcome: (s: string) => void; byRep: boolean; adminLinks: boolean; sinceIso?: string | null;
 }) {
+  const [section, setSection] = useState<Section>("dialer");
   const m = useMemo(() => {
     const counts = new Map<string, number>();
     data.calls.forEach((c) => counts.set(c.outcome || "—", (counts.get(c.outcome || "—") || 0) + 1));
@@ -25,12 +30,25 @@ export function ColdOutreachView({ data, outcome, setOutcome, byRep, adminLinks 
   }, [data, outcome]);
   const top = Math.max(1, ...m.list.map((x) => x[1]));
 
+  const tabs = adminLinks && (
+    <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1" role="tablist" aria-label="Channel">
+      {([["dialer", "Dialer", Phone], ["text", "Text", MessageSquare], ["linkedin", "LinkedIn", Linkedin]] as const).map(([k, l, I]) => (
+        <button key={k} type="button" role="tab" aria-selected={section === k} onClick={() => setSection(k)}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold ${section === k ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}><I className="h-3.5 w-3.5" />{l}</button>
+      ))}
+    </div>
+  );
+  if (adminLinks && section !== "dialer") return (
+    <div className="space-y-4">{tabs}<Suspense fallback={<Empty text="Loading…" />}><ChannelStats embedded section={section} sinceIso={sinceIso ?? null} /></Suspense></div>
+  );
+
   return (
     <div className="space-y-4">
+      {tabs}
       <HowItWorks id="cold">
         <p><b className="text-white/80">Everything before a meeting is booked.</b> Every call a salesman logs gets one outcome (didn't answer, gatekeeper, not interested, schedule callback and so on). Texts and LinkedIn messages are counted separately.</p>
         <p>Tap an outcome chip to filter the whole page to just that outcome, and the by-salesman table shows who is getting it most. Tap it again to clear.</p>
-        {adminLinks && <p>To edit message templates or see per-template response rates, open <Link className="underline text-white/80" to="/admin/outreach-stats">Text & LinkedIn</Link>. For dials, hours and quota by salesman, open <Link className="underline text-white/80" to="/admin/salesmen-performance">Salesmen Performance</Link>.</p>}
+        {adminLinks && <p>Texts and LinkedIn have their own sections above, with per-template response rates and the message templates. For dials, hours and quota by salesman, open <Link className="underline text-white/80" to="/admin/salesmen-performance">Salesmen Performance</Link>.</p>}
       </HowItWorks>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

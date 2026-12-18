@@ -6,6 +6,8 @@ import { firmWords } from "@/lib/firmWorkspace";
 import { PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNav, pathAllowed } from "@/lib/firmModules";
 import { getAccountScope } from "@/lib/accountScope";
+import { demoLocked } from "@/lib/demoPackage";
+import type { PackageKey } from "@/lib/packages";
 
 /** firmText when a firm account is open; unchanged for NewLight. */
 export const scopedText = (text: string) => { const s = getAccountScope(); return s ? firmText(text, s.firmType, s.name) : text; };
@@ -55,10 +57,11 @@ export function firmText(text: string, firmType: FirmTypeKey, firmName: string, 
     .replace(/\bdeal\b/g, "prospect");
 }
 
-/** The firm's sidebar groups for AdminSidebar: package-trimmed, optionally previewed as one position. */
-export function firmNavGroups(firmType: FirmTypeKey, steps: number[], position?: string | null): NavGroup[] {
+/** The firm's sidebar groups for AdminSidebar: package-trimmed, optionally previewed as one position.
+ *  lockPkg (Dec 18 2026): a demo shown as a smaller package keeps every module but marks the ones it lacks as locked. */
+export function firmNavGroups(firmType: FirmTypeKey, steps: number[], position?: string | null, lockPkg?: PackageKey | null): NavGroup[] {
   return firmNav(firmType, steps, position).map((g) => {
-    const item = (m: (typeof g.modules)[number]) => ({ title: m.title, description: m.description, url: m.path ? `/firm/${m.path}` : "/firm", icon: m.icon });
+    const item = (m: (typeof g.modules)[number]) => ({ title: m.title, description: m.description, url: m.path ? `/firm/${m.path}` : "/firm", icon: m.icon, ...(lockPkg && demoLocked(m.steps, lockPkg) ? { locked: true } : {}) });
     const items = g.modules.map(item);
     const names = [...new Set(g.modules.map((m) => m.section).filter(Boolean))] as string[];
     const sections = names.length ? names.map((label) => ({ label, items: g.modules.filter((m) => m.section === label).map(item) })) : undefined;

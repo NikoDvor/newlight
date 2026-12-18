@@ -235,6 +235,7 @@ const MyPaperwork = lazyP(() => import("./pages/employee/MyPaperwork"));
 const AdminContractors = lazyP(() => import("./pages/admin/AdminContractors"));
 const AdminCommissions = lazyP(() => import("./pages/admin/AdminCommissions"));
 const LegalVault = lazyP(() => import("./pages/admin/LegalVault"));
+const ClientLegalVault = lazyP(() => import("./pages/admin/ClientLegalVault"));
 const SellGate = lazyP(() => import("./components/employee/SellGate"));
 const BDRBookingPublic = lazyP(() => import("./pages/BDRBookingPublic"));
 const AdminBDRPerformance = lazyP(() => import("./pages/admin/AdminBDRPerformance"));
@@ -423,7 +424,8 @@ const App = () => {
                 <Route path="employee-performance" element={<AdminEmployeePerformance />} />
                 <Route path="contractors" element={<AdminContractors />} />
                 <Route path="commissions" element={<AdminCommissions />} />
-                <Route path="legal-vault" element={<LegalVault />} />
+                <Route path="legal-vault" element={<ClientLegalVault />} />
+                <Route path="company-records" element={<LegalVault />} />
                 <Route path="clients/:clientId/proposal-wizard" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="billing" element={<AdminBilling />} />
                 <Route path="packages-pricing" element={<AdminPackagesPricing />} />
@@ -451,7 +453,7 @@ const App = () => {
                 <Route path="sales-control-center" element={<Navigate to="/admin/packages-pricing" replace />} />
                 {/* Dec 9 2026: Dialer Activity folded into Team → Salesmen Performance. */}
                 <Route path="bdr-performance" element={<Navigate to="/admin/salesmen-performance" replace />} />
-                <Route path="outreach-stats" element={<AdminOutreachStats />} />
+                <Route path="outreach-stats" element={<Navigate to="/admin/statistics/cold" replace />} />
                 <Route path="statistics" element={<AdminStatistics />} />
                 <Route path="statistics/:tab" element={<AdminStatistics />} />
                 {/* Dec 17 2026: Growth Systems removed from admin; the AI Growth Advisor took its place. */}
@@ -498,7 +500,7 @@ const App = () => {
                 <Route path="client-intelligence/wins" element={<Navigate to="/admin/statistics" replace />} />
                 <Route path="client-intelligence/optimization" element={<Navigate to="/admin/won-clients/health" replace />} />
                 <Route path="client-intelligence/retention" element={<Navigate to="/admin/won-clients" replace />} />
-                <Route path="client-intelligence/signed-documents" element={<LegalVault />} />
+                <Route path="client-intelligence/signed-documents" element={<ClientLegalVault />} />
                 <Route path="marketing-review" element={<AdminMarketingReview />} />
                 <Route path="marketing-templates" element={<AdminMarketingTemplates />} />
                 <Route path="risk-profiles" element={<AdminRiskProfiles />} />
@@ -524,7 +526,8 @@ const App = () => {
                 <Route path="training" element={<AcademyHub />} />
                 <Route path="calculator" element={<CalculatorPage />} />
                 <Route path="calculator/:leadId" element={<CalculatorPage />} />
-                <Route path="showcase" element={<ClientShowcase />} />
+                <Route path="demo" element={<ClientShowcase />} />
+                <Route path="showcase" element={<Navigate to="/employee/demo" replace />} />
                 <Route path="recordings" element={<EmployeeRecordings />} />
                 <Route path="training/m/:n" element={<AcademyModule />} />
                 <Route path="training/m/:n/c/:c" element={<AcademyChapter />} />
@@ -575,7 +578,7 @@ const App = () => {
                 <Route path="deals/:dealId" element={<AdminDealDetail />} />
                 <Route path="lead-organization" element={<AdminLeadOrganization />} />
                 <Route path="lead-organization/:tab" element={<AdminLeadOrganization />} />
-                <Route path="outreach-stats" element={<AdminOutreachStats />} />
+                <Route path="outreach-stats" element={<Navigate to="/firm/statistics/cold" replace />} />
                 <Route path="meeting-vault" element={<AdminMeetingVault />} />
                 <Route path="meetings/:meetingId" element={<AdminMeetingDetail />} />
                 <Route path="won-clients" element={<AdminClientHub />} />
@@ -694,7 +697,7 @@ const App = () => {
                 <Route path="/employee-performance" element={<PermissionGuard moduleKey="team"><AdminEmployeePerformance /></PermissionGuard>} />
                 <Route path="/contractors" element={<AdminContractors />} />
                 <Route path="/commissions" element={<AdminCommissions />} />
-                <Route path="/legal-vault" element={<LegalVault />} />
+                <Route path="/legal-vault" element={<ClientLegalVault />} />
                 <Route path="/training-center" element={<PermissionGuard moduleKey="training"><PlaceholderPage title="Training" description="Training for your team is coming soon." /></PermissionGuard>} />
                 <Route path="/revenue-expansion" element={<PermissionGuard moduleKey="intelligence"><AdminRevenueExpansion /></PermissionGuard>} />
                 <Route path="/audit-logs" element={<PermissionGuard moduleKey="intelligence"><AdminAuditLogs /></PermissionGuard>} />
