@@ -18,7 +18,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { parseLeadFlags, stripLeadFlags, getLeadPhones } from "@/lib/leadFlags";
 import CallScript from "@/components/employee/CallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
-import { OUTCOMES } from "@/lib/bdrOutcomes";
+import { NO_CONNECT, OUTCOMES, leadCallStats } from "@/lib/bdrOutcomes";
 import { afterOutcome, callBlockedBy, parsePending, pendingKey, type PendingCall } from "@/lib/callOutcomeGate";
 import { BookingSystemBadge } from "@/components/employee/LeadFields";
 import FormsMenu from "@/components/employee/FormsMenu";
@@ -185,7 +185,7 @@ export default function BDRDialer() {
   // Dec 18 2026 (Niko): how many times each lead has been called (from the dial log) → "Called (1)", "Called (2)"…
   // and the come-back view filters by it.
   const [leadCalls, setLeadCalls] = useState<Map<string, { n: number; last: string }>>(new Map());
-  const [calledFilter, setCalledFilter] = useState<"all" | "1" | "2" | "3+" | "stale">("all");
+  const [calledFilter, setCalledFilter] = useState<"all" | "1" | "2" | "3+" | "stale" | "answered" | "never" | "vm">("all");
   const [justCalled, setJustCalled] = useState<{ leadId: string; rowId: string } | null>(null);
   // Firm-size sort: off = default order, asc = smallest firms (0 / unknown AUM) first, desc = biggest first.
   const [aumSort, setAumSort] = useState<"off" | "asc" | "desc">("off");
@@ -341,7 +341,9 @@ export default function BDRDialer() {
       setLeadCalls(m);
     })().catch(() => {});
   }, [userId, activeClientId]);
-  const callsFor = (l: Lead) => leadCalls.get(l.id)?.n || (l.called ? 1 : 0);
+  // Answered / voicemail counts per lead from the logged outcomes (rule in src/lib/bdrOutcomes.ts).
+  const answeredBy = useMemo(() => leadCallStats([], outcomes), [outcomes]);
+  const callsFor = (l: Lead) => Math.max(leadCalls.get(l.id)?.n || (l.called ? 1 : 0), answeredBy.get(l.id) ? (answeredBy.get(l.id)!.calls) : 0);
 
   // Show Dialed filter: OFF = not yet dialed, ON = dialed but not won. Won leads never show here.
   const modeLeads = useMemo(() => leads.filter(l => {
@@ -356,8 +358,12 @@ export default function BDRDialer() {
     if (calledFilter === "2") return n === 2;
     if (calledFilter === "3+") return n >= 3;
     if (calledFilter === "stale") return !last || Date.now() - Date.parse(last) > 7 * 86400_000;
+    const a = answeredBy.get(l.id);
+    if (calledFilter === "answered") return !!a?.answered;
+    if (calledFilter === "never") return !a?.answered;
+    if (calledFilter === "vm") return !!a?.voicemails;
     return true;
-  }), [leads, showDialed, stickyDialed, leadCalls, calledFilter]);
+  }), [leads, showDialed, stickyDialed, leadCalls, calledFilter, answeredBy]);
 
   const lists = useMemo(() => {
     const map = new Map<string, number>();
@@ -546,7 +552,6 @@ export default function BDRDialer() {
   }, [dialLog]);
 
   // Connect rate = calls where they reached the owner or a decision maker ÷ dials. Dials per meeting = dials ÷ first meetings booked.
-  const NO_CONNECT = new Set(["Didn't Answer", "Gatekeeper", "Didn't Get Past Gatekeeper"]);
   const effectiveness = useMemo(() => {
     const calc = (b: "week" | "month" | "all") => {
       const dials = dialLog.filter(d => inBucket(d.dialed_at, b)).length;
@@ -856,6 +861,7 @@ export default function BDRDialer() {
     { label: "Lost", key: "Lost", tone: "hsl(0,72%,55%)" },
     { label: "Will Reach Out", key: "Said They Would Reach Out", tone: "hsl(168,76%,48%)" },
     { label: "No Answer", key: "Didn't Answer", tone: "hsl(215,14%,55%)" },
+    { label: "Voicemail", key: "Left a Voicemail", tone: "hsl(215,30%,65%)" },
     { label: "Callbacks", key: "Schedule Callback", tone: "hsl(190,90%,55%)" },
     { label: "Gatekeeper", key: "Gatekeeper", tone: "hsl(38,92%,55%)" },
     { label: "Didn't Get Past Gatekeeper", key: "Didn't Get Past Gatekeeper", tone: "hsl(28,90%,55%)" },
@@ -1016,7 +1022,7 @@ export default function BDRDialer() {
         <WonHistoryButton userId={userId} onOpenLead={() => navigate("/employee/leads?filter=stage:won")} />
         {showDialed && (
           <div className="flex flex-wrap gap-1" role="group" aria-label="Times called">
-            {([["all", "All called"], ["1", "Called once"], ["2", "Twice"], ["3+", "3+ times"], ["stale", "Not called in 7+ days"]] as const).map(([k, l]) => (
+            {([["all", "All called"], ["1", "Called once"], ["2", "Twice"], ["3+", "3+ times"], ["answered", "Answered"], ["never", "Never answered"], ["vm", "Voicemail left"], ["stale", "Not called in 7+ days"]] as const).map(([k, l]) => (
               <button key={k} type="button" onClick={() => setCalledFilter(k)} aria-pressed={calledFilter === k}
                 className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold min-h-[32px] ${calledFilter === k ? "bg-[hsl(211,96%,56%)] text-white" : "border border-white/10 text-white/60 hover:text-white"}`}>{l}</button>
             ))}
@@ -1487,6 +1493,10 @@ export default function BDRDialer() {
                         </span>
                         {lead.called ? (stickyDialed.has(lead.id) ? `Called (${callsFor(lead)}) · Undo` : `Called (${callsFor(lead)})`) : "Called"}
                       </button>
+                      {lead.called && (() => { const a = answeredBy.get(lead.id); return (
+                        <p className={`mt-1 text-center text-[10px] ${a?.answered ? "text-emerald-300/80" : "text-white/40"}`} title="Answered = someone picked up (front desk included), from the outcomes logged">
+                          Answered {a?.answered || 0}{a?.voicemails ? ` · VM ${a.voicemails}` : ""}
+                        </p>); })()}
                       {justCalled?.leadId === lead.id && (
                         <button type="button" onClick={(e) => { e.stopPropagation(); undoCall(); }} className="mt-1 block w-full text-center text-[10px] text-white/50 hover:text-white underline">Undo</button>
                       )}

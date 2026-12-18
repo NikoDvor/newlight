@@ -1,3 +1,4 @@
+import { leadCallStats, type LeadCallStats } from "@/lib/bdrOutcomes";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useIsContractor } from "@/hooks/useIsContractor";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
@@ -113,7 +114,7 @@ const chip = (on: boolean) => `inline-flex h-8 items-center gap-1.5 rounded-lg b
 /** admin = every salesman's leads (admin/operator RLS); otherwise only the signed-in salesman's. */
 function useOrgData(admin = false) {
   const { user } = useWorkspace();
-  const [state, setState] = useState<{ loading: boolean; leads: Lead[]; events: Ev[]; deals: Record<string, Deal>; tasks: Task[]; touches: Record<string, Touch[]>; sums: Record<string, TouchSummary>; linkedin: Record<string, string> }>({ loading: true, leads: [], events: [], deals: {}, tasks: [], touches: {}, sums: {}, linkedin: {} });
+  const [state, setState] = useState<{ loading: boolean; leads: Lead[]; events: Ev[]; deals: Record<string, Deal>; tasks: Task[]; touches: Record<string, Touch[]>; sums: Record<string, TouchSummary>; linkedin: Record<string, string>; calls: Record<string, LeadCallStats> }>({ loading: true, leads: [], events: [], deals: {}, tasks: [], touches: {}, sums: {}, linkedin: {}, calls: {} });
   const load = useCallback(async () => {
     if (!user?.id) return;
     const db = supabase as any;
@@ -154,6 +155,8 @@ function useOrgData(admin = false) {
     const gCalls = group(callOuts), gDials = group(dials), gTexts = group(dialerTexts), gOut = group(outreach), gMan = group(manual), gEv = group(events.filter((e: Ev) => isMeeting(e)));
     const touches: Record<string, Touch[]> = {};
     const sums: Record<string, TouchSummary> = {};
+    // Dec 18 2026: calls, answered and voicemails per lead (shared rule in src/lib/bdrOutcomes.ts).
+    const calls = Object.fromEntries(leadCallStats(dials, callOuts));
     const linkedin: Record<string, string> = {};
     for (const l of leads) {
       touches[l.id] = buildTouches({
@@ -169,7 +172,7 @@ function useOrgData(admin = false) {
     for (let i = 0; i < dealIds.length; i += 200) chunks.push(dealIds.slice(i, i + 200));
     const res = await Promise.all(chunks.map((ids) => db.from("crm_deals").select("id,pay_sign_status,close_prep_completed_at,initial_fee,recurring_fee,billing_cadence").in("id", ids)));
     res.forEach(({ data }: any) => (data || []).forEach((d: Deal) => { deals[d.id] = d; }));
-    setState({ loading: false, leads, events: (events || []) as Ev[], deals, tasks: (tasks || []) as Task[], touches, sums, linkedin });
+    setState({ loading: false, leads, events: (events || []) as Ev[], deals, tasks: (tasks || []) as Task[], touches, sums, linkedin, calls });
   }, [user?.id, admin]);
   useEffect(() => { load(); }, [load]);
   // Live: re-reads when leads, meetings, outcomes, deals or tasks change.
@@ -841,7 +844,7 @@ function SearchBox({ value, onChange, placeholder = "Search client, owner, email
 
 /* ───────────────────────── Table ───────────────────────── */
 
-type SortKey = "business" | "stage" | "next" | "last" | "added" | "updated" | "value" | "touches" | "touched";
+type SortKey = "business" | "stage" | "next" | "last" | "added" | "updated" | "value" | "touches" | "touched" | "calls";
 interface SavedView { name: string; q: string; stages: Stage[]; list: string; state: string; firm: string; flag: string; dateField: "next" | "added" | "updated"; from: string; to: string; sort: { k: SortKey; dir: 1 | -1 } }
 const VIEWS_KEY = "nl_leadorg_views_v1";
 const readViews = (): SavedView[] => { try { const v = JSON.parse(localStorage.getItem(VIEWS_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -886,6 +889,13 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam, admin }: { 
       if (flag === "reached" && !sm?.reached) return false;
       if (flag === "notreached" && sm?.reached) return false;
       if (flag === "idle" && !(sm?.lastOutbound && now - new Date(sm.lastOutbound.at).getTime() > 7 * 86400_000)) return false;
+      const cs = data.calls[l.id];
+      if (flag === "called1" && (cs?.calls || 0) !== 1) return false;
+      if (flag === "called2" && (cs?.calls || 0) !== 2) return false;
+      if (flag === "called3" && (cs?.calls || 0) < 3) return false;
+      if (flag === "answered" && !(cs?.answered)) return false;
+      if (flag === "neveranswered" && !(cs && cs.calls > 0 && cs.answered === 0)) return false;
+      if (flag === "voicemail" && !(cs?.voicemails)) return false;
       if (fromT || toT) {
         const iso = dateField === "next" ? f?.next?.starts_at : dateField === "added" ? l.created_at : l.updated_at;
         if (!iso) return false; const t = new Date(iso).getTime();
@@ -904,10 +914,11 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam, admin }: { 
         case "value": return dealValue(l.crm_deal_id ? data.deals[l.crm_deal_id] : undefined);
         case "touches": return data.sums[l.id]?.total || 0;
         case "touched": return data.sums[l.id]?.lastOutbound ? new Date(data.sums[l.id].lastOutbound!.at).getTime() : 0;
+        case "calls": return (data.calls[l.id]?.calls || 0) * 1000 + (data.calls[l.id]?.answered || 0);
       }
     };
     return out.sort((a, b) => { const x = val(a), y = val(b); return (x < y ? -1 : x > y ? 1 : 0) * sort.dir; });
-  }, [data.leads, data.deals, data.sums, facts, q, stages, list, state, firm, flag, dateField, from, to, sort]);
+  }, [data.leads, data.deals, data.sums, data.calls, facts, q, stages, list, state, firm, flag, dateField, from, to, sort]);
   useEffect(() => setPage(0), [q, stages, list, state, firm, flag, dateField, from, to]);
 
   // Saved views: this browser only (localStorage). Each one is a set of filters + sort.
@@ -938,7 +949,7 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam, admin }: { 
     </th>
   );
   const sel = "h-9 rounded-lg border border-white/10 bg-[hsl(215,40%,12%)] px-2 text-[12.5px] text-white outline-none";
-  const presets: [string, string][] = [["all", "All"], ["meeting", "Has a meeting"], ["nomeeting", "No meeting"], ["outcome", "Needs outcome"], ["callback", "Callback set"], ["never", "Never touched"], ["undertouched", "Under 8 touches"], ["idle", "No touch in 7+ days"], ["reached", "Reached"], ["notreached", "Never reached"], ["notcalled", "Not called"], ["called", "Called"]];
+  const presets: [string, string][] = [["all", "All"], ["meeting", "Has a meeting"], ["nomeeting", "No meeting"], ["outcome", "Needs outcome"], ["callback", "Callback set"], ["never", "Never touched"], ["undertouched", "Under 8 touches"], ["idle", "No touch in 7+ days"], ["reached", "Reached"], ["notreached", "Never reached"], ["notcalled", "Not called"], ["called", "Called"], ["called1", "Called once"], ["called2", "Called twice"], ["called3", "Called 3+ times"], ["answered", "Answered at least once"], ["neveranswered", "Called, never answered"], ["voicemail", "Voicemail left"]];
 
   return (
     <div className="space-y-3">
@@ -998,7 +1009,7 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam, admin }: { 
       <div className={`${box} overflow-x-auto`}>
         <table className="w-full min-w-[1180px] text-[13px]">
           <thead className="border-b border-white/10 bg-white/[0.03]">
-            <tr><Th k="business">Client</Th><Th k="stage">Stage</Th><Th k="next">Next meeting</Th><Th k="touches">Touches</Th><Th k="touched">Last touch</Th><Th k="last">Last outcome</Th><th className="px-3 py-2 text-left text-[10.5px] font-bold uppercase tracking-wider text-white/55">Follow-up</th><Th k="value">Value</Th><Th k="added">Added</Th><th className="px-3 py-2" /></tr>
+            <tr><Th k="business">Client</Th><Th k="stage">Stage</Th><Th k="next">Next meeting</Th><Th k="calls">Calls</Th><Th k="touches">Touches</Th><Th k="touched">Last touch</Th><Th k="last">Last outcome</Th><th className="px-3 py-2 text-left text-[10.5px] font-bold uppercase tracking-wider text-white/55">Follow-up</th><Th k="value">Value</Th><Th k="added">Added</Th><th className="px-3 py-2" /></tr>
           </thead>
           <tbody>
             {rows.slice(page * PER, page * PER + PER).map((l) => {
@@ -1008,6 +1019,7 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam, admin }: { 
                   <td className="px-3 py-2"><button onClick={() => openLead(l.id)} className="text-left"><p className="font-semibold text-white hover:underline">{l.business_name || "Unnamed"}</p><p className="text-[11px] text-white/45">{[l.owner_name, l.city && `${l.city}${l.state ? `, ${l.state}` : ""}`, l.list_name].filter(Boolean).join(" · ")}</p></button></td>
                   <td className="px-3 py-2"><StagePill stage={stageOf(l)} /></td>
                   <td className="px-3 py-2">{f?.next ? <div><p className="mb-1 text-[11px] text-white/55">{KIND[f.next.meeting_kind || ""] || "Meeting"} · {fmtWhen(f.next.starts_at)}</p><Countdown to={f.next.starts_at} now={now} size="sm" /></div> : <span className="text-white/30">—</span>}</td>
+                  <td className="px-3 py-2 text-[11.5px] tabular-nums text-white/70">{(() => { const cs = data.calls[l.id]; return cs?.calls ? <><b className="text-white">Called {cs.calls}</b><p className={`text-[10.5px] ${cs.answered ? "text-emerald-300/80" : "text-white/40"}`}>Answered {cs.answered}{cs.voicemails ? ` · VM ${cs.voicemails}` : ""}</p></> : <span className="text-white/30">Not called</span>; })()}</td>
                   <td className="px-3 py-2 text-[11.5px] tabular-nums text-white/70">{(() => { const sm = data.sums[l.id]; return sm ? <><b className="text-white">{sm.total}</b><p className="text-[10.5px] text-white/40">{sm.calls}c · {sm.texts}t · {sm.linkedin}li · {sm.emails}e</p></> : "—"; })()}</td>
                   <td className="px-3 py-2 text-[11.5px] text-white/65">{(() => { const t = data.sums[l.id]?.lastOutbound; return t ? <>{ago(t.at, now)}<p className="text-[10.5px] text-white/40">{t.channel}</p></> : <span className="text-white/30">never</span>; })()}</td>
                   <td className="px-3 py-2 text-[12px] text-white/70">{lo ? <>{lo.label}<p className="text-[10.5px] text-white/40">{fmtDay(lo.timestamp)}</p></> : <span className="text-white/30">—</span>}</td>
@@ -1021,7 +1033,7 @@ function LeadTable({ data, facts, now, openLead, preset, stageParam, admin }: { 
                 </tr>
               );
             })}
-            {rows.length === 0 && <tr><td colSpan={10} className="py-10 text-center text-white/40">No leads match these filters.</td></tr>}
+            {rows.length === 0 && <tr><td colSpan={11} className="py-10 text-center text-white/40">No leads match these filters.</td></tr>}
           </tbody>
         </table>
       </div>

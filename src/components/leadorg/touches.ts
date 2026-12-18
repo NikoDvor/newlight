@@ -13,7 +13,7 @@ export interface Touch { at: string; channel: Channel; label: string; reached?: 
 /** Call outcomes where nobody was actually spoken to. Everything else on a call counts as a real conversation. */
 const NO_CONTACT = [
   "didn't answer", "owner wasn't there", "left owner a message", "gatekeeper", "gatekeeper blocked", "didn't get past gatekeeper",
-  "bad number / no answer", "business closed", "called", "mark dialed", "dialed", "no answer", "voicemail",
+  "bad number / no answer", "business closed", "called", "mark dialed", "dialed", "no answer", "voicemail", "left a voicemail",
 ];
 export const isConversation = (label: string) => !NO_CONTACT.includes(label.trim().toLowerCase());
 

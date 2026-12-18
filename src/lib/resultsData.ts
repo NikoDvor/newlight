@@ -97,6 +97,6 @@ export const RESULT_OPTIONS: { key: string; label: string }[] = [
 ];
 
 /** Call outcomes that mean nobody real was reached. */
-export const NO_CONTACT = ["Didn't Answer", "Gatekeeper", "Didn't Get Past Gatekeeper"];
+export const NO_CONTACT = ["Didn't Answer", "Left a Voicemail", "Gatekeeper", "Didn't Get Past Gatekeeper"];
 
 export const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
