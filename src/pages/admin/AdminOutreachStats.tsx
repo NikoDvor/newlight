@@ -97,11 +97,11 @@ export default function AdminOutreachStats({ embedded = false, section, sinceIso
           <section className={card + " overflow-x-auto"}>
             <h2 className="mb-2 font-bold">By rep</h2>
             <table className="w-full text-sm">
-              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Rep</th><th>Texts</th><th>LI req.</th><th>Accepted</th><th>Accept rate</th><th>Stale 3wk+</th><th>LI msgs</th><th>Scheduled</th><th>Replied</th><th>Response</th><th>Interested</th><th>Booked</th><th>Won</th></tr></thead>
+              <thead className="text-left text-xs text-muted-foreground"><tr><th className="py-1">Rep</th>{section !== "linkedin" && <th>Texts</th>}{section !== "text" && <><th>LI req.</th><th>Accepted</th><th>Accept rate</th><th>Stale 3wk+</th><th>LI msgs</th></>}<th>Scheduled</th><th>Replied</th><th>Response</th><th>Interested</th><th>Booked</th><th>Won</th></tr></thead>
               <tbody>
-                {reps.length === 0 && <tr><td colSpan={13} className="py-2"><ExampleRows note="No sends in this range yet. Each salesman shows like this:" rows={[{ primary: "Niko Dvortcsak", secondary: "40 texts · 25 LinkedIn requests · 12 accepted · 6 replied", meta: "15% response · 2 booked" }]} /></td></tr>}
+                {reps.length === 0 && <tr><td colSpan={section === "text" ? 8 : section === "linkedin" ? 12 : 13} className="py-2"><ExampleRows note="No sends in this range yet. Each salesman shows like this:" rows={[{ primary: "Niko Dvortcsak", secondary: "40 texts · 25 LinkedIn requests · 12 accepted · 6 replied", meta: "15% response · 2 booked" }]} /></td></tr>}
                 {reps.map((r) => (
-                  <tr key={r.rep_user_id} className="border-t border-border"><td className="py-1.5 font-medium">{r.name}</td><td>{r.texts}</td><td>{r.li_requests}</td><td>{r.li_accepted}</td><td>{pct(r.li_accepted, r.li_requests)}</td><td className={r.li_stale > 0 ? "font-semibold text-amber-500" : ""}>{r.li_stale}</td><td>{r.li_messages}</td><td>{r.scheduled}</td>
+                  <tr key={r.rep_user_id} className="border-t border-border"><td className="py-1.5 font-medium">{r.name}</td>{section !== "linkedin" && <td>{r.texts}</td>}{section !== "text" && <><td>{r.li_requests}</td><td>{r.li_accepted}</td><td>{pct(r.li_accepted, r.li_requests)}</td><td className={r.li_stale > 0 ? "font-semibold text-amber-500" : ""}>{r.li_stale}</td><td>{r.li_messages}</td></>}<td>{r.scheduled}</td>
                     <td>{r.replied}</td><td>{pct(r.replied, r.leads_touched)}</td><td>{r.interested}</td><td>{r.booked}</td><td>{r.won}</td></tr>
                 ))}
               </tbody>
