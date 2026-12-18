@@ -143,7 +143,7 @@ function useOrgData(admin = false) {
       // Sales tasks only: on a lead, or NewLight's own (no client workspace) — never the training demo's or a client's tasks.
       mine(db.from("crm_tasks").select("id,title,due_date,related_id,priority,assigned_user"), "assigned_user").eq("status", "open")
         .or("related_type.eq.bdr_lead,client_id.is.null").order("due_date", { ascending: true }).limit(2000),
-      all((f) => mine(db.from("bdr_call_outcomes").select("lead_id,outcome,logged_at"), "bdr_user_id").order("logged_at").range(f, f + 999)),
+      all((f) => mine(db.from("bdr_call_outcomes").select("lead_id,outcome,logged_at,direction"), "bdr_user_id").order("logged_at").range(f, f + 999)),
       all((f) => mine(db.from("nl_bdr_dial_log").select("lead_id,dialed_at"), "bdr_user_id").order("dialed_at").range(f, f + 999)),
       all((f) => mine(db.from("nl_lead_texts").select("lead_id,created_at"), "rep_user_id").order("created_at").range(f, f + 999)),
       all((f) => mine(db.from("nl_text_leads").select("lead_id,linkedin_url,text_sent_at,li_sent_at,li_accepted_at,outcome,outcome_at,outcome_channel"), "rep_user_id").not("lead_id", "is", null).range(f, f + 999)),

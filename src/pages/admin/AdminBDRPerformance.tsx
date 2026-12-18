@@ -250,7 +250,7 @@ export default function AdminBDRPerformance() {
       // Connect rate = calls where they reached someone (not no answer / gatekeeper) ÷ dials; dials per first meeting booked.
       connect: (() => {
         const dials = dialLog.filter(d => d.bdr_user_id === uid).length;
-        const talks = calls.filter((c: any) => c.bdr_user_id === uid && !["Didn't Answer", "Left a Voicemail", "Gatekeeper", "Didn't Get Past Gatekeeper"].includes(c.outcome)).length;
+        const talks = calls.filter((c: any) => c.bdr_user_id === uid && c.direction !== "inbound" && !["Didn't Answer", "Left a Voicemail", "Gatekeeper", "Didn't Get Past Gatekeeper"].includes(c.outcome)).length;
         const meetings = firstMeetings.filter((m) => m.user_id === uid).length;
         return {
           rate: dials ? Math.round((talks / dials) * 1000) / 10 : null,

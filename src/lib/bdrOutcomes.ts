@@ -37,26 +37,51 @@ export const NOT_ANSWERED = new Set(["Didn't Answer", "Left a Voicemail"]);
 /** Didn't reach the owner or a decision maker (nobody picked up, or stopped at the front desk). */
 export const NO_CONNECT = new Set([...NOT_ANSWERED, "Gatekeeper", "Didn't Get Past Gatekeeper"]);
 
-export interface LeadCallStats { calls: number; answered: number; talked: number; voicemails: number; lastCall: string | null }
-/**
- * Per lead (Dec 18 2026): calls = dials in the dial log (each tap on a number or press of Called); answered = outcomes
- * where someone picked up (front desk included); talked = reached the owner or a decision maker; voicemails left.
- * A lead with outcomes but no dial-log rows (older leads) counts each outcome as a call.
- */
-export function leadCallStats(dials: { lead_id: string | null; dialed_at: string }[], outcomes: { lead_id: string | null; outcome: string; logged_at?: string | null }[]): Map<string, LeadCallStats> {
-  const m = new Map<string, LeadCallStats>();
-  const get = (id: string) => { let s = m.get(id); if (!s) { s = { calls: 0, answered: 0, talked: 0, voicemails: 0, lastCall: null }; m.set(id, s); } return s; };
-  for (const d of dials) { if (!d.lead_id) continue; const s = get(d.lead_id); s.calls++; if (!s.lastCall || d.dialed_at > s.lastCall) s.lastCall = d.dialed_at; }
-  const outs = new Map<string, number>();
-  for (const o of outcomes) {
-    if (!o.lead_id) continue;
-    const s = get(o.lead_id);
-    outs.set(o.lead_id, (outs.get(o.lead_id) || 0) + 1);
-    if (!NOT_ANSWERED.has(o.outcome)) s.answered++;
-    if (!NO_CONNECT.has(o.outcome)) s.talked++;
-    if (o.outcome === "Left a Voicemail") s.voicemails++;
-    if (o.logged_at && (!s.lastCall || o.logged_at > s.lastCall)) s.lastCall = o.logged_at;
+export interface LeadCallStats { calls: number; answered: number; talked: number; voicemails: number; inbound: number; lastCall: string | null }
+/** Outcomes logged within this many minutes of the one before belong to the same call (e.g. Gatekeeper → owner). */
+export const SAME_CALL_MINUTES = 15;
+/** Picking a different outcome within this many minutes asks: replace the last one (a correction) or add it to the call. */
+export const CORRECTION_MINUTES = 10;
+
+type OutcomeIn = { lead_id: string | null; outcome: string; logged_at?: string | null; direction?: string | null };
+
+/** Groups one lead's outcomes into calls: a gap of more than SAME_CALL_MINUTES starts a new call. */
+export function groupIntoCalls<T extends { logged_at?: string | null }>(rows: T[]): T[][] {
+  const sorted = [...rows].sort((a, b) => String(a.logged_at || "").localeCompare(String(b.logged_at || "")));
+  const out: T[][] = [];
+  let lastT = -Infinity;
+  for (const r of sorted) {
+    const t = r.logged_at ? Date.parse(r.logged_at) : NaN;
+    if (!out.length || isNaN(t) || t - lastT > SAME_CALL_MINUTES * 60_000) out.push([r]); else out[out.length - 1].push(r);
+    if (!isNaN(t)) lastT = t;
   }
-  for (const [id, s] of m) s.calls = Math.max(s.calls, outs.get(id) || 0);
+  return out;
+}
+
+/**
+ * Per lead (Dec 18 2026), counted per CALL, not per outcome:
+ *  calls      = the rep's calls: dial-log rows (a tap on a number or a press of Called), or the outbound calls
+ *               the outcomes add up to when that's more (older leads logged outcomes without dials);
+ *  answered   = outbound calls where someone picked up (front desk included);
+ *  talked     = outbound calls that reached the owner or a decision maker;
+ *  voicemails = outbound calls where a voicemail was left;
+ *  inbound    = times the prospect called the rep back (logged as "They called us"), kept out of the rest.
+ */
+export function leadCallStats(dials: { lead_id: string | null; dialed_at: string }[], outcomes: OutcomeIn[]): Map<string, LeadCallStats> {
+  const m = new Map<string, LeadCallStats>();
+  const get = (id: string) => { let s = m.get(id); if (!s) { s = { calls: 0, answered: 0, talked: 0, voicemails: 0, inbound: 0, lastCall: null }; m.set(id, s); } return s; };
+  for (const d of dials) { if (!d.lead_id) continue; const s = get(d.lead_id); s.calls++; if (!s.lastCall || d.dialed_at > s.lastCall) s.lastCall = d.dialed_at; }
+  const byLead = new Map<string, OutcomeIn[]>();
+  for (const o of outcomes) if (o.lead_id) { const a = byLead.get(o.lead_id); if (a) a.push(o); else byLead.set(o.lead_id, [o]); }
+  for (const [id, rows] of byLead) {
+    const s = get(id);
+    const outCalls = groupIntoCalls(rows.filter((r) => r.direction !== "inbound"));
+    s.inbound = groupIntoCalls(rows.filter((r) => r.direction === "inbound")).length;
+    s.answered = outCalls.filter((c) => c.some((r) => !NOT_ANSWERED.has(r.outcome))).length;
+    s.talked = outCalls.filter((c) => c.some((r) => !NO_CONNECT.has(r.outcome))).length;
+    s.voicemails = outCalls.filter((c) => c.some((r) => r.outcome === "Left a Voicemail")).length;
+    s.calls = Math.max(s.calls, outCalls.length);
+    for (const r of rows) if (r.logged_at && (!s.lastCall || r.logged_at > s.lastCall)) s.lastCall = r.logged_at;
+  }
   return m;
 }

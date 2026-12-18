@@ -18,7 +18,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { parseLeadFlags, stripLeadFlags, getLeadPhones } from "@/lib/leadFlags";
 import CallScript from "@/components/employee/CallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
-import { NO_CONNECT, OUTCOMES, leadCallStats } from "@/lib/bdrOutcomes";
+import { CORRECTION_MINUTES, NO_CONNECT, OUTCOMES, leadCallStats } from "@/lib/bdrOutcomes";
 import { afterOutcome, callBlockedBy, parsePending, pendingKey, type PendingCall } from "@/lib/callOutcomeGate";
 import { BookingSystemBadge } from "@/components/employee/LeadFields";
 import FormsMenu from "@/components/employee/FormsMenu";
@@ -66,10 +66,12 @@ interface Lead {
 
 
 interface OutcomeRow {
+  id?: string;
   lead_id: string | null;
   outcome: string;
   objection_type: string | null;
   logged_at: string | null;
+  direction?: string | null; // 'inbound' = they called us (Dec 18 2026)
 }
 
 interface DialLogRow {
@@ -187,6 +189,10 @@ export default function BDRDialer() {
   const [leadCalls, setLeadCalls] = useState<Map<string, { n: number; last: string }>>(new Map());
   const [calledFilter, setCalledFilter] = useState<"all" | "1" | "2" | "3+" | "stale" | "answered" | "never" | "vm">("all");
   const [justCalled, setJustCalled] = useState<{ leadId: string; rowId: string } | null>(null);
+  // "They called us": the next outcome logged on this lead is their call back (direction 'inbound').
+  const [inboundFor, setInboundFor] = useState<string | null>(null);
+  // A different outcome picked within a few minutes of the last one: replace it (a correction) or add it to the call.
+  const [outcomeChoice, setOutcomeChoice] = useState<{ lead: Lead; label: string; callbackAt?: string | null; prev: OutcomeRow } | null>(null);
   // Firm-size sort: off = default order, asc = smallest firms (0 / unknown AUM) first, desc = biggest first.
   const [aumSort, setAumSort] = useState<"off" | "asc" | "desc">("off");
   // Firm type + state + city filters. They all combine, on top of the list tab, and are remembered per browser.
@@ -273,7 +279,7 @@ export default function BDRDialer() {
           .eq("user_id", user.id).is("released_at", null)
           .order("created_at", { ascending: false }).order("id").range(from, to)),
         fetchAllRows((from, to) => db.from("bdr_call_outcomes")
-          .select("id, lead_id, outcome, objection_type, logged_at")
+          .select("id, lead_id, outcome, objection_type, logged_at, direction")
           .eq("bdr_user_id", user.id)
           .order("logged_at", { ascending: false })
           .order("id").range(from, to)),
@@ -288,8 +294,8 @@ export default function BDRDialer() {
       setFirstMeetings((meetRows || []).filter((m: any) => !m.reschedule_count).map((m: any) => m.created_at));
       setLeads(leadRows || []);
       const all: OutcomeRow[] = (outcomeRows || []).map((r: any) => ({
-        lead_id: r.lead_id, outcome: r.outcome, objection_type: r.objection_type,
-        logged_at: r.logged_at || null,
+        id: r.id, lead_id: r.lead_id, outcome: r.outcome, objection_type: r.objection_type,
+        logged_at: r.logged_at || null, direction: r.direction || "outbound",
       }));
       setOutcomes(all);
       setDialLog((dialRows || []).map((r: any) => ({ dialed_at: r.dialed_at })));
@@ -555,7 +561,8 @@ export default function BDRDialer() {
   const effectiveness = useMemo(() => {
     const calc = (b: "week" | "month" | "all") => {
       const dials = dialLog.filter(d => inBucket(d.dialed_at, b)).length;
-      const talks = outcomes.filter(o => inBucket(o.logged_at, b) && !NO_CONNECT.has(o.outcome)).length;
+      // Their calls back to us aren't the rep's dials, so they stay out of the connect rate.
+      const talks = outcomes.filter(o => inBucket(o.logged_at, b) && o.direction !== "inbound" && !NO_CONNECT.has(o.outcome)).length;
       const meetings = firstMeetings.filter(m => inBucket(m, b)).length;
       return {
         dials, talks, meetings,
@@ -718,10 +725,11 @@ export default function BDRDialer() {
     }
   }, [userId]);
 
-  const setOutcomeFor = useCallback(async (lead: Lead, label: string, callbackAt?: string | null) => {
+  const setOutcomeFor = useCallback(async (lead: Lead, label: string, callbackAt?: string | null, mode?: "replace" | "add") => {
     if (!userId || !label) return;
     const def = OUTCOMES.find(o => o.label === label);
     if (!def) return;
+    const inbound = inboundFor === lead.id;
     if (def.label === "Schedule Callback" && !callbackAt) {
       // Open the date/time picker; actual save happens after confirmation
       const now = new Date();
@@ -731,23 +739,39 @@ export default function BDRDialer() {
       setCallbackTime("10:00");
       return;
     }
+    // Dec 18 2026: a different outcome within CORRECTION_MINUTES of the last one on this lead → ask first.
+    const prev = outcomes.find(o => o.lead_id === lead.id);
+    if (!mode && !inbound && prev && prev.direction !== "inbound" && prev.outcome !== label && prev.logged_at
+        && Date.now() - Date.parse(prev.logged_at) < CORRECTION_MINUTES * 60_000) {
+      setOutcomeChoice({ lead, label, callbackAt, prev });
+      return;
+    }
     setSavingId(lead.id);
     setLatestOutcomeByLead(prev => ({ ...prev, [lead.id]: label }));
-    const optimistic: OutcomeRow = { lead_id: lead.id, outcome: label, objection_type: def.objection, logged_at: new Date().toISOString() };
+    const optimistic: OutcomeRow = { lead_id: lead.id, outcome: label, objection_type: def.objection, logged_at: new Date().toISOString(), direction: inbound ? "inbound" : "outbound" };
     setOutcomes(prev => [optimistic, ...prev]);
+    if (inbound) setInboundFor(null);
     if (callbackAt) {
       setLeads(prev => prev.map(l => l.id === lead.id ? { ...l, callback_at: callbackAt } : l));
     }
     try {
-      const { error } = await (supabase as any).from("bdr_call_outcomes").insert({
+      const { data: saved, error } = await (supabase as any).from("bdr_call_outcomes").insert({
         bdr_user_id: userId,
         client_id: ownerClientId(clientId),
         lead_id: lead.id,
         outcome: def.label,
         objection_type: def.objection,
-      });
+        direction: inbound ? "inbound" : "outbound",
+      }).select("id, logged_at").maybeSingle();
       if (error) throw error;
-      if (def.label !== "Schedule Callback" || callbackAt) setPendingCall(afterOutcome(pendingCall, lead.id));
+      if (saved?.id) setOutcomes(p => p.map(o => (o === optimistic ? { ...o, id: saved.id, logged_at: saved.logged_at || o.logged_at } : o)));
+      if (mode === "replace" && outcomeChoice?.prev?.id) {
+        // A correction: the earlier outcome on this call is removed, so it isn't counted twice.
+        const old = outcomeChoice.prev;
+        await (supabase as any).from("bdr_call_outcomes").delete().eq("id", old.id);
+        setOutcomes(p => p.filter(o => o.id !== old.id));
+      }
+      if (!inbound && (def.label !== "Schedule Callback" || callbackAt)) setPendingCall(afterOutcome(pendingCall, lead.id));
       // Stage only moves on form completion / lost meetings — dialer outcomes never change it.
       const pipelineStage = lead.pipeline_stage || "cold";
       // Logging an outcome never moves the lead to "dialed" — only the Mark Dialed switch does.
@@ -793,7 +817,7 @@ export default function BDRDialer() {
       } else if (def.label === "Schedule Callback" && callbackAt) {
         toast({ title: "Callback scheduled", description: new Date(callbackAt).toLocaleString() });
       } else {
-        toast({ title: "Outcome logged" });
+        toast({ title: mode === "replace" ? `Changed to ${def.label}` : inbound ? "Logged their call back" : "Outcome logged" });
       }
     } catch (e: any) {
       setOutcomes(prev => prev.filter(o => o !== optimistic));
@@ -801,7 +825,7 @@ export default function BDRDialer() {
     } finally {
       setSavingId(null);
     }
-  }, [userId, clientId, recordDial, pendingCall, setPendingCall]);
+  }, [userId, clientId, recordDial, pendingCall, setPendingCall, outcomes, inboundFor, outcomeChoice]);
 
   const confirmCallback = useCallback(async () => {
     if (!callbackLead || !callbackDate || !callbackTime) return;
@@ -1495,7 +1519,7 @@ export default function BDRDialer() {
                       </button>
                       {lead.called && (() => { const a = answeredBy.get(lead.id); return (
                         <p className={`mt-1 text-center text-[10px] ${a?.answered ? "text-emerald-300/80" : "text-white/40"}`} title="Answered = someone picked up (front desk included), from the outcomes logged">
-                          Answered {a?.answered || 0}{a?.voicemails ? ` · VM ${a.voicemails}` : ""}
+                          Answered {a?.answered || 0}{a?.voicemails ? ` · VM ${a.voicemails}` : ""}{a?.inbound ? ` · Called back ${a.inbound}` : ""}
                         </p>); })()}
                       {justCalled?.leadId === lead.id && (
                         <button type="button" onClick={(e) => { e.stopPropagation(); undoCall(); }} className="mt-1 block w-full text-center text-[10px] text-white/50 hover:text-white underline">Undo</button>
@@ -1512,7 +1536,7 @@ export default function BDRDialer() {
                         onClick={(e) => e.stopPropagation()}
                         disabled={savingId === lead.id}
                         onChange={(e) => setOutcomeFor(lead, e.target.value)}
-                        className="w-full bg-transparent text-white text-xs px-2 py-2 rounded border border-white/10 hover:border-white/20 focus:border-[hsl(211,96%,56%)] focus:outline-none cursor-pointer"
+                        className={`w-full bg-transparent text-white text-xs px-2 py-2 rounded border ${inboundFor === lead.id ? "border-violet-400/70" : "border-white/10"} hover:border-white/20 focus:border-[hsl(211,96%,56%)] focus:outline-none cursor-pointer`}
                         style={{ background: current ? "hsla(211,96%,56%,.08)" : "hsla(0,0%,100%,.02)" }}
                       >
                         <option value="" className="bg-[hsl(220,35%,12%)]">— Select outcome —</option>
@@ -1540,6 +1564,11 @@ export default function BDRDialer() {
                           ))}
                         </optgroup>
                       </select>
+                      <button type="button" onClick={(e) => { e.stopPropagation(); setInboundFor(inboundFor === lead.id ? null : lead.id); }}
+                        className={`mt-1 text-[10px] ${inboundFor === lead.id ? "text-violet-300 font-semibold" : "text-white/40 hover:text-white/70"}`}
+                        title="They called you: the outcome you pick next is logged as their call back, not as one of your dials">
+                        {inboundFor === lead.id ? "They called us ✓ · now pick the outcome" : "They called us?"}
+                      </button>
                       {/* Forms on every lead: Discovery Meeting (1) (booking, filled in for this lead) and Onboarding Prep (2) (Onboarding Prep). */}
                       <div className="mt-2 flex justify-end">
                         <FormsMenu lead={{
@@ -1584,6 +1613,27 @@ export default function BDRDialer() {
           if (cur) toggleCalled(cur);
         }}
       />
+
+      {/* Dec 18 2026: a different outcome soon after the last one — a correction, or a second outcome on the same call? */}
+      <Dialog open={!!outcomeChoice} onOpenChange={(o) => !o && setOutcomeChoice(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader><DialogTitle>Change it, or add to this call?</DialogTitle></DialogHeader>
+          {outcomeChoice && (
+            <div className="space-y-3 text-sm text-white/75">
+              <p>You logged <b className="text-white">{outcomeChoice.prev.outcome}</b> for {outcomeChoice.lead.business_name || "this lead"} a few minutes ago.</p>
+              <div className="grid gap-2">
+                <Button onClick={() => { const c = outcomeChoice; setOutcomeFor(c.lead, c.label, c.callbackAt, "replace").finally(() => setOutcomeChoice(null)); }}>
+                  Change it to {outcomeChoice.label}
+                </Button>
+                <Button variant="outline" onClick={() => { const c = outcomeChoice; setOutcomeChoice(null); setOutcomeFor(c.lead, c.label, c.callbackAt, "add"); }}>
+                  Add {outcomeChoice.label} to the same call
+                </Button>
+                <p className="text-[11px] text-white/45">"Change" fixes a mis-pick. "Add" keeps both, e.g. Gatekeeper, then the owner said Need to Think. Either way it's one call.</p>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!callbackLead} onOpenChange={(o) => !o && setCallbackLead(null)}>
         <DialogContent className="max-w-sm">
