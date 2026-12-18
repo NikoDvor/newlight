@@ -15554,10 +15554,13 @@ export type Database = {
           is_template: boolean
           notes: string | null
           recur: string | null
+          remind_at: string | null
+          reminded_at: string | null
           source: string
           template_id: string | null
           title: string
           updated_at: string
+          urgent: boolean
           user_id: string
         }
         ComputedFields: never
@@ -15571,10 +15574,13 @@ export type Database = {
           is_template?: boolean
           notes?: string | null
           recur?: string | null
+          remind_at?: string | null
+          reminded_at?: string | null
           source?: string
           template_id?: string | null
           title: string
           updated_at?: string
+          urgent?: boolean
           user_id: string
         }
         Update: {
@@ -15587,10 +15593,13 @@ export type Database = {
           is_template?: boolean
           notes?: string | null
           recur?: string | null
+          remind_at?: string | null
+          reminded_at?: string | null
           source?: string
           template_id?: string | null
           title?: string
           updated_at?: string
+          urgent?: boolean
           user_id?: string
         }
         Relationships: [
