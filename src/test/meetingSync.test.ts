@@ -177,3 +177,18 @@ describe("client check-ins (service meetings)", async () => {
     expect(m.planServiceCancel(checkin({ zoom_meeting_id: "z", starts_at: at(-60) }), NOW)).toMatchObject({ deleteZoom: false, emailClient: false });
   });
 });
+
+describe("check-in series renewal", async () => {
+  const { renewPlan } = await import("../../supabase/functions/_shared/manualMeetingLogic");
+  it("adds 12 more at the same spacing when under 3 weeks are left", () => {
+    const r = renewPlan({ starts_at: at(10 * 24 * 60), ends_at: at(10 * 24 * 60 + 45), recurrence_frequency: "weekly" }, NOW);
+    expect(r.plan).toBe(true); expect(r.next).toHaveLength(12);
+    expect(Date.parse(r.next[0].starts_at) - Date.parse(at(10 * 24 * 60))).toBe(7 * 86400_000);
+    expect(Date.parse(r.next[0].ends_at) - Date.parse(r.next[0].starts_at)).toBe(45 * 60000);
+  });
+  it("biweekly spacing; not yet when far out; once only", () => {
+    expect(Date.parse(renewPlan({ starts_at: at(60), recurrence_frequency: "biweekly" }, NOW).next[0].starts_at) - Date.parse(at(60))).toBe(14 * 86400_000);
+    expect(renewPlan({ starts_at: at(30 * 24 * 60) }, NOW).plan).toBe(false);
+    expect(renewPlan({ starts_at: at(60), metadata: { series_renewed_at: "x" } }, NOW).plan).toBe(false);
+  });
+});

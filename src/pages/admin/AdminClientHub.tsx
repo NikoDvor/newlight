@@ -1,5 +1,6 @@
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useMemo, useState } from "react";
+import { endClientCheckins } from "@/lib/offboarding";
 import { Link, NavLink, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, FileText, KeyRound, Loader2, Mail, Phone, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -176,7 +177,9 @@ function ClientFileView({ clientId }: { clientId: string }) {
     if (toFormer && reason === null) return;
     const { error } = await (supabase as any).from("clients").update({ former_client_at: toFormer ? new Date().toISOString() : null, former_client_reason: toFormer ? reason || null : null }).eq("id", clientId);
     if (error) return toast.error(error.message);
-    toast.success(toFormer ? "Marked former" : "Marked current");
+    // Dec 18 2026: their future check-ins end too (Zoom deleted, no cancellation emails).
+    const ended = toFormer ? await endClientCheckins(clientId).catch(() => 0) : 0;
+    toast.success(toFormer ? `Marked former${ended ? ` · ${ended} upcoming check-in${ended === 1 ? "" : "s"} cancelled` : ""}` : "Marked current. Set up their check-ins again from Account settings → Recurring Meetings.");
     reload();
   };
   const saveNotes = async () => {

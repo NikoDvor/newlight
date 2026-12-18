@@ -14,7 +14,7 @@ import { repAlertText } from "./meetingMessageRules.ts";
 import { deliverSms } from "./sendLog.ts";
 import {
   clientEmailsAllowed, isServiceCheckin, MAX_SYNC_ATTEMPTS, type MeetingRow, minutesUntil, planCancel, planCreate, planServiceCancel,
-  planServiceCreate, planServiceUpdate, planUpdate, shouldAlertRep,
+  planServiceCreate, planServiceUpdate, planUpdate, renewPlan, shouldAlertRep,
 } from "./manualMeetingLogic.ts";
 
 const APP = "https://newlight-app.com";
@@ -270,13 +270,15 @@ async function handleCancel(sb: any, q: any): Promise<Outcome> {
 // ── Client check-ins (Dec 18 2026): Zoom per meeting, client confirmation / moved / cancelled emails with a calendar
 // invite (one UID per meeting, sequence raised on each change) and a "request a different time" button. ──
 const SERVICE_EMAIL = "team@newlightgen.com";
-function checkinMail(a: { kind: "confirmed" | "moved" | "cancelled"; name: string; when: string; joinUrl: string | null; series?: string | null }) {
+const reschedUrl = (token: string | null | undefined) => (token ? `${APP}/checkin/${token}` : null);
+function checkinMail(a: { kind: "confirmed" | "moved" | "cancelled"; name: string; when: string; joinUrl: string | null; series?: string | null; moveUrl?: string | null }) {
   const heading = a.kind === "confirmed" ? "Your NewLight check-in is booked" : a.kind === "moved" ? "Your NewLight check-in has moved" : "Your NewLight check-in is cancelled";
   const line = a.kind === "confirmed" ? "Your check-in with the NewLight service team is booked for" : a.kind === "moved" ? "Your check-in with the NewLight service team has moved to" : "This check-in with the NewLight service team is cancelled:";
   const greeting = `Hi ${a.name || "there"},`;
-  const resched = `mailto:${SERVICE_EMAIL}?subject=${encodeURIComponent("Different time for our check-in")}&body=${encodeURIComponent(`Our check-in on ${a.when} doesn't work. Times that suit us better: `)}`;
+  // Dec 18 2026: the client picks a new time themselves (/checkin/<token>); the mailto is only a fallback.
+  const resched = a.moveUrl || `mailto:${SERVICE_EMAIL}?subject=${encodeURIComponent("Different time for our check-in")}&body=${encodeURIComponent(`Our check-in on ${a.when} doesn't work. Times that suit us better: `)}`;
   const text = [greeting, "", `${line} ${a.when}.`, a.series ? `\n${a.series}` : "", a.kind !== "cancelled" && a.joinUrl ? `\nJoin on Zoom: ${a.joinUrl}` : "",
-    a.kind !== "cancelled" ? `\nNeed a different time? Reply to this email or write to ${SERVICE_EMAIL}.` : `\nQuestions? Write to ${SERVICE_EMAIL}.`, "", "The NewLight service team"].filter((l) => l !== "").join("\n");
+    a.kind !== "cancelled" ? (a.moveUrl ? `\nNeed a different time? Pick one here: ${a.moveUrl}` : `\nNeed a different time? Reply to this email or write to ${SERVICE_EMAIL}.`) : `\nQuestions? Write to ${SERVICE_EMAIL}.`, "", "The NewLight service team"].filter((l) => l !== "").join("\n");
   const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#111;">
   <div style="max-width:560px;margin:0 auto;padding:32px 24px;">
     <h1 style="font-size:22px;font-weight:700;margin:0 0 16px;">${heading}</h1>
@@ -284,17 +286,18 @@ function checkinMail(a: { kind: "confirmed" | "moved" | "cancelled"; name: strin
     <p style="font-size:15px;line-height:1.6;margin:0 0 12px;">${escHtml(line)} <strong>${escHtml(a.when)}</strong>.</p>
     ${a.series ? `<p style="font-size:14px;line-height:1.6;color:#374151;margin:0 0 12px;">${escHtml(a.series)}</p>` : ""}
     ${a.kind !== "cancelled" && a.joinUrl ? `<div style="margin:24px 0;padding:20px;background:#EFF6FF;border-radius:12px;border:1px solid #BFDBFE;text-align:center;">${button(a.joinUrl, "Join Zoom Meeting")}<p style="margin:12px 0 0;font-size:12px;color:#1E40AF;word-break:break-all;">${escHtml(a.joinUrl)}</p></div>` : ""}
-    ${a.kind !== "cancelled" ? `<p style="margin:16px 0 0;"><a href="${escHtml(resched)}" style="font-size:14px;color:#2563EB;">Need a different time? Ask for one</a></p>` : ""}
+    ${a.kind !== "cancelled" ? `<p style="margin:16px 0 0;"><a href="${escHtml(resched)}" style="font-size:14px;color:#2563EB;">${a.moveUrl ? "Need a different time? Pick a new one" : "Need a different time? Ask for one"}</a></p>` : ""}
     <p style="font-size:12px;color:#9ca3af;margin:32px 0 0;">The NewLight service team · ${SERVICE_EMAIL}</p>
   </div>
 </body></html>`;
   const subject = a.kind === "confirmed" ? `Your NewLight check-in: ${a.when}` : a.kind === "moved" ? `Moved: your NewLight check-in is now ${a.when}` : `Cancelled: NewLight check-in on ${a.when}`;
   return { html, text, subject };
 }
-function checkinIcs(row: any, uid: string, sequence: number, joinUrl: string | null, cancel = false) {
+function checkinIcs(row: any, uid: string, sequence: number, joinUrl: string | null, cancel = false, moveUrl: string | null = null) {
   const method = cancel ? "CANCEL" : "PUBLISH";
+  const desc = [!cancel && joinUrl ? `Join the Zoom meeting: ${joinUrl}` : "", !cancel && moveUrl ? `Need to move it? Pick a new time: ${moveUrl}` : ""].filter(Boolean).join("\n\n");
   const ics = buildIcs({ uid, sequence, method, title: "NewLight check-in", startsAt: row.starts_at, endsAt: endOf(row),
-    description: !cancel && joinUrl ? `Join the Zoom meeting: ${joinUrl}` : undefined, location: !cancel ? joinUrl || undefined : undefined, alarmMinutes: cancel ? undefined : 15 });
+    description: desc || undefined, location: !cancel ? joinUrl || undefined : undefined, alarmMinutes: cancel ? undefined : 15 });
   return [icsAttachment(ics, method as any, "check-in.ics")];
 }
 async function clientName(sb: any, row: any) {
@@ -326,13 +329,15 @@ async function checkinCreate(sb: any, q: any, evt: any): Promise<Outcome> {
     if (q.attempts < MAX_SYNC_ATTEMPTS) return { done: false, result: { retry: "zoom_failed" } };
   }
   const uid = icsUid(evt.id, meta);
+  const token = typeof meta.reschedule_token === "string" && meta.reschedule_token ? meta.reschedule_token : crypto.randomUUID().replace(/-/g, "");
+  const moveUrl = reschedUrl(token);
   const result: Record<string, unknown> = { zoom: joinUrl ? hostedBy : "none", checkin: true };
   if (plan.emailClient && plan.clientEmail) {
     const series = evt.recurrence_series_id ? `This check-in repeats ${String(evt.recurrence_frequency || "weekly").replace("biweekly", "every two weeks")} at the same time. Each one has its own Zoom link, sent in the reminder before it.` : null;
-    const m = checkinMail({ kind: "confirmed", name: await clientName(sb, evt), when: whenPT(evt.starts_at), joinUrl, series });
-    result.client_email = await sendMail(plan.clientEmail, m.subject, m.html, m.text, checkinIcs(evt, uid, 0, joinUrl), "service-checkin");
+    const m = checkinMail({ kind: "confirmed", name: await clientName(sb, evt), when: whenPT(evt.starts_at), joinUrl, series, moveUrl });
+    result.client_email = await sendMail(plan.clientEmail, m.subject, m.html, m.text, checkinIcs(evt, uid, 0, joinUrl, false, moveUrl), "service-checkin");
   } else result.client_email = plan.clientEmail ? "series_follow_on" : "no_email";
-  await sb.from("bdr_calendar_events").update({ metadata: { ...meta, ics_uid: uid, ics_seq: 0, ...(hostedBy ? { zoom_hosted_by: hostedBy } : {}), ...(result.client_email === true ? { client_invited_at: new Date().toISOString() } : {}) } }).eq("id", evt.id);
+  await sb.from("bdr_calendar_events").update({ metadata: { ...meta, ics_uid: uid, ics_seq: 0, reschedule_token: token, ...(hostedBy ? { zoom_hosted_by: hostedBy } : {}), ...(result.client_email === true ? { client_invited_at: new Date().toISOString() } : {}) } }).eq("id", evt.id);
   return { done: true, result };
 }
 
@@ -348,8 +353,9 @@ async function checkinUpdate(sb: any, q: any, evt: any): Promise<Outcome> {
   const seq = icsSeq(meta) + 1, uid = icsUid(evt.id, meta);
   await sb.from("bdr_calendar_events").update({ reminder_24h_sent_at: null, reminder_3h_sent_at: null, reminder_15m_sent_at: null, metadata: { ...meta, ics_uid: uid, ics_seq: seq } }).eq("id", evt.id);
   if (plan.emailClient && plan.clientEmail) {
-    const m = checkinMail({ kind: "moved", name: await clientName(sb, evt), when: whenPT(evt.starts_at), joinUrl: evt.zoom_join_url });
-    result.client_email = await sendMail(plan.clientEmail, m.subject, m.html, m.text, checkinIcs(evt, uid, seq, evt.zoom_join_url), "service-checkin");
+    const moveUrl = reschedUrl(meta.reschedule_token);
+    const m = checkinMail({ kind: "moved", name: await clientName(sb, evt), when: whenPT(evt.starts_at), joinUrl: evt.zoom_join_url, moveUrl });
+    result.client_email = await sendMail(plan.clientEmail, m.subject, m.html, m.text, checkinIcs(evt, uid, seq, evt.zoom_join_url, false, moveUrl), "service-checkin");
   }
   return { done: true, result };
 }
@@ -470,6 +476,44 @@ export async function sendRepAlerts(sb: any): Promise<Array<Record<string, unkno
       meta: { event_id: evt.id, lead_id: evt.lead_id ?? null, step: "rep_15m" },
     })).status : "no_phone";
     out.push({ event_id: evt.id, rep_alert: sent, rep_text: text });
+  }
+  return out;
+}
+
+/**
+ * Check-in series renew themselves (Dec 18 2026): when a live client's series has under three weeks of meetings left,
+ * the next 12 are added at the same weekday, time, length and spacing. Each new row gets its Zoom meeting through
+ * the normal sync (no client email: it isn't the first of the series; each reminder carries its link). Stops for
+ * former or paused clients. Runs from the 5-minute reminder job; the newest row's marker keeps it to once per series.
+ */
+export async function renewCheckinSeries(sb: any): Promise<Array<Record<string, unknown>>> {
+  const out: Array<Record<string, unknown>> = [];
+  const { data: rows } = await sb.from("bdr_calendar_events")
+    .select("id, calendar_id, user_id, client_id, title, notes, starts_at, ends_at, recurrence_series_id, recurrence_frequency, source, metadata, attendance")
+    .eq("meeting_kind", "service").not("client_id", "is", null).not("recurrence_series_id", "is", null)
+    .gt("starts_at", new Date(Date.now() - 60 * 86400_000).toISOString()).order("starts_at", { ascending: false }).limit(2000);
+  const latest = new Map<string, any>();
+  for (const r of rows || []) if (!latest.has(r.recurrence_series_id)) latest.set(r.recurrence_series_id, r);
+  for (const last of latest.values()) {
+    if (last.attendance === "cancelled") continue; // a series someone ended stays ended
+    const { plan, next } = renewPlan(last, Date.now());
+    if (!plan) continue;
+    const { data: cl } = await sb.from("clients").select("former_client_at, billing_paused_at, status").eq("id", last.client_id).maybeSingle();
+    if (!cl || cl.former_client_at || cl.billing_paused_at || ["archived", "cancelled"].includes(cl.status)) continue;
+    // Claim the series on its newest row so two overlapping runs can't both add meetings.
+    const { data: claimed } = await sb.from("bdr_calendar_events").update({ metadata: { ...(last.metadata || {}), series_renewed_at: new Date().toISOString() } })
+      .eq("id", last.id).is("metadata->>series_renewed_at", null).select("id");
+    if (!claimed?.length) continue;
+    const meta = { ...(last.metadata || {}) };
+    for (const k of ["ics_uid", "ics_seq", "reschedule_token", "client_invited_at", "zoom_hosted_by", "series_renewed_at", "reschedule_by_client_at"]) delete meta[k];
+    const ins = next.map((n) => ({
+      calendar_id: last.calendar_id, user_id: last.user_id, client_id: last.client_id, title: last.title, notes: last.notes,
+      starts_at: n.starts_at, ends_at: n.ends_at, meeting_kind: "service", attendance: "pending", source: last.source,
+      recurrence_frequency: last.recurrence_frequency, recurrence_series_id: last.recurrence_series_id, recurrence_end_date: next[next.length - 1].starts_at,
+      metadata: { ...meta, renewed_from: last.id },
+    }));
+    const { error } = await sb.from("bdr_calendar_events").insert(ins);
+    out.push({ series: last.recurrence_series_id, added: error ? 0 : ins.length, error: error?.message });
   }
   return out;
 }

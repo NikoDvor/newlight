@@ -153,6 +153,7 @@ const AdminHouseholds = lazyP(() => import("./pages/admin/AdminHouseholds"));
 const AdminWebinars = lazyP(() => import("./pages/admin/AdminWebinars"));
 const WebinarRegistration = lazyP(() => import("./pages/WebinarRegistration"));
 const MeetingCancel = lazyP(() => import("./pages/MeetingCancel"));
+const CheckinReschedule = lazyP(() => import("./pages/CheckinReschedule"));
 const Onboarding = lazyP(() => import("./pages/Onboarding"));
 const Enterprise = lazyP(() => import("./pages/Enterprise"));
 const ClientSetup = lazyP(() => import("./pages/ClientSetup"));
@@ -316,6 +317,7 @@ const App = () => {
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/account-security" element={<AccountSecurity />} />
               <Route path="/meeting/cancel/:token" element={<MeetingCancel />} />
+              <Route path="/checkin/:token" element={<CheckinReschedule />} />
               <Route path="/book/:slug" element={<BookingPage />} />
               <Route path="/meet/:slug" element={<FirmBookingPublic />} />
               <Route path="/bdr/book/:slug" element={<BDRBookingPublic />} />

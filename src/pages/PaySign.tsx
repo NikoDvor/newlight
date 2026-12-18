@@ -120,6 +120,7 @@ export default function PaySign() {
   const [onbPocId, setOnbPocId] = useState("");
   const [onbPocOpen, setOnbPocOpen] = useState(false);
   const [onbAvailability, setOnbAvailability] = useState<any>(null);
+  const [onbBusy, setOnbBusy] = useState<{ start: string; end: string }[]>([]);
   const [onbMinNotice, setOnbMinNotice] = useState(0);
   const [onbTimezone, setOnbTimezone] = useState<string | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
@@ -187,6 +188,7 @@ export default function PaySign() {
       })
       .then(({ data }) => {
         setOnbAvailability(data?.availability || null);
+        setOnbBusy(Array.isArray(data?.busy) ? data.busy : []);
         setOnbTimezone(data?.timezone || null);
         setOnbMinNotice(typeof data?.min_notice_minutes === "number" ? data.min_notice_minutes : 0);
       });
@@ -265,11 +267,12 @@ export default function PaySign() {
       minNoticeMinutes: onbMinNotice,
       daysAhead: 14,
       timeZone: tz,
+      booked: onbBusy.map((b) => ({ start: new Date(b.start), end: new Date(b.end) })), // Dec 18 2026: no double-booking the host
     }).map((d) => ({
       date: d,
       label: d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }),
     }));
-  }, [onbPocId, onbAvailability, onbTimezone, onbMinNotice]);
+  }, [onbPocId, onbAvailability, onbTimezone, onbMinNotice, onbBusy]);
 
   const currentStep: StepKey = allDone
     ? "done"

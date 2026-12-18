@@ -269,7 +269,12 @@ Deno.serve(async (req) => {
     if (!pocId || typeof pocId !== "string") return json({ error: "poc_user_id is required" }, 400);
     try {
       const cal = await ensureOnboardingCalendar(pocId);
+      // Dec 18 2026: the host's other meetings (any of their calendars) so the picker never offers a taken time.
+      const { data: taken } = await supabase.from("bdr_calendar_events").select("starts_at, ends_at")
+        .eq("user_id", pocId).not("attendance", "in", "(cancelled,rescheduled)")
+        .gte("ends_at", new Date().toISOString()).lte("starts_at", new Date(Date.now() + 21 * 86400_000).toISOString()).limit(1000);
       return json({
+        busy: (taken || []).map((r: any) => ({ start: r.starts_at, end: r.ends_at || r.starts_at })),
         calendar_id: cal.id,
         timezone: cal.timezone || "America/Los_Angeles",
         availability: cal.availability || null,

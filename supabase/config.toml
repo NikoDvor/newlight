@@ -42,3 +42,6 @@ project_id = "irvrmkshjcyabjubihmp"
     verify_jwt = false
   [functions.ops-alerts]
     verify_jwt = false
+
+[functions.checkin-reschedule]
+  verify_jwt = false

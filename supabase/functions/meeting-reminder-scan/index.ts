@@ -9,7 +9,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { cronAuthorized, requireStaff, authJson } from "../_shared/auth.ts";
 // SECURITY: cron-only (x-cron-secret) or admin/operator; anyone else gets 401/403.
 import { attendeeEmail, loadAttendees } from "../_shared/meetingAttendees.ts";
-import { processPending, sendRepAlerts } from "../_shared/meetingSync.ts";
+import { processPending, renewCheckinSeries, sendRepAlerts } from "../_shared/meetingSync.ts";
 import { clientEmailsAllowed } from "../_shared/manualMeetingLogic.ts";
 import { runMessageSchedule } from "../_shared/meetingMessages.ts";
 
@@ -54,6 +54,8 @@ Deno.serve(async (req) => {
   let syncResults: unknown[] = [];
   let repAlerts: unknown[] = [];
   try { syncResults = await processPending(supabase); } catch (e) { console.error("meeting sync sweep failed", e); }
+  // Dec 18 2026: client check-in series add their next 12 meetings before they run out.
+  try { const renewed = await renewCheckinSeries(supabase); if (renewed.length) console.log("[check-in series renewed]", JSON.stringify(renewed)); } catch (e) { console.error("check-in series renew failed", e); }
   try { repAlerts = await sendRepAlerts(supabase); } catch (e) { console.error("rep alerts failed", e); }
   // NewLight sales meetings: the prospect's texts + emails (booked, 48h, 24h, 5h, 2h, 15m) come from ONE schedule.
   let prospectMessages: unknown[] = [];

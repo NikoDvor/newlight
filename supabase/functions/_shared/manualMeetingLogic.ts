@@ -125,3 +125,15 @@ export function planServiceCancel(snap: MeetingRow, nowMs: number): { deleteZoom
   const clientEmail = validEmail(snap.metadata?.email);
   return { deleteZoom: future && !!snap.zoom_meeting_id, emailClient: future && !!clientEmail && clientEmailsAllowed(snap.metadata), clientEmail };
 }
+
+/** Renew a check-in series when its newest meeting is under 21 days away (12 more, same spacing). Pure; tested. */
+export function renewPlan(last: { starts_at: string; ends_at?: string | null; recurrence_frequency?: string | null; metadata?: Record<string, unknown> | null }, nowMs: number, count = 12) {
+  const start = new Date(last.starts_at).getTime();
+  if (last.metadata?.series_renewed_at || start - nowMs > 21 * 86400_000 || start < nowMs - 30 * 86400_000) return { plan: false, next: [] as { starts_at: string; ends_at: string }[] };
+  const len = last.ends_at ? new Date(last.ends_at).getTime() - start : 30 * 60000;
+  const step = (last.recurrence_frequency === "biweekly" ? 14 : 7) * 86400_000;
+  const next: { starts_at: string; ends_at: string }[] = [];
+  let t = start;
+  while (next.length < count) { t += step; if (t > nowMs) next.push({ starts_at: new Date(t).toISOString(), ends_at: new Date(t + len).toISOString() }); }
+  return { plan: true, next };
+}
