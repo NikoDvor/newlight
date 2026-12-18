@@ -15537,6 +15537,66 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_todos: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          done_at: string | null
+          due_on: string
+          ended_on: string | null
+          id: string
+          is_template: boolean
+          notes: string | null
+          recur: string | null
+          source: string
+          template_id: string | null
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          due_on?: string
+          ended_on?: string | null
+          id?: string
+          is_template?: boolean
+          notes?: string | null
+          recur?: string | null
+          source?: string
+          template_id?: string | null
+          title: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          done_at?: string | null
+          due_on?: string
+          ended_on?: string | null
+          id?: string
+          is_template?: boolean
+          notes?: string | null
+          recur?: string | null
+          source?: string
+          template_id?: string | null
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nl_todos_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "nl_todos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nl_training_activity_days: {
         Row: {
           created_at: string
@@ -20202,6 +20262,7 @@ export type Database = {
           module_access: NonNullable<Json>
           next_checkin: string | null
           notes: string | null
+          tools: NonNullable<Json>
           updated_at: string
           updated_by: string | null
         }
@@ -20215,6 +20276,7 @@ export type Database = {
           module_access?: NonNullable<Json>
           next_checkin?: string | null
           notes?: string | null
+          tools?: NonNullable<Json>
           updated_at?: string
           updated_by?: string | null
         }
@@ -20227,6 +20289,7 @@ export type Database = {
           module_access?: NonNullable<Json>
           next_checkin?: string | null
           notes?: string | null
+          tools?: NonNullable<Json>
           updated_at?: string
           updated_by?: string | null
         }
