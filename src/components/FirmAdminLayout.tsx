@@ -13,6 +13,7 @@ import { DbDownBanner } from "@/components/DbDownBanner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import SupportButton from "@/components/support/SupportButton";
 import FirmGetStarted from "@/components/firm/FirmGetStarted";
+import { AppTour } from "@/components/tour/AppTour";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
@@ -258,6 +259,7 @@ export default function FirmAdminLayout() {
             </div>
           )}
           <DbDownBanner />
+          <AppTour />
           <main ref={mainRef} className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
               {scope && (

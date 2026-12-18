@@ -12,6 +12,7 @@ import { useClientManifest } from "@/hooks/useClientManifest";
 import { PWAInstallButton } from "@/components/PWAInstallButton";
 import { CheckForUpdatesButton } from "@/components/CheckForUpdatesButton";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
+import { AppTour } from "@/components/tour/AppTour";
 
 import { GlobalModuleSearch } from "@/components/GlobalModuleSearch";
 
@@ -88,6 +89,8 @@ export function AdminLayout() {
               </DropdownMenu>
             </div>
           </header>
+          {/* outside the per-page key so a tour survives moving between pages */}
+          <AppTour />
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
                 <PWAInstallBanner appName="NewLight" />

@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ArrowLeft, ArrowRight } from "lucide-react";
+import { setDemoPkg } from "@/lib/demoPackage";
+import type { PackageKey } from "@/lib/packages";
 
 /**
  * Live app tour — walks a salesman through the REAL screens, one frame at a time.
@@ -12,7 +14,9 @@ import { X, ArrowLeft, ArrowRight } from "lucide-react";
  * shows as a centered card instead — the tour never gets stuck.
  */
 
-interface Step { route: string; target?: string; title: string; body: string }
+/** Dec 18 2026: three tours share this engine: ?tour=app (salesman), ?tour=admin (NewLight admin), ?tour=demo (the
+ *  salesman's Demo of a firm account; steps can switch the demo package to show the locks). */
+interface Step { route: string; target?: string; title: string; body: string; pkg?: PackageKey }
 
 export const APP_TOUR: Step[] = [
   { route: "/employee/generic", title: "Welcome to your app", body: "This is My Pipeline — home. Everything you need today starts here. Tap Next to walk through every screen." },
@@ -29,6 +33,35 @@ export const APP_TOUR: Step[] = [
   { route: "/employee/training", title: "You're done", body: "That's the whole app. Back to training — and come back to this tour anytime from Module 2." },
 ];
 
+export const ADMIN_TOUR: Step[] = [
+  { route: "/admin", title: "Welcome to the Command Center", body: "This is AI Insights, your home. Every number here is live. Tap Next to walk through the whole app." },
+  { route: "/admin", target: "#dash-contribution", title: "What we brought our clients", body: "Visitors, leads, meetings, clients and confirmed revenue that came from NewLight's work, for every client, and whether each client's tracking is set up." },
+  { route: "/admin", target: "#dash-meetings", title: "Meetings & tasks", body: "Every sales meeting and task for any period, with the calendar to jump to any date." },
+  { route: "/admin/growth-advisor", title: "AI Growth Advisor", body: "The service side. Today shows what needs attention, your meetings, your to-do list (Claude's items in purple, manual in yellow, repeating in blue, urgent in red) and every client's work." },
+  { route: "/admin/growth-advisor/reports", title: "Client reports", body: "Each week the app drafts every client's report. Download it, edit it, upload the final file, present it in the meeting and send it from here." },
+  { route: "/admin/growth-advisor/compliance", title: "Compliance & approvals", body: "What needs approving comes first: the Content Vault. Nothing goes public without the check, the firm's approval and our final approval." },
+  { route: "/admin/statistics/close-rates", title: "Close rates", body: "Conversion at every stage, Cold → Warm → Hot → Won, for the company, a team or one salesman, by channel, call outcome and meeting number." },
+  { route: "/admin/statistics/cold", title: "Cold outreach", body: "Dialer, Text and LinkedIn, each with its own numbers and templates." },
+  { route: "/admin/lead-organization", title: "Lead Organization", body: "Every lead, meeting and follow-up by salesman, plus reassigning, territories and imports." },
+  { route: "/admin/won-clients", title: "Clients", body: "Every client's file. The Health tab shows each client's services, flags, deliverables, firm access, tools and billing." },
+  { route: "/admin/legal-vault", title: "Legal Vault", body: "Every document a client signed. NewLight's own papers are in Company Records." },
+  { route: "/admin", title: "You're done", body: "That's the Command Center. Start this tour again any time from the button on AI Insights." },
+];
+
+export const DEMO_TOUR: Step[] = [
+  { route: "/firm", pkg: "enterprise", title: "Your firm's own Command Center", body: "This is what the firm gets with Enterprise: their own app, branded, with sample clients. Let's walk through it." },
+  { route: "/firm", target: "#dash-contribution", title: "What NewLight brings them", body: "Every visitor, lead, meeting and client that came from our work, and their share of everything. Proof, not promises." },
+  { route: "/firm/growth", title: "AI Growth Advisor", body: "Step 1 and 2: getting found and filling the calendar. Their services, the work in progress, what's waiting on them and their results." },
+  { route: "/firm/statistics", title: "Statistics", body: "Every number for any day, week, month, quarter or year: close rates at every stage, by advisor." },
+  { route: "/firm/sales-pipeline", title: "Their pipeline", body: "Step 3: winning the client. Every prospect from booked meeting to won client, with every outcome logged." },
+  { route: "/firm/meeting-vault", title: "Meeting Vault", body: "Every meeting ever, with recordings and outcomes. Nothing gets lost." },
+  { route: "/firm/compliance/approvals", title: "Compliance built in", body: "Every post, page and ad is checked and approved before it goes out." },
+  { route: "/firm/growth", pkg: "command_center", title: "Command Center package", body: "With Command Center only, the growth services lock: still visible, with a lock. That's what they'd add with Growth or Enterprise." },
+  { route: "/firm/sales-pipeline", pkg: "growth", title: "Growth package", body: "With Growth only, the sales pipeline locks instead. Enterprise unlocks everything." },
+  { route: "/firm", pkg: "enterprise", title: "Back to Enterprise", body: "Everything unlocked. Pick a package any time from the bar at the top of the demo." },
+];
+const TOURS: Record<string, Step[]> = { app: APP_TOUR, admin: ADMIN_TOUR, demo: DEMO_TOUR };
+
 type Rect = { top: number; left: number; width: number; height: number };
 
 export function AppTour() {
@@ -36,23 +69,28 @@ export function AppTour() {
   const navigate = useNavigate();
   const params = new URLSearchParams(location.search);
   const [active, setActive] = useState(false);
+  const [tourKey, setTourKey] = useState("app");
+  const TOUR = TOURS[tourKey] || APP_TOUR;
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
 
-  // Start from ?tour=app
+  // Start from ?tour=app | admin | demo
   useEffect(() => {
-    if (params.get("tour") === "app" && !active) {
-      setActive(true); setI(0);
-      navigate(APP_TOUR[0].route, { replace: true });
+    const k = params.get("tour");
+    if (k && TOURS[k] && !active) {
+      setTourKey(k); setActive(true); setI(0);
+      if (TOURS[k][0].pkg) setDemoPkg(TOURS[k][0].pkg!);
+      navigate(TOURS[k][0].route, { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.search]);
 
-  const step = APP_TOUR[i];
+  const step = TOUR[i];
 
-  // Go to the step's route
+  // Go to the step's route (and, on the Demo tour, show the step's package)
   useEffect(() => {
     if (!active || !step) return;
+    if (step.pkg) setDemoPkg(step.pkg);
     if (location.pathname !== step.route) navigate(step.route);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, i]);
@@ -87,7 +125,7 @@ export function AppTour() {
 
   if (!active || !step) return null;
   const end = () => { setActive(false); setI(0); };
-  const last = i === APP_TOUR.length - 1;
+  const last = i === TOUR.length - 1;
   const pad = 8;
 
   // Place the card below the target if there's room, else above; centered when no target.
@@ -118,13 +156,13 @@ export function AppTour() {
       <motion.div key={"c" + i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
         className="absolute rounded-2xl border border-[hsla(197,100%,55%,.45)] bg-[hsl(222,42%,8%)] p-4 shadow-[0_20px_60px_-20px_hsla(197,100%,50%,.6)]" style={cardStyle}>
         <div className="flex items-center justify-between">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[hsl(197,100%,62%)]">Tour · {i + 1} / {APP_TOUR.length}</span>
+          <span className="text-[10px] font-semibold uppercase tracking-[0.25em] text-[hsl(197,100%,62%)]">Tour · {i + 1} / {TOUR.length}</span>
           <button type="button" onClick={end} aria-label="End tour"><X className="h-4 w-4 text-white/50" /></button>
         </div>
         <div className="mt-2 text-[16px] font-semibold text-white">{step.title}</div>
         <p className="mt-1 text-[13.5px] leading-relaxed text-white/75">{step.body}</p>
         <div className="mt-3 flex gap-1">
-          {APP_TOUR.map((_, k) => <span key={k} className="h-[3px] flex-1 rounded-full" style={{ background: k <= i ? "hsl(197,100%,58%)" : "hsla(0,0%,100%,.12)" }} />)}
+          {TOUR.map((_, k) => <span key={k} className="h-[3px] flex-1 rounded-full" style={{ background: k <= i ? "hsl(197,100%,58%)" : "hsla(0,0%,100%,.12)" }} />)}
         </div>
         <div className="mt-3 flex items-center justify-between">
           <button type="button" disabled={i === 0} onClick={() => setI(i - 1)} className="inline-flex items-center gap-1 text-[12px] text-white/60 disabled:opacity-30"><ArrowLeft className="h-3.5 w-3.5" />Back</button>

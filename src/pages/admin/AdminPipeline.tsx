@@ -108,6 +108,7 @@ export default function AdminPipeline() {
           ))}
         </div> : <span />}
         {tab === "overview" && <div className="flex items-center gap-2">
+          {!getAccountScope() && <a href="/admin?tour=admin" className="rounded-lg border border-sky-400/30 px-2.5 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/10">Tour the app</a>}
           <button type="button" role="switch" aria-checked={todayMode} onClick={() => setTodayMode((v) => !v)}
             title={todayMode ? "Every section shows today only" : "Each section uses its own time filter"}
             className={`inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold text-white ${todayMode ? "border-[hsla(197,100%,60%,.5)] bg-[hsla(197,100%,55%,.15)]" : "border-white/10 bg-white/5"}`}>

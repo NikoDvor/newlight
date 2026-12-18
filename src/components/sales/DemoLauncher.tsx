@@ -22,7 +22,12 @@ export default function DemoLauncher() {
   const [pkg, setPkg] = useState<PackageKey>(getDemoPkg);
   useEffect(() => {
     db.from("clients").select("id, business_name, firm_type").eq("sales_demo", true).order("business_name")
-      .then(({ data }: any) => setSamples((data || []) as Sample[]), () => setSamples([]));
+      .then(async ({ data, error }: any) => {
+        if (!error) return setSamples((data || []) as Sample[]);
+        // Until sales_demo exists: the Enterprise sample accounts by name (admins can read them; salesmen get access with the flag).
+        const { data: d2 } = await db.from("clients").select("id, business_name, firm_type").eq("is_demo", true).eq("service_package", "enterprise").ilike("business_name", "% · Enterprise (Demo)").order("business_name");
+        setSamples((d2 || []) as Sample[]);
+      }, () => setSamples([]));
   }, []);
   useEffect(() => { try { localStorage.setItem("nl-demo-type", type); } catch { /* storage off */ } }, [type]);
   const types = FIRM_TYPES.filter((t) => (samples || []).some((s) => s.firm_type === t.k));
@@ -46,6 +51,8 @@ export default function DemoLauncher() {
         {DEMO_PKGS.map((p) => (
           <button key={p.k} type="button" onClick={() => { setPkg(p.k); setDemoPkg(p.k); }} className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${pkg === p.k ? "border-sky-300/60 bg-sky-400/15 text-white" : "border-white/10 text-white/60 hover:text-white"}`}>{p.l}</button>
         ))}
+        <button type="button" disabled={!pick} onClick={() => { if (!pick) return; try { sessionStorage.setItem("nl-firm-last", pick.id); } catch { /* storage off */ } navigate("/firm?tour=demo"); }}
+          className="rounded-lg border border-sky-300/40 px-3 py-2 text-xs font-semibold text-sky-100 hover:bg-sky-400/10 disabled:opacity-40">Demo with guided tour</button>
         <button type="button" disabled={!pick} onClick={() => pick && openFirm(navigate, pick.id)}
           className="ml-auto rounded-lg px-4 py-2 text-xs font-semibold text-white disabled:opacity-40" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>
           {samples === null ? "Loading…" : pick ? "Open demo" : "No demo account yet"}
