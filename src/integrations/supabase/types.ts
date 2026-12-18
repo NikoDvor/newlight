@@ -22771,6 +22771,16 @@ export type Database = {
           won_clients: number
         }[]
       }
+      firm_my_checkins: {
+        Args: { p_client_id: string }
+        Returns: {
+          ends_at: string
+          id: string
+          reschedule_token: string
+          starts_at: string
+          zoom_join_url: string
+        }[]
+      }
       firm_pool_stats: {
         Args: { p_client_id: string }
         Returns: {
