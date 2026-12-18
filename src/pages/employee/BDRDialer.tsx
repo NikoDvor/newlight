@@ -182,6 +182,11 @@ export default function BDRDialer() {
   const autoPicked = useRef(false);
   const workedLogged = useRef("");
   const [showDialed, setShowDialed] = useState(false);
+  // Dec 18 2026 (Niko): how many times each lead has been called (from the dial log) → "Called (1)", "Called (2)"…
+  // and the come-back view filters by it.
+  const [leadCalls, setLeadCalls] = useState<Map<string, { n: number; last: string }>>(new Map());
+  const [calledFilter, setCalledFilter] = useState<"all" | "1" | "2" | "3+" | "stale">("all");
+  const [justCalled, setJustCalled] = useState<{ leadId: string; rowId: string } | null>(null);
   // Firm-size sort: off = default order, asc = smallest firms (0 / unknown AUM) first, desc = biggest first.
   const [aumSort, setAumSort] = useState<"off" | "asc" | "desc">("off");
   // Firm type + state + city filters. They all combine, on top of the list tab, and are remembered per browser.
@@ -322,13 +327,37 @@ export default function BDRDialer() {
   }, [activeClientId]);
 
 
+  useEffect(() => {
+    if (!userId) return;
+    (async () => {
+      const m = new Map<string, { n: number; last: string }>();
+      for (let from = 0; from < 50000; from += 1000) {
+        const { data, error } = await (supabase as any).from("nl_bdr_dial_log").select("lead_id, dialed_at").eq("bdr_user_id", userId)
+          .not("lead_id", "is", null).order("dialed_at", { ascending: false }).range(from, from + 999);
+        if (error || !data?.length) break;
+        for (const r of data as any[]) { const c = m.get(r.lead_id); if (c) c.n++; else m.set(r.lead_id, { n: 1, last: r.dialed_at }); }
+        if (data.length < 1000) break;
+      }
+      setLeadCalls(m);
+    })().catch(() => {});
+  }, [userId, activeClientId]);
+  const callsFor = (l: Lead) => leadCalls.get(l.id)?.n || (l.called ? 1 : 0);
+
   // Show Dialed filter: OFF = not yet dialed, ON = dialed but not won. Won leads never show here.
   const modeLeads = useMemo(() => leads.filter(l => {
     if (l.pipeline_stage === "won") return false;
     // Won or Lost on another list (Dialer or texting) takes the firm off this list too.
     if (l.closed_out_at) return false;
-    return showDialed ? !!l.called : (!l.called || stickyDialed.has(l.id));
-  }), [leads, showDialed, stickyDialed]);
+    if (!showDialed) return !l.called || stickyDialed.has(l.id);
+    if (!l.called) return false;
+    const n = leadCalls.get(l.id)?.n || 1;
+    const last = leadCalls.get(l.id)?.last || l.dialed_at;
+    if (calledFilter === "1") return n === 1;
+    if (calledFilter === "2") return n === 2;
+    if (calledFilter === "3+") return n >= 3;
+    if (calledFilter === "stale") return !last || Date.now() - Date.parse(last) > 7 * 86400_000;
+    return true;
+  }), [leads, showDialed, stickyDialed, leadCalls, calledFilter]);
 
   const lists = useMemo(() => {
     const map = new Map<string, number>();
@@ -406,13 +435,16 @@ export default function BDRDialer() {
     }
     if (!showDialed) return base;
     // Most recently dialed first; legacy rows with no dialed_at go last (stable).
+    // Stale view: longest since the last call first; otherwise most recently called first.
+    const lastOf = (l: Lead) => { const t = leadCalls.get(l.id)?.last || l.dialed_at; return t ? Date.parse(t) : -Infinity; };
+    if (calledFilter === "stale") return [...base].sort((a, b) => lastOf(a) - lastOf(b));
     return [...base].sort((a, b) => {
-      const ta = a.dialed_at ? Date.parse(a.dialed_at) : -Infinity;
-      const tb = b.dialed_at ? Date.parse(b.dialed_at) : -Infinity;
+      const ta = lastOf(a);
+      const tb = lastOf(b);
       if (ta === tb) return 0;
       return tb > ta ? 1 : -1;
     });
-  }, [queue, leads, listLeads, filtersOn, okNiche, okState, okCity, showDialed, aumSort, detailsByLead]);
+  }, [queue, leads, listLeads, filtersOn, okNiche, okState, okCity, showDialed, aumSort, detailsByLead, leadCalls, calledFilter]);
 
   useEffect(() => { if (!highlightId) setRenderCount(PAGE); }, [activeList, activeNiche, activeState, activeCity, showDialed, aumSort]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -573,15 +605,16 @@ export default function BDRDialer() {
     recentDials.current.set(leadId, Date.now());
     const nowIso = new Date().toISOString();
     setDialLog(prev => [{ dialed_at: nowIso }, ...prev]);
-    const { error } = await (supabase as any).from("nl_bdr_dial_log").insert({
+    const { data: row, error } = await (supabase as any).from("nl_bdr_dial_log").insert({
       bdr_user_id: userId,
       lead_id: leadId,
       dialed_at: nowIso,
-    });
+    }).select("id").maybeSingle();
     if (error) {
       setDialLog(prev => prev.filter(d => d.dialed_at !== nowIso));
-      return;
+      return null;
     }
+    setLeadCalls(prev => { const m = new Map(prev); const c = m.get(leadId); m.set(leadId, { n: (c?.n || 0) + 1, last: nowIso }); return m; });
     // Dec 9 2026 (Niko): the first dial of the day logs it as a worked day — with the time and his browser's
     // time zone — so nobody has to switch anything on. Duplicates are ignored by setWorked.
     const today = isoDay(new Date());
@@ -589,6 +622,7 @@ export default function BDRDialer() {
       workedLogged.current = today;
       setWorked(userId, new Date(), true).catch(() => { workedLogged.current = ""; });
     }
+    return (row?.id as string) || null;
   }, [userId]);
 
   const logPoolCall = useCallback((lead: Lead, contactId: string | null, phone: string, kind: "mobile" | "office" | "front_desk") => {
@@ -632,7 +666,7 @@ export default function BDRDialer() {
     if (next) {
       // A tap-to-call click already logged this dial: don't count the same call twice.
       const last = recentDials.current.get(lead.id) || 0;
-      if (Date.now() - last > 15 * 60_000) recordDial(lead.id);
+      if (Date.now() - last > 2 * 60_000) recordDial(lead.id);
       logDialerEvent({
         leadId: lead.id,
         businessName: lead.business_name,
@@ -641,6 +675,30 @@ export default function BDRDialer() {
       }).catch(() => {});
     }
   }, [userId, recordDial]);
+
+  /** "Called" button: the first press marks the lead called (Called (1)); every later press logs another call
+   *  (Called (2), (3)…). A tap on the phone number already logged that call, so a press within 2 minutes of it
+   *  doesn't count twice. The last press can be undone for a few seconds. */
+  const pressCalled = useCallback(async (lead: Lead) => {
+    if (!userId) return;
+    if (!lead.called) { await toggleCalled(lead); return; }
+    const last = recentDials.current.get(lead.id) || 0;
+    if (Date.now() - last < 2 * 60_000) { toast({ title: "Already counted", description: "That call was logged when you tapped the number." }); return; }
+    const rowId = await recordDial(lead.id);
+    const nowIso = new Date().toISOString();
+    setLeads(prev => prev.map(l => l.id === lead.id ? { ...l, dialed_at: nowIso } : l));
+    (supabase as any).from("nl_bdr_leads").update({ dialed_at: nowIso }).eq("id", lead.id).eq("user_id", userId).then(() => {});
+    if (rowId) { setJustCalled({ leadId: lead.id, rowId }); setTimeout(() => setJustCalled((j) => (j?.rowId === rowId ? null : j)), 6000); }
+  }, [userId, toggleCalled, recordDial]);
+  const undoCall = useCallback(async () => {
+    if (!justCalled) return;
+    const { leadId, rowId } = justCalled;
+    setJustCalled(null);
+    const { error } = await (supabase as any).from("nl_bdr_dial_log").delete().eq("id", rowId);
+    if (error) return toast({ title: "Couldn't undo", description: error.message, variant: "destructive" });
+    recentDials.current.delete(leadId);
+    setLeadCalls(prev => { const m = new Map(prev); const c = m.get(leadId); if (c) m.set(leadId, { ...c, n: Math.max(1, c.n - 1) }); return m; });
+  }, [justCalled]);
 
   const saveNotes = useCallback(async (lead: Lead, value: string) => {
     if (!userId) return;
@@ -941,7 +999,7 @@ export default function BDRDialer() {
           type="button"
           role="switch"
           aria-checked={showDialed}
-          aria-label="Show Dialed"
+          aria-label="Show called leads"
           onClick={() => setShowDialed(v => !v)}
           className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors min-h-[36px]"
           style={{
@@ -953,11 +1011,19 @@ export default function BDRDialer() {
           <span className="relative inline-block h-4 w-7 rounded-full transition-colors" style={{ background: showDialed ? "hsl(211,96%,56%)" : "hsla(0,0%,100%,.2)" }}>
             <span className="absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all" style={{ left: showDialed ? 14 : 2 }} />
           </span>
-          Show Dialed
+          Called
         </button>
         <WonHistoryButton userId={userId} onOpenLead={() => navigate("/employee/leads?filter=stage:won")} />
+        {showDialed && (
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Times called">
+            {([["all", "All called"], ["1", "Called once"], ["2", "Twice"], ["3+", "3+ times"], ["stale", "Not called in 7+ days"]] as const).map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setCalledFilter(k)} aria-pressed={calledFilter === k}
+                className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold min-h-[32px] ${calledFilter === k ? "bg-[hsl(211,96%,56%)] text-white" : "border border-white/10 text-white/60 hover:text-white"}`}>{l}</button>
+            ))}
+          </div>
+        )}
         <span className="text-[11px] text-white/40">
-          {showDialed ? "Dialed, not yet won — most recently dialed first" : "Not yet dialed"}
+          {showDialed ? (calledFilter === "stale" ? "Called before, longest since the last call first" : "Called, not yet won: most recently called first") : "Not called yet"}
         </span>
       </div>
 
@@ -1406,8 +1472,9 @@ export default function BDRDialer() {
                         type="button"
                         role="switch"
                         aria-checked={!!lead.called}
-                        onClick={(e) => { e.stopPropagation(); toggleCalled(lead); }}
-                        aria-label={`Mark ${lead.business_name} as dialed`}
+                        onClick={(e) => { e.stopPropagation(); if (lead.called && stickyDialed.has(lead.id)) toggleCalled(lead); else pressCalled(lead); }}
+                        title={lead.called ? `Called ${callsFor(lead)} time${callsFor(lead) === 1 ? "" : "s"}${leadCalls.get(lead.id)?.last ? ` · last ${new Date(leadCalls.get(lead.id)!.last).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}. Press again after another call.` : "Press after you call"}
+                        aria-label={lead.called ? `${lead.business_name}: called ${callsFor(lead)} times. Log another call` : `Mark ${lead.business_name} as called`}
                         className="inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors min-h-[36px]"
                         style={{
                           background: lead.called ? "hsla(142,72%,42%,.15)" : "hsla(215,35%,10%,.6)",
@@ -1418,8 +1485,11 @@ export default function BDRDialer() {
                         <span className="relative inline-block h-4 w-7 rounded-full transition-colors" style={{ background: lead.called ? "hsl(142,72%,42%)" : "hsla(0,0%,100%,.2)" }}>
                           <span className="absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all" style={{ left: lead.called ? 14 : 2 }} />
                         </span>
-                        {lead.called ? (stickyDialed.has(lead.id) ? "Dialed ✓ · Undo" : "Dialed") : "Mark Dialed"}
+                        {lead.called ? (stickyDialed.has(lead.id) ? `Called (${callsFor(lead)}) · Undo` : `Called (${callsFor(lead)})`) : "Called"}
                       </button>
+                      {justCalled?.leadId === lead.id && (
+                        <button type="button" onClick={(e) => { e.stopPropagation(); undoCall(); }} className="mt-1 block w-full text-center text-[10px] text-white/50 hover:text-white underline">Undo</button>
+                      )}
                     </td>
                     <td className="px-3 py-3 border-b border-white/5">
                       {current && (
