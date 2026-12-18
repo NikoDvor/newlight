@@ -12,6 +12,7 @@ import { attendeeEmail, loadAttendees } from "../_shared/meetingAttendees.ts";
 import { processPending, renewCheckinSeries, sendRepAlerts } from "../_shared/meetingSync.ts";
 import { clientEmailsAllowed } from "../_shared/manualMeetingLogic.ts";
 import { runMessageSchedule } from "../_shared/meetingMessages.ts";
+import { sendTodoReminders } from "../_shared/todoReminders.ts";
 
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 const corsHeaders = {
@@ -56,6 +57,8 @@ Deno.serve(async (req) => {
   try { syncResults = await processPending(supabase); } catch (e) { console.error("meeting sync sweep failed", e); }
   // Dec 18 2026: client check-in series add their next 12 meetings before they run out.
   try { const renewed = await renewCheckinSeries(supabase); if (renewed.length) console.log("[check-in series renewed]", JSON.stringify(renewed)); } catch (e) { console.error("check-in series renew failed", e); }
+  // Dec 18 2026: to-do reminders (email to the list owner at the time they picked).
+  try { const sent = await sendTodoReminders(supabase); if (sent.length) console.log("[todo reminders]", JSON.stringify(sent)); } catch (e) { console.error("todo reminders failed", e); }
   try { repAlerts = await sendRepAlerts(supabase); } catch (e) { console.error("rep alerts failed", e); }
   // NewLight sales meetings: the prospect's texts + emails (booked, 48h, 24h, 5h, 2h, 15m) come from ONE schedule.
   let prospectMessages: unknown[] = [];

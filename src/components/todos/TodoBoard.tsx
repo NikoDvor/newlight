@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Repeat, Sparkles, StopCircle, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Bell, BellOff, CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, Plus, Repeat, Sparkles, StopCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { addDays, dayView, localToday, missingInstances, recurLabel, upcoming, type Recur, type Todo } from "@/lib/todos";
+import { addDays, dayView, localToday, missingInstances, nextRemindAt, recurLabel, upcoming, type Recur, type Todo } from "@/lib/todos";
 
 /**
  * A login's to-do list (Dec 18 2026). Owner sees their own; admins pick anyone's from "Whose list". Claude's items
@@ -15,6 +15,19 @@ const fmtDay = (day: string, today: string) => {
   if (day === addDays(today, 1)) return "Tomorrow";
   if (day === addDays(today, -1)) return "Yesterday";
   return new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+};
+// datetime-local <-> ISO (the browser's own time zone)
+const toLocalInput = (isoStr?: string | null) => { if (!isoStr) return ""; const x = new Date(isoStr); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
+const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
+const fmtWhen = (isoStr: string) => new Date(isoStr).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const fmtTime = (isoStr: string) => new Date(isoStr).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+type Kind = "claude" | "manual" | "repeat";
+/** Dec 18 2026 (Niko): purple = Claude, blue = repeating, yellow = manual, red = urgent (must happen today). */
+const TONE: Record<Kind | "urgent", { row: string; chip: string; on: string }> = {
+  claude: { row: "bg-violet-500/[0.08] shadow-[inset_3px_0_0_0_rgba(167,139,250,.85)]", chip: "bg-violet-400/20 text-violet-200", on: "border-violet-300/60 bg-violet-400/20 text-violet-100" },
+  repeat: { row: "bg-sky-500/[0.08] shadow-[inset_3px_0_0_0_rgba(56,189,248,.85)]", chip: "bg-sky-400/20 text-sky-200", on: "border-sky-300/60 bg-sky-400/20 text-sky-100" },
+  manual: { row: "bg-amber-400/[0.07] shadow-[inset_3px_0_0_0_rgba(251,191,36,.85)]", chip: "bg-amber-400/20 text-amber-200", on: "border-amber-300/60 bg-amber-400/20 text-amber-100" },
+  urgent: { row: "bg-red-500/[0.12] shadow-[inset_3px_0_0_0_rgba(248,113,113,.95)]", chip: "bg-red-500/25 text-red-200", on: "border-red-300/60 bg-red-500/25 text-red-100" },
 };
 const short = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
@@ -31,7 +44,11 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
   const [recur, setRecur] = useState<"" | Recur>("");
   const [open, setOpen] = useState<string | null>(null);
   const [showRepeat, setShowRepeat] = useState(false);
-  const [kind, setKind] = useState<"all" | "claude" | "manual" | "repeat">("all");
+  const [kind, setKind] = useState<"all" | "urgent" | Kind>("all");
+  const [urgent, setUrgent] = useState(false);
+  const [remindAt, setRemindAt] = useState("");
+  const [showRemind, setShowRemind] = useState(false);
+  const toasted = useRef(new Set<string>());
 
   useEffect(() => {
     (async () => {
@@ -70,10 +87,33 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
   useEffect(() => { load(); }, [load]);
 
   const allRows = useMemo(() => (items ? dayView(items, day, today) : []), [items, day, today]);
-  // Dec 18 2026: filter by who made it. Claude = Claude's app / client work; Manual = typed in; Repeating = daily/weekly/monthly.
-  const kindOf = (r: (typeof allRows)[number]) => (r.item.template_id || r.preview ? "repeat" : r.item.source === "claude" ? "claude" : "manual");
-  const counts = { all: allRows.length, claude: allRows.filter((r) => r.item.source === "claude").length, manual: allRows.filter((r) => kindOf(r) === "manual").length, repeat: allRows.filter((r) => kindOf(r) === "repeat").length };
-  const rows = kind === "all" ? allRows : kind === "claude" ? allRows.filter((r) => r.item.source === "claude") : allRows.filter((r) => kindOf(r) === kind);
+  // Dec 18 2026: filter by type. Claude = app / client work Claude added; Manual = typed in; Repeating = daily/weekly/monthly; Urgent = must happen today.
+  const kindOf = (r: (typeof allRows)[number]): Kind => (r.item.source === "claude" ? "claude" : r.item.template_id || r.preview || r.item.source === "recurring" ? "repeat" : "manual");
+  const isUrgent = (r: (typeof allRows)[number]) => !!r.item.urgent && !r.item.done_at;
+  const counts = { all: allRows.length, urgent: allRows.filter(isUrgent).length, claude: allRows.filter((r) => kindOf(r) === "claude").length, manual: allRows.filter((r) => kindOf(r) === "manual").length, repeat: allRows.filter((r) => kindOf(r) === "repeat").length };
+  // In-app pop-up while the list is open (the email goes out from the 5-minute reminder job either way).
+  useEffect(() => {
+    if (!items || owner !== me) return;
+    const check = () => {
+      const now = Date.now();
+      for (const t of items) {
+        if (!t.remind_at || t.done_at) continue;
+        const at = new Date(t.remind_at).getTime();
+        const key = `${t.id}|${t.remind_at}`;
+        if (at <= now && now - at < 15 * 60_000 && !toasted.current.has(key)) {
+          toasted.current.add(key);
+          (t.urgent ? toast.error : toast)(`${t.urgent ? "Urgent: " : "Reminder: "}${t.title}`, { duration: 20000 });
+        }
+      }
+    };
+    check();
+    const h = setInterval(check, 30_000);
+    return () => clearInterval(h);
+  }, [items, owner, me]);
+
+  const rows = (kind === "all" ? allRows : kind === "urgent" ? allRows.filter(isUrgent) : allRows.filter((r) => kindOf(r) === kind))
+    .map((r, n) => ({ r, n })).sort((a, b) => Number(isUrgent(b.r)) - Number(isUrgent(a.r)) || a.n - b.n).map((x) => x.r);
+  const templateOf = (i: Todo) => (i.template_id ? (items || []).find((t) => t.id === i.template_id) : undefined);
   const next = useMemo(() => (items ? upcoming(items, today) : []), [items, today]);
   const templates = (items || []).filter((i) => i.is_template && !i.ended_on);
   const viewingOther = owner !== me;
@@ -83,10 +123,16 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
     if (!t || !owner) return;
     const row: any = { user_id: owner, title: t, due_on: addDay, source: "manual", created_by: me };
     if (recur) Object.assign(row, { is_template: true, recur });
+    else if (urgent) row.urgent = true;
+    if (remindAt) {
+      const at = nextRemindAt(fromLocalInput(remindAt)!, recur || null, new Date());
+      if (!at) return toast.error("That reminder time has already passed");
+      row.remind_at = at;
+    }
     const { error } = await db.from("nl_todos").insert(row);
     if (error) return toast.error(error.message);
-    setTitle(""); setRecur("");
-    toast.success(recur ? `${recurLabel(recur)} from ${short(addDay)}` : addDay === today ? "Added for today" : `Scheduled for ${short(addDay)}`);
+    setTitle(""); setRecur(""); setUrgent(false); setRemindAt(""); setShowRemind(false);
+    toast.success(`${recur ? `${recurLabel(recur)} from ${short(addDay)}` : addDay === today ? "Added for today" : `Scheduled for ${short(addDay)}`}${row.remind_at ? ` · reminder ${fmtWhen(row.remind_at)}` : ""}`);
     load();
   };
   const toggle = async (i: Todo) => {
@@ -104,6 +150,25 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
     const { error } = await db.from("nl_todos").update({ ended_on: today }).eq("id", t.id);
     if (error) return toast.error(error.message);
     toast.success(`"${t.title}" won't repeat after today`); load();
+  };
+  const setUrgentFor = async (i: Todo, on: boolean) => {
+    setItems((xs) => (xs || []).map((x) => (x.id === i.id ? { ...x, urgent: on } : x)));
+    const { error } = await db.from("nl_todos").update({ urgent: on }).eq("id", i.id);
+    if (error) { toast.error(error.message); load(); }
+  };
+  /** A repeating item's reminder is kept on its template so it fires every day the item falls on. */
+  const setReminder = async (i: Todo, v: string) => {
+    const tpl = templateOf(i);
+    const target = tpl || i;
+    let at: string | null = null;
+    if (v) {
+      at = nextRemindAt(fromLocalInput(v)!, tpl ? tpl.recur : null, new Date());
+      if (!at) return toast.error("That time has already passed");
+    }
+    const { error } = await db.from("nl_todos").update({ remind_at: at, reminded_at: null }).eq("id", target.id);
+    if (error) return toast.error(error.message);
+    toast.success(at ? `Reminder ${tpl ? `${recurLabel(tpl.recur)} at ${fmtTime(at)}` : fmtWhen(at)} · email to the list owner` : "Reminder removed");
+    load();
   };
   const saveNotes = async (i: Todo, notes: string) => {
     if ((i.notes || "") === notes) return;
@@ -140,15 +205,26 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
           <select value={recur} onChange={(e) => setRecur(e.target.value as any)} className="rounded-md border border-white/10 bg-[#0b1220] px-2 py-1 text-xs text-white" aria-label="Repeat">
             <option value="">Doesn't repeat</option><option value="daily">Every day</option><option value="weekly">Every week</option><option value="monthly">Every month</option>
           </select>
+          {!recur && (
+            <button type="button" onClick={() => setUrgent(!urgent)} title="Very important: must be done today"
+              className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-xs font-semibold ${urgent ? TONE.urgent.on : "border-white/10 text-white/55 hover:text-white"}`}>
+              <AlertTriangle className="h-3.5 w-3.5" />Urgent
+            </button>
+          )}
+          {showRemind || remindAt ? (
+            <input type="datetime-local" value={remindAt} onChange={(e) => setRemindAt(e.target.value)} className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-white" aria-label="Remind me at" />
+          ) : (
+            <button type="button" onClick={() => setShowRemind(true)} className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-xs text-white/55 hover:text-white"><Bell className="h-3.5 w-3.5" />Remind me</button>
+          )}
           <button type="submit" disabled={!title.trim()} className="inline-flex items-center gap-1 rounded-md bg-[hsl(211,96%,55%)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"><Plus className="h-3.5 w-3.5" />Add</button>
         </form>
       ) : null}
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {([["all", "All"], ["claude", "Claude"], ["manual", "Manual"], ["repeat", "Repeating"]] as const).map(([k, l]) => (
+        {([["all", "All"], ["urgent", "Urgent"], ["claude", "Claude"], ["manual", "Manual"], ["repeat", "Repeating"]] as const).map(([k, l]) => (
           <button key={k} type="button" onClick={() => setKind(k)}
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${kind === k ? (k === "claude" ? "border-violet-300/60 bg-violet-400/20 text-violet-100" : "border-white/40 bg-white/10 text-white") : "border-white/10 text-white/55 hover:text-white"}`}>
-            {k === "claude" && <Sparkles className="h-3 w-3" />}{k === "repeat" && <Repeat className="h-3 w-3" />}{l} <span className="text-white/45">{counts[k]}</span>
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${kind === k ? (k === "all" ? "border-white/40 bg-white/10 text-white" : TONE[k].on) : "border-white/10 text-white/55 hover:text-white"}`}>
+            {k === "urgent" && <AlertTriangle className="h-3 w-3 text-red-300" />}{k === "claude" && <Sparkles className="h-3 w-3 text-violet-300" />}{k === "manual" && <Pencil className="h-3 w-3 text-amber-300" />}{k === "repeat" && <Repeat className="h-3 w-3 text-sky-300" />}{l} <span className="text-white/45">{counts[k]}</span>
           </button>
         ))}
       </div>
@@ -156,20 +232,27 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
       <div className="rounded-xl border border-white/10 bg-white/[0.02]">
         {items === null ? <p className="p-4 text-sm text-white/45">Loading…</p> : rows.length === 0
           ? <p className="p-4 text-sm text-white/45">{kind !== "all" && allRows.length ? "Nothing of this kind on this day." : day < today ? "Nothing was on this day." : "Nothing on this day yet."}</p>
-          : rows.map(({ item: i, carriedFrom, preview }) => {
-            const claude = i.source === "claude";
+          : rows.map((r) => {
+            const { item: i, carriedFrom, preview } = r;
+            const k = kindOf(r);
+            const hot = isUrgent(r);
+            const tpl = templateOf(i);
+            const reminder = (tpl?.remind_at || i.remind_at) && !i.done_at ? (tpl?.remind_at || i.remind_at)! : null;
             return (
-              <div key={`${i.id}-${preview ? "p" : ""}`} className={`border-t border-white/[0.06] first:border-t-0 ${claude && !i.done_at ? "bg-violet-500/[0.07] shadow-[inset_3px_0_0_0_rgba(167,139,250,.8)]" : ""}`}>
+              <div key={`${i.id}-${preview ? "p" : ""}`} className={`border-t border-white/[0.06] first:border-t-0 ${!i.done_at ? TONE[hot ? "urgent" : k].row : ""}`}>
                 <div className="flex items-start gap-2.5 px-3 py-2">
                   <button type="button" disabled={preview || (viewingOther && !isAdmin)} onClick={() => toggle(i)} aria-label={i.done_at ? "Mark not done" : "Mark done"}
-                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${i.done_at ? "border-emerald-400 bg-emerald-500/80" : "border-white/30 hover:border-white/60"} disabled:opacity-40`}>
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${i.done_at ? "border-emerald-400 bg-emerald-500/80" : hot ? "border-red-300/80 hover:border-red-200" : "border-white/30 hover:border-white/60"} disabled:opacity-40`}>
                     {i.done_at && <Check className="h-3.5 w-3.5 text-white" />}
                   </button>
                   <button type="button" onClick={() => setOpen(open === i.id ? null : i.id)} className="min-w-0 flex-1 text-left">
-                    <p className={`text-sm ${i.done_at ? "text-white/40 line-through" : "text-white"}`}>{i.title}</p>
+                    <p className={`text-sm ${i.done_at ? "text-white/40 line-through" : hot ? "font-semibold text-red-100" : "text-white"}`}>{i.title}</p>
                     <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2 text-[10.5px] text-white/45">
-                      {claude && <span className="inline-flex items-center gap-1 rounded-full bg-violet-400/20 px-1.5 text-violet-200"><Sparkles className="h-2.5 w-2.5" />Claude</span>}
-                      {(i.template_id || preview) && <span className="inline-flex items-center gap-1"><Repeat className="h-2.5 w-2.5" />repeats</span>}
+                      {hot && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 font-semibold ${TONE.urgent.chip}`}><AlertTriangle className="h-2.5 w-2.5" />Urgent · today</span>}
+                      {k === "claude" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.claude.chip}`}><Sparkles className="h-2.5 w-2.5" />Claude</span>}
+                      {k === "repeat" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.repeat.chip}`}><Repeat className="h-2.5 w-2.5" />{tpl ? recurLabel(tpl.recur) : "Repeats"}</span>}
+                      {k === "manual" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.manual.chip}`}><Pencil className="h-2.5 w-2.5" />Manual</span>}
+                      {reminder && <span className="inline-flex items-center gap-1 text-white/70"><Bell className="h-2.5 w-2.5" />{tpl ? fmtTime(reminder) : fmtWhen(reminder)}</span>}
                       {carriedFrom && !i.done_at && <span className="text-amber-200">from {short(carriedFrom)}</span>}
                       {i.notes && <span className="min-w-0 max-w-full truncate">{i.notes.split("\n")[0]}</span>}
                       {preview && <span>will appear that day</span>}
@@ -180,6 +263,18 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
                 {open === i.id && !preview && (
                   <div className="px-3 pb-3 pl-10">
                     <textarea defaultValue={i.notes || ""} onBlur={(e) => saveNotes(i, e.target.value.trim())} rows={3} placeholder="Notes" className="w-full rounded-md border border-white/10 bg-white/[0.04] px-2 py-1.5 text-xs text-white placeholder:text-white/30" />
+                    <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-white/50">
+                      {k === "manual" && (!viewingOther || isAdmin) && (
+                        <button type="button" onClick={() => setUrgentFor(i, !i.urgent)}
+                          className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-semibold ${i.urgent ? TONE.urgent.on : "border-white/10 text-white/60 hover:text-white"}`}>
+                          <AlertTriangle className="h-3 w-3" />{i.urgent ? "Urgent today · on" : "Mark urgent today"}
+                        </button>
+                      )}
+                      <Bell className="h-3 w-3" />{tpl ? `Remind (${recurLabel(tpl.recur).toLowerCase()})` : "Remind me"}
+                      <input type="datetime-local" key={(tpl || i).remind_at || "none"} defaultValue={toLocalInput((tpl || i).remind_at)} onBlur={(e) => { if (e.target.value !== toLocalInput((tpl || i).remind_at)) setReminder(i, e.target.value); }}
+                        className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-white" aria-label="Reminder" />
+                      {(tpl || i).remind_at && <button type="button" onClick={() => setReminder(i, "")} className="inline-flex items-center gap-1 text-white/50 hover:text-red-300"><BellOff className="h-3 w-3" />Remove</button>}
+                    </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-white/50">
                       <CalendarDays className="h-3 w-3" />Move to
                       <input type="date" defaultValue={i.due_on} onChange={async (e) => { if (!e.target.value) return; await db.from("nl_todos").update({ due_on: e.target.value }).eq("id", i.id); load(); }} className="rounded border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-white" />
@@ -210,7 +305,7 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
               : (showRepeat ? templates : templates.slice(0, 3)).map((t) => (
                 <div key={t.id} className="flex items-center gap-2 py-1 text-xs">
                   <span className="flex-1 truncate text-white/80">{t.title}</span>
-                  <span className="text-white/40">{recurLabel(t.recur)}</span>
+                  <span className="text-sky-200/70">{recurLabel(t.recur)}{t.remind_at ? ` · ${fmtTime(t.remind_at)}` : ""}</span>
                   {(!viewingOther || isAdmin) && <button type="button" onClick={() => stopRepeat(t)} className="text-white/30 hover:text-amber-200" title="Stop repeating"><StopCircle className="h-3.5 w-3.5" /></button>}
                 </div>
               ))}

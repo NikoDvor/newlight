@@ -11,6 +11,8 @@ export interface Todo {
   id: string; user_id: string; title: string; notes?: string | null; due_on: string; done_at?: string | null;
   source: "manual" | "claude" | "recurring"; recur?: Recur | null; is_template?: boolean; template_id?: string | null;
   ended_on?: string | null; created_by?: string | null; created_at?: string;
+  /** Dec 18 2026: urgent = must happen today (manual items); remind_at = when to email the owner. */
+  urgent?: boolean | null; remind_at?: string | null; reminded_at?: string | null;
 }
 
 const d = (s: string) => new Date(`${s}T12:00:00Z`);
@@ -75,3 +77,20 @@ export function upcoming(items: Todo[], today: string, days = 7) {
 }
 
 export const recurLabel = (r?: Recur | null) => (r === "daily" ? "Every day" : r === "weekly" ? "Every week" : r === "monthly" ? "Every month" : "");
+
+/**
+ * Reminders (Dec 18 2026). An item can carry remind_at; the 5-minute reminder job emails the owner once it passes.
+ * A repeating item's reminder lives on its template and moves forward by its repeat after each send, so it fires on
+ * every day the item falls on. The same function is copied to supabase/functions/_shared/todoReminderRules.ts.
+ */
+export function nextRemindAt(remindAt: string, recur: Recur | null | undefined, now: Date): string | null {
+  const t = new Date(remindAt);
+  if (!recur) return t > now ? t.toISOString() : null;
+  let guard = 0;
+  while (t <= now && guard++ < 1000) {
+    if (recur === "daily") t.setUTCDate(t.getUTCDate() + 1);
+    else if (recur === "weekly") t.setUTCDate(t.getUTCDate() + 7);
+    else t.setUTCMonth(t.getUTCMonth() + 1);
+  }
+  return t.toISOString();
+}

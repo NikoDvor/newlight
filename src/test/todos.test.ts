@@ -46,3 +46,21 @@ describe("today's list", () => {
     expect(upcoming(items, "2026-12-18").find((u) => u.day === "2026-12-21")!.open).toBe(1);
   });
 });
+
+import { nextRemindAt } from "@/lib/todos";
+import { nextRemindAt as edgeNext } from "../../supabase/functions/_shared/todoReminderRules";
+describe("nextRemindAt", () => {
+  const now = new Date("2026-12-18T21:00:00Z");
+  it("one-off: keeps a future time, drops a past one", () => {
+    expect(nextRemindAt("2026-12-19T17:00:00Z", null, now)).toBe("2026-12-19T17:00:00.000Z");
+    expect(nextRemindAt("2026-12-18T17:00:00Z", null, now)).toBeNull();
+  });
+  it("repeating: moves past times forward by the repeat", () => {
+    expect(nextRemindAt("2026-12-18T17:00:00Z", "daily", now)).toBe("2026-12-19T17:00:00.000Z");
+    expect(nextRemindAt("2026-12-10T17:00:00Z", "weekly", now)).toBe("2026-12-24T17:00:00.000Z");
+    expect(nextRemindAt("2026-11-18T17:00:00Z", "monthly", now)).toBe("2027-01-18T17:00:00.000Z");
+  });
+  it("edge copy matches", () => {
+    for (const r of [null, "daily", "weekly", "monthly"] as const) expect(edgeNext("2026-12-01T09:30:00Z", r, now)).toBe(nextRemindAt("2026-12-01T09:30:00Z", r, now));
+  });
+});
