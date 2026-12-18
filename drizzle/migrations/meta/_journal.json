@@ -505,6 +505,13 @@
       "when": 1797579645480,
       "tag": "0071_client_delivery_read_only",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797581108493,
+      "tag": "0072_firm_growth_advisor_access",
+      "breakpoints": true
     }
   ]
 }
