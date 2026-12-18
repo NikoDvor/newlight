@@ -184,4 +184,25 @@ async function saveLead(
     activity_type: "website_form",
     activity_note: `${isNew ? "New lead from" : "Returning contact submitted"} ${ctx.form ? `"${ctx.form}" ` : ""}form on ${ctx.path} · ${ctx.channel}`,
   });
+  // Dec 17 2026: a website lead alerts someone (it used to stop at the CRM). In-app alert to NewLight's admins and
+  // the firm's own team. No contact details in the alert text beyond the name.
+  if (isNew) {
+    try {
+      const { data: cl } = await sb.from("clients").select("business_name").eq("id", clientId).maybeSingle();
+      const firm = (cl as any)?.business_name || "A client";
+      const who = (name || "").trim() || "Someone";
+      const title = `New website lead · ${firm}`;
+      const message = `${who} filled in ${ctx.form ? `"${ctx.form}"` : "a form"} on ${ctx.path} (${ctx.channel}). Follow up today.`;
+      const [{ data: admins }, { data: team }] = await Promise.all([
+        sb.from("user_roles").select("user_id").eq("role", "admin"),
+        sb.from("workspace_users").select("user_id").eq("client_id", clientId),
+      ]);
+      const rows = [
+        ...((admins || []) as any[]).map((a) => ({ recipient_user_id: a.user_id, client_id: null })),
+        ...((team || []) as any[]).map((t) => ({ recipient_user_id: t.user_id, client_id: clientId })),
+      ].filter((r, i, a) => a.findIndex((x) => x.recipient_user_id === r.recipient_user_id) === i)
+        .map((r) => ({ ...r, title, message, type: "website_lead", linked_type: "crm_contact", linked_id: String(contactId), is_read: false }));
+      if (rows.length) await sb.from("notifications").insert(rows);
+    } catch { /* alerts never block the lead */ }
+  }
 }

@@ -19,7 +19,8 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const googleClientId = Deno.env.get("GOOGLE_CLIENT_ID")!;
   const googleClientSecret = Deno.env.get("GOOGLE_CLIENT_SECRET")!;
-  const siteUrl = Deno.env.get("SITE_URL") || "https://newlightgen.com";
+  // Dec 17 2026: back to the app, never the marketing site (SITE_URL pointed at newlightgen.com).
+  const siteUrl = Deno.env.get("APP_URL") || "https://newlight-app.com";
 
   const url = new URL(req.url);
   const code = url.searchParams.get("code");

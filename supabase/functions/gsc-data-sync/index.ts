@@ -155,6 +155,20 @@ Deno.serve(async (req) => {
   const body = await req.json().catch(() => ({}));
   const clientId = body.client_id;
 
+  // Dec 17 2026: nightly cron syncs every connected, current client (no more manual-only syncing).
+  if (fromCron && body.all === true) {
+    const { data: conns } = await supabase.from("client_oauth_connections").select("client_id").eq("integration_type", "gsc");
+    const ids = Array.from(new Set(((conns || []) as any[]).map((c) => c.client_id).filter(Boolean)));
+    const { data: gone } = ids.length ? await supabase.from("clients").select("id").in("id", ids).or("former_client_at.not.is.null,status.eq.archived") : { data: [] };
+    const skip = new Set(((gone || []) as any[]).map((c) => c.id));
+    const results: Record<string, unknown> = {};
+    for (const id of ids.filter((x) => !skip.has(x))) {
+      try { results[id] = await syncGscForClient(supabase, id, googleClientId, googleClientSecret); }
+      catch (e) { results[id] = { error: String((e as Error).message).slice(0, 200) }; }
+    }
+    return json({ synced: Object.keys(results).length, results });
+  }
+
   if (!clientId) return json({ error: "client_id required" }, 400);
 
   if (!fromCron) {
