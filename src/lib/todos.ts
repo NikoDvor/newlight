@@ -109,3 +109,27 @@ export function dueReminders(items: Todo[], now: Date): Todo[] {
     return !done.has(`${t.id}|${localToday(new Date(t.remind_at))}`);
   }).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || String(a.remind_at).localeCompare(String(b.remind_at)));
 }
+
+/**
+ * A schedule across several days (Dec 18 2026): what's on each day in [from, to], days with nothing left out.
+ * Today's group is dayView(today) (so carried-over items show there, and only there); other days show their own items; future days
+ * within `previewDays` of today also show repeating items that will fall on them (so a year view isn't 365 copies).
+ */
+export function scheduleView(items: Todo[], from: string, to: string, today: string, previewDays = 31): { day: string; rows: Row[] }[] {
+  const real = items.filter((i) => !i.is_template);
+  const days = new Set<string>();
+  for (const i of real) if (i.due_on >= from && i.due_on <= to) days.add(i.due_on);
+  if (today >= from && today <= to) days.add(today);
+  const lastPreview = addDays(today, previewDays);
+  if (to > today) {
+    const start = from > today ? from : addDays(today, 1);
+    const end = to < lastPreview ? to : lastPreview;
+    for (let d = start; d <= end; d = addDays(d, 1)) if (items.some((t) => t.is_template && occursOn(t, d))) days.add(d);
+  }
+  // An unticked earlier item shows once: carried on today when today is in the range, else on its own day.
+  const onToday = today >= from && today <= to ? new Set(dayView(items, today, today).map((r) => r.item.id)) : new Set<string>();
+  return [...days].sort().map((day) => ({
+    day,
+    rows: day === today ? dayView(items, day, today) : dayView(day > lastPreview ? real : items, day, today).filter((r) => !onToday.has(r.item.id)),
+  })).filter((g) => g.rows.length > 0);
+}

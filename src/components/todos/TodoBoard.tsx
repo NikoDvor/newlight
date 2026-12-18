@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Bell, BellOff, CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, Plus, Repeat, Sparkles, StopCircle, Trash2 } from "lucide-react";
+import { AlertTriangle, Bell, BellOff, CalendarDays, Check, Pencil, Plus, Repeat, Sparkles, StopCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { addDays, dayView, localToday, missingInstances, nextRemindAt, recurLabel, upcoming, type Recur, type Todo } from "@/lib/todos";
+import { addDays, dayView, localToday, missingInstances, nextRemindAt, recurLabel, scheduleView, type Recur, type Row, type Todo } from "@/lib/todos";
+import { isSingleDay, rangeAt, type DayRange } from "@/lib/dayRange";
+import { RangePicker } from "@/components/service/RangePicker";
 
 /**
  * A login's to-do list (Dec 18 2026). Owner sees their own; admins pick anyone's from "Whose list". Claude's items
@@ -31,14 +33,19 @@ const TONE: Record<Kind | "urgent", { row: string; chip: string; on: string }> =
 };
 const short = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
-export function TodoBoard(_props: { compact?: boolean } = {}) {
+/** Dec 18 2026: pass `range` to follow a page's time picker (AI Growth Advisor); without it the list shows its own.
+ *  One day = that day's checklist; a longer range = a schedule grouped by day. */
+export function TodoBoard({ range }: { compact?: boolean; range?: DayRange } = {}) {
   const today = localToday();
+  const [ownRange, setOwnRange] = useState<DayRange>(() => rangeAt("day", today));
+  const r = range ?? ownRange;
+  const single = isSingleDay(r);
+  const day = r.from;
   const [me, setMe] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [people, setPeople] = useState<{ user_id: string; name: string }[]>([]);
   const [owner, setOwner] = useState<string | null>(null);
   const [items, setItems] = useState<Todo[] | null>(null);
-  const [day, setDay] = useState(today);
   const [title, setTitle] = useState("");
   const [addDay, setAddDay] = useState(today);
   const [recur, setRecur] = useState<"" | Recur>("");
@@ -67,7 +74,7 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
 
   const load = useCallback(async () => {
     if (!owner) return;
-    const since = addDays(today, -60);
+    const since = r.from < addDays(today, -60) ? r.from : addDays(today, -60);
     const { data, error } = await db.from("nl_todos").select("*").eq("user_id", owner)
       .or(`is_template.eq.true,done_at.is.null,due_on.gte.${since}`).order("created_at").limit(2000);
     if (error) { setItems([]); return; }
@@ -82,18 +89,21 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
       }
     }
     setItems(list);
-  }, [owner, me, today]);
+  }, [owner, me, today, r.from]);
   useEffect(() => { load(); }, [load]);
+  // New items default to the first day of the range when it's in the future.
+  useEffect(() => { setAddDay(r.from > today ? r.from : today); }, [r.from, today]);
 
-  const allRows = useMemo(() => (items ? dayView(items, day, today) : []), [items, day, today]);
+  const groups = useMemo(() => (!items ? [] : single ? [{ day, rows: dayView(items, day, today) }] : scheduleView(items, r.from, r.to, today)), [items, single, day, r.from, r.to, today]);
+  const allRows = useMemo(() => groups.flatMap((g) => g.rows), [groups]);
   // Dec 18 2026: filter by type. Claude = app / client work Claude added; Manual = typed in; Repeating = daily/weekly/monthly; Urgent = must happen today.
   const kindOf = (r: (typeof allRows)[number]): Kind => (r.item.source === "claude" ? "claude" : r.item.template_id || r.preview || r.item.source === "recurring" ? "repeat" : "manual");
   const isUrgent = (r: (typeof allRows)[number]) => !!r.item.urgent && !r.item.done_at;
   const counts = { all: allRows.length, urgent: allRows.filter(isUrgent).length, claude: allRows.filter((r) => kindOf(r) === "claude").length, manual: allRows.filter((r) => kindOf(r) === "manual").length, repeat: allRows.filter((r) => kindOf(r) === "repeat").length };
-  const rows = (kind === "all" ? allRows : kind === "urgent" ? allRows.filter(isUrgent) : allRows.filter((r) => kindOf(r) === kind))
-    .map((r, n) => ({ r, n })).sort((a, b) => Number(isUrgent(b.r)) - Number(isUrgent(a.r)) || a.n - b.n).map((x) => x.r);
+  const pick = (rows: Row[]) => (kind === "all" ? rows : kind === "urgent" ? rows.filter(isUrgent) : rows.filter((x) => kindOf(x) === kind))
+    .map((x, n) => ({ x, n })).sort((a, b) => Number(isUrgent(b.x)) - Number(isUrgent(a.x)) || a.n - b.n).map((y) => y.x);
+  const shownGroups = groups.map((g) => ({ day: g.day, rows: pick(g.rows) })).filter((g) => g.rows.length > 0);
   const templateOf = (i: Todo) => (i.template_id ? (items || []).find((t) => t.id === i.template_id) : undefined);
-  const next = useMemo(() => (items ? upcoming(items, today) : []), [items, today]);
   const templates = (items || []).filter((i) => i.is_template && !i.ended_on);
   const viewingOther = owner !== me;
 
@@ -160,20 +170,15 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
 
   return (
     <div className="space-y-3 min-w-0">
+      {!range && <RangePicker value={ownRange} onChange={setOwnRange} today={today} />}
       <div className="flex flex-wrap items-center gap-2">
         {isAdmin && people.length > 0 && (
-          <select value={owner || ""} onChange={(e) => { setOwner(e.target.value); setDay(today); }} className="rounded-lg border border-white/10 bg-[#0b1220] px-2 py-1.5 text-xs text-white" aria-label="Whose list">
+          <select value={owner || ""} onChange={(e) => setOwner(e.target.value)} className="rounded-lg border border-white/10 bg-[#0b1220] px-2 py-1.5 text-xs text-white" aria-label="Whose list">
             <option value={me || ""}>My list</option>
             {people.filter((p) => p.user_id !== me).map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
           </select>
         )}
-        <div className="flex items-center gap-1 rounded-lg border border-white/10 p-0.5">
-          <button type="button" onClick={() => setDay(addDays(day, -1))} className="rounded-md p-1 text-white/60 hover:text-white" aria-label="Previous day"><ChevronLeft className="h-4 w-4" /></button>
-          <span className="min-w-[110px] text-center text-xs font-semibold text-white">{fmtDay(day, today)}</span>
-          <button type="button" onClick={() => setDay(addDays(day, 1))} className="rounded-md p-1 text-white/60 hover:text-white" aria-label="Next day"><ChevronRight className="h-4 w-4" /></button>
-        </div>
-        {day !== today && <button type="button" onClick={() => setDay(today)} className="text-xs text-sky-300 hover:underline">Back to today</button>}
-        <input type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-white" aria-label="Go to day" />
+        {!single && <span className="text-xs text-white/50">Schedule · {r.label}</span>}
         <span className="ml-auto text-xs text-white/50">{openCount} open · {doneCount} done</span>
       </div>
 
@@ -208,10 +213,18 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
         ))}
       </div>
 
-      <div className="rounded-xl border border-white/10 bg-white/[0.02]">
-        {items === null ? <p className="p-4 text-sm text-white/45">Loading…</p> : rows.length === 0
-          ? <p className="p-4 text-sm text-white/45">{kind !== "all" && allRows.length ? "Nothing of this kind on this day." : day < today ? "Nothing was on this day." : "Nothing on this day yet."}</p>
-          : rows.map((r) => {
+      <div className={`rounded-xl border border-white/10 bg-white/[0.02] ${single ? "" : "max-h-[560px] overflow-y-auto"}`}>
+        {items === null ? <p className="p-4 text-sm text-white/45">Loading…</p> : shownGroups.length === 0
+          ? <p className="p-4 text-sm text-white/45">{kind !== "all" && allRows.length ? `Nothing of this kind ${single ? "on this day" : "in this range"}.` : !single ? "Nothing scheduled in this range." : day < today ? "Nothing was on this day." : "Nothing on this day yet."}</p>
+          : shownGroups.map((g) => (<div key={g.day}>
+            {!single && (
+              <div className={`sticky top-0 z-[1] flex items-center gap-2 border-t border-white/10 bg-[#0d1626]/95 px-3 py-1.5 text-[11px] font-semibold first:border-t-0 ${g.day === today ? "text-emerald-300" : g.day < today ? "text-white/45" : "text-white/70"}`}>
+                <CalendarDays className="h-3 w-3" />{fmtDay(g.day, today)}
+                <span className="font-normal text-white/40">{g.rows.filter((x) => !x.item.done_at && !x.preview).length} open</span>
+              </div>
+            )}
+            {g.rows.map((row) => {
+            const r = row;
             const { item: i, carriedFrom, preview } = r;
             const k = kindOf(r);
             const hot = isUrgent(r);
@@ -235,6 +248,7 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
                       {carriedFrom && !i.done_at && <span className="text-amber-200">from {short(carriedFrom)}</span>}
                       {i.notes && <span className="min-w-0 max-w-full truncate">{i.notes.split("\n")[0]}</span>}
                       {preview && <span>will appear that day</span>}
+                      {!carriedFrom && !i.done_at && !preview && i.due_on < today && <span className="text-red-300">not done</span>}
                     </p>
                   </button>
                   {!preview && (!viewingOther || isAdmin) && <button type="button" onClick={() => remove(i)} className="mt-0.5 text-white/25 hover:text-red-300" aria-label="Delete"><Trash2 className="h-3.5 w-3.5" /></button>}
@@ -263,21 +277,11 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
               </div>
             );
           })}
+          </div>))}
       </div>
 
       {(
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
-            <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">Coming up</p>
-            <div className="grid grid-cols-7 gap-1">
-              {next.map((n) => (
-                <button key={n.day} type="button" onClick={() => setDay(n.day)} className={`rounded-lg py-1.5 text-center ${day === n.day ? "bg-white/10" : "bg-white/[0.03] hover:bg-white/[0.06]"}`}>
-                  <p className="text-[10px] text-white/45">{new Date(`${n.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</p>
-                  <p className={`text-sm font-bold ${n.open ? "text-white" : "text-white/25"}`}>{n.open}</p>
-                </button>
-              ))}
-            </div>
-          </div>
+        <div>
           <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
             <button type="button" onClick={() => setShowRepeat(!showRepeat)} className="mb-2 flex w-full items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-white/50"><Repeat className="h-3 w-3" />Repeating ({templates.length})</button>
             {templates.length === 0 ? <p className="text-xs text-white/40">Pick "Every day / week / month" when adding a to-do.</p>

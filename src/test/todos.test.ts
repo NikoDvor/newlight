@@ -78,3 +78,18 @@ describe("dueReminders", () => {
     expect(dueReminders([t, T({ template_id: "t1", due_on: localToday(new Date("2026-12-18T17:00:00Z")), done_at: "2026-12-18T18:00:00Z" })], now)).toHaveLength(0);
   });
 });
+
+import { scheduleView } from "@/lib/todos";
+describe("scheduleView", () => {
+  it("groups by day, carries into today, previews repeats only near today", () => {
+    const old = T({ title: "old", due_on: "2026-12-15" });
+    const nxt = T({ title: "next", due_on: "2026-12-20" });
+    const rep = T({ id: "r", title: "rep", is_template: true, recur: "weekly", due_on: "2026-12-18" });
+    const g = scheduleView([old, nxt, rep], "2026-12-14", "2026-12-27", "2026-12-18");
+    expect(g.map((x) => x.day)).toEqual(["2026-12-18", "2026-12-20", "2026-12-25"]);
+    expect(scheduleView([old], "2026-12-14", "2026-12-16", "2026-12-18").map((x) => x.day)).toEqual(["2026-12-15"]);
+    expect(g.find((x) => x.day === "2026-12-18")!.rows.map((r) => r.item.title)).toContain("old");
+    const far = scheduleView([rep], "2027-06-01", "2027-06-30", "2026-12-18");
+    expect(far).toHaveLength(0);
+  });
+});

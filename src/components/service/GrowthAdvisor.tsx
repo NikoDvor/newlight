@@ -32,6 +32,8 @@ import { IssuesQueue } from "@/components/service/IssuesQueue";
 import { TodoBoard } from "@/components/todos/TodoBoard";
 import ModuleOverview from "@/components/service/ModuleOverview";
 import TodayHub from "@/components/service/TodayHub";
+import { RangePicker } from "@/components/service/RangePicker";
+import { pacificDay, rangeAt, type DayRange } from "@/lib/dayRange";
 import { TodoReminderBanner } from "@/components/todos/TodoReminderBanner";
 
 const db = supabase as any;
@@ -61,6 +63,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
   const navigate = useNavigate();
   const go = (v: AdvisorView, s?: string) => navigate(`/admin/growth-advisor/${v}${s ? `/${s}` : ""}`);
   const { user } = useWorkspace();
+  const [range, setRange] = useState<DayRange>(() => rangeAt("day", pacificDay(new Date())));
   const [clients, setClients] = useState<SvcClient[] | null>(null);
   const [services, setServices] = useState<SvcService[]>([]);
   const [items, setItems] = useState<WorkItem[]>([]);
@@ -184,14 +187,17 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
 
       {view === "today" && <TodayHub rows={rows} items={items} queue={queue} golive={golive} plans={plans} today={today} userId={user?.id} name={name}
         onItem={setItem} onActivate={(id) => navigate(`/admin/firm-activation/${id}`)} onOpenView={go}
-        middle={<div>
-          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">Needs attention · my day</p>
+        range={range}
+        middle={<div className="space-y-3">
+          {/* Dec 18 2026: one time picker drives meetings, done counts, my to-do list (one day = checklist, longer = schedule) and client tasks */}
+          <RangePicker value={range} onChange={setRange} today={pacificDay(new Date())} />
+          <p className="text-xs font-bold uppercase tracking-wider text-white/60">Needs attention · my day</p>
           {/* Dec 18 2026 (Niko): one place for the day. Left: what needs fixing (automatic checks, then content and client
               issues & approvals). Right: my meetings, then my own to-do list (it replaced the sidebar page and the old
               "Today's service tasks" box: admins can open or add to anyone's list). */}
-          <ServiceDashboard hideServiceCards
+          <ServiceDashboard hideServiceCards range={range}
             underPriority={<IssuesQueue clientIds={rows.map((r) => r.c.id)} name={name} onOpenView={go} />}
-            tasksSlot={<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[hsl(152,70%,60%)]"><ListTodo className="h-3.5 w-3.5" />My to-do list</p><TodoBoard compact /></div>} />
+            tasksSlot={<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[hsl(152,70%,60%)]"><ListTodo className="h-3.5 w-3.5" />My to-do list</p><TodoBoard compact range={range} /></div>} />
         </div>} />}
 
       {/* Compliance (Dec 17 2026): the guide, the checker, banned terms, disclosures and the compliance log. */}

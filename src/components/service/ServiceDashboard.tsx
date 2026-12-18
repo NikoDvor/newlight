@@ -9,6 +9,7 @@ import { syncGrowthRules } from "@/lib/growthRules";
 import { fixFor } from "@/lib/actionFixes";
 import { SERVICES, growthLink, loadServiceClients, serviceForModule, type ServiceClient, type ServiceKey } from "@/lib/clientServices";
 import TaskBox from "@/components/pipeline/TaskBox";
+import { isSingleDay, pacificDay, rangeBounds, rangePhrase, type DayRange } from "@/lib/dayRange";
 import { loadClientTiers } from "@/lib/clientTiers";
 
 /**
@@ -38,11 +39,19 @@ interface Action { id: string; client_id: string; module: string; title: string;
 /** hideServiceCards: inside the AI Growth Advisor, which has its own per-service overview (Dec 17 2026). */
 /** Dec 18 2026: inside the AI Growth Advisor, `underPriority` adds Issues & approvals under Priority actions and
  *  `tasksSlot` replaces "Today's service tasks" with the person's to-do list. */
-export default function ServiceDashboard({ hideServiceCards = false, underPriority, tasksSlot }: { hideServiceCards?: boolean; underPriority?: React.ReactNode; tasksSlot?: React.ReactNode } = {}) {
+/** Dec 18 2026: `range` (from the page's time picker) replaces the Today / This week / This month toggles. */
+export default function ServiceDashboard({ hideServiceCards = false, underPriority, tasksSlot, range }: { hideServiceCards?: boolean; underPriority?: React.ReactNode; tasksSlot?: React.ReactNode; range?: DayRange } = {}) {
   const { user } = useWorkspace();
   const [period, setPeriod] = useState<Period>("today");
   // Dec 17 2026: "My meetings" has its own Today / This week / This month dropdown.
   const [mPeriod, setMPeriod] = useState<Period>("today");
+  const todayDay = pacificDay(new Date());
+  const doneBounds = (): [Date, Date] => (range ? rangeBounds(range) : bounds(period));
+  const meetBounds = (): [Date, Date] => (range ? rangeBounds(range) : bounds(mPeriod));
+  const phrase = range ? rangePhrase(range, todayDay) : period === "today" ? "today" : period === "week" ? "this week" : "this month";
+  const mPhrase = range ? phrase : mPeriod === "today" ? "today" : mPeriod === "week" ? "this week" : "this month";
+  const multiDay = range ? !isSingleDay(range) : mPeriod !== "today";
+  const rangeKey = range ? `${range.from}|${range.to}` : "";
   const [clients, setClients] = useState<ServiceClient[] | null>(null);
   const [actions, setActions] = useState<Action[] | null>(null);
   const [doneInPeriod, setDoneInPeriod] = useState(0);
@@ -95,15 +104,15 @@ export default function ServiceDashboard({ hideServiceCards = false, underPriori
   // Period-dependent: actions completed.
   useEffect(() => {
     if (!clients) return;
-    const [s, e] = bounds(period);
+    const [s, e] = doneBounds();
     db.from("growth_actions").select("id", { count: "exact", head: true }).in("client_id", clients.map((c) => c.id))
       .eq("status", "done").gte("done_at", s.toISOString()).lt("done_at", e.toISOString())
       .then((done: any) => setDoneInPeriod(done.count ?? 0));
-  }, [period, clients]);
+  }, [period, clients, rangeKey]);
   // My meetings: their own period.
   useEffect(() => {
     if (!user?.id) return;
-    const [s, e] = bounds(mPeriod);
+    const [s, e] = meetBounds();
     setMeetings(null);
     (async () => {
       const [{ data: cal }, { data: evs }] = await Promise.all([
@@ -115,7 +124,7 @@ export default function ServiceDashboard({ hideServiceCards = false, underPriori
       setHasCalendar((cal || []).length > 0);
       setMeetings(evs || []);
     })();
-  }, [mPeriod, user?.id]);
+  }, [mPeriod, user?.id, rangeKey]);
 
   const name = (id: string) => { const c = clients?.find((x) => x.id === id); return c ? `${c.business_name}${c.paused ? " (paused)" : ""}` : "Client"; };
   const dismiss = async (a: Action) => {
@@ -134,7 +143,7 @@ export default function ServiceDashboard({ hideServiceCards = false, underPriori
     return { ...s, clients: onIt, open: acts.length, high: acts.filter((a) => a.priority === "high").length, flagged };
   }), [clients, actions]);
 
-  const [ps] = bounds(period);
+  const [ps] = doneBounds();
   const shown = (actions || []).filter((a) => !filter || serviceForModule(a.module) === filter);
 
   const slotted = !!(underPriority || tasksSlot);
@@ -144,7 +153,7 @@ export default function ServiceDashboard({ hideServiceCards = false, underPriori
           <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
             <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(0,72%,70%)]"><AlertTriangle className="h-3.5 w-3.5" /> Priority actions</span>
             {filter && <button type="button" onClick={() => setFilter(null)} className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/70">{SERVICES.find((s) => s.key === filter)?.label} ×</button>}
-            <span className="text-[11px] text-white/40 ml-auto">{doneInPeriod} done {period === "today" ? "today" : period === "week" ? "this week" : "this month"}</span>
+            <span className="text-[11px] text-white/40 ml-auto">{doneInPeriod} done {phrase}</span>
           </div>
           <div className={`${slotted ? "max-h-[340px]" : "max-h-[520px]"} overflow-y-auto flex-1 divide-y divide-white/[0.06]`}>
             {actions === null ? <p className="text-center text-xs text-white/40 py-10">Loading…</p>
@@ -183,11 +192,11 @@ export default function ServiceDashboard({ hideServiceCards = false, underPriori
           <div className="rounded-2xl border border-white/10 bg-white/[0.03] flex flex-col min-w-0">
             <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
               <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(199,90%,62%)]"><CalendarClock className="h-3.5 w-3.5" /> My meetings</span>
-              <select value={mPeriod} onChange={(e) => setMPeriod(e.target.value as Period)} aria-label="Meetings period"
+              {!range && <select value={mPeriod} onChange={(e) => setMPeriod(e.target.value as Period)} aria-label="Meetings period"
                 className="ml-auto rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-white">
                 <option value="today">Today</option><option value="week">This week</option><option value="month">This month</option>
-              </select>
-              <span className="text-[11px] text-white/40">{meetings ? meetings.length : "…"}</span>
+              </select>}
+              <span className={`text-[11px] text-white/40 ${range ? "ml-auto" : ""}`}>{meetings ? meetings.length : "…"}</span>
             </div>
             {hasCalendar === false && (
               <div className="m-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200 flex gap-2">
@@ -197,11 +206,11 @@ export default function ServiceDashboard({ hideServiceCards = false, underPriori
             )}
             <div className={`${slotted ? "max-h-[340px]" : "max-h-[260px]"} overflow-y-auto p-2 flex-1`}>
               {meetings === null ? <p className="text-center text-xs text-white/40 py-6">Loading…</p>
-                : meetings.length === 0 ? <ExampleRows className="py-2" note={`No meetings ${mPeriod === "today" ? "today" : mPeriod === "week" ? "this week" : "this month"}. They show like this:`} rows={[{ primary: "Monthly results review", secondary: "Cedar Point Wealth · Jordan", meta: "Tue 10:00" }]} />
+                : meetings.length === 0 ? <ExampleRows className="py-2" note={`No meetings ${mPhrase}. They show like this:`} rows={[{ primary: "Monthly results review", secondary: "Cedar Point Wealth · Jordan", meta: "Tue 10:00" }]} />
                 : meetings.map((m) => (
                   <div key={m.id} className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-white/[0.04]">
                     <div className="w-20 shrink-0 text-right">
-                      {mPeriod !== "today" && <div className="text-[10px] text-white/40">{new Date(m.starts_at).toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}</div>}
+                      {multiDay && <div className="text-[10px] text-white/40">{new Date(m.starts_at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}</div>}
                       <div className="text-xs font-semibold tabular-nums text-white">{new Date(m.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</div>
                     </div>
                     <div className="min-w-0 flex-1">
@@ -218,14 +227,14 @@ export default function ServiceDashboard({ hideServiceCards = false, underPriori
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10">
+        {!range && <div className="inline-flex rounded-lg p-0.5 bg-white/[0.04] border border-white/10">
           {(["today", "week", "month"] as Period[]).map((p) => (
             <button key={p} type="button" onClick={() => setPeriod(p)}
               className={`px-3 py-1 rounded-md text-xs font-semibold ${period === p ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`}>
               {p === "today" ? "Today" : p === "week" ? "This week" : "This month"}
             </button>
           ))}
-        </div>
+        </div>}
         <span className="text-[11px] text-white/45 ml-auto flex items-center gap-1.5">
           <RefreshCw className={`h-3 w-3 ${scanning ? "animate-spin" : ""}`} />
           {scanning ? `Checking ${clients?.length ?? ""} client systems…` : scannedAt ? `All client systems checked ${scannedAt.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}` : ""}

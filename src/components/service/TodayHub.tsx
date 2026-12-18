@@ -9,6 +9,7 @@ import { OUTREACH_MODULES } from "@/lib/outreachModules";
 import { awaitingClient, isLate, isOpen, moduleTitle, type Flag, type WorkItem } from "@/lib/serviceOps";
 import type { SvcPlan } from "@/lib/serviceData";
 import type { QueueRow } from "@/lib/firmGoLive";
+import { inRange, rangePhrase, type DayRange } from "@/lib/dayRange";
 
 const card = "rounded-2xl border border-white/10 bg-white/[0.035]";
 const short = (iso?: string | null) => (iso ? new Date(iso.length === 10 ? iso + "T12:00:00" : iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }) : "No date");
@@ -27,10 +28,10 @@ export function dayBucket(i: WorkItem, today: string): "late" | "today" | "week"
 }
 export const isMine = (i: WorkItem, me?: string) => !!me && (i.assigned_to ? i.assigned_to === me : i.created_by === me);
 
-export default function TodayHub({ rows, items, queue, golive, plans, today, userId, name, onItem, onActivate, onOpenView, middle }: {
+export default function TodayHub({ rows, items, queue, golive, plans, today, userId, name, onItem, onActivate, onOpenView, middle, range }: {
   rows: HubRow[]; items: WorkItem[]; queue: QueueRow[] | null; golive: GoLiveRow[]; plans: SvcPlan[]; today: string; userId?: string;
   name: (id: string) => string; onItem: (i: WorkItem) => void; onActivate: (clientId: string) => void; onOpenView: (v: any, slug?: string) => void;
-  middle?: React.ReactNode;
+  middle?: React.ReactNode; range?: DayRange;
 }) {
   const [who, setWho] = useState<"mine" | "all">("all");
   const [mod, setMod] = useState<string>("all");
@@ -41,6 +42,9 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
     for (const k of ["late", "today", "week"] as const) b[k].sort((a, c) => String(a.due_on).localeCompare(String(c.due_on)));
     return b;
   }, [pool, today]);
+  // Dec 18 2026: with the page's time picker on anything but today, "Client tasks due" lists late work plus what's due in that range.
+  const ranged = !!range && !(range.from === today && range.to === today);
+  const dueIn = useMemo(() => (!range ? [] : pool.filter((i) => isOpen(i) && !isLate(i, today) && inRange(i.due_on, range)).sort((a, c) => String(a.due_on).localeCompare(String(c.due_on)))), [pool, range, today]);
   const waiting = pool.filter(awaitingClient);
   const checkins = plans.filter((p) => p.next_checkin && p.next_checkin <= addDays(today, 7)).sort((a, b) => String(a.next_checkin).localeCompare(String(b.next_checkin)));
   const red = rows.filter((r) => r.flag === "red");
@@ -100,13 +104,14 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
       {/* tasks full width, then four even cards in a row: no stretched or empty boxes */}
       <div className={`${card} p-4`}>
           <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><ClipboardCheck className="h-3.5 w-3.5 text-sky-300" />Client tasks due{who === "mine" ? " · mine" : ""}</p>
-          {buckets.late.length + buckets.today.length + buckets.week.length === 0 ? (
-            <ExampleRows className="py-2" note={`Nothing late or due this week${mod !== "all" ? ` in ${moduleTitle(mod)}` : ""}. Work shows like this:`} rows={[{ primary: "Keyword research for 3 new city pages", secondary: "Cedar Point Wealth · SEO", meta: "Due today" }, { primary: "Draft December ad variations", secondary: "Bluewater Advisors · Ads", meta: "Due Thu" }]} />
+          {(ranged ? buckets.late.length + dueIn.length : buckets.late.length + buckets.today.length + buckets.week.length) === 0 ? (
+            <ExampleRows className="py-2" note={`Nothing late or due ${ranged ? rangePhrase(range!, today) : "this week"}${mod !== "all" ? ` in ${moduleTitle(mod)}` : ""}. Work shows like this:`} rows={[{ primary: "Keyword research for 3 new city pages", secondary: "Cedar Point Wealth · SEO", meta: "Due today" }, { primary: "Draft December ad variations", secondary: "Bluewater Advisors · Ads", meta: "Due Thu" }]} />
           ) : (
             <div className="space-y-3">
               {buckets.late.length > 0 && <div><p className="mt-2 text-[11px] font-semibold text-red-300">Late · {buckets.late.length}</p>{buckets.late.slice(0, 30).map((i) => <Task key={i.id} i={i} tone="text-red-300" />)}</div>}
-              {buckets.today.length > 0 && <div><p className="mt-2 text-[11px] font-semibold text-amber-200">Today · {buckets.today.length}</p>{buckets.today.map((i) => <Task key={i.id} i={i} tone="text-amber-200" />)}</div>}
-              {buckets.week.length > 0 && <div><p className="mt-2 text-[11px] font-semibold text-white/60">This week · {buckets.week.length}</p>{buckets.week.slice(0, 40).map((i) => <Task key={i.id} i={i} tone="text-white/55" />)}</div>}
+              {ranged && dueIn.length > 0 && <div><p className="mt-2 text-[11px] font-semibold text-white/60">Due {rangePhrase(range!, today)} · {dueIn.length}</p>{dueIn.slice(0, 80).map((i) => <Task key={i.id} i={i} tone="text-white/55" />)}</div>}
+              {!ranged && buckets.today.length > 0 && <div><p className="mt-2 text-[11px] font-semibold text-amber-200">Today · {buckets.today.length}</p>{buckets.today.map((i) => <Task key={i.id} i={i} tone="text-amber-200" />)}</div>}
+              {!ranged && buckets.week.length > 0 && <div><p className="mt-2 text-[11px] font-semibold text-white/60">This week · {buckets.week.length}</p>{buckets.week.slice(0, 40).map((i) => <Task key={i.id} i={i} tone="text-white/55" />)}</div>}
             </div>
           )}
       </div>
