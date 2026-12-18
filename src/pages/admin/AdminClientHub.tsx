@@ -2,6 +2,7 @@ import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useMemo, useState } from "react";
 import { endClientCheckins } from "@/lib/offboarding";
 import { Link, NavLink, Navigate, useNavigate, useParams } from "react-router-dom";
+import GrowthAdvisor from "@/components/service/GrowthAdvisor";
 import { ArrowLeft, ExternalLink, FileText, KeyRound, Loader2, Mail, Phone, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -39,7 +40,8 @@ const h2 = "text-xs font-semibold uppercase tracking-wider text-white/45 mb-2";
 export default function AdminClientHub() {
   const { clientId } = useParams<{ clientId?: string }>();
   // Dec 18 2026: the old combined dashboard is retired; client health (flags, work, guarantee, payments, renewal) lives in AI Growth Advisor → Clients.
-  if (clientId === "health") return <Navigate to="/admin/growth-advisor/clients" replace />;
+  // Dec 18 2026 (Niko): client health (flags, work, deliverables, firm access, tools, billing) lives here, not as an AI Growth Advisor tab.
+  if (clientId === "health") return <Shell tab="health"><GrowthAdvisor view="clients" embedded /></Shell>;
   if (clientId) return <ClientFileView clientId={clientId} />;
   return <Shell tab="clients"><ClientList /></Shell>;
 }
@@ -54,7 +56,7 @@ function Shell({ tab, children }: { tab: "clients" | "health"; children: React.R
       <div className="flex gap-1">
         <NavLink to="/admin/won-clients" end className={() => pill(tab === "clients")}>Clients</NavLink>
         <NavLink to="/admin/clients" className={() => pill(false)}>Accounts</NavLink>
-        <NavLink to="/admin/growth-advisor/clients" className={() => pill(tab === "health")}>Health</NavLink>
+        <NavLink to="/admin/won-clients/health" className={() => pill(tab === "health")}>Health</NavLink>
       </div>
       {children}
     </div>

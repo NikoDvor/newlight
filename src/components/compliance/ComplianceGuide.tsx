@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BookOpen, ClipboardList, Database, ExternalLink, FileCheck2, Globe, Search, ShieldCheck } from "lucide-react";
+import { BookOpen, ClipboardList, Database, ExternalLink, FileCheck2, Globe, Search, Send, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { CATEGORIES, CITES, DISCLOSURES, RULES, SEV_LABEL, REGIMES, type Severity, type Category } from "@/lib/compliance/rules";
 import { GUIDE, GUIDE_UPDATED, type GuidePage } from "@/lib/compliance/guide";
@@ -18,7 +18,8 @@ const card = "rounded-2xl border border-white/10 bg-white/[0.03] p-4";
 
 type Tab = "check" | "terms" | "disclosures" | "log" | "sources" | string;
 
-export function ComplianceGuide({ clientId, firmType, defaultTab = "check" }: { clientId?: string | null; firmType?: string | null; defaultTab?: Tab }) {
+/** approvals (Dec 18 2026): the Content Vault, shown as the first tab ("what needs to be approved"). */
+export function ComplianceGuide({ clientId, firmType, defaultTab = "check", approvals }: { clientId?: string | null; firmType?: string | null; defaultTab?: Tab; approvals?: React.ReactNode }) {
   const [tab, setTab] = useState<Tab>(defaultTab);
   const [q, setQ] = useState("");
   const groups = useMemo(() => Array.from(new Set(GUIDE.map((p) => p.group))), []);
@@ -48,6 +49,7 @@ export function ComplianceGuide({ clientId, firmType, defaultTab = "check" }: { 
         </div>
         <div className="space-y-0.5">
           <p className="px-2.5 text-[10px] uppercase tracking-wider text-white/35">Tools</p>
+          {approvals && nav("approvals", "Needs approval (Content Vault)", Send)}
           {nav("check", "Run a compliance check", ShieldCheck)}
           {nav("site", "Scan a website", Globe)}
           {nav("terms", "Banned & risky terms", Database)}
@@ -75,6 +77,7 @@ export function ComplianceGuide({ clientId, firmType, defaultTab = "check" }: { 
             <div className={`${card} text-xs text-white/60`}>{NOT_APPROVAL}</div>
           </>
         )}
+        {tab === "approvals" && approvals}
         {tab === "site" && <SiteScanner clientId={clientId} firmType={firmType} />}
         {tab === "terms" && <TermsDatabase />}
         {tab === "disclosures" && <DisclosureLibrary />}

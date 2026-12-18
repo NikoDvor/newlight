@@ -23,7 +23,7 @@ const card = "rounded-2xl border border-white/10 bg-white/[0.04]";
 type View = "overview" | "services" | "reports" | "vault" | "compliance";
 const VIEWS: { k: View; l: string; I: any }[] = [
   { k: "overview", l: "Overview", I: LayoutDashboard }, { k: "services", l: "Services", I: Gauge },
-  { k: "reports", l: "Reports", I: ClipboardCheck }, { k: "vault", l: "Content Vault", I: Send }, { k: "compliance", l: "Compliance", I: AlertTriangle },
+  { k: "reports", l: "Reports", I: ClipboardCheck }, { k: "compliance", l: "Compliance & approvals", I: AlertTriangle },
 ];
 const usd = (n: number | null | undefined) => (n == null ? "—" : `$${Math.round(n).toLocaleString("en-US")}`);
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -31,7 +31,8 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { weekday:
 export default function FirmGrowthAdvisor() {
   const scope = getAccountScope();
   const { view: v } = useParams();
-  const view = (VIEWS.some((x) => x.k === v) ? v : "overview") as View;
+  // Dec 18 2026: the Content Vault is the first tab of Compliance; old /vault links land there.
+  const view = (v === "vault" ? "compliance" : VIEWS.some((x) => x.k === v) ? v : "overview") as View;
   const navigate = useNavigate();
   const clientId = scope?.clientId || "";
   const [steps, setSteps] = useState<number[]>([]);
@@ -92,7 +93,7 @@ export default function FirmGrowthAdvisor() {
       <div className="flex flex-wrap gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
         {VIEWS.map((x) => (
           <button key={x.k} type="button" onClick={() => navigate(x.k === "overview" ? base : `${base}/${x.k}`)} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${view === x.k ? "bg-white/10 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,.2)]" : "text-white/55 hover:text-white"}`}>
-            <x.I className="h-3.5 w-3.5" />{x.l}{x.k === "vault" && vaultWaiting.length ? <span className="ml-1 rounded-full bg-violet-400/20 px-1.5 text-[10px] text-violet-200">{vaultWaiting.length}</span> : null}
+            <x.I className="h-3.5 w-3.5" />{x.l}{x.k === "compliance" && vaultWaiting.length ? <span className="ml-1 rounded-full bg-violet-400/20 px-1.5 text-[10px] text-violet-200">{vaultWaiting.length}</span> : null}
           </button>
         ))}
       </div>
@@ -121,7 +122,7 @@ export default function FirmGrowthAdvisor() {
             {waiting.length + vaultWaiting.length === 0
               ? <ExampleRows note="Nothing waiting on you. Work NewLight sends for your approval shows here:" rows={[{ primary: "December LinkedIn posts (4)", secondary: "Social Media · approve or ask for changes", meta: "Review" }]} />
               : <>
-                {vaultWaiting.map((i, n) => <button key={`v${n}`} type="button" onClick={() => navigate(`${base}/vault`)} className="flex w-full items-center gap-2 border-t border-white/[0.06] py-2 text-left hover:bg-white/[0.03]"><CheckCheck className="h-3.5 w-3.5 text-sky-300" /><span className="flex-1 truncate text-[13px] text-white">{i.title}</span><span className="text-[11px] text-white/45">{moduleTitle(i.module)} · approve</span></button>)}
+                {vaultWaiting.map((i, n) => <button key={`v${n}`} type="button" onClick={() => navigate(`${base}/compliance`)} className="flex w-full items-center gap-2 border-t border-white/[0.06] py-2 text-left hover:bg-white/[0.03]"><CheckCheck className="h-3.5 w-3.5 text-sky-300" /><span className="flex-1 truncate text-[13px] text-white">{i.title}</span><span className="text-[11px] text-white/45">{moduleTitle(i.module)} · approve</span></button>)}
                 {waiting.map((i) => <Link key={i.id} to={`/firm/outreach/${i.module}`} className="flex w-full items-center gap-2 border-t border-white/[0.06] py-2 hover:bg-white/[0.03]"><ClipboardCheck className="h-3.5 w-3.5 text-amber-300" /><span className="flex-1 truncate text-[13px] text-white">{i.title}</span><span className="text-[11px] text-white/45">{moduleTitle(i.module)} · approve</span></Link>)}
               </>}
             <p className="mt-4 mb-2 text-xs font-bold uppercase tracking-wider text-white/60">In progress</p>
@@ -148,7 +149,7 @@ export default function FirmGrowthAdvisor() {
             <div className={`${card} p-4`}>
               <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/60"><ShieldCheck className="h-3.5 w-3.5" />Content Vault</p>
               <div className="grid grid-cols-5 gap-1 text-center">
-                {counts.map((c) => <button key={c.k} type="button" onClick={() => navigate(`${base}/vault`)} className="rounded-lg bg-white/[0.03] py-1.5"><p className="text-base font-bold text-white">{c.n}</p><p className="text-[9px] leading-tight text-white/45">{c.l}</p></button>)}
+                {counts.map((c) => <button key={c.k} type="button" onClick={() => navigate(`${base}/compliance`)} className="rounded-lg bg-white/[0.03] py-1.5"><p className="text-base font-bold text-white">{c.n}</p><p className="text-[9px] leading-tight text-white/45">{c.l}</p></button>)}
               </div>
             </div>
           </div>
@@ -174,8 +175,7 @@ export default function FirmGrowthAdvisor() {
       )}
 
       {view === "reports" && <MonthlyReport fixedClientId={clientId} clients={[{ id: clientId, name: scope.name, services: mods, guaranteeStart: deal?.guarantee_started_at || deal?.fully_activated_at || null, initialFee: deal?.initial_fee != null ? Number(deal.initial_fee) : null }]} />}
-      {view === "vault" && <ContentVault clientId={clientId} />}
-      {view === "compliance" && <ComplianceGuide clientId={clientId} firmType={scope.firmType} />}
+      {view === "compliance" && <ComplianceGuide clientId={clientId} firmType={scope.firmType} defaultTab="approvals" approvals={<ContentVault clientId={clientId} />} />}
       {view === "overview" && <p className="flex items-center gap-1.5 text-[11px] text-white/35"><Sparkles className="h-3 w-3" />Do the work and see the details in each service under Outreach in the sidebar.</p>}
     </div>
   );

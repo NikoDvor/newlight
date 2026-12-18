@@ -40,18 +40,14 @@ describe("AI Growth Advisor", () => {
     expect(screen.getByText("Client check-ins")).toBeTruthy();
   });
   it("Clients: the monitor opens a client's reasons and goal", async () => {
-    render(<MemoryRouter><GrowthAdvisor view="clients" /></MemoryRouter>);
+    render(<MemoryRouter><GrowthAdvisor view="clients" embedded /></MemoryRouter>); // Dec 18 2026: shown in Clients → Health
     await waitFor(() => expect(screen.getByText("Harbor Wealth")).toBeTruthy());
     expect(screen.getByText(/7 services not started/)).toBeTruthy();
     fireEvent.click(screen.getByText("Harbor Wealth"));
     expect(screen.getByText("Why it's flagged")).toBeTruthy();
     expect(screen.getByText("Save goal")).toBeTruthy();
   });
-  it("Activations and Services", async () => {
-    const { unmount } = render(<MemoryRouter><GrowthAdvisor view="activations" /></MemoryRouter>);
-    await waitFor(() => expect(screen.getByRole("button", { name: "Run Activation Meeting (4)" })).toBeTruthy());
-    expect(screen.getByText("Summit Advisors")).toBeTruthy();
-    unmount();
+  it("Services (Activations now live on Today)", async () => {
     render(<MemoryRouter><GrowthAdvisor view="services" /></MemoryRouter>);
     await waitFor(() => expect(screen.getByText("Step One · Get Found")).toBeTruthy());
     expect(screen.getByText("Step Two · Fill the Calendar")).toBeTruthy();

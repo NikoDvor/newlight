@@ -434,7 +434,7 @@ const App = () => {
                 <Route path="automations" element={<AdminAutomations />} />
                 <Route path="executive" element={<Navigate to="/admin/won-clients/health" replace />} />
                 <Route path="launch-checklist" element={<AdminLaunchChecklist />} />
-                <Route path="client-success" element={<Navigate to="/admin/growth-advisor/clients" replace />} />
+                <Route path="client-success" element={<Navigate to="/admin/won-clients/health" replace />} />
                 <Route path="conversations" element={<ConversationsPage scopeType="admin_global" title="Admin Conversations" />} />
                 <Route path="follow-ups" element={<FollowUpQueue />} />
                 <Route path="message-templates" element={<MessageTemplates />} />

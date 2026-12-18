@@ -107,7 +107,7 @@ export function ClientExtras({ clientId, dealId, services, userId }: { clientId:
         <div className="grid grid-cols-5 gap-1 text-center">
           {counts.map((c) => <div key={c.k} className="rounded-lg bg-white/[0.03] py-1.5"><p className={`text-base font-bold ${tone[c.k]}`}>{c.n}</p><p className="text-[9px] leading-tight text-white/45">{c.l}</p></div>)}
         </div>
-        <Link to="/admin/growth-advisor/vault" className="mt-2 inline-block text-[11px] text-sky-300 hover:underline">Open the Content Vault</Link>
+        <Link to="/admin/growth-advisor/compliance/approvals" className="mt-2 inline-block text-[11px] text-sky-300 hover:underline">Open the Content Vault</Link>
         <p className="mt-3 mb-1 flex items-center gap-1.5 text-[11px] font-semibold text-white/55"><CalendarClock className="h-3.5 w-3.5" />Next check-ins</p>
         {meetings.length === 0 ? <p className="text-[12px] text-white/40">None booked.</p> : meetings.map((m) => (
           <p key={m.id} className="flex items-center gap-1.5 py-0.5 text-[12px] text-white/80">

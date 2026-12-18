@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarJump } from "@/components/ui/CalendarJump";
 import { GRAINS, comparePeriod, isCurrent, periodAt, stepPeriod, type CompareMode, type Grain, type Period } from "@/lib/periods";
 
 export interface PickerState { period: Period; compare: CompareMode; rep: string }
@@ -31,6 +32,11 @@ export function PeriodPicker({ value, onChange, reps }: {
         {period.grain !== "all" && (
           <button aria-label="Next period" disabled={isCurrent(period)} onClick={() => set({ period: stepPeriod(period, 1) })}
             className="h-8 w-8 grid place-items-center rounded-lg bg-white/5 hover:bg-white/10 text-white/70 disabled:opacity-30"><ChevronRight className="h-4 w-4" /></button>
+        )}
+        {period.grain !== "all" && (
+          <CalendarJump value={new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(period.start)}
+            max={new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date())}
+            onPick={(d) => set({ period: periodAt(period.grain, new Date(`${d}T20:00:00Z`)) })} />
         )}
         {period.grain !== "all" && !isCurrent(period) && (
           <button className="text-xs text-[hsl(var(--nl-sky))] hover:underline" onClick={() => set({ period: periodAt(period.grain) })}>Back to now</button>

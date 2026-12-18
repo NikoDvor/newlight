@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarJump } from "@/components/ui/CalendarJump";
 import { RANGE_GRAINS, customRange, rangeAt, stepRange, type DayRange } from "@/lib/dayRange";
 
 /**
@@ -30,7 +31,7 @@ export function RangePicker({ value, onChange, today, right }: { value: DayRange
         )}
         {value.grain !== "all" && <button type="button" aria-label="Later" onClick={() => onChange(stepRange(value, 1))} className="grid h-8 w-8 place-items-center rounded-lg bg-white/5 text-white/70 hover:bg-white/10"><ChevronRight className="h-4 w-4" /></button>}
         {value.grain !== "custom" && value.grain !== "all" && !atNow && <button type="button" onClick={() => onChange(rangeAt(value.grain as any, today))} className="text-xs text-sky-300 hover:underline">Back to now</button>}
-        {value.grain === "day" && <input type="date" value={value.from} onChange={(e) => e.target.value && onChange(rangeAt("day", e.target.value))} className="rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-white" aria-label="Go to day" />}
+        {value.grain !== "all" && value.grain !== "custom" && <CalendarJump value={value.from} onPick={(d) => onChange(rangeAt(value.grain as any, d))} />}
       </div>
       {right && <div className="ml-auto">{right}</div>}
     </div>

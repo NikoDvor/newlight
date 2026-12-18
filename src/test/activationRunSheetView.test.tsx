@@ -18,6 +18,6 @@ describe("ActivationRunSheet", () => {
     await waitFor(() => expect(screen.getByText("Signed in")).toBeTruthy());
     expect(screen.getByText("1 of 2 invited · 1 signed in")).toBeTruthy();
     expect(screen.getByText(/Compliance contact: who sends it/)).toBeTruthy();
-    expect(screen.getByText("1 of 14")).toBeTruthy();
+    expect(screen.getByText("1 of 15")).toBeTruthy();
   });
 });

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { AlertTriangle, Camera, ChevronLeft, ChevronRight, EyeOff, PhoneCall, Users } from "lucide-react";
+import { CalendarJump } from "@/components/ui/CalendarJump";
 import { GRAINS, isCurrent, periodAt, stepPeriod, type Period } from "@/lib/periods";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +20,12 @@ const fmtTime = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { h
 const fmtDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "numeric", day: "numeric", year: "2-digit" });
 const KIND: Record<string, string> = { discovery: "Discovery", closing: "Closing", onboarding: "Onboarding", check_in: "Check-in" };
 
+
+/** The period of the same grain that contains a picked calendar day (noon Pacific is always inside that day). */
+const periodOn = (grain: Period["grain"], day: string) => periodAt(grain, new Date(`${day}T20:00:00Z`));
+const dayOf = (p: Period) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(p.start);
+const todayPT = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
 /** Day · Week · Month · Quarter · Year · All time, with ‹ › to step to any past period (Pacific time, like Statistics). */
 export function PeriodBar({ value, onChange }: { value: Period; onChange: (p: Period) => void }) {
   const pill = (on: boolean) => `px-2.5 py-1 rounded-md text-[11px] font-semibold ${on ? "bg-white/15 text-white" : "text-white/50 hover:text-white"}`;
@@ -32,6 +39,7 @@ export function PeriodBar({ value, onChange }: { value: Period; onChange: (p: Pe
           <button type="button" aria-label="Previous" onClick={() => onChange(stepPeriod(value, -1))} className="h-7 w-7 grid place-items-center rounded-md bg-white/5 hover:bg-white/10 text-white/70"><ChevronLeft className="h-3.5 w-3.5" /></button>
           <span className="min-w-[8rem] text-center text-[12px] font-semibold text-white">{value.label}</span>
           <button type="button" aria-label="Next" disabled={isCurrent(value)} onClick={() => onChange(stepPeriod(value, 1))} className="h-7 w-7 grid place-items-center rounded-md bg-white/5 hover:bg-white/10 text-white/70 disabled:opacity-30"><ChevronRight className="h-3.5 w-3.5" /></button>
+          <CalendarJump small value={dayOf(value)} max={todayPT()} onPick={(d) => onChange(periodOn(value.grain, d))} />
           {!isCurrent(value) && <button type="button" onClick={() => onChange(periodAt(value.grain))} className="text-[11px] text-[hsl(var(--nl-sky))] hover:underline">Back to now</button>}
         </div>
       )}
@@ -51,6 +59,7 @@ export function PeriodSelect({ value, onChange }: { value: Period; onChange: (p:
         <button type="button" aria-label="Previous" onClick={() => onChange(stepPeriod(value, -1))} className="h-6 w-6 grid place-items-center rounded-md bg-white/5 hover:bg-white/10 text-white/70"><ChevronLeft className="h-3.5 w-3.5" /></button>
         <span className="text-[11px] font-semibold text-white whitespace-nowrap">{value.label}</span>
         <button type="button" aria-label="Next" disabled={isCurrent(value)} onClick={() => onChange(stepPeriod(value, 1))} className="h-6 w-6 grid place-items-center rounded-md bg-white/5 hover:bg-white/10 text-white/70 disabled:opacity-30"><ChevronRight className="h-3.5 w-3.5" /></button>
+        <CalendarJump small value={dayOf(value)} max={todayPT()} onPick={(d) => onChange(periodOn(value.grain, d))} />
       </>}
     </div>
   );

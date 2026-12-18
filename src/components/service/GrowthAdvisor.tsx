@@ -13,7 +13,7 @@ import { ComplianceGuide } from "@/components/compliance/ComplianceGuide";
 import { MonthlyReport } from "@/components/service/MonthlyReport";
 import { ContentVault } from "@/components/service/ContentVault";
 import { ClientExtras } from "@/components/service/ClientExtras";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { AlertTriangle, ArrowUpRight, Building2, CalendarCheck, ChevronDown, ClipboardCheck, Clock, Gauge, ListTodo, RefreshCw, Rocket, Search, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -53,15 +53,23 @@ export interface GoLive { client_id: string; name: string; finished: boolean; ti
 export type AdvisorView = "today" | "services" | "clients" | "activations" | "results" | "reports" | "vault" | "compliance";
 /** Tabs grouped by job (Dec 17 2026 cleanup): the day's work, clients, and content & compliance. */
 const VIEW_GROUPS: { g: string; views: { k: AdvisorView; l: string; I: any }[] }[] = [
+  // Dec 18 2026 (Niko): Clients moved to the sidebar's Clients → Health, Activations live on Today (card + "Activate a firm"),
+  // and the Content Vault is the first tab of Compliance ("what needs to be approved").
   { g: "Work", views: [{ k: "today", l: "Today", I: CalendarCheck }, { k: "services", l: "Services", I: Gauge }] },
-  { g: "Clients", views: [{ k: "clients", l: "Clients", I: Building2 }, { k: "activations", l: "Activations", I: Rocket }, { k: "results", l: "Results", I: Sparkles }, { k: "reports", l: "Reports", I: ClipboardCheck }] },
-  { g: "Content", views: [{ k: "vault", l: "Content Vault", I: Send }, { k: "compliance", l: "Compliance", I: AlertTriangle }] },
+  { g: "Results", views: [{ k: "results", l: "Results", I: Sparkles }, { k: "reports", l: "Reports", I: ClipboardCheck }] },
+  { g: "Content", views: [{ k: "compliance", l: "Compliance & approvals", I: AlertTriangle }] },
 ];
 const VIEWS = VIEW_GROUPS.flatMap((g) => g.views);
 
-export default function GrowthAdvisor({ view = "today", slug }: { view?: AdvisorView; slug?: string } = {}) {
+/** embedded: shown inside another page (Clients → Health) without the hub's header and tabs. */
+export default function GrowthAdvisor({ view = "today", slug, embedded = false }: { view?: AdvisorView; slug?: string; embedded?: boolean } = {}) {
   const navigate = useNavigate();
-  const go = (v: AdvisorView, s?: string) => navigate(`/admin/growth-advisor/${v}${s ? `/${s}` : ""}`);
+  const go = (v: AdvisorView, s?: string) => {
+    if (v === "clients") return navigate("/admin/won-clients/health");
+    if (v === "vault") return navigate("/admin/growth-advisor/compliance/approvals");
+    if (v === "activations") return navigate("/admin/growth-advisor/today");
+    navigate(`/admin/growth-advisor/${v}${s ? `/${s}` : ""}`);
+  };
   const { user } = useWorkspace();
   const [range, setRange] = useState<DayRange>(() => rangeAt("day", pacificDay(new Date())));
   const [clients, setClients] = useState<SvcClient[] | null>(null);
@@ -139,8 +147,13 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
   const sumMetric = (mods: string[], metric: string, p: string) => metrics.filter((m) => mods.includes(m.module) && m.metric === metric && m.period === p).reduce((n, m) => n + m.value, 0);
   const gCount = (s: string) => rows.filter((r) => r.g.state === s).length;
 
+  if (!embedded && (view === "clients" || view === "activations" || view === "vault")) {
+    return <Navigate to={view === "clients" ? "/admin/won-clients/health" : view === "vault" ? "/admin/growth-advisor/compliance/approvals" : "/admin/growth-advisor/today"} replace />;
+  }
+
   return (
     <div className="space-y-5">
+      {!embedded && <>
       {/* Dec 18 2026: my to-do reminders that are due, at the very top */}
       <TodoReminderBanner />
       {/* header actions */}
@@ -165,6 +178,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
           ))}
         </div>))}
       </div>
+      </>}
 
       {/* numbers */}
       {(view === "clients" || view === "services") && <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
@@ -204,8 +218,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
       {/* Monthly client reports (Dec 17 2026): real data, print/PDF, copy as email. */}
       {view === "reports" && <MonthlyReport clients={(clients || []).filter((c) => c.services.length > 0).map((c) => ({ id: c.id, name: c.name, services: c.services, guaranteeStart: c.guaranteeStart, initialFee: c.initialFee }))} />}
       {/* Content Vault (Dec 17 2026): every client's content through compliance → firm → final approval. */}
-      {view === "vault" && <ContentVault />}
-      {view === "compliance" && <ComplianceGuide defaultTab={slug || "check"} key={slug || "check"} />}
+      {view === "compliance" && <ComplianceGuide defaultTab={slug || "approvals"} key={slug || "approvals"} approvals={<ContentVault />} />}
 
       {/* activations */}
       {view === "activations" && <div className={`${card} p-4`}>

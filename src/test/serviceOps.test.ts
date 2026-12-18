@@ -8,12 +8,12 @@ const NOW = new Date("2026-12-17T18:00:00Z");
 const item = (p: Partial<WorkItem> = {}): WorkItem => ({ id: "i", client_id: "c", module: "seo", stage: 0, title: "x", status: "todo", due_on: "2026-12-20", needs_approval: false, approval_status: null, ...p });
 
 describe("services and steps (newlightgen.com)", () => {
-  it("Step One is Get Found, Step Two is Fill the Calendar, in the site's order", () => {
+  it("Step One is Get Found, Step Two is Fill the Calendar (with Market Research)", () => {
     expect(MODULE_SLUGS).toEqual(["market-research", "website", "seo", "ai-visibility", "social-media", "ads", "landing-pages", "funnels"]);
-    expect(modulesForSteps([1])).toEqual(["market-research", "website", "seo", "ai-visibility", "social-media"]);
-    expect(modulesForSteps([2])).toEqual(["ads", "landing-pages", "funnels"]);
+    expect(modulesForSteps([1])).toEqual(["website", "seo", "ai-visibility", "social-media"]);
+    expect(modulesForSteps([2])).toEqual(["market-research", "ads", "landing-pages", "funnels"]);
     expect(modulesForSteps([3])).toEqual([]);
-    expect(stepOfModule("market-research")).toBe(1);
+    expect(stepOfModule("market-research")).toBe(2); // Dec 18 2026: Market Research is Step Two
   });
   it("every service has four stages, a headline number and starter work inside its stages", () => {
     for (const m of MODULE_SLUGS) {
