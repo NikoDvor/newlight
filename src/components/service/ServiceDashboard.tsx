@@ -1,3 +1,4 @@
+import type React from "react";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -35,7 +36,9 @@ function bounds(p: Period): [Date, Date] {
 interface Action { id: string; client_id: string; module: string; title: string; why: string | null; priority: string; rule_key: string | null; source: string; created_at: string; status: string; done_at: string | null }
 
 /** hideServiceCards: inside the AI Growth Advisor, which has its own per-service overview (Dec 17 2026). */
-export default function ServiceDashboard({ hideServiceCards = false }: { hideServiceCards?: boolean } = {}) {
+/** Dec 18 2026: inside the AI Growth Advisor, `underPriority` adds Issues & approvals under Priority actions and
+ *  `tasksSlot` replaces "Today's service tasks" with the person's to-do list. */
+export default function ServiceDashboard({ hideServiceCards = false, underPriority, tasksSlot }: { hideServiceCards?: boolean; underPriority?: React.ReactNode; tasksSlot?: React.ReactNode } = {}) {
   const { user } = useWorkspace();
   const [period, setPeriod] = useState<Period>("today");
   // Dec 17 2026: "My meetings" has its own Today / This week / This month dropdown.
@@ -177,6 +180,7 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
       </div>}
 
       <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
+        <div className="space-y-4">
         {/* Priority actions */}
         <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
           <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
@@ -215,6 +219,8 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
           </div>
           <p className="px-4 py-2 border-t border-white/10 text-[10px] text-white/35">Automatic actions close by themselves once the problem is fixed and the client is checked again.</p>
         </div>
+        {underPriority}
+        </div>
 
         <div className="space-y-4">
           {/* My meetings */}
@@ -252,7 +258,7 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
             </div>
           </div>
 
-          <TaskBox repNames={staff} category="service" title="Today's service tasks" />
+          {tasksSlot ?? <TaskBox repNames={staff} category="service" title="Today's service tasks" />}
         </div>
       </div>
     </div>

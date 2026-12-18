@@ -14,7 +14,7 @@ import { MonthlyReport } from "@/components/service/MonthlyReport";
 import { ContentVault } from "@/components/service/ContentVault";
 import { ClientExtras } from "@/components/service/ClientExtras";
 import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, ArrowUpRight, Building2, CalendarCheck, ChevronDown, ClipboardCheck, Clock, Gauge, RefreshCw, Rocket, Search, Send, Sparkles } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Building2, CalendarCheck, ChevronDown, ClipboardCheck, Clock, Gauge, ListTodo, RefreshCw, Rocket, Search, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -28,6 +28,8 @@ import {
 import { loadMetrics, loadPlans, loadServices, loadSvcClients, loadWork, saveMetric, savePlan, type SvcClient, type SvcPlan, type SvcService } from "@/lib/serviceData";
 import WorkItemSheet from "@/components/outreach/WorkItemSheet";
 import ServiceDashboard from "@/components/service/ServiceDashboard";
+import { IssuesQueue } from "@/components/service/IssuesQueue";
+import { TodoBoard } from "@/components/todos/TodoBoard";
 import ModuleOverview from "@/components/service/ModuleOverview";
 import TodayHub from "@/components/service/TodayHub";
 
@@ -131,7 +133,6 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
   const all = rollup(items);
   const name = (id: string) => clients?.find((c) => c.id === id)?.name || "Client";
   const sumMetric = (mods: string[], metric: string, p: string) => metrics.filter((m) => mods.includes(m.module) && m.metric === metric && m.period === p).reduce((n, m) => n + m.value, 0);
-  const lateList = items.filter((i) => isLate(i, today)).slice(0, 8);
   const waitingList = items.filter(awaitingClient).sort((a, b) => String(a.sent_for_approval_at).localeCompare(String(b.sent_for_approval_at))).slice(0, 8);
   const gCount = (s: string) => rows.filter((r) => r.g.state === s).length;
 
@@ -180,7 +181,16 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
       </div>}
 
       {view === "today" && <TodayHub rows={rows} items={items} queue={queue} golive={golive} plans={plans} today={today} userId={user?.id} name={name}
-        onItem={setItem} onActivate={(id) => navigate(`/admin/firm-activation/${id}`)} onOpenView={go} />}
+        onItem={setItem} onActivate={(id) => navigate(`/admin/firm-activation/${id}`)} onOpenView={go}
+        middle={<div>
+          <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">Needs attention · my day</p>
+          {/* Dec 18 2026 (Niko): one place for the day. Left: what needs fixing (automatic checks, then content and client
+              issues & approvals). Right: my meetings, then my own to-do list (it replaced the sidebar page and the old
+              "Today's service tasks" box: admins can open or add to anyone's list). */}
+          <ServiceDashboard hideServiceCards
+            underPriority={<IssuesQueue clientIds={rows.map((r) => r.c.id)} name={name} onOpenView={go} />}
+            tasksSlot={<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[hsl(152,70%,60%)]"><ListTodo className="h-3.5 w-3.5" />My to-do list</p><TodoBoard compact /></div>} />
+        </div>} />}
 
       {/* Compliance (Dec 17 2026): the guide, the checker, banned terms, disclosures and the compliance log. */}
       {/* Monthly client reports (Dec 17 2026): real data, print/PDF, copy as email. */}
@@ -255,18 +265,8 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
         )}
       </div>}
 
-      {/* late + waiting */}
-      {view === "today" && <div className="grid gap-4 lg:grid-cols-2">
-        <div className={`${card} p-4`}>
-          <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-300/90"><AlertTriangle className="h-3.5 w-3.5" />Late work · {all.late}</p>
-          {lateList.length === 0 ? <ExampleRows note="Nothing late. Late work shows like this:" rows={[{ primary: "Publish 4 LinkedIn posts", secondary: "Cedar Point Wealth · Social Media", meta: "2 days late" }]} /> : lateList.map((i) => (
-            <button key={i.id} onClick={() => setItem(i)} className="flex w-full items-center gap-2 border-t border-white/[0.06] py-2 text-left hover:bg-white/[0.03]">
-              <span className="w-14 shrink-0 text-[11px] text-red-300">{short(i.due_on)}</span>
-              <span className="min-w-0 flex-1 truncate text-[13px] text-white">{i.title}</span>
-              <span className="shrink-0 text-[11px] text-white/45">{name(i.client_id)} · {moduleTitle(i.module)}</span>
-            </button>
-          ))}
-        </div>
+      {/* waiting on client approval (late work is in the To do list above) */}
+      {view === "today" && <div>
         <div className={`${card} p-4`}>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-300/90"><Send className="h-3.5 w-3.5" />Waiting on client approval · {all.waiting}</p>
           {waitingList.length === 0 ? <ExampleRows note="Nothing waiting on a client. Items waiting on their approval show like this:" rows={[{ primary: "Approve the new homepage copy", secondary: "Summit Shield Insurance · Website", meta: "Sent 3 days ago" }]} /> : waitingList.map((i) => (
@@ -335,11 +335,6 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
         {(() => { const sp = sumMetric(["ads"], "spend", now), bk = sumMetric(["ads", "funnels"], "booked", now); return sp && bk ? <p className="mt-2 text-xs text-white/55">Cost per booked meeting this month: <b className="text-white">{usd(sp / bk)}</b></p> : null; })()}
       </div>}
 
-      {/* the existing service day: automatic checks, my meetings, tasks */}
-      {view === "today" && <div>
-        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">Automatic checks, my meetings and tasks</p>
-        <ServiceDashboard hideServiceCards />
-      </div>}
 
       <WorkItemSheet item={item} clientName={item ? name(item.client_id) : undefined} open={!!item} onClose={() => setItem(null)} onChanged={load} />
     </div>

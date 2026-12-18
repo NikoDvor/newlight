@@ -457,7 +457,7 @@ const App = () => {
                 {/* Dec 17 2026: Growth Systems removed from admin; the AI Growth Advisor took its place. */}
                 <Route path="growth" element={<Navigate to="/admin/growth-advisor" replace />} />
                 <Route path="growth-advisor" element={<AdminGrowthAdvisor />} />
-                <Route path="todos" element={<TodosPage />} />
+                <Route path="todos" element={<Navigate to="/admin/growth-advisor" replace />} />
                 <Route path="forms-wizard" element={<FormsWizard />} />
                 <Route path="forms-wizard/:leadId" element={<FormsWizard />} />
                 <Route path="growth-advisor/:view" element={<AdminGrowthAdvisor />} />

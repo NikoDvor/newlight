@@ -31,6 +31,7 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
   const [recur, setRecur] = useState<"" | Recur>("");
   const [open, setOpen] = useState<string | null>(null);
   const [showRepeat, setShowRepeat] = useState(false);
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -41,12 +42,12 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
       const { data: roles } = await db.from("user_roles").select("role").eq("user_id", uid);
       const admin = ((roles || []) as any[]).some((r) => r.role === "admin");
       setIsAdmin(admin);
-      if (admin && !compact) {
+      if (admin) {
         const { data: ps } = await db.from("employee_profiles").select("user_id, full_name").not("user_id", "is", null).order("full_name").limit(300);
         setPeople(((ps || []) as any[]).filter((p) => p.user_id).map((p) => ({ user_id: p.user_id, name: p.full_name || "Unnamed" })));
       }
     })();
-  }, [compact]);
+  }, []);
 
   const load = useCallback(async () => {
     if (!owner) return;
@@ -112,7 +113,7 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        {!compact && isAdmin && people.length > 0 && (
+        {isAdmin && people.length > 0 && (
           <select value={owner || ""} onChange={(e) => { setOwner(e.target.value); setDay(today); }} className="rounded-lg border border-white/10 bg-[#0b1220] px-2 py-1.5 text-xs text-white" aria-label="Whose list">
             <option value={me || ""}>My list</option>
             {people.filter((p) => p.user_id !== me).map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
@@ -177,8 +178,9 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
           })}
       </div>
 
-      {!compact && (
-        <div className="grid gap-3 md:grid-cols-2">
+      {compact && <button type="button" onClick={() => setMore(!more)} className="text-[11px] text-sky-300 hover:underline">{more ? "Hide coming up & repeating" : `Coming up (${next.reduce((n, x) => n + x.open, 0)}) & repeating (${templates.length})`}</button>}
+      {(!compact || more) && (
+        <div className={`grid gap-3 ${compact ? "" : "md:grid-cols-2"}`}>
           <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">Coming up</p>
             <div className="grid grid-cols-7 gap-1">

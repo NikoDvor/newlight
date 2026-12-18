@@ -1,9 +1,8 @@
+import type React from "react";
 // AI Growth Advisor → Today (Dec 17 2026): the service team's daily hub across all eight growth modules.
 // What's late, due today and this week (mine or everyone's), client check-ins, Activation Meeting (4) forms waiting,
 // run sheets in progress and clients flagged red. Opening a task opens the same work sheet as Outreach.
 import { ExampleRows } from "@/components/ui/ExampleRows";
-import { IssuesQueue } from "@/components/service/IssuesQueue";
-import { TodoBoard } from "@/components/todos/TodoBoard";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, Clock, Flame, Rocket, Send, User, Users } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
@@ -28,9 +27,10 @@ export function dayBucket(i: WorkItem, today: string): "late" | "today" | "week"
 }
 export const isMine = (i: WorkItem, me?: string) => !!me && (i.assigned_to ? i.assigned_to === me : i.created_by === me);
 
-export default function TodayHub({ rows, items, queue, golive, plans, today, userId, name, onItem, onActivate, onOpenView }: {
+export default function TodayHub({ rows, items, queue, golive, plans, today, userId, name, onItem, onActivate, onOpenView, middle }: {
   rows: HubRow[]; items: WorkItem[]; queue: QueueRow[] | null; golive: GoLiveRow[]; plans: SvcPlan[]; today: string; userId?: string;
   name: (id: string) => string; onItem: (i: WorkItem) => void; onActivate: (clientId: string) => void; onOpenView: (v: any, slug?: string) => void;
+  middle?: React.ReactNode;
 }) {
   const [who, setWho] = useState<"mine" | "all">("all");
   const [mod, setMod] = useState<string>("all");
@@ -59,10 +59,6 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
 
   return (
     <div className="space-y-4">
-      {/* Dec 18 2026: one issues queue across the Content Vault, deliverables and website/ad issues. */}
-      <IssuesQueue clientIds={rows.map((r) => r.c.id)} name={name} onOpenView={onOpenView} />
-      {/* Dec 18 2026: the signed-in person's own to-do list (full list in the sidebar → My To-do List). */}
-      <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4"><p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">My to-dos</p><TodoBoard compact /></div>
       {/* the day in numbers */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[
@@ -80,6 +76,8 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
         ))}
       </div>
 
+      {/* Dec 18 2026: needs attention + my day (priority actions, issues & approvals, meetings, my to-do list) */}
+      {middle}
       {/* filters */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex rounded-lg border border-white/10 p-0.5">
