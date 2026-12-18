@@ -519,6 +519,13 @@
       "when": 1797622294212,
       "tag": "0073_todos_and_client_tools",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797622323240,
+      "tag": "0074_todos_no_anon_access",
+      "breakpoints": true
     }
   ]
 }

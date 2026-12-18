@@ -1,0 +1,1 @@
+REVOKE ALL ON public.nl_todos FROM anon, PUBLIC;
