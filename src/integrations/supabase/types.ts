@@ -1537,6 +1537,7 @@ export type Database = {
         Row: {
           bdr_user_id: string
           client_id: string | null
+          direction: string
           id: string
           lead_id: string | null
           logged_at: string
@@ -1547,6 +1548,7 @@ export type Database = {
         Insert: {
           bdr_user_id: string
           client_id?: string | null
+          direction?: string
           id?: string
           lead_id?: string | null
           logged_at?: string
@@ -1556,6 +1558,7 @@ export type Database = {
         Update: {
           bdr_user_id?: string
           client_id?: string | null
+          direction?: string
           id?: string
           lead_id?: string | null
           logged_at?: string
@@ -7190,6 +7193,7 @@ export type Database = {
         Row: {
           bdr_user_id: string
           client_id: string
+          direction: string
           id: string
           lead_id: string | null
           logged_at: string
@@ -7200,6 +7204,7 @@ export type Database = {
         Insert: {
           bdr_user_id: string
           client_id: string
+          direction?: string
           id?: string
           lead_id?: string | null
           logged_at?: string
@@ -7209,6 +7214,7 @@ export type Database = {
         Update: {
           bdr_user_id?: string
           client_id?: string
+          direction?: string
           id?: string
           lead_id?: string | null
           logged_at?: string
