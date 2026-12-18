@@ -1,6 +1,7 @@
 // Inside a firm account (Dec 17 2026): what NewLight is doing on this service for the firm. Progress through the
 // stages, work waiting for the firm's approval (approve or ask for changes; compliance signs off here), what was
 // done lately and the monthly numbers. Read only apart from the approval (svc_client_decide).
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Clock, ExternalLink, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
@@ -105,11 +106,11 @@ export default function FirmServicePanel({ m }: { m: OutreachModule }) {
         </div>
         <div className={`${card} p-5`}>
           <p className="text-[11px] font-bold uppercase tracking-wider text-white/50">Coming up</p>
-          <ul className="mt-3 space-y-2">{next.length ? next.map((i) => <li key={i.id} className="flex gap-2 text-[13px] text-white/75"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/35" /><span>{i.title}{i.due_on && <span className="text-white/40"> · {new Date(i.due_on + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}</span></li>) : <li className="text-xs text-white/45">Nothing scheduled.</li>}</ul>
+          <ul className="mt-3 space-y-2">{next.length ? next.map((i) => <li key={i.id} className="flex gap-2 text-[13px] text-white/75"><Clock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/35" /><span>{i.title}{i.due_on && <span className="text-white/40"> · {new Date(i.due_on + "T12:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}</span></li>) : <li><ExampleRows note="Nothing scheduled. Upcoming work shows like this:" rows={[{ primary: "December LinkedIn posts for your approval", meta: "Due Dec 20" }]} /></li>}</ul>
         </div>
         <div className={`${card} p-5`}>
           <p className="text-[11px] font-bold uppercase tracking-wider text-white/50">Done lately</p>
-          <ul className="mt-3 space-y-2">{done.length ? done.map((i) => <li key={i.id} className="flex gap-2 text-[13px] text-white/75"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />{i.title}</li>) : <li className="text-xs text-white/45">Nothing finished yet.</li>}</ul>
+          <ul className="mt-3 space-y-2">{done.length ? done.map((i) => <li key={i.id} className="flex gap-2 text-[13px] text-white/75"><CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-300" />{i.title}</li>) : <li><ExampleRows note="Nothing finished yet. Finished work shows like this:" rows={[{ primary: "Google Business Profile verified", meta: "Done" }]} /></li>}</ul>
         </div>
       </div>
     </div>

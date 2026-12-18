@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowUpRight, CalendarClock, CalendarX, Check, Globe, Linkedin, Megaphone, RefreshCw, Search, X } from "lucide-react";
@@ -177,7 +178,7 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
           </div>
           <div className="max-h-[520px] overflow-y-auto divide-y divide-white/[0.06]">
             {actions === null ? <p className="text-center text-xs text-white/40 py-10">Loading…</p>
-              : shown.length === 0 ? <p className="text-center text-xs text-white/40 py-10">{scanning ? "Checking…" : "Nothing flagged. Every client system looks fine."}</p>
+              : shown.length === 0 ? (scanning ? <p className="text-center text-xs text-white/40 py-10">Checking…</p> : <ExampleRows className="py-2" note="Nothing flagged. Every client system looks fine. Problems show like this:" rows={[{ primary: "Booking page not loading", secondary: "Cedar Point Wealth · Website", meta: "Red" }, { primary: "Google listing missing hours", secondary: "Summit Shield Insurance · GBP", meta: "Yellow" }]} />)
               : shown.map((a) => {
                 const f = fixFor(a.rule_key, a.module);
                 const isNew = new Date(a.created_at) >= ps;
@@ -222,7 +223,7 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
             )}
             <div className="max-h-[260px] overflow-y-auto p-2">
               {meetings === null ? <p className="text-center text-xs text-white/40 py-6">Loading…</p>
-                : meetings.length === 0 ? <p className="text-center text-xs text-white/40 py-6">No meetings {period === "today" ? "today" : period === "week" ? "this week" : "this month"}.</p>
+                : meetings.length === 0 ? <ExampleRows className="py-2" note={`No meetings ${period === "today" ? "today" : period === "week" ? "this week" : "this month"}. They show like this:`} rows={[{ primary: "Monthly results review", secondary: "Cedar Point Wealth · Jordan", meta: "Tue 10:00" }]} />
                 : meetings.map((m) => (
                   <div key={m.id} className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-white/[0.04]">
                     <div className="w-20 shrink-0 text-right">

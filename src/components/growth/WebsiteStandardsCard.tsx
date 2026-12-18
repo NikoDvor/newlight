@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useState } from "react";
 import { DataCard } from "@/components/DataCard";
 import { Button } from "@/components/ui/button";
@@ -102,9 +103,7 @@ export function WebsiteStandardsCard({ clientId }: { clientId: string }) {
       </div>
 
       {pages.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">
-          No tracked pages in the last 30 days. Pages appear here once the NewLight snippet is live and the site gets visits.
-        </p>
+        <ExampleRows tone="light" className="py-2" note="No tracked pages in the last 30 days. Pages appear here once the NewLight snippet is live and the site gets visits:" rows={[{ primary: "/ (homepage)", secondary: "Booking button ✓ · phone ✓ · disclosures ✓", meta: "320 visits" }]} />
       ) : (
         <div className="divide-y">
           {pages.map((p) => {

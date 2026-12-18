@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState } from "react";
 import { DataCard } from "@/components/DataCard";
 import { Button } from "@/components/ui/button";
@@ -47,9 +48,7 @@ export function ResearchTab({ clientId, research, onChange }: { clientId: string
     >
       <p className="text-xs text-muted-foreground mb-3">Every ad campaign needs an approved research brief before it can go live.</p>
       {research.length === 0 ? (
-        <div className="py-8 text-center text-sm text-muted-foreground">
-          <FileSearch className="h-6 w-6 mx-auto mb-2 opacity-60" />No research yet.
-        </div>
+        <ExampleRows tone="light" className="py-2" note="No research yet. A research brief looks like this:" rows={[{ primary: "Retirees 60–70 within 20 miles", secondary: "Audience, competitors, offer and budget", meta: "Approved" }]} />
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {research.map((r) => (

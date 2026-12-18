@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState, useCallback } from "react";
 import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { CampaignsTab } from "@/components/growth/CampaignsTab";
@@ -217,7 +218,7 @@ export default function AIVisibility() {
           came from the earlier model-only check.
         </p>
         {checks.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-3">Run a check to see results here.</p>
+          <ExampleRows tone="light" className="py-2" note="Run a check to see results here. Each result shows like this:" rows={[{ primary: "\"Who helps retirees plan in [city]?\"", secondary: "ChatGPT · firm named 2nd of 4", meta: "Cited" }]} />
         ) : (
           <div className="space-y-2">
             {checks.slice(0, 50).map((c) => (

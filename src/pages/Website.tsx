@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useState, useEffect } from "react";
 import { SiteTrafficCard } from "@/components/growth/SiteTrafficCard";
 import { SiteSpeedCard } from "@/components/growth/SiteSpeedCard";
@@ -772,6 +773,7 @@ export default function Website() {
                   </div>
                   <p className="text-sm font-medium mb-1">No recommendations yet</p>
                   <p className="text-xs text-muted-foreground">Track optimization recommendations here.</p>
+                  <ExampleRows tone="light" className="mt-4 mx-auto max-w-md" note="Example:" rows={[{ primary: "Add a booking button above the fold", secondary: "Homepage · high impact", meta: "Open" }]} />
                 </div>
               ) : (
                 <div className="space-y-3">

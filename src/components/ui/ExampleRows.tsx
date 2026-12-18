@@ -5,7 +5,25 @@
  */
 export interface ExampleRow { primary: string; secondary?: string; meta?: string }
 
-export function ExampleRows({ note, rows, className = "" }: { note?: string; rows: ExampleRow[]; className?: string }) {
+/** tone "light" for pages on the light theme (bg-background), e.g. the growth module pages. */
+export function ExampleRows({ note, rows, className = "", tone = "dark" }: { note?: string; rows: ExampleRow[]; className?: string; tone?: "dark" | "light" }) {
+  if (tone === "light") return (
+    <div className={`space-y-1.5 select-none text-left ${className}`} aria-label="Example of what shows here">
+      <p className="text-[11px] text-muted-foreground">{note || "Nothing yet. Here's what it will look like:"}</p>
+      {rows.map((r, i) => (
+        <div key={i} className="flex items-start justify-between gap-3 rounded-lg border border-dashed border-border px-2.5 py-1.5 opacity-70">
+          <div className="min-w-0">
+            <p className="text-xs text-foreground truncate">{r.primary}</p>
+            {r.secondary && <p className="text-[11px] text-muted-foreground truncate">{r.secondary}</p>}
+          </div>
+          <span className="shrink-0 text-[10px] text-muted-foreground flex items-center gap-1.5">
+            {r.meta}
+            <span className="rounded bg-muted px-1 py-px text-[9px] uppercase tracking-wide">Example</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
   return (
     <div className={`space-y-1.5 select-none ${className}`} aria-label="Example of what shows here">
       <p className="text-[11px] text-white/45">{note || "Nothing yet. Here's what it will look like:"}</p>

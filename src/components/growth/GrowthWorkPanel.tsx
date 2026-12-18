@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DataCard } from "@/components/DataCard";
 import { Button } from "@/components/ui/button";
@@ -111,10 +112,7 @@ export function GrowthWorkPanel({ module }: { module: GrowthModule }) {
         }
       >
         {visibleActions.length === 0 ? (
-          <div className="py-6 text-center text-sm text-muted-foreground">
-            <ListChecks className="h-6 w-6 mx-auto mb-2 opacity-60" />
-            {showDone ? "Nothing completed yet." : "No open priority actions."}
-          </div>
+          <ExampleRows tone="light" className="py-2" note={showDone ? "Nothing completed yet:" : "No open priority actions. They show like this:"} rows={[{ primary: "Add booking button to the homepage", secondary: "Website · high priority", meta: "Due Fri" }]} />
         ) : (
           <ul className="divide-y divide-border">
             {visibleActions.map((a) => (
@@ -151,10 +149,7 @@ export function GrowthWorkPanel({ module }: { module: GrowthModule }) {
         action={isStaff ? <Button size="sm" variant="outline" className="h-7 gap-1" onClick={() => setNoteOpen(true)}><Plus className="h-3.5 w-3.5" />Add</Button> : undefined}
       >
         {notes.length === 0 ? (
-          <div className="py-6 text-center text-sm text-muted-foreground">
-            <StickyNote className="h-6 w-6 mx-auto mb-2 opacity-60" />
-            No notes yet.
-          </div>
+          <ExampleRows tone="light" className="py-2" note="No notes yet. Notes show like this:" rows={[{ primary: "Client prefers posts on Tuesdays and Thursdays", secondary: "Jordan", meta: "Dec 2" }]} />
         ) : (
           <ul className="divide-y divide-border max-h-[420px] overflow-y-auto">
             {notes.map((n) => (

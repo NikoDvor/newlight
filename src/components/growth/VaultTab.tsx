@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { DataCard } from "@/components/DataCard";
 import { Button } from "@/components/ui/button";
@@ -104,10 +105,8 @@ export function VaultTab({ clientId, kind, strategies, research, campaigns }: {
       }
     >
       {visible.length === 0 ? (
-        <div className="py-8 text-center text-sm text-muted-foreground">
-          {kind === "ad_creative" ? <FileImage className="h-6 w-6 mx-auto mb-2 opacity-60" /> : <Globe className="h-6 w-6 mx-auto mb-2 opacity-60" />}
-          {kind === "ad_creative" ? "No ad creatives yet. Add the pictures, videos and copy you'll test." : "No landing pages yet. Add each version you'll test."}
-        </div>
+        <ExampleRows tone="light" className="py-2" note={kind === "ad_creative" ? "No ad creatives yet. Add the pictures, videos and copy you'll test:" : "No landing pages yet. Add each version you'll test:"}
+          rows={kind === "ad_creative" ? [{ primary: "Retirement review · square image", secondary: "Headline A · Meta", meta: "Testing" }] : [{ primary: "/retirement-review (version A)", secondary: "Form + booking calendar", meta: "Live" }]} />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visible.map((i) => {

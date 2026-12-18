@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useState } from "react";
 import { DataCard } from "@/components/DataCard";
 import { Button } from "@/components/ui/button";
@@ -130,12 +131,10 @@ export function CampaignsTab({ clientId, module }: { clientId: string; module: C
       action={isStaff ? <Button size="sm" variant="outline" className="h-7 gap-1" onClick={openNew}><Plus className="h-3.5 w-3.5" /> New campaign</Button> : undefined}
     >
       {campaigns.length === 0 ? (
-        <div className="py-6 text-center text-sm text-muted-foreground">
-          <Target className="h-6 w-6 mx-auto mb-2 opacity-60" />
-          {isSeo
-            ? "No SEO campaigns yet. A campaign sets a goal, the keywords to win, the content plan and the dates."
-            : "No AI Visibility campaigns yet. A campaign sets a goal, the questions people ask AI assistants where the client should be named, and the plan."}
-        </div>
+        <ExampleRows tone="light" className="py-2" note={isSeo
+            ? "No SEO campaigns yet. A campaign sets a goal, the keywords to win, the content plan and the dates:"
+            : "No AI Visibility campaigns yet. A campaign sets a goal, the questions people ask AI assistants where the client should be named, and the plan:"}
+          rows={isSeo ? [{ primary: "Rank for \"retirement planning [city]\"", secondary: "8 keywords · 4 pages · Jan–Mar", meta: "Planned" }] : [{ primary: "Get named for \"who helps with retirement in [city]?\"", secondary: "12 prompts · ChatGPT, Gemini, Perplexity", meta: "Planned" }]} />
       ) : (
         <div className="grid gap-3">
           {campaigns.map((c) => (

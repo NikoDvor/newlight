@@ -1,6 +1,7 @@
 // Growth Studio → a tracker (Dec 17 2026): one kind of record for one client and module (competitors, keywords,
 // AI prompts, campaigns, landing pages, automations…), as a table or a board by status. Add, edit, move between
 // statuses, send for the client's review, and the client approves or asks for changes when its access allows.
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Columns3, Loader2, Pencil, Plus, Search, Send, Sparkles, Table2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -54,7 +55,7 @@ export default function RecordBoard({ clientId, module, rk, access, hue }: { cli
       {sums.length > 0 && shown.length > 0 && <div className="mb-3 flex flex-wrap gap-3 text-[11px] text-white/55">{sums.map(({ f, v }) => <span key={f.k}>{f.l}: <b className="text-white">{showValue(f, v)}</b></span>)}</div>}
 
       {rows === null ? <p className="py-8 text-center text-sm text-white/45">Loading…</p> : shown.length === 0 ? (
-        <p className="py-10 text-center text-sm text-white/50">{rows.length ? "Nothing matches." : access.canEdit ? `No ${rk.noun}s yet. Press "Add ${rk.noun}".` : `No ${rk.noun}s yet.`}</p>
+        (rows.length ? <p className="py-10 text-center text-sm text-white/50">Nothing matches.</p> : <ExampleRows className="py-3" note={access.canEdit ? `No ${rk.noun}s yet. Press "Add ${rk.noun}". They show like this:` : `No ${rk.noun}s yet. They show like this:`} rows={[{ primary: `Example ${rk.noun}`, secondary: "Status · owner · due date", meta: "Draft" }]} />)
       ) : view === "table" ? (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">

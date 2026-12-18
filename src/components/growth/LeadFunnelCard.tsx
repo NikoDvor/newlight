@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState } from "react";
 import { DataCard } from "@/components/DataCard";
 import { supabase } from "@/integrations/supabase/client";
@@ -49,7 +50,7 @@ export function LeadFunnelCard({ clientId, days, onDaysChange }: { clientId: str
       {loading ? (
         <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
       ) : rows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">No CRM contacts created in this period.</p>
+        <ExampleRows tone="light" className="py-2" note="No CRM contacts created in this period. Sources show like this:" rows={[{ primary: "Google Ads", secondary: "12 leads → 4 booked → 1 client", meta: "Dec" }]} />
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">

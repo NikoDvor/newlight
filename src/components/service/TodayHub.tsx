@@ -1,6 +1,7 @@
 // AI Growth Advisor → Today (Dec 17 2026): the service team's daily hub across all eight growth modules.
 // What's late, due today and this week (mine or everyone's), client check-ins, Activation Meeting (4) forms waiting,
 // run sheets in progress and clients flagged red. Opening a task opens the same work sheet as Outreach.
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, Clock, Flame, Rocket, Send, User, Users } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
@@ -96,7 +97,7 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
         <div className={`${card} p-4 lg:col-span-2`}>
           <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><ClipboardCheck className="h-3.5 w-3.5 text-sky-300" />To do{who === "mine" ? " · mine" : ""}</p>
           {buckets.late.length + buckets.today.length + buckets.week.length === 0 ? (
-            <p className="py-6 text-center text-sm text-white/50"><CheckCircle2 className="mx-auto mb-1 h-5 w-5 text-emerald-400" />Nothing late or due this week{mod !== "all" ? ` in ${moduleTitle(mod)}` : ""}.</p>
+            <ExampleRows className="py-2" note={`Nothing late or due this week${mod !== "all" ? ` in ${moduleTitle(mod)}` : ""}. Work shows like this:`} rows={[{ primary: "Keyword research for 3 new city pages", secondary: "Cedar Point Wealth · SEO", meta: "Due today" }, { primary: "Draft December ad variations", secondary: "Bluewater Advisors · Ads", meta: "Due Thu" }]} />
           ) : (
             <div className="space-y-3">
               {buckets.late.length > 0 && <div><p className="mt-2 text-[11px] font-semibold text-red-300">Late · {buckets.late.length}</p>{buckets.late.slice(0, 30).map((i) => <Task key={i.id} i={i} tone="text-red-300" />)}</div>}
@@ -110,7 +111,7 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
           {/* activations */}
           <div className={`${card} p-4`}>
             <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300/90"><Rocket className="h-3.5 w-3.5" />Activation Meeting (4)</p>
-            {queue === null ? <p className="text-xs text-white/40">Loading…</p> : queue.length + running.length === 0 ? <p className="text-xs text-white/45">No activation forms due.</p> : (
+            {queue === null ? <p className="text-xs text-white/40">Loading…</p> : queue.length + running.length === 0 ? <ExampleRows note="No activation forms due:" rows={[{ primary: "Northgate Financial", secondary: "Activation Meeting (4) · book it", meta: "Paid Dec 12" }]} /> : (
               <div className="space-y-1.5">
                 {queue.map((x) => (
                   <button key={x.clientId} onClick={() => onActivate(x.clientId)} className="flex w-full items-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.05] px-2.5 py-1.5 text-left">
@@ -128,7 +129,7 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
           {/* check-ins */}
           <div className={`${card} p-4`}>
             <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><CalendarClock className="h-3.5 w-3.5 text-violet-300" />Client check-ins</p>
-            {checkins.length === 0 ? <p className="text-xs text-white/45">None in the next 7 days. Set a client's check-in from Clients.</p> : checkins.map((p) => (
+            {checkins.length === 0 ? <ExampleRows note="None in the next 7 days. Set a client's check-in from Clients:" rows={[{ primary: "Cedar Point Wealth", secondary: "Monthly results review", meta: "Tue 10:00" }]} /> : checkins.map((p) => (
               <div key={p.client_id} className="flex items-center gap-2 border-t border-white/[0.06] py-1.5 text-[12px]">
                 <span className={`w-24 shrink-0 ${p.next_checkin! < today ? "text-red-300" : p.next_checkin === today ? "text-amber-200" : "text-white/55"}`}>{short(p.next_checkin)}</span>
                 <span className="min-w-0 flex-1 truncate text-white">{name(p.client_id)}</span>
@@ -138,14 +139,14 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
           {/* waiting on clients */}
           <div className={`${card} p-4`}>
             <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-300/90"><Send className="h-3.5 w-3.5" />Waiting on clients · {waiting.length}</p>
-            {waiting.length === 0 ? <p className="text-xs text-white/45">Nothing waiting on a client.</p> : waiting.slice(0, 8).map((i) => (
+            {waiting.length === 0 ? <ExampleRows note="Nothing waiting on a client:" rows={[{ primary: "Approve 3 Google posts", secondary: "Summit Shield Insurance", meta: "2 days" }]} /> : waiting.slice(0, 8).map((i) => (
               <button key={i.id} onClick={() => onItem(i)} className="block w-full truncate border-t border-white/[0.06] py-1.5 text-left text-[12px] text-white hover:bg-white/[0.03]">{i.title}<span className="text-white/45"> · {name(i.client_id)}</span></button>
             ))}
           </div>
           {/* red flags */}
           <div className={`${card} p-4`}>
             <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-300/90"><AlertTriangle className="h-3.5 w-3.5" />Clients flagged red · {red.length}</p>
-            {red.length === 0 ? <p className="text-xs text-white/45">No client is red.</p> : red.slice(0, 8).map((r) => (
+            {red.length === 0 ? <ExampleRows note="No client is red. A client in trouble shows like this:" rows={[{ primary: "Bluewater Advisors", secondary: "No results this month · payment failed", meta: "Red" }]} /> : red.slice(0, 8).map((r) => (
               <button key={r.c.id} onClick={() => onOpenView("clients")} className="block w-full border-t border-white/[0.06] py-1.5 text-left hover:bg-white/[0.03]">
                 <span className="block text-[12px] text-white">{r.c.name}</span><span className="block truncate text-[11px] text-red-300">{r.reasons.filter((x) => x.flag === "red").map((x) => x.text).join(" · ")}</span>
               </button>

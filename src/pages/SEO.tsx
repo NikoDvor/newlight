@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useState, useEffect } from "react";
 import { GrowthWorkPanel } from "@/components/growth/GrowthWorkPanel";
 import { CampaignsTab } from "@/components/growth/CampaignsTab";
@@ -519,6 +520,7 @@ export default function SEO() {
                 <div className="py-8 text-center">
                   <p className="text-base font-semibold text-foreground">No data yet</p>
                   <p className="mt-1 text-sm text-muted-foreground">Your tracked keywords and rankings will appear here once you add them.</p>
+                  <ExampleRows tone="light" className="mt-4 mx-auto max-w-md" note="Example:" rows={[{ primary: "retirement planner near me", secondary: "Rank 7 · up 3 · 880 searches/mo", meta: "Tracked" }, { primary: "financial advisor [city]", secondary: "Rank 14 · new", meta: "Tracked" }]} />
                   <div className="mt-4">
                     <Button size="sm" onClick={() => setKwOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add Your Keywords</Button>
                   </div>
@@ -632,6 +634,7 @@ export default function SEO() {
                     <Shield className="h-6 w-6" style={{ color: "hsl(211 96% 56%)" }} />
                   </div>
                   <p className="text-sm font-medium text-foreground mb-1">Track your competitors</p>
+                  <ExampleRows tone="light" className="mt-4 mx-auto max-w-md" note="Example:" rows={[{ primary: "Example competitor wealth firm", secondary: "Ranks for 42 shared keywords · 4.7 Google rating", meta: "Competitor" }]} />
                   <p className="text-xs text-muted-foreground mb-4">Add competitor domains to run AI-powered gap analysis and find growth opportunities.</p>
                   <Button size="sm" onClick={() => setCompOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add Competitor</Button>
                 </div>
@@ -837,6 +840,7 @@ export default function SEO() {
                     <FileText className="h-6 w-6" style={{ color: "hsl(211 96% 56%)" }} />
                   </div>
                   <p className="text-sm font-medium text-foreground mb-1">No content opportunities logged</p>
+                  <ExampleRows tone="light" className="mt-4 mx-auto max-w-md" note="Example:" rows={[{ primary: "Guide: Roth conversions before 2027", secondary: "Keyword gap · 320 searches/mo", meta: "Opportunity" }]} />
                   <p className="text-xs text-muted-foreground mb-4">Add topics and keywords to plan your content strategy.</p>
                   <Button size="sm" onClick={() => setContentOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add Opportunity</Button>
                 </div>
@@ -897,6 +901,7 @@ export default function SEO() {
                     <MapPin className="h-6 w-6" style={{ color: "hsl(211 96% 56%)" }} />
                   </div>
                   <p className="text-sm font-medium text-foreground mb-1">No local visibility data</p>
+                  <ExampleRows tone="light" className="mt-4 mx-auto max-w-md" note="Example:" rows={[{ primary: "Map pack: \"financial advisor\"", secondary: "Position 4 within 5 miles of the office", meta: "Local" }]} />
                   <p className="text-xs text-muted-foreground mb-4">Track your local SEO presence across different locations.</p>
                   <div className="flex gap-2 justify-center">
                     <Button size="sm" onClick={() => setLocalOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add Location</Button>

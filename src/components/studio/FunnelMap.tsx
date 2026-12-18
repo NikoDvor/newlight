@@ -1,6 +1,7 @@
 // Growth Studio → funnel map (Dec 17 2026): each funnel as its steps left to right (ad → landing page → form →
 // booked → showed → won), with this month's count at each step and the conversion between steps, the biggest drop
 // flagged. A funnel is a svc_records row (kind "funnel"); its steps live in data.steps.
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowRight, Plus, Save, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -34,7 +35,7 @@ export default function FunnelMap({ clientId, module, access, hue }: { clientId:
           : <div className="ml-auto flex items-center gap-2"><input autoFocus className={input + " w-56"} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add()} />
               <button onClick={add} className="rounded-md px-2.5 py-1 text-xs font-semibold text-white" style={{ background: `hsla(${hue},90%,62%,.4)` }}>Create</button><button onClick={() => setName(null)} className="text-xs text-white/50">Cancel</button></div>)}
       </div>
-      {rows === null ? <p className="text-sm text-white/45">Loading…</p> : rows.length === 0 ? <div className={`${card} p-8 text-center text-sm text-white/50`}>No funnel mapped yet.{access.canEdit ? ' Press "New funnel" to start from the standard six steps.' : ""}</div>
+      {rows === null ? <p className="text-sm text-white/45">Loading…</p> : rows.length === 0 ? <div className={`${card} p-5`}><ExampleRows note={`No funnel mapped yet.${access.canEdit ? ' Press "New funnel" to start from the standard six steps.' : ""} A funnel looks like this:`} rows={[{ primary: "Retirement review offer", secondary: "Ad → landing page → form → follow-up → booking → meeting", meta: "6 steps" }]} /></div>
         : rows.map((r) => <FunnelCard key={r.id} r={r} access={access} hue={hue} onChanged={load} />)}
     </div>
   );

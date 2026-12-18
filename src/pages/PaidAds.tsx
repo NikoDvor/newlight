@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useState, useEffect } from "react";
 import { ResearchTab } from "@/components/growth/ResearchTab";
 import { VaultTab } from "@/components/growth/VaultTab";
@@ -232,6 +233,7 @@ export default function PaidAds() {
               {!hasRealData ? (
                 <div className="py-8 text-center">
                   <p className="text-sm text-muted-foreground">No campaigns yet.</p>
+                  <ExampleRows tone="light" className="mt-3 mx-auto max-w-md" note="Campaigns show like this:" rows={[{ primary: "Retirement review · Google Search", secondary: "$1,200 spent · 14 leads · 5 booked", meta: "Active" }]} />
                   <Button size="sm" className="mt-3" onClick={() => setCampaignOpen(true)}><Plus className="h-4 w-4 mr-1" /> Add a campaign</Button>
                 </div>
               ) : (

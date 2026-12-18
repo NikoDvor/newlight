@@ -7,6 +7,7 @@
 //   Services       the eight services in Step One · Get Found and Step Two · Fill the Calendar.
 //   Results        this month across every client, by step.
 // Below it: the automatic checks, my meetings and service tasks (ServiceDashboard).
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ComplianceGuide } from "@/components/compliance/ComplianceGuide";
 import { Link, useNavigate } from "react-router-dom";
@@ -185,7 +186,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
         <div className="grid gap-3 md:grid-cols-2">
           <div>
             <p className="mb-1.5 text-[11px] font-semibold text-white/55">Ready for Activation Meeting (4)</p>
-            {queue === null ? <p className="text-xs text-white/40">Loading…</p> : queue.length === 0 ? <p className="text-xs text-white/45">Nobody waiting. A client shows here once they finish Pay & Sign.</p> : (
+            {queue === null ? <p className="text-xs text-white/40">Loading…</p> : queue.length === 0 ? <ExampleRows note="Nobody waiting. A client shows here once they finish Pay & Sign:" rows={[{ primary: "Cedar Point Wealth · Growth", secondary: "Paid & signed · Activation Meeting (4) to book", meta: "Ready" }]} /> : (
               <div className="space-y-1.5">{queue.map((x) => (
                 <div key={x.clientId} className="flex items-center gap-2 rounded-lg border border-emerald-400/20 bg-emerald-400/[0.05] px-3 py-2">
                   <span className="min-w-0 flex-1 truncate text-sm text-white">{x.name}<span className="text-[11px] text-white/45"> · {PKG[x.pkg || ""] || x.pkg || "—"}{x.paidAt ? ` · paid ${short(x.paidAt)}` : ""}{x.demo ? " · demo built" : ""}</span></span>
@@ -196,7 +197,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
           </div>
           <div>
             <p className="mb-1.5 text-[11px] font-semibold text-white/55">Activation meetings (run sheets)</p>
-            {golive.length === 0 ? <p className="text-xs text-white/45">No activation meetings yet.</p> : (
+            {golive.length === 0 ? <ExampleRows note="No activation meetings yet. Each one shows its go-live checklist:" rows={[{ primary: "Cedar Point Wealth", secondary: "Go-live checklist 6 / 9", meta: "In progress" }]} /> : (
               <div className="space-y-1.5">{golive.slice(0, 6).map((x) => (
                 <div key={x.client_id} className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2">
                   <ClipboardCheck className={`h-3.5 w-3.5 ${x.finished ? "text-emerald-300" : "text-amber-300"}`} />
@@ -220,7 +221,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search clients" className="w-44 rounded-lg border border-white/10 bg-white/[0.03] py-1.5 pl-7 pr-2 text-xs text-white outline-none" /></div>
         </div>
         {!clients ? <p className="text-xs text-white/40">Loading…</p> : rows.length === 0 ? (
-          <p className="text-sm text-white/55">No live clients on Step One or Step Two yet. They show here once Activation Meeting (4) activates them.</p>
+          <ExampleRows note="No live clients on Step One or Step Two yet. They show here once Activation Meeting (4) activates them:" rows={[{ primary: "Cedar Point Wealth · Growth", secondary: "6/8 services running · 4 open tasks · pipeline $42,000", meta: "Green" }, { primary: "Summit Shield Insurance · Growth", secondary: "3/8 running · 1 late · waiting on client approval", meta: "Yellow" }]} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[920px] text-sm">
@@ -245,7 +246,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
       {view === "today" && <div className="grid gap-4 lg:grid-cols-2">
         <div className={`${card} p-4`}>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-300/90"><AlertTriangle className="h-3.5 w-3.5" />Late work · {all.late}</p>
-          {lateList.length === 0 ? <p className="text-xs text-white/45">Nothing late.</p> : lateList.map((i) => (
+          {lateList.length === 0 ? <ExampleRows note="Nothing late. Late work shows like this:" rows={[{ primary: "Publish 4 LinkedIn posts", secondary: "Cedar Point Wealth · Social Media", meta: "2 days late" }]} /> : lateList.map((i) => (
             <button key={i.id} onClick={() => setItem(i)} className="flex w-full items-center gap-2 border-t border-white/[0.06] py-2 text-left hover:bg-white/[0.03]">
               <span className="w-14 shrink-0 text-[11px] text-red-300">{short(i.due_on)}</span>
               <span className="min-w-0 flex-1 truncate text-[13px] text-white">{i.title}</span>
@@ -255,7 +256,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
         </div>
         <div className={`${card} p-4`}>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-300/90"><Send className="h-3.5 w-3.5" />Waiting on client approval · {all.waiting}</p>
-          {waitingList.length === 0 ? <p className="text-xs text-white/45">Nothing waiting on a client.</p> : waitingList.map((i) => (
+          {waitingList.length === 0 ? <ExampleRows note="Nothing waiting on a client. Items waiting on their approval show like this:" rows={[{ primary: "Approve the new homepage copy", secondary: "Summit Shield Insurance · Website", meta: "Sent 3 days ago" }]} /> : waitingList.map((i) => (
             <button key={i.id} onClick={() => setItem(i)} className="flex w-full items-center gap-2 border-t border-white/[0.06] py-2 text-left hover:bg-white/[0.03]">
               <span className="w-14 shrink-0 text-[11px] text-sky-200">{short(i.sent_for_approval_at)}</span>
               <span className="min-w-0 flex-1 truncate text-[13px] text-white">{i.title}</span>

@@ -4,6 +4,7 @@
 //   Results   this month's numbers per client, entered by the team, with the change from last month.
 //   Playbook  how the service runs: stages, what's included, the starter work.
 // The AI Growth Advisor (AI Insights → AI Growth Advisor) tracks the same data across every service.
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowUpRight, CheckCircle2, Clock, Pause, Play, Plus, RefreshCw, Send } from "lucide-react";
@@ -97,7 +98,12 @@ export default function ServiceWorkspace({ m }: { m: OutreachModule }) {
       {err && <p className="text-sm text-red-300">{err}</p>}
       {!clients && !err && <p className="text-sm text-white/45">Loading…</p>}
       {clients && clients.length === 0 && (
-        <div className={`${card} p-5 text-sm text-white/60`}>No live client pays for {m.step === "Step One" ? "Step One (Get Found)" : "Step Two (Fill the Calendar)"} yet. Clients show here once Activation Meeting (4) activates them on a package that includes it.</div>
+        <div className="space-y-3">
+          <div className={`${card} p-4 text-sm text-white/60`}>No live client pays for {m.step === "Step One" ? "Step One (Get Found)" : "Step Two (Fill the Calendar)"} yet. Clients show here once Activation Meeting (4) activates them on a package that includes it. Here's what it will look like:</div>
+          {tab === "board" && <ExampleBoard m={m} accent={accent} />}
+          {tab === "clients" && <div className={`${card} p-4`}><ExampleRows note="Each client on this service:" rows={[{ primary: "Cedar Point Wealth", secondary: `Stage 2 of ${m.stages.length} · 3 open · results logged this month`, meta: "Running" }, { primary: "Summit Shield Insurance", secondary: "In plan, not started", meta: "Start" }]} /></div>}
+          {tab === "results" && <div className={`${card} p-4`}><ExampleRows note="This month's numbers per client:" rows={[{ primary: "Cedar Point Wealth", secondary: "Leads 14 · booked 5 · cost per booked meeting $92", meta: "Dec" }]} /></div>}
+        </div>
       )}
 
       {/* BOARD */}
@@ -111,7 +117,7 @@ export default function ServiceWorkspace({ m }: { m: OutreachModule }) {
               <button key={k} onClick={() => setShow(k)} className={`rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${show === k ? "border-white/40 bg-white/10 text-white" : "border-white/10 text-white/55 hover:text-white"}`}>{l}</button>
             ))}
           </div>
-          {started.size === 0 ? <div className={`${card} p-5 text-sm text-white/60`}>Nobody's started yet. Go to Clients and press Start for each client: their starter work lands here.</div> : (
+          {started.size === 0 ? <div className="space-y-3"><div className={`${card} p-4 text-sm text-white/60`}>Nobody's started yet. Go to Clients and press Start for each client: their starter work lands here.</div><ExampleBoard m={m} accent={accent} /></div> : (
             <div className="grid gap-3 lg:grid-cols-4">
               {m.stages.map((st, si) => {
                 const col = shown.filter((i) => i.stage === si);
@@ -125,7 +131,7 @@ export default function ServiceWorkspace({ m }: { m: OutreachModule }) {
                     </div>
                     <div className="space-y-2">
                       {col.map((i) => <ItemCard key={i.id} i={i} client={name(i.client_id)} today={today} onOpen={() => setOpen(i)} />)}
-                      {!col.length && <p className="py-3 text-center text-[11px] text-white/30">Nothing here</p>}
+                      {!col.length && <ExampleRows note="Nothing here yet:" rows={[{ primary: `${st.title} task`, secondary: "Client · owner", meta: "Due" }]} />}
                     </div>
                   </div>
                 );
@@ -263,5 +269,22 @@ function MetricInput({ value, onSave }: { value: number | null; onSave: (v: numb
     <input inputMode="decimal" value={v} onChange={(e) => setV(e.target.value.replace(/[^0-9.-]/g, ""))}
       onBlur={() => { const n = v.trim() === "" ? null : Number(v); if ((n ?? null) !== (value ?? null)) onSave(n); }}
       className="w-24 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-sm text-white outline-none focus:border-white/30" placeholder="—" />
+  );
+}
+
+/** The board's shape with example cards, shown before any client is on this service (Dec 17 2026: always show the UI). */
+function ExampleBoard({ m, accent }: { m: OutreachModule; accent: (a: number) => string }) {
+  return (
+    <div className="grid gap-3 lg:grid-cols-4">
+      {m.stages.map((st, si) => (
+        <div key={st.title} className={`${card} p-3`}>
+          <div className="mb-2 flex items-center gap-2">
+            <span className="grid h-6 w-6 place-items-center rounded-md text-[11px] font-bold text-white" style={{ background: accent(0.25) }}>{si + 1}</span>
+            <p className="text-sm font-bold text-white">{st.title}</p>
+          </div>
+          <ExampleRows note={st.body} rows={[{ primary: `${st.title}: example task`, secondary: "Cedar Point Wealth · Jordan", meta: "Due Fri" }]} />
+        </div>
+      ))}
+    </div>
   );
 }

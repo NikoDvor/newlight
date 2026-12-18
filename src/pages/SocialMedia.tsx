@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useState, useEffect, lazy, Suspense } from "react";
 import { LinkedInStrategyTab } from "@/components/growth/LinkedInStrategyTab";
 import { PostResultsDialog } from "@/components/growth/PostResultsDialog";
@@ -218,6 +219,7 @@ export default function SocialDashboard() {
                   </div>
                   <p className="text-sm font-medium text-foreground mb-1">No posts yet</p>
                   <p className="text-xs text-muted-foreground mb-4">Create your first post to start building your content calendar.</p>
+                  <ExampleRows tone="light" className="mb-4 mx-auto max-w-md" note="Posts show like this:" rows={[{ primary: "3 questions to ask before you retire", secondary: "LinkedIn · Tue 9:00 · compliance approved", meta: "Scheduled" }]} />
                   <Button size="sm" onClick={() => setComposerOpen(true)}><Plus className="h-4 w-4 mr-1" /> Create Post</Button>
                 </div>
               </DataCard>

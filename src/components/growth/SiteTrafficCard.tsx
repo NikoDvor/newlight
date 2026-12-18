@@ -1,3 +1,4 @@
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState } from "react";
 import { DataCard } from "@/components/DataCard";
 import { BarChart3 } from "lucide-react";
@@ -61,7 +62,7 @@ export function SiteTrafficCard({ clientId, title = "Traffic" }: { clientId: str
           <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-3">
             <BarChart3 className="h-6 w-6 text-primary" />
           </div>
-          <p className="text-sm text-muted-foreground">No visits in the last {days} days. Data appears once the NewLight tracker is on the site.</p>
+          <ExampleRows tone="light" note={`No visits in the last ${days} days. Data appears once the NewLight tracker is on the site:`} rows={[{ primary: "Google search", secondary: "48% of visits", meta: "410" }, { primary: "Direct", secondary: "22% of visits", meta: "190" }]} />
         </div>
       ) : (
         <div className="space-y-5">

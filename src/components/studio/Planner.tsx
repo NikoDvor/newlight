@@ -1,6 +1,7 @@
 // Growth Studio → content planner (Dec 17 2026): a month calendar of dated records for one client (social posts,
 // SEO articles). Click a day to plan one, drag to reschedule, unscheduled ideas on the side, counts by status and
 // platform. Opening a post edits it in the same form as the tracker, including the review flow.
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Lightbulb, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -78,7 +79,7 @@ export default function Planner({ clientId, module, rk, access, hue }: { clientI
       <div className="space-y-4">
         <div className={`${card} p-4`} onDragOver={(e) => access.canEdit && e.preventDefault()} onDrop={(e) => reschedule(e.dataTransfer.getData("text/plain"), null)}>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><Lightbulb className="h-3.5 w-3.5 text-amber-300" />Ideas · not scheduled</p>
-          {ideas.length === 0 ? <p className="text-xs text-white/45">No unscheduled ideas.</p> : ideas.map((r) => (
+          {ideas.length === 0 ? <ExampleRows note="No unscheduled ideas:" rows={[{ primary: "Year-end tax planning checklist", meta: "Idea" }]} /> : ideas.map((r) => (
             <button key={r.id} draggable={access.canEdit} onDragStart={(e) => e.dataTransfer.setData("text/plain", r.id)} onClick={() => setEdit(r)}
               className="mb-1.5 block w-full truncate rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-left text-[12px] text-white hover:border-white/30">{r.title}</button>
           ))}

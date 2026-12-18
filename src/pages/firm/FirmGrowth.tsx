@@ -1,5 +1,6 @@
 // Firm growth modules (Dec 16 2026): Google Business Profile, LinkedIn, Results, Referrals and Training.
 // Posts and replies never go out from here: they are sent to the Compliance approval queue.
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { ModuleCompliancePanel } from "@/components/compliance/ModuleCompliancePanel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Circle, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
@@ -82,7 +83,7 @@ export function ChannelProfiles({ channel }: { channel: "gbp" | "linkedin" }) {
         </div>
         {draft.kind === "advisor" && <div className="mt-2"><Btn onClick={add}><Plus className="h-3.5 w-3.5" /> Add</Btn></div>}
       </Box>
-      {!mine.length && <Box><p className="text-sm text-white/60">{gbp ? "No listings yet. Add each office so NewLight can claim, verify and keep them posting." : "No pages yet. Add the company page and each advisor's profile."}</p></Box>}
+      {!mine.length && <Box><ExampleRows note={gbp ? "No listings yet. Add each office so NewLight can claim, verify and keep them posting. Listings show like this:" : "No pages yet. Add the company page and each advisor's profile. They show like this:"} rows={gbp ? [{ primary: "Main office · 123 Main St", secondary: "Verified · 4.9 rating · 2 posts this month", meta: "Active" }] : [{ primary: "Company page", secondary: "1,240 followers · 4 posts this month", meta: "Active" }]} /></Box>}
       <div className="grid gap-4 lg:grid-cols-2">
         {mine.map((p) => {
           const todo = profileTodo(p);
@@ -149,7 +150,7 @@ export function Results() {
       </div>
       <Box>
         <H>By source</H>
-        {!rows.length ? <p className="mt-3 text-sm text-white/60">No leads in this period yet.</p> : (
+        {!rows.length ? <ExampleRows className="mt-3" note="No leads in this period yet. They show like this:" rows={[{ primary: "Google Ads", secondary: "12 leads · 4 booked · $85 per booked meeting", meta: "Dec" }]} /> : (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-white/50"><th className="py-2">Source</th><th>Leads</th><th>Booked</th><th>Book rate</th><th>Won</th><th>Spend</th><th>Per meeting</th></tr></thead>
@@ -211,7 +212,7 @@ export function Referrals() {
                 <span className="text-xs text-white/60">{p.sent} sent · {p.won} won</span>
               </li>
             ))}
-            {!ranked.length && <li className="text-sm text-white/50">No partners yet.</li>}
+            {!ranked.length && <li><ExampleRows note="No partners yet:" rows={[{ primary: "Smith & Co CPAs", secondary: "3 referrals · 1 client", meta: "CPA" }]} /></li>}
           </ul>
         </Box>
         <Box>
@@ -236,7 +237,7 @@ export function Referrals() {
                 </select>
               </li>
             ))}
-            {!refs.rows.length && <li className="text-sm text-white/50">No referrals yet. Log every ask after a win, even before a name comes back.</li>}
+            {!refs.rows.length && <li><ExampleRows note="No referrals yet. Log every ask after a win, even before a name comes back:" rows={[{ primary: "Asked the Lees after onboarding", secondary: "Name came back: Dana Park", meta: "Dec 3" }]} /></li>}
           </ul>
         </Box>
       </div>
@@ -311,7 +312,7 @@ export function Training() {
             </Box>
           );
         })}
-        {!list.length && <Box><p className="text-sm text-white/60">{manage ? "No training yet. Add your process, scripts and rules for each position." : "No training assigned yet."}</p></Box>}
+        {!list.length && <Box><ExampleRows note={manage ? "No training yet. Add your process, scripts and rules for each position:" : "No training assigned yet:"} rows={[{ primary: "Discovery call script", secondary: "Salesperson · 10 min", meta: "Required" }]} /></Box>}
       </div>
     </div>
   );

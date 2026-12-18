@@ -1,5 +1,6 @@
 // Compliance Center (Dec 16 2026): approval queue, pre-approved library, disclosures, contact rules, reviews policy
 // and exam export. Nothing a firm publishes or sends should skip the queue; every decision is kept.
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ClipboardCheck, Copy, Download, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -166,7 +167,7 @@ export function ApprovalQueue() {
           <button key={k} onClick={() => setTab(k)} className={`rounded-lg px-3 py-1.5 text-xs ${tab === k ? "bg-white/10 text-white" : "text-white/55 hover:text-white"}`}>{l}{k === "open" && rows ? ` · ${(rows || []).filter((r) => ["in_review", "changes_requested", "draft"].includes(r.status)).length}` : ""}</button>
         ))}
       </div>
-      {rows === null ? <p className="text-sm text-white/40">Loading…</p> : shown.length === 0 ? <p className="text-sm text-white/45">Nothing here.</p> : (
+      {rows === null ? <p className="text-sm text-white/40">Loading…</p> : shown.length === 0 ? <ExampleRows note="Nothing here. Submissions show like this:" rows={[{ primary: "Year-end tax planning post", secondary: "Social post · LinkedIn · from Jordan", meta: "Waiting" }]} /> : (
         <div className="space-y-3">
           {shown.map((a) => {
             const st = approvalStage(a, twoStep);
@@ -234,7 +235,7 @@ export function ApprovedLibrary() {
         <input className={`${input} max-w-xs`} placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className={`${input} max-w-xs`} value={kind} onChange={(e) => setKind(e.target.value)}><option value="">Everything</option>{KINDS.map((k) => <option key={k.k} value={k.k}>{k.l}</option>)}</select>
       </div>
-      {rows === null ? <p className="text-sm text-white/40">Loading…</p> : shown.length === 0 ? <p className="text-sm text-white/45">Nothing approved for the library yet. Items approved in the Approval Queue land here.</p> : (
+      {rows === null ? <p className="text-sm text-white/40">Loading…</p> : shown.length === 0 ? <ExampleRows note="Nothing approved for the library yet. Items approved in the Approval Queue land here:" rows={[{ primary: "Retirement review ad (approved)", secondary: "Ad · Google Ads · expires Jun 30", meta: "Use it" }]} /> : (
         <div className="grid gap-3 lg:grid-cols-2">
           {shown.map((a) => (
             <div key={a.id} className="rounded-2xl border border-white/10 p-4" style={card}>

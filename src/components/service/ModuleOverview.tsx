@@ -2,6 +2,7 @@
 // Results across clients this month and over six months, each client's progress through the service's four
 // stages, monitoring (not started, paused, no results, late, waiting), and the team's workload. The work itself is
 // done in the module's workspace (Outreach → the module).
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowLeft, ArrowUpRight, CheckCircle2, PauseCircle, Users } from "lucide-react";
@@ -98,7 +99,7 @@ export default function ModuleOverview({ slug, rows, services, items, now, today
         {/* workload */}
         <div className={`${card} p-4`}>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><Users className="h-3.5 w-3.5" />Team workload</p>
-          {workload.length === 0 ? <p className="text-xs text-white/45">No open work.</p> : workload.map((w) => (
+          {workload.length === 0 ? <ExampleRows note="No open work. Each person's load shows like this:" rows={[{ primary: "Jordan", secondary: "6 open · 1 late", meta: "This week" }]} /> : workload.map((w) => (
             <div key={w.who} className="border-t border-white/[0.06] py-1.5">
               <div className="flex items-center justify-between text-[12px]"><span className="text-white">{w.who}</span><span className="text-white/55">{w.list.length} open{w.late ? <span className="text-red-300"> · {w.late} late</span> : ""}</span></div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full" style={{ width: `${Math.min(100, (w.list.length / Math.max(1, mine.filter(isOpen).length)) * 100)}%`, background: accent(0.8) }} /></div>
@@ -110,7 +111,7 @@ export default function ModuleOverview({ slug, rows, services, items, now, today
       {/* client progress */}
       <div className={`${card} p-4`}>
         <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/70">Client progress · {stages.join(" → ")}</p>
-        {clientRows.length === 0 ? <p className="text-sm text-white/50">No client has {m.title} in their plan yet.</p> : (
+        {clientRows.length === 0 ? <ExampleRows note={`No client has ${m.title} in their plan yet. Clients show like this:`} rows={[{ primary: "Cedar Point Wealth", secondary: "Stage 2 of 4 · 3 open tasks · results this month", meta: "Running" }]} /> : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
               <thead><tr className="text-left text-[10.5px] uppercase tracking-wider text-white/45">
@@ -136,19 +137,19 @@ export default function ModuleOverview({ slug, rows, services, items, now, today
       <div className="grid gap-4 md:grid-cols-3">
         <div className={`${card} p-4`}>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-300/90"><AlertTriangle className="h-3.5 w-3.5" />Late work</p>
-          {mine.filter((i) => isLate(i, today)).length === 0 ? <p className="text-xs text-white/45">Nothing late.</p> : mine.filter((i) => isLate(i, today)).slice(0, 10).map((i) => (
+          {mine.filter((i) => isLate(i, today)).length === 0 ? <ExampleRows note="Nothing late:" rows={[{ primary: "Monthly report", secondary: "Cedar Point Wealth", meta: "1 day late" }]} /> : mine.filter((i) => isLate(i, today)).slice(0, 10).map((i) => (
             <button key={i.id} onClick={() => onItem(i)} className="block w-full truncate border-t border-white/[0.06] py-1.5 text-left text-[12px] text-white hover:bg-white/[0.03]">{i.title}<span className="text-white/45"> · {rows.find((r) => r.id === i.client_id)?.name}</span></button>
           ))}
         </div>
         <div className={`${card} p-4`}>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-300/90"><PauseCircle className="h-3.5 w-3.5" />Not started or paused</p>
-          {notStarted.length + paused.length === 0 ? <p className="text-xs text-white/45">Every client is running.</p> : [...notStarted, ...paused].map((c) => (
+          {notStarted.length + paused.length === 0 ? <ExampleRows note="Every client is running. Clients not started show like this:" rows={[{ primary: "Northgate Financial", secondary: "In plan, not started", meta: "Start" }]} /> : [...notStarted, ...paused].map((c) => (
             <p key={c.r.id} className="border-t border-white/[0.06] py-1.5 text-[12px] text-white">{c.r.name}<span className="text-white/45"> · {c.svc ? "paused" : "not started"}</span></p>
           ))}
         </div>
         <div className={`${card} p-4`}>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><CheckCircle2 className="h-3.5 w-3.5" />No results for {monthLabel(now).split(" ")[0]}</p>
-          {noResults.length === 0 ? <p className="text-xs text-white/45">Every running client has numbers this month.</p> : noResults.map((c) => (
+          {noResults.length === 0 ? <ExampleRows note="Every running client has numbers this month:" rows={[{ primary: "Summit Shield Insurance", secondary: "No results logged for December", meta: "Log" }]} /> : noResults.map((c) => (
             <p key={c.r.id} className="border-t border-white/[0.06] py-1.5 text-[12px] text-white">{c.r.name}</p>
           ))}
         </div>

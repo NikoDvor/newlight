@@ -2,6 +2,7 @@
 // once), links (Figma, Canva, Drive), previews for images, video, audio and PDFs, versions, tags and notes, and the
 // approval flow: send for review → the client approves or asks for changes. Files live in the private 'svc-vault'
 // bucket; links are signed for an hour.
+import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Download, FileText, Film, FolderPlus, Grid3X3, Image as ImageIcon, Link2, List, Loader2, Music, Search, Send, Trash2, Upload, Wand2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -126,8 +127,8 @@ export default function Vault({ clientId, module, folders: presetFolders, accept
       )}
       {drag && <div className="mb-3 rounded-xl border-2 border-dashed p-6 text-center text-sm text-white/70" style={{ borderColor: accent(0.6) }}>Drop to add to {target}</div>}
       {assets === null ? <p className="py-8 text-center text-sm text-white/45">Loading…</p> : shown.length === 0 ? (
-        <div className="py-10 text-center text-sm text-white/50">
-          {latest.length === 0 ? (access.canEdit ? "Nothing here yet. Drag files in or press Upload." : "Nothing here yet.") : "No files match."}
+        <div className="py-4">
+          {latest.length === 0 ? <ExampleRows note={access.canEdit ? "Nothing here yet. Drag files in or press Upload. Files show like this:" : "Nothing here yet. Files show like this:"} rows={[{ primary: "Homepage hero photo.jpg", secondary: "Website · approved", meta: "2.4 MB" }, { primary: "Q1 results report.pdf", secondary: "Report", meta: "1.1 MB" }]} /> : <p className="text-center text-sm text-white/50">No files match.</p>}
         </div>
       ) : view === "grid" ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
