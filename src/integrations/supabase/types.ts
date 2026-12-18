@@ -20195,6 +20195,7 @@ export type Database = {
       svc_client_plan: {
         Row: {
           client_id: string
+          deliverables: NonNullable<Json>
           goal: string | null
           goal_metric: string | null
           goal_target: number | null
@@ -20207,6 +20208,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           client_id: string
+          deliverables?: NonNullable<Json>
           goal?: string | null
           goal_metric?: string | null
           goal_target?: number | null
@@ -20218,6 +20220,7 @@ export type Database = {
         }
         Update: {
           client_id?: string
+          deliverables?: NonNullable<Json>
           goal?: string | null
           goal_metric?: string | null
           goal_target?: number | null
@@ -23134,6 +23137,10 @@ export type Database = {
           p_user_agent: string
         }
         Returns: string
+      }
+      nl_cron_failure_alert: {
+        Args: Record<PropertyKey, never>
+        Returns: number
       }
       nl_demo_roll_forward: {
         Args: Record<PropertyKey, never>
