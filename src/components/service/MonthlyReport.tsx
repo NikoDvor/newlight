@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowDownRight, ArrowUpRight, ClipboardCopy, FileBarChart2, Loader2, Printer, RefreshCw, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -69,7 +70,7 @@ export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClien
           <select value={month} onChange={(e) => setMonth(e.target.value)} className="bg-white/5 border border-white/10 rounded-lg px-2 py-1.5 text-xs text-white">
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </select>
-          <button type="button" onClick={pull} disabled={!client || pulling} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40">{pulling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}Refresh from Google</button>
+          {!getAccountScope() && <button type="button" onClick={pull} disabled={!client || pulling} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40">{pulling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}Refresh from Google</button>}
           <button type="button" onClick={copy} disabled={!r} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"><ClipboardCopy className="h-3.5 w-3.5" />Copy as email</button>
           <button type="button" onClick={() => window.print()} disabled={!r} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"><Printer className="h-3.5 w-3.5" />Print / PDF</button>
         </div>

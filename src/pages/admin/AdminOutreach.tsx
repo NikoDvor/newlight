@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Navigate, useParams } from "react-router-dom";
 import { getAccountScope } from "@/lib/accountScope";
 import { firmText } from "@/lib/firmAdminNav";
@@ -30,12 +31,20 @@ function FirmResults({ slug }: { slug: string }) {
   const { activeClientId, setActiveClientId } = useWorkspace();
   // The module pages read the active client; point it at this firm (same as admin Growth Systems' picker).
   useEffect(() => { if (scope && activeClientId !== scope.clientId) setActiveClientId(scope.clientId); }, [scope, activeClientId, setActiveClientId]);
+  // Dec 18 2026: edit buttons show only when NewLight set this service to "Can edit" for the firm (the database
+  // refuses firm edits otherwise). View-only hides every button except tabs.
+  const [canEdit, setCanEdit] = useState(false);
+  useEffect(() => {
+    if (!scope) return;
+    (supabase as any).from("svc_client_services").select("client_access").eq("client_id", scope.clientId).eq("module", slug).maybeSingle()
+      .then(({ data }: any) => setCanEdit(data?.client_access === "collaborate"));
+  }, [scope?.clientId, slug]); // eslint-disable-line react-hooks/exhaustive-deps
   const Page = LIVE[slug];
   if (!scope || !Page || activeClientId !== scope.clientId) return null;
   return (
     <div className="mb-6">
-      <p className="mb-2 text-[11px] text-white/45">Kept up to date by NewLight's service team.</p>
-      <div className="rounded-2xl bg-background p-3 text-foreground sm:p-5">
+      <p className="mb-2 text-[11px] text-white/45">Kept up to date by NewLight's service team.{canEdit ? " You can make changes here." : ""}</p>
+      <div className={`rounded-2xl bg-background p-3 text-foreground sm:p-5 ${canEdit ? "" : "[&_button:not([role=tab])]:hidden [&_input]:pointer-events-none [&_textarea]:pointer-events-none"}`}>
         <Suspense fallback={<p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>}><Page /></Suspense>
       </div>
     </div>

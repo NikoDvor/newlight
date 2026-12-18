@@ -23,6 +23,7 @@ export function ClientExtras({ clientId, dealId, services, userId }: { clientId:
   const [meetings, setMeetings] = useState<any[]>([]);
   const [add, setAdd] = useState<Deliverable>({ module: services[0] || "social-media", kind: "post", per_month: 4 });
   const [showBilling, setShowBilling] = useState(false);
+  const [access, setAccess] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const [{ data: plan }, { data: rs }, { data: as }, { data: ev }] = await Promise.all([
@@ -37,7 +38,17 @@ export function ClientExtras({ clientId, dealId, services, userId }: { clientId:
       ...((as || []) as any[]).map((a) => ({ module: a.module, kind: a.kind, meta: a.meta || {}, status: a.status, text: contentText({ title: a.name, data: { caption: a.meta?.caption, copy: a.meta?.copy, alt: a.meta?.alt }, note: a.note }) })),
     ]);
     setMeetings(ev || []);
+    const { data: sv } = await db.from("svc_client_services").select("client_access").eq("client_id", clientId);
+    const levels = [...new Set(((sv || []) as any[]).map((x) => x.client_access))];
+    setAccess(levels.length === 1 ? levels[0] : levels.length ? "mixed" : null);
   }, [clientId]);
+  // Dec 18 2026: one switch for what the firm may do in its account across every service (per-service levels
+  // stay editable in each Outreach module). View = see only; Approve = see + approve; Edit = make changes too.
+  const setAll = async (a: "view" | "approve" | "collaborate") => {
+    const { error } = await db.from("svc_client_services").update({ client_access: a, updated_at: new Date().toISOString() }).eq("client_id", clientId);
+    if (error) return toast.error(error.message);
+    setAccess(a); toast.success(a === "collaborate" ? "The firm can now edit its services" : a === "approve" ? "The firm can view and approve" : "The firm can view only");
+  };
   useEffect(() => { load(); }, [load]);
 
   const saveTargets = async (next: Deliverable[]) => {
@@ -51,6 +62,16 @@ export function ClientExtras({ clientId, dealId, services, userId }: { clientId:
   const tone: Record<VaultStage, string> = { fix: "text-red-300", pending: "text-white/70", checked: "text-sky-300", firm_approved: "text-violet-300", approved: "text-emerald-300" };
 
   return (
+    <>
+    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 px-3 py-2">
+      <p className="text-[11px] font-semibold text-white/55">Firm access in their account</p>
+      {access === null ? <span className="text-[11px] text-white/40">No services started yet</span> : (["view", "approve", "collaborate"] as const).map((a) => (
+        <button key={a} type="button" onClick={() => setAll(a)} className={`rounded-md px-2.5 py-1 text-[11px] font-semibold ${access === a ? "bg-[hsl(211,96%,55%)] text-white" : "border border-white/15 text-white/70 hover:bg-white/5"}`}>
+          {a === "view" ? "View only" : a === "approve" ? "View + approve" : "Can edit"}
+        </button>
+      ))}
+      {access === "mixed" && <span className="text-[10.5px] text-amber-200">Different per service</span>}
+    </div>
     <div className="mt-3 grid gap-3 lg:grid-cols-3">
       <div className={box}>
         <p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-white/55"><Target className="h-3.5 w-3.5" />Deliverables this month</p>
@@ -99,5 +120,6 @@ export function ClientExtras({ clientId, dealId, services, userId }: { clientId:
           : <button type="button" onClick={() => setShowBilling(true)} className="rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] font-semibold text-white/80 hover:bg-white/5">Show payments, guarantee and made-back controls</button>}
       </div>
     </div>
+    </>
   );
 }

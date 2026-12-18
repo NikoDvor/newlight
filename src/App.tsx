@@ -101,12 +101,12 @@ const AdminMonitoring = lazyP(() => import("./pages/admin/AdminMonitoring"));
 const AdminTeam = lazyP(() => import("./pages/admin/AdminTeam"));
 const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
 const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
-const AdminGrowthSystems = lazyP(() => import("./pages/admin/AdminGrowthSystems")); // firm accounts only (/firm/growth)
 const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
 // NewLight's own system in admin (Dec 2026) — pages that used to need the NewLight Internal sub-account
 const AdminInbound = lazyP(() => import("./pages/admin/AdminNewLightSystem").then((m) => ({ default: m.AdminInbound })));
 const FirmAdminLayout = lazyP(() => import("@/components/FirmAdminLayout"));
 const FirmModulePage = lazyP(() => import("./pages/firm/FirmModulePage"));
+const FirmGrowthAdvisor = lazyP(() => import("./pages/firm/FirmGrowthAdvisor"));
 const FirmActivation = lazyP(() => import("./pages/admin/FirmActivation"));
 const FirmFormPublic = lazyP(() => import("./pages/FirmFormPublic"));
 const AdminOutreach = lazyP(() => import("./pages/admin/AdminOutreach"));
@@ -563,7 +563,9 @@ const App = () => {
               <Route path="/firm" element={<FirmAdminLayout />}>
                 <Route index element={<AdminPipeline />} />
                 <Route path="pipeline/:tab" element={<AdminPipeline />} />
-                <Route path="growth" element={<AdminGrowthSystems />} />
+                {/* Dec 18 2026: Growth Systems → AI Growth Advisor (the service view, for this firm only). */}
+                <Route path="growth" element={<FirmGrowthAdvisor />} />
+                <Route path="growth/:view" element={<FirmGrowthAdvisor />} />
                 <Route path="statistics" element={<AdminStatistics />} />
                 <Route path="statistics/:tab" element={<AdminStatistics />} />
                 <Route path="sales-pipeline" element={<AdminDeals />} />

@@ -70,8 +70,9 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
   // firm-only modules added (My Work, Compliance), NewLight-only ones removed (Billing, Contractors, Commissions…).
   return [
     { label: "Dashboard", ungrouped: true, steps: "all", modules: [
+      // Dec 18 2026 (Niko): AI Growth Advisor (was Growth Systems) sits at the top; Step 3-only accounts don't get it.
+      m("growth", "growth", "AI Growth Advisor", "Your services, the work in progress, what's waiting on you and your results.", Rocket, [1, 2], true),
       m("insights", "", "AI Insights", "Your day: what's moving, what's late and who's on it.", LayoutDashboard, "all", true),
-      m("growth", "growth", "Growth Systems", "Your Website, SEO, AI Visibility, Ads, LinkedIn and Results in one place.", Rocket, [1, 2], true),
       m("statistics", "statistics", "Statistics", "Every number for any day, week, month, quarter or year, compared and trended.", BarChart3, "all", true),
     ] },
     // A salesperson's own work: NewLight's salesman pages, run on the firm's copies and their own leads.
@@ -239,7 +240,7 @@ export function firmNav(firmType: FirmTypeKey, steps: number[], position?: strin
 export const isSalesperson = (position: string | null | undefined) => !!position && /(sales rep|writing agent|producer|booker|assistant)/i.test(position);
 
 /** Detail pages that open with a module. */
-const DETAIL: Record<string, ModuleKey> = { pipeline: "insights", deals: "prospects", meetings: "meeting-vault", "lead-organization": "lead-org", "staff-calendars": "calendars", salesmen: "salesmen", statistics: "statistics", "won-clients": "households" };
+const DETAIL: Record<string, ModuleKey> = { pipeline: "insights", deals: "prospects", meetings: "meeting-vault", "lead-organization": "lead-org", "staff-calendars": "calendars", salesmen: "salesmen", statistics: "statistics", "won-clients": "households", growth: "growth" };
 /** Firm pages with a sub-page (e.g. one household's file) open with their module. */
 const DETAIL_PREFIX: [string, ModuleKey][] = [["clients/households/", "households"]];
 /** The module a /firm path belongs to, if any. */

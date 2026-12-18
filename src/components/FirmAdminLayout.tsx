@@ -156,7 +156,7 @@ export default function FirmAdminLayout() {
   const allowed = moduleAllowed(location.pathname, steps, firmType, position);
   // Salespeople start on their own pipeline, not the firm's dashboard.
   if (isSalesperson(position) && (location.pathname === "/firm" || location.pathname === "/firm/")) return <Navigate to="/firm/my" replace />;
-  // Growth-only firms have no sales pipeline: they start on Growth Systems.
+  // Growth-only firms have no sales pipeline: they start on the AI Growth Advisor.
   if (!steps.includes(3) && (location.pathname === "/firm" || location.pathname === "/firm/")) return <Navigate to="/firm/growth" replace />;
 
   return (

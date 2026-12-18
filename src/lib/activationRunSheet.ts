@@ -75,7 +75,7 @@ export function runSheet(i: RunSheetInput): RunStep[] {
         "Compliance: approved wording, contact rules and the exam export.",
       ] : []),
       ...(markets ? [
-        "Growth Systems: what NewLight runs to get them found (Google, website, ads) and the page they're booked on.",
+        "AI Growth Advisor: what NewLight runs to get them found (Google, website, ads) and the page they're booked on.",
         "Results: calls, bookings and reviews coming in from it, updated as it runs.",
       ] : []),
       "Keep it short: one sentence per page. They'll learn it by using it.",
