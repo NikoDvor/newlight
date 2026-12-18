@@ -243,7 +243,7 @@ export default function RecurringMeetingsTab({ clientId, client }: { clientId: s
           recurrence_series_id: series.id,
           recurrence_end_date: new Date(lastStart.getTime() + 12 * stepMs).toISOString(),
           source: ADMIN_WEEKLY_SOURCE,
-          metadata: { booked_via: "admin_recurring", deal_id: dealId, company_name: client?.business_name || null },
+          metadata: { booked_via: "admin_recurring", deal_id: dealId, company_name: client?.business_name || null, customer_name: client?.owner_name || (lastRow as any).metadata?.customer_name || null, email: client?.owner_email || (lastRow as any).metadata?.email || null }, // Dec 18 2026: renewed check-ins keep the client email (Zoom invite + reminders)
         };
       });
       const { error } = await supabase.from("bdr_calendar_events").insert(rows as any);

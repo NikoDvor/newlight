@@ -160,7 +160,7 @@ async function clientAction(sb: any, action: string, body: any, userId: string) 
     });
     await sendEmail([OPS_EMAIL], `Revenue reported — ${deal.deal_name}`, emailHtml("Client reported revenue", [
       `${deal.deal_name} reported ${money(revenue)} from ${label} for ${month.slice(0, 7)}.`,
-    ], `${APP_BASE_URL}/admin/client-records`, "Review in Client Records"));
+    ], `${APP_BASE_URL}/admin/growth-advisor/clients`, "Review in AI Growth Advisor"));
     return { ok: true };
   }
   const [{ data: schedule }, { data: revenue }] = await Promise.all([
@@ -212,7 +212,7 @@ async function runDaily(sb: any) {
       const made = await madeBackSoFar(sb, deal.id);
       const goal = Number(deal.initial_fee || 0);
       const pct = goal ? Math.round((made / goal) * 100) : 0;
-      const recordsUrl = `${APP_BASE_URL}/admin/client-records`;
+      const recordsUrl = `${APP_BASE_URL}/admin/growth-advisor/clients`;
       if (goal > 0 && made >= goal && await once(sb, `madeback-suggest:${deal.id}`, "made_back_suggest", deal.id)) {
         await sendEmail([OPS_EMAIL], `Made it back — confirm billing for ${deal.deal_name}`, emailHtml(`${deal.deal_name} has made it back`, [
           `${money(made)} of ${money(goal)} recorded. Confirm and ongoing billing starts on the next 1st after day 90.`,
@@ -225,7 +225,7 @@ async function runDaily(sb: any) {
           await notifyAll(sb, deal, `Guarantee check — day ${cp} of 90`, [
             `${deal.deal_name}: ${money(made)} of ${money(goal)} made back (${pct}%).`,
             cp === 85 ? `5 days left — ${money(Math.max(0, goal - made))} to go.` : cp === 90 ? (made >= goal ? "Made it back — confirm to start billing." : "Not made back yet — we keep working free until it is.") : (pct < (cp / 90) * 100 ? "Behind pace." : "On pace."),
-          ], `${deal.deal_name} day ${cp}/90: ${pct}% made back.`, { clientToo: false, ctaUrl: recordsUrl, ctaLabel: "Open Client Records" });
+          ], `${deal.deal_name} day ${cp}/90: ${pct}% made back.`, { clientToo: false, ctaUrl: recordsUrl, ctaLabel: "Open AI Growth Advisor" });
           out.guarantee++;
         }
       }

@@ -15,6 +15,7 @@ export interface MeetingRow {
   is_external?: boolean | null;
   recurrence_series_id?: string | null;
   rep_alert_15m_sent_at?: string | null;
+  meeting_kind?: string | null;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -93,3 +94,34 @@ export function minutesUntil(startsAt: string, nowMs: number): number {
 
 /** How many times a queue item is tried before we carry on without Zoom / give up. */
 export const MAX_SYNC_ATTEMPTS = 3;
+
+// ── Client check-ins (Dec 18 2026, Niko) ──
+// NewLight's service check-ins with a live client (bdr_calendar_events with client_id + meeting_kind 'service', made
+// by the Recurring Meetings tab or Pay & Sign). Each gets its own Zoom meeting. The client is emailed a confirmation
+// with the Zoom link and a calendar invite for the first upcoming meeting of a series (one email, not twelve; each
+// reminder carries that meeting's link), and is always told when a check-in moves or is cancelled.
+export const isServiceCheckin = (row: MeetingRow) => !!row.client_id && row.meeting_kind === "service";
+
+export type ServiceCreatePlan = { act: false; reason: string } | { act: true; emailClient: boolean; clientEmail: string | null };
+/** `firstOfSeries`: this row is the earliest upcoming, still-pending meeting of its series (true when not in a series). */
+export function planServiceCreate(row: MeetingRow, firstOfSeries: boolean, nowMs: number): ServiceCreatePlan {
+  if (!isServiceCheckin(row)) return { act: false, reason: "not_checkin" };
+  if (row.zoom_meeting_id) return { act: false, reason: "already_has_zoom" };
+  if (row.is_external) return { act: false, reason: "away_from_zoom" };
+  if (inactive(row)) return { act: false, reason: "cancelled" };
+  if (!(new Date(row.starts_at).getTime() > nowMs)) return { act: false, reason: "in_the_past" };
+  const clientEmail = validEmail(row.metadata?.email);
+  return { act: true, clientEmail, emailClient: firstOfSeries && !!clientEmail && clientEmailsAllowed(row.metadata) };
+}
+export function planServiceUpdate(row: MeetingRow, nowMs: number): { act: false; reason: string } | { act: true; updateZoom: boolean; emailClient: boolean; clientEmail: string | null } {
+  if (!isServiceCheckin(row)) return { act: false, reason: "not_checkin" };
+  if (inactive(row)) return { act: false, reason: "cancelled" };
+  if (!(new Date(row.starts_at).getTime() > nowMs)) return { act: false, reason: "in_the_past" };
+  const clientEmail = validEmail(row.metadata?.email);
+  return { act: true, updateZoom: !!row.zoom_meeting_id, clientEmail, emailClient: !!clientEmail && clientEmailsAllowed(row.metadata) };
+}
+export function planServiceCancel(snap: MeetingRow, nowMs: number): { deleteZoom: boolean; emailClient: boolean; clientEmail: string | null } {
+  const future = new Date(snap.starts_at).getTime() > nowMs;
+  const clientEmail = validEmail(snap.metadata?.email);
+  return { deleteZoom: future && !!snap.zoom_meeting_id, emailClient: future && !!clientEmail && clientEmailsAllowed(snap.metadata), clientEmail };
+}

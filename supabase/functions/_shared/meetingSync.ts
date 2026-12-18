@@ -13,11 +13,12 @@ import { handleOutcome, sendBooked, sendMoved } from "./meetingMessages.ts";
 import { repAlertText } from "./meetingMessageRules.ts";
 import { deliverSms } from "./sendLog.ts";
 import {
-  clientEmailsAllowed, MAX_SYNC_ATTEMPTS, type MeetingRow, minutesUntil, planCancel, planCreate, planUpdate, shouldAlertRep,
+  clientEmailsAllowed, isServiceCheckin, MAX_SYNC_ATTEMPTS, type MeetingRow, minutesUntil, planCancel, planCreate, planServiceCancel,
+  planServiceCreate, planServiceUpdate, planUpdate, shouldAlertRep,
 } from "./manualMeetingLogic.ts";
 
 const APP = "https://newlight-app.com";
-const EVENT_COLS = "id, user_id, client_id, lead_id, title, source, starts_at, ends_at, attendance, metadata, zoom_meeting_id, zoom_join_url, zoom_start_url, is_external, recurrence_series_id, rep_alert_15m_sent_at";
+const EVENT_COLS = "id, user_id, client_id, lead_id, title, source, starts_at, ends_at, attendance, metadata, zoom_meeting_id, zoom_join_url, zoom_start_url, is_external, recurrence_series_id, rep_alert_15m_sent_at, meeting_kind, recurrence_frequency";
 const LEAD_COLS = "id, owner_name, business_name, email, phone, owner_direct_phone, front_desk_phone";
 
 interface People { customer: string; business: string; who: string; phone: string; leadUrl: string | null }
@@ -105,6 +106,7 @@ type Outcome = { done: true; result: Record<string, unknown> } | { done: false; 
 async function handleCreate(sb: any, q: any): Promise<Outcome> {
   const { data: evt } = await sb.from("bdr_calendar_events").select(EVENT_COLS).eq("id", q.event_id).maybeSingle();
   if (!evt) return { done: true, result: { skipped: "gone" } };
+  if (isServiceCheckin(evt as MeetingRow)) return await checkinCreate(sb, q, evt);
   const lead = await loadLead(sb, evt.lead_id);
   const plan = planCreate(evt as MeetingRow, lead?.email, Date.now());
   if (plan.act === false) return { done: true, result: { skipped: plan.reason } };
@@ -167,6 +169,7 @@ async function handleCreate(sb: any, q: any): Promise<Outcome> {
 async function handleUpdate(sb: any, q: any): Promise<Outcome> {
   const { data: evt } = await sb.from("bdr_calendar_events").select(EVENT_COLS).eq("id", q.event_id).maybeSingle();
   if (!evt) return { done: true, result: { skipped: "gone" } };
+  if (isServiceCheckin(evt as MeetingRow)) return await checkinUpdate(sb, q, evt);
   const lead = await loadLead(sb, evt.lead_id);
   const plan = planUpdate(evt as MeetingRow, lead?.email, Date.now());
   if (plan.act === false) return { done: true, result: { skipped: plan.reason } };
@@ -219,6 +222,7 @@ async function handleUpdate(sb: any, q: any): Promise<Outcome> {
 async function handleCancel(sb: any, q: any): Promise<Outcome> {
   const snap = (q.snapshot || {}) as any;
   if (!snap.id || !snap.starts_at) return { done: true, result: { skipped: "no_snapshot" } };
+  if (isServiceCheckin(snap as MeetingRow)) return await checkinCancel(sb, q, snap);
   let shared = false;
   if (snap.zoom_meeting_id) {
     const { data: others } = await sb.from("bdr_calendar_events").select("id")
@@ -259,6 +263,110 @@ async function handleCancel(sb: any, q: any): Promise<Outcome> {
         await sb.from("bdr_calendar_events").update({ metadata: { ...meta, ics_uid: inv.uid, ics_seq: seq } }).eq("id", snap.id);
       }
     }
+  }
+  return { done: true, result };
+}
+
+// ── Client check-ins (Dec 18 2026): Zoom per meeting, client confirmation / moved / cancelled emails with a calendar
+// invite (one UID per meeting, sequence raised on each change) and a "request a different time" button. ──
+const SERVICE_EMAIL = "team@newlightgen.com";
+function checkinMail(a: { kind: "confirmed" | "moved" | "cancelled"; name: string; when: string; joinUrl: string | null; series?: string | null }) {
+  const heading = a.kind === "confirmed" ? "Your NewLight check-in is booked" : a.kind === "moved" ? "Your NewLight check-in has moved" : "Your NewLight check-in is cancelled";
+  const line = a.kind === "confirmed" ? "Your check-in with the NewLight service team is booked for" : a.kind === "moved" ? "Your check-in with the NewLight service team has moved to" : "This check-in with the NewLight service team is cancelled:";
+  const greeting = `Hi ${a.name || "there"},`;
+  const resched = `mailto:${SERVICE_EMAIL}?subject=${encodeURIComponent("Different time for our check-in")}&body=${encodeURIComponent(`Our check-in on ${a.when} doesn't work. Times that suit us better: `)}`;
+  const text = [greeting, "", `${line} ${a.when}.`, a.series ? `\n${a.series}` : "", a.kind !== "cancelled" && a.joinUrl ? `\nJoin on Zoom: ${a.joinUrl}` : "",
+    a.kind !== "cancelled" ? `\nNeed a different time? Reply to this email or write to ${SERVICE_EMAIL}.` : `\nQuestions? Write to ${SERVICE_EMAIL}.`, "", "The NewLight service team"].filter((l) => l !== "").join("\n");
+  const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#ffffff;font-family:Arial,Helvetica,sans-serif;color:#111;">
+  <div style="max-width:560px;margin:0 auto;padding:32px 24px;">
+    <h1 style="font-size:22px;font-weight:700;margin:0 0 16px;">${heading}</h1>
+    <p style="font-size:15px;line-height:1.6;margin:0 0 12px;">${escHtml(greeting)}</p>
+    <p style="font-size:15px;line-height:1.6;margin:0 0 12px;">${escHtml(line)} <strong>${escHtml(a.when)}</strong>.</p>
+    ${a.series ? `<p style="font-size:14px;line-height:1.6;color:#374151;margin:0 0 12px;">${escHtml(a.series)}</p>` : ""}
+    ${a.kind !== "cancelled" && a.joinUrl ? `<div style="margin:24px 0;padding:20px;background:#EFF6FF;border-radius:12px;border:1px solid #BFDBFE;text-align:center;">${button(a.joinUrl, "Join Zoom Meeting")}<p style="margin:12px 0 0;font-size:12px;color:#1E40AF;word-break:break-all;">${escHtml(a.joinUrl)}</p></div>` : ""}
+    ${a.kind !== "cancelled" ? `<p style="margin:16px 0 0;"><a href="${escHtml(resched)}" style="font-size:14px;color:#2563EB;">Need a different time? Ask for one</a></p>` : ""}
+    <p style="font-size:12px;color:#9ca3af;margin:32px 0 0;">The NewLight service team · ${SERVICE_EMAIL}</p>
+  </div>
+</body></html>`;
+  const subject = a.kind === "confirmed" ? `Your NewLight check-in: ${a.when}` : a.kind === "moved" ? `Moved: your NewLight check-in is now ${a.when}` : `Cancelled: NewLight check-in on ${a.when}`;
+  return { html, text, subject };
+}
+function checkinIcs(row: any, uid: string, sequence: number, joinUrl: string | null, cancel = false) {
+  const method = cancel ? "CANCEL" : "PUBLISH";
+  const ics = buildIcs({ uid, sequence, method, title: "NewLight check-in", startsAt: row.starts_at, endsAt: endOf(row),
+    description: !cancel && joinUrl ? `Join the Zoom meeting: ${joinUrl}` : undefined, location: !cancel ? joinUrl || undefined : undefined, alarmMinutes: cancel ? undefined : 15 });
+  return [icsAttachment(ics, method as any, "check-in.ics")];
+}
+async function clientName(sb: any, row: any) {
+  const meta = (row.metadata || {}) as Record<string, any>;
+  if (meta.customer_name) return String(meta.customer_name).split(" ")[0];
+  const { data } = await sb.from("clients").select("owner_name").eq("id", row.client_id).maybeSingle();
+  return String(data?.owner_name || "").split(" ")[0];
+}
+
+async function checkinCreate(sb: any, q: any, evt: any): Promise<Outcome> {
+  let first = true;
+  if (evt.recurrence_series_id) {
+    const { data: next } = await sb.from("bdr_calendar_events").select("id").eq("recurrence_series_id", evt.recurrence_series_id)
+      .gt("starts_at", new Date().toISOString()).not("attendance", "in", "(cancelled,rescheduled)").order("starts_at").limit(1);
+    first = next?.[0]?.id === evt.id;
+  }
+  const plan = planServiceCreate(evt as MeetingRow, first, Date.now());
+  if (plan.act === false) return { done: true, result: { skipped: plan.reason } };
+  const meta = (evt.metadata || {}) as Record<string, any>;
+  let joinUrl: string | null = null, hostedBy: string | null = null;
+  try {
+    const z = await createMeetingForHost(evt.user_id, { topic: `NewLight check-in × ${meta.company_name || "Client"}`, startTime: new Date(evt.starts_at).toISOString(), durationMinutes: minutesLong(evt), timezone: "UTC" });
+    const { data: saved, error } = await sb.from("bdr_calendar_events").update({ zoom_meeting_id: String(z.id), zoom_join_url: z.join_url, zoom_start_url: z.start_url })
+      .eq("id", evt.id).is("zoom_meeting_id", null).select("id");
+    if (error || !saved?.length) { await deleteMeetingForHost(evt.user_id, z.id).catch(() => {}); return { done: true, result: { skipped: "already_has_zoom" } }; }
+    joinUrl = z.join_url; hostedBy = z.hosted_by;
+  } catch (e) {
+    console.error(`[meeting-sync] check-in zoom create failed for ${evt.id}: ${(e as Error).message}`);
+    if (q.attempts < MAX_SYNC_ATTEMPTS) return { done: false, result: { retry: "zoom_failed" } };
+  }
+  const uid = icsUid(evt.id, meta);
+  const result: Record<string, unknown> = { zoom: joinUrl ? hostedBy : "none", checkin: true };
+  if (plan.emailClient && plan.clientEmail) {
+    const series = evt.recurrence_series_id ? `This check-in repeats ${String(evt.recurrence_frequency || "weekly").replace("biweekly", "every two weeks")} at the same time. Each one has its own Zoom link, sent in the reminder before it.` : null;
+    const m = checkinMail({ kind: "confirmed", name: await clientName(sb, evt), when: whenPT(evt.starts_at), joinUrl, series });
+    result.client_email = await sendMail(plan.clientEmail, m.subject, m.html, m.text, checkinIcs(evt, uid, 0, joinUrl), "service-checkin");
+  } else result.client_email = plan.clientEmail ? "series_follow_on" : "no_email";
+  await sb.from("bdr_calendar_events").update({ metadata: { ...meta, ics_uid: uid, ics_seq: 0, ...(hostedBy ? { zoom_hosted_by: hostedBy } : {}), ...(result.client_email === true ? { client_invited_at: new Date().toISOString() } : {}) } }).eq("id", evt.id);
+  return { done: true, result };
+}
+
+async function checkinUpdate(sb: any, q: any, evt: any): Promise<Outcome> {
+  const plan = planServiceUpdate(evt as MeetingRow, Date.now());
+  if (plan.act === false) return { done: true, result: { skipped: plan.reason } };
+  const meta = (evt.metadata || {}) as Record<string, any>;
+  const result: Record<string, unknown> = { checkin: true };
+  if (plan.updateZoom) {
+    try { result.zoom = await updateMeetingForHost(evt.user_id, evt.zoom_meeting_id, { startTime: new Date(evt.starts_at).toISOString(), durationMinutes: minutesLong(evt), timezone: "UTC" }); }
+    catch (e) { if (q.attempts < MAX_SYNC_ATTEMPTS) return { done: false, result: { retry: "zoom_failed" } }; result.zoom = "failed"; console.error(`[meeting-sync] check-in zoom update ${evt.id}: ${(e as Error).message}`); }
+  }
+  const seq = icsSeq(meta) + 1, uid = icsUid(evt.id, meta);
+  await sb.from("bdr_calendar_events").update({ reminder_24h_sent_at: null, reminder_3h_sent_at: null, reminder_15m_sent_at: null, metadata: { ...meta, ics_uid: uid, ics_seq: seq } }).eq("id", evt.id);
+  if (plan.emailClient && plan.clientEmail) {
+    const m = checkinMail({ kind: "moved", name: await clientName(sb, evt), when: whenPT(evt.starts_at), joinUrl: evt.zoom_join_url });
+    result.client_email = await sendMail(plan.clientEmail, m.subject, m.html, m.text, checkinIcs(evt, uid, seq, evt.zoom_join_url), "service-checkin");
+  }
+  return { done: true, result };
+}
+
+async function checkinCancel(sb: any, q: any, snap: any): Promise<Outcome> {
+  const plan = planServiceCancel(snap as MeetingRow, Date.now());
+  const result: Record<string, unknown> = { checkin: true, zoom: "none" };
+  if (plan.deleteZoom) {
+    try { result.zoom = `deleted_${await deleteMeetingForHost(snap.user_id, snap.zoom_meeting_id)}`; }
+    catch (e) { const msg = (e as Error).message; if (/\b404\b/.test(msg)) result.zoom = "already_gone"; else { if (q.attempts < MAX_SYNC_ATTEMPTS) return { done: false, result: { retry: "zoom_failed" } }; result.zoom = "failed"; } }
+  }
+  if (plan.emailClient && plan.clientEmail) {
+    const meta = (snap.metadata || {}) as Record<string, any>;
+    const seq = icsSeq(meta) + 1, uid = icsUid(snap.id, meta);
+    const m = checkinMail({ kind: "cancelled", name: await clientName(sb, snap), when: whenPT(snap.starts_at), joinUrl: null });
+    result.client_email = await sendMail(plan.clientEmail, m.subject, m.html, m.text, checkinIcs(snap, uid, seq, null, true), "service-checkin");
+    if (!snap.deleted) await sb.from("bdr_calendar_events").update({ metadata: { ...meta, ics_uid: uid, ics_seq: seq } }).eq("id", snap.id);
   }
   return { done: true, result };
 }

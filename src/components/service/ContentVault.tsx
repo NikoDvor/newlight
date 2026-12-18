@@ -119,8 +119,8 @@ export function ContentVault({ clientId, module, compact = false }: { clientId?:
     if (note === null || (d === "changes" && !note?.trim())) return;
     act(i, async () => { const { error } = await db.rpc("svc_client_review", { p_kind: i.source, p_id: i.id, p_decision: d, p_note: note || null, p_client_id: i.client_id }); if (error) throw error; }, d === "approved" ? "Firm approval recorded" : "Sent back with notes");
   };
-  const finalApprove = (i: VaultItem) => act(i, () => save(i, { final_approved_at: new Date().toISOString(), final_approved_by: user?.id || null, final_approved_name: me }), "Final approval given ✓✓ Good to go");
-  const reopen = (i: VaultItem) => act(i, () => save(i, { final_approved_at: null, final_approved_by: null, final_approved_name: null }), "Final approval removed");
+  const finalApprove = (i: VaultItem) => act(i, () => save(i, { final_approved_at: new Date().toISOString(), final_approved_by: user?.id || null, final_approved_name: me, final_hash: contentHash(i.text) }), "Final approval given ✓✓ Good to go");
+  const reopen = (i: VaultItem) => act(i, () => save(i, { final_approved_at: null, final_approved_by: null, final_approved_name: null, final_hash: null }), "Final approval removed");
 
   const byStage = useMemo(() => {
     const m: Record<VaultStage, VaultItem[]> = { fix: [], pending: [], checked: [], firm_approved: [], approved: [] };
@@ -207,7 +207,7 @@ export function ContentVault({ clientId, module, compact = false }: { clientId?:
           ))}
         </div>
       )}
-      <p className="text-[11px] text-white/40">Scan runs the compliance check (SEC, FINRA, state, FTC and insurance rules{useAi ? " plus an AI review" : ""}); web pages are read live from their link. Video and image files are checked by hand. A passed check isn't legal approval: the firm approves, then NewLight gives the final approval.</p>
+      <p className="text-[11px] text-white/40">Scan runs the compliance check (SEC, FINRA, state, FTC and insurance rules{useAi ? " plus an AI review" : ""}); web pages are read live from their link. Video and image files are checked by hand. A passed check isn't legal approval: the firm approves, then NewLight gives the final approval.{!staff && " Marketing your own team writes goes through Compliance → Approval Queue instead."}</p>
     </div>
   );
 }

@@ -33,3 +33,20 @@ describe("content vault stages", () => {
     expect(needsManualCheck({ media: false, text: "x", url: null })).toBe(false);
   });
 });
+
+describe("final approval and deliverables", () => {
+  it("edited after final approval → pending again", () => {
+    const meta = { ...ok("clear"), reviewed_at: "x", final_approved_at: "2026-12-10", final_hash: contentHash(text) };
+    expect(stageOf({ status: "approved", meta, text })).toBe("approved");
+    expect(stageOf({ status: "approved", meta, text: text + "!" })).toBe("pending");
+  });
+  it("counts final approvals in the month", async () => {
+    const { deliverableProgress } = await import("@/lib/contentVault");
+    const r = deliverableProgress([{ module: "social-media", kind: "post", per_month: 2 }], [
+      { module: "social-media", kind: "post", meta: { final_approved_at: "2026-12-03T10:00:00Z" } },
+      { module: "social-media", kind: "post", meta: { final_approved_at: "2026-11-30T10:00:00Z" } },
+      { module: "seo", kind: "post", meta: { final_approved_at: "2026-12-03T10:00:00Z" } },
+    ], "2026-12");
+    expect(r[0].done).toBe(1); expect(r[0].behind).toBe(true);
+  });
+});

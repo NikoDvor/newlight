@@ -30,7 +30,7 @@ export async function loadSvcClients(): Promise<SvcClient[]> {
     return {
       id: c.id, name: c.business_name, steps, services: modulesForSteps(steps), firm: !!c.firm, package: d?.package || null,
       initialFee: d?.initial_fee != null ? Number(d.initial_fee) : null, recurringFee: d?.recurring_fee != null ? Number(d.recurring_fee) : null,
-      signedAt: d?.paid_signed_at || null, guaranteeStart: d?.guarantee_started_at || d?.paid_signed_at || null,
+      signedAt: d?.paid_signed_at || null, guaranteeStart: d?.guarantee_started_at || d?.fully_activated_at || null, // Dec 18 2026: clock starts at the Activation Meeting (4)
       activatedAt: d?.fully_activated_at || null, kpi: d?.retainer_kpi || null, dealId: d?.id || null,
     };
   }).filter((c) => c.services.length > 0);

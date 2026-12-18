@@ -189,7 +189,6 @@ const OnboardingPipelineSetup = lazyP(() => import("./pages/OnboardingPipelineSe
 const ClientCloseAndSend = lazyP(() => import("./pages/ClientCloseAndSend"));
 const SetupCenter = lazyP(() => import("./pages/SetupCenter"));
 const ServiceManager = lazyP(() => import("./pages/ServiceManager"));
-const AdminClientSuccess = lazyP(() => import("./pages/admin/AdminClientSuccess"));
 const ClientSuccessCenter = lazyP(() => import("./pages/ClientSuccessCenter"));
 const SupportTickets = lazyP(() => import("./pages/SupportTickets"));
 const ConversationsPage = lazyP(() => import("./pages/ConversationsPage"));
@@ -432,7 +431,7 @@ const App = () => {
                 <Route path="automations" element={<AdminAutomations />} />
                 <Route path="executive" element={<Navigate to="/admin/won-clients/health" replace />} />
                 <Route path="launch-checklist" element={<AdminLaunchChecklist />} />
-                <Route path="client-success" element={<AdminClientSuccess />} />
+                <Route path="client-success" element={<Navigate to="/admin/growth-advisor/clients" replace />} />
                 <Route path="conversations" element={<ConversationsPage scopeType="admin_global" title="Admin Conversations" />} />
                 <Route path="follow-ups" element={<FollowUpQueue />} />
                 <Route path="message-templates" element={<MessageTemplates />} />

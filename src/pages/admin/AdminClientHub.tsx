@@ -1,6 +1,6 @@
 import { ExampleRows } from "@/components/ui/ExampleRows";
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
-import { Link, NavLink, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, NavLink, Navigate, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ExternalLink, FileText, KeyRound, Loader2, Mail, Phone, Search } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -15,7 +15,6 @@ import { ClientVault } from "@/components/clients/ClientVault";
 import SalesmanCommissionCard from "@/components/admin/SalesmanCommissionCard";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
-const AdminCombinedDashboard = lazy(() => import("@/pages/admin/AdminCombinedDashboard"));
 
 const usd = (n: number | null | undefined) => `$${Math.round(Number(n || 0)).toLocaleString()}`;
 const day = (s: string | null | undefined) => (s ? localDay(s)!.toLocaleDateString() : "—");
@@ -38,7 +37,8 @@ const h2 = "text-xs font-semibold uppercase tracking-wider text-white/45 mb-2";
  */
 export default function AdminClientHub() {
   const { clientId } = useParams<{ clientId?: string }>();
-  if (clientId === "health") return <Shell tab="health"><Suspense fallback={<Spin />}><AdminCombinedDashboard /></Suspense></Shell>;
+  // Dec 18 2026: the old combined dashboard is retired; client health (flags, work, guarantee, payments, renewal) lives in AI Growth Advisor → Clients.
+  if (clientId === "health") return <Navigate to="/admin/growth-advisor/clients" replace />;
   if (clientId) return <ClientFileView clientId={clientId} />;
   return <Shell tab="clients"><ClientList /></Shell>;
 }
@@ -53,7 +53,7 @@ function Shell({ tab, children }: { tab: "clients" | "health"; children: React.R
       <div className="flex gap-1">
         <NavLink to="/admin/won-clients" end className={() => pill(tab === "clients")}>Clients</NavLink>
         <NavLink to="/admin/clients" className={() => pill(false)}>Accounts</NavLink>
-        <NavLink to="/admin/won-clients/health" className={() => pill(tab === "health")}>Health</NavLink>
+        <NavLink to="/admin/growth-advisor/clients" className={() => pill(tab === "health")}>Health</NavLink>
       </div>
       {children}
     </div>

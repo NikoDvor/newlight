@@ -155,3 +155,25 @@ describe("salesman calendar invite (.ics)", () => {
     expect(ics).not.toContain("ATTENDEE");
   });
 });
+
+describe("client check-ins (service meetings)", async () => {
+  const m = await import("../../supabase/functions/_shared/manualMeetingLogic");
+  const checkin = (over: Partial<MeetingRow> = {}): MeetingRow => manual({ client_id: "c1", lead_id: null, source: "admin_weekly", meeting_kind: "service", metadata: { email: "owner@firm.com" }, recurrence_series_id: "s1", ...over });
+  it("only service check-ins with a client qualify; sales rules still skip them", () => {
+    expect(m.isServiceCheckin(checkin())).toBe(true);
+    expect(m.isServiceCheckin(manual())).toBe(false);
+    expect(planCreate(checkin(), null, NOW).act).toBe(false);
+  });
+  it("every occurrence gets Zoom, only the first of a series emails the client", () => {
+    expect(m.planServiceCreate(checkin(), true, NOW)).toEqual({ act: true, emailClient: true, clientEmail: "owner@firm.com" });
+    expect(m.planServiceCreate(checkin(), false, NOW)).toEqual({ act: true, emailClient: false, clientEmail: "owner@firm.com" });
+    expect(m.planServiceCreate(checkin({ starts_at: at(-10) }), true, NOW).act).toBe(false);
+    expect(m.planServiceCreate(checkin({ zoom_meeting_id: "z" }), true, NOW).act).toBe(false);
+    expect(m.planServiceCreate(checkin({ metadata: { email: "owner@firm.com", notify_client: false } }), true, NOW)).toMatchObject({ act: true, emailClient: false });
+  });
+  it("moves and cancellations always reach the client (future only)", () => {
+    expect(m.planServiceUpdate(checkin({ zoom_meeting_id: "z" }), NOW)).toMatchObject({ act: true, updateZoom: true, emailClient: true });
+    expect(m.planServiceCancel(checkin({ zoom_meeting_id: "z" }), NOW)).toMatchObject({ deleteZoom: true, emailClient: true });
+    expect(m.planServiceCancel(checkin({ zoom_meeting_id: "z", starts_at: at(-60) }), NOW)).toMatchObject({ deleteZoom: false, emailClient: false });
+  });
+});

@@ -254,11 +254,11 @@ export async function sendWelcomeDocument(
     if (client?.name) businessName = client.name;
   }
 
-  let rep = { name: opts.repName || null, email: opts.repEmail || null };
-  if (!rep.name || !rep.email) {
-    const r = await resolveRep(supabase, check.assigned_user ?? null);
-    rep = { name: rep.name || r?.name || "Your NewLight account manager", email: rep.email || r?.email || OPS_EMAIL_TO };
-  }
+  // Dec 18 2026 (Niko): the client's contact is the NewLight service team, not the salesman who signed them.
+  const rep = { name: "NewLight service team", email: OPS_EMAIL_TO };
+  // The salesman still gets their copy (and calendar invite) of the onboarding email.
+  let seller = { name: opts.repName || null, email: opts.repEmail || null };
+  if (!seller.email) { const r = await resolveRep(supabase, check.assigned_user ?? null); seller = { name: seller.name || r?.name || null, email: r?.email || null }; }
 
   const when = opts.onboardingMeetingStartsAt
     ? new Date(opts.onboardingMeetingStartsAt).toLocaleString(undefined, {
@@ -281,7 +281,7 @@ export async function sendWelcomeDocument(
     `Your payment is received and your service agreement is signed and on file.`,
     when ? `Onboarding meeting: ${when}` : `We'll confirm your onboarding meeting shortly.`,
     zoomJoinUrl ? `Join on Zoom: ${zoomJoinUrl}` : ``,
-    `Your account manager: ${rep.name}${rep.email ? ` (${rep.email})` : ""}`,
+    `Your contact: ${rep.name}${rep.email ? ` (${rep.email})` : ""}`,
     `Terms: ${terms}`,
     ``,
     ``,
@@ -313,7 +313,7 @@ export async function sendWelcomeDocument(
       </div>` : `<p style="font-size:14px;line-height:1.7;">We'll confirm your onboarding meeting time shortly.</p>`}
 
       <table style="width:100%;font-size:14px;line-height:1.9;border-collapse:collapse;margin-bottom:20px;">
-        <tr><td style="color:#6b7280;width:170px;">Your account manager</td><td><strong>${esc(rep.name)}</strong>${rep.email ? `<br><a href="mailto:${esc(rep.email)}" style="color:#0369a1;">${esc(rep.email)}</a>` : ""}</td></tr>
+        <tr><td style="color:#6b7280;width:170px;">Your contact</td><td><strong>${esc(rep.name)}</strong>${rep.email ? `<br><a href="mailto:${esc(rep.email)}" style="color:#0369a1;">${esc(rep.email)}</a>` : ""}</td></tr>
         <tr><td style="color:#6b7280;">Your terms</td><td>${esc(terms)}</td></tr>
         <tr><td style="color:#6b7280;">Agreement</td><td>Signed and retained with a verified audit trail</td></tr>
       </table>
@@ -339,7 +339,7 @@ export async function sendWelcomeDocument(
   const sends: Promise<{ ok: boolean; detail: string }>[] = [];
   if (opts.clientEmail) sends.push(sendEmail(opts.clientEmail, subject, html, text));
   sends.push(sendEmail(OPS_EMAIL_TO, `Onboarding scheduled — ${businessName}`, html, text));
-  if (rep.email && rep.email !== OPS_EMAIL_TO) sends.push(sendEmail(rep.email, `Onboarding scheduled — ${businessName}`, html, text, repAttachments(opts.repInvite, rep.email, rep.name)));
+  if (seller.email && seller.email !== OPS_EMAIL_TO) sends.push(sendEmail(seller.email, `Onboarding scheduled — ${businessName}`, html, text, repAttachments(opts.repInvite, seller.email, seller.name || "")));
 
   const results = await Promise.all(sends);
   return { sent: true, results };

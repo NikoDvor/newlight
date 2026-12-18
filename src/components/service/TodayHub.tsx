@@ -2,6 +2,7 @@
 // What's late, due today and this week (mine or everyone's), client check-ins, Activation Meeting (4) forms waiting,
 // run sheets in progress and clients flagged red. Opening a task opens the same work sheet as Outreach.
 import { ExampleRows } from "@/components/ui/ExampleRows";
+import { IssuesQueue } from "@/components/service/IssuesQueue";
 import { useMemo, useState } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle2, ClipboardCheck, Clock, Flame, Rocket, Send, User, Users } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
@@ -57,6 +58,8 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
 
   return (
     <div className="space-y-4">
+      {/* Dec 18 2026: one issues queue across the Content Vault, deliverables and website/ad issues. */}
+      <IssuesQueue clientIds={rows.map((r) => r.c.id)} name={name} onOpenView={onOpenView} />
       {/* the day in numbers */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {[

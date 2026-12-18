@@ -114,7 +114,7 @@ export default function ServiceDashboard({ hideServiceCards = false }: { hideSer
     })();
   }, [mPeriod, user?.id]);
 
-  const name = (id: string) => clients?.find((c) => c.id === id)?.business_name || "Client";
+  const name = (id: string) => { const c = clients?.find((x) => x.id === id); return c ? `${c.business_name}${c.paused ? " (paused)" : ""}` : "Client"; };
   const dismiss = async (a: Action) => {
     await db.from("growth_actions").update({ status: "dismissed" }).eq("id", a.id);
     setActions((prev) => (prev || []).filter((x) => x.id !== a.id));

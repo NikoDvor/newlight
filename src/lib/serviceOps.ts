@@ -1,6 +1,6 @@
 // Service operations (Dec 17 2026): how NewLight runs its client services, the two steps on newlightgen.com.
-//   Step One · Get Found: Market Research, Website, SEO, AI Visibility, Social Media.
-//   Step Two · Fill the Calendar: Ads, Landing Pages, Funnels.
+//   Step One · Get Found: Website, SEO, AI Visibility, Social Media.
+//   Step Two · Fill the Calendar: Market Research, Ads, Landing Pages, Funnels (Dec 18 2026: Market Research moved to Step Two, Niko).
 // Each client on a step gets each of its services: work moves through the service's four stages (from
 // src/lib/outreachModules.ts), some work needs the client's approval (compliance), and results are entered
 // once a month. The AI Growth Advisor rolls it all up per client: work late, approvals waiting, results vs goal,

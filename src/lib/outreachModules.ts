@@ -19,7 +19,7 @@ export interface OutreachModule {
 
 export const OUTREACH_MODULES: OutreachModule[] = [
   {
-    slug: "market-research", step: "Step One", title: "Market Research", icon: LineChart, hue: 180,
+    slug: "market-research", step: "Step Two", title: "Market Research", icon: LineChart, hue: 180,
     description: "Competitors, local demand and audience insight per client.",
     tagline: "Know the market before spending a dollar on it.",
     kpis: ["Competitors tracked", "Markets analyzed", "Reports delivered"],

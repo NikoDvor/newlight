@@ -12,6 +12,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ComplianceGuide } from "@/components/compliance/ComplianceGuide";
 import { MonthlyReport } from "@/components/service/MonthlyReport";
 import { ContentVault } from "@/components/service/ContentVault";
+import { ClientExtras } from "@/components/service/ClientExtras";
 import { Link, useNavigate } from "react-router-dom";
 import { AlertTriangle, ArrowUpRight, Building2, CalendarCheck, ChevronDown, ClipboardCheck, Clock, Gauge, RefreshCw, Rocket, Search, Send, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -445,6 +446,8 @@ function ClientRow({ r, open, onToggle, items, metrics, services, now, today, us
               </div>
             </div>
           </div>
+          {/* Dec 18 2026: deliverables, Content Vault, check-ins, billing & guarantee for this client. */}
+          <ClientExtras clientId={c.id} dealId={c.dealId} services={c.services} userId={userId} />
         </td></tr>
       )}
     </>

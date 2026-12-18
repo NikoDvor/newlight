@@ -24,7 +24,9 @@ export const STAGES: { k: VaultStage; l: string; blurb: string }[] = [
 
 /** Record kinds that go out to the public (and so belong in the vault). */
 export const CONTENT_KINDS = ["post", "article", "page", "caption", "ad_copy", "campaign", "landing_page", "lp_form", "automation", "booking_form", "change", "ai_gap"];
-const SKIP_KEYS = new Set(["compliance", "review_note", "reviewed_by", "reviewed_at", "final_approved_at", "final_approved_by", "final_approved_name", "final_note"]);
+/** Statuses that mean "going out": only allowed after the final approval (see studioData.assertPublishable). */
+export const PUBLISH_STATUSES = ["scheduled", "published", "live"];
+const SKIP_KEYS = new Set(["compliance", "review_note", "reviewed_by", "reviewed_at", "final_approved_at", "final_approved_by", "final_approved_name", "final_note", "final_hash", "ai_draft"]);
 
 export interface VaultCompliance {
   verdict: "blocked" | "needs_fixes" | "review" | "clear" | "manual_pass" | "manual_fail";
@@ -59,7 +61,8 @@ export const needsManualCheck = (i: Pick<VaultItem, "media" | "text" | "url">) =
 
 export function stageOf(i: Pick<VaultItem, "status" | "meta" | "text">): VaultStage {
   const m = i.meta || {};
-  if (m.final_approved_at) return "approved";
+  // Edited after the final approval → back to Pending (needs a new check and approval).
+  if (m.final_approved_at && !(m.final_hash && m.final_hash !== contentHash(i.text))) return "approved";
   if (i.status === "changes") return "fix";
   const c = m.compliance as VaultCompliance | undefined;
   if (!c) return "pending";
@@ -81,4 +84,19 @@ export function fixReasons(i: Pick<VaultItem, "status" | "meta">): string[] {
     (c.ai || []).filter((a) => a.severity !== "review").slice(0, 4).forEach((a) => out.push(`AI: ${a.label}${a.quote ? ` ("${a.quote}")` : ""}${a.fix ? `. ${a.fix}` : ""}`));
   }
   return out;
+}
+
+/** Monthly deliverable targets Jordan sets per client (svc_client_plan.deliverables; blank by default). */
+export interface Deliverable { module: string; kind: string; per_month: number; label?: string }
+export const DELIVERABLE_KINDS: { k: string; l: string }[] = [
+  { k: "post", l: "Social posts" }, { k: "article", l: "SEO articles" }, { k: "page", l: "Website pages" }, { k: "ad_copy", l: "Ads" },
+  { k: "campaign", l: "Campaigns" }, { k: "landing_page", l: "Landing pages" }, { k: "automation", l: "Emails / automations" },
+  { k: "video", l: "Videos" }, { k: "image", l: "Images / graphics" }, { k: "caption", l: "Captions" },
+];
+/** Done this month = content of that module and kind that got its final approval in the month. */
+export function deliverableProgress(targets: Deliverable[], items: Pick<VaultItem, "module" | "kind" | "meta">[], month: string) {
+  return targets.map((t) => {
+    const done = items.filter((i) => i.module === t.module && i.kind === t.kind && typeof i.meta?.final_approved_at === "string" && i.meta.final_approved_at.slice(0, 7) === month).length;
+    return { ...t, done, behind: done < t.per_month };
+  });
 }

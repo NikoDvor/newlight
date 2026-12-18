@@ -47,19 +47,20 @@ export function serviceForModule(module: string): ServiceKey | null {
 /** NewLight training demo workspace — not a real client. */
 export const DEMO_CLIENT_ID = "6e1a0c00-0000-4000-8000-00000000a001";
 
-export interface ServiceClient { id: string; business_name: string; service_package: string | null; steps: Step[]; stepsSaved: boolean; services: ServiceKey[] }
+export interface ServiceClient { id: string; business_name: string; service_package: string | null; steps: Step[]; stepsSaved: boolean; services: ServiceKey[]; paused?: boolean }
 
 /** Client workspaces NewLight serves (not NewLight Internal, not the training demo). */
 export async function loadServiceClients(): Promise<ServiceClient[]> {
   // Inside a firm account the list is just that firm (NewLight Account included).
-  const q = (supabase as any).from("clients").select("id, business_name, service_package, status, active_steps");
+  const q = (supabase as any).from("clients").select("id, business_name, service_package, status, active_steps, former_client_at, billing_paused_at");
   const { data } = await (getAccountScope() ? q : q.neq("id", NEWLIGHT_INTERNAL_CLIENT_ID).neq("id", DEMO_CLIENT_ID)).order("business_name");
   return ((data || []) as any[])
-    .filter((c) => c.status !== "archived" && c.status !== "cancelled")
+    // Dec 18 2026: former clients are never worked; paused clients stay listed but flagged.
+    .filter((c) => c.status !== "archived" && c.status !== "cancelled" && !c.former_client_at)
     .map((c) => {
       const steps = stepsFor(c.active_steps, c.service_package);
       return { id: c.id, business_name: c.business_name || "Unnamed client", service_package: c.service_package, steps,
-        stepsSaved: (c.active_steps || []).length > 0, services: servicesFor(steps) };
+        stepsSaved: (c.active_steps || []).length > 0, services: servicesFor(steps), paused: !!c.billing_paused_at };
     });
 }
 

@@ -43,10 +43,13 @@ export default function PublicSite() {
   const [sections, setSections] = useState<SectionData[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [clientId, setClientId] = useState<string | null>(null);
 
   useEffect(() => {
     loadSite();
   }, [clientSlug, pageSlug]);
+  // Dec 18 2026: hosted sites count their visits (same tracker endpoint as client sites; no personal data).
+  useEffect(() => { if (clientId) track({ t: "pageview", c: clientId, p: `/${pageSlug || "home"}`, r: document.referrer || "", v: visitor(), ...utm() }); }, [clientId, pageSlug]);
 
   const loadSite = async () => {
     setLoading(true);
@@ -58,6 +61,7 @@ export default function PublicSite() {
       .maybeSingle();
 
     if (!client) { setError("Site not found"); setLoading(false); return; }
+    setClientId(client.id);
 
     // Load latest published snapshot
     const { data: snapshot } = await supabase
@@ -154,7 +158,9 @@ export default function PublicSite() {
             const cj = typeof section.content_json === "string" ? JSON.parse(section.content_json) : (section.content_json || {});
             return (
               <div key={i} style={{ background: cj.bgStyle === "dark" ? "#111" : cj.bgStyle === "gradient" ? `linear-gradient(135deg, ${primary}11, ${primary}05)` : "transparent" }}>
-                {renderPublicSection(section.block_type, cj, primary, btnRadius, cj.bgStyle === "dark")}
+                {section.block_type === "ContactBlock" && clientId
+                  ? <ContactForm clientId={clientId} cj={cj} primary={primary} btnRadius={btnRadius} textColor={cj.bgStyle === "dark" ? "#fff" : "#111"} mutedColor={cj.bgStyle === "dark" ? "rgba(255,255,255,.7)" : "#555"} path={`/${currentSlug}`} />
+                  : renderPublicSection(section.block_type, cj, primary, btnRadius, cj.bgStyle === "dark")}
               </div>
             );
           })
@@ -260,4 +266,49 @@ function renderPublicSection(type: string, cj: any, primary: string, btnRadius: 
         </div>
       );
   }
+}
+
+// Dec 18 2026: the hosted-site contact form used to throw leads away. It now goes to site-track, which saves the lead
+// to the client's CRM and alerts NewLight and the firm (same path as a tracked form on the client's own site).
+const TRACK_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/site-track`;
+function track(body: Record<string, unknown>) {
+  try { return fetch(TRACK_URL, { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(body), keepalive: true }); } catch { return Promise.resolve(); }
+}
+function visitor() {
+  try { let v = localStorage.getItem("nl_v"); if (!v) { v = crypto.randomUUID(); localStorage.setItem("nl_v", v); } return v; } catch { return null; }
+}
+function utm() {
+  const q = new URLSearchParams(window.location.search);
+  return { us: q.get("utm_source") || "", um: q.get("utm_medium") || "", uc: q.get("utm_campaign") || "" };
+}
+
+function ContactForm({ clientId, cj, primary, btnRadius, textColor, mutedColor, path }: { clientId: string; cj: any; primary: string; btnRadius: string; textColor: string; mutedColor: string; path: string }) {
+  const [f, setF] = useState({ name: "", email: "", phone: "", message: "" });
+  const [state, setState] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim()) && f.phone.replace(/\D/g, "").length < 7) { setState("error"); return; }
+    setState("sending");
+    await track({ t: "lead", c: clientId, p: path, f: cj.heading || "Contact form", ln: f.name.trim(), le: f.email.trim(), lp: f.phone.trim(), lm: f.message.trim(), v: visitor(), r: document.referrer || "", ...utm() });
+    setState("sent");
+  };
+  const box = { borderColor: `${primary}30` };
+  return (
+    <div className="py-10 px-6">
+      <h2 className="text-2xl font-semibold mb-4" style={{ color: textColor }}>{cj.heading || "Contact Us"}</h2>
+      {cj.body && <p className="text-base mb-6" style={{ color: mutedColor }}>{cj.body}</p>}
+      {state === "sent" ? <p className="text-base font-medium" style={{ color: primary }}>Thank you. We'll be in touch shortly.</p> : (
+        <form className="max-w-lg space-y-3" onSubmit={submit}>
+          <input required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="w-full border rounded-lg px-4 py-2.5 text-sm" placeholder="Your Name" style={box} />
+          <input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} className="w-full border rounded-lg px-4 py-2.5 text-sm" placeholder="Your Email" style={box} />
+          <input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className="w-full border rounded-lg px-4 py-2.5 text-sm" placeholder="Your Phone (optional)" style={box} />
+          <textarea value={f.message} onChange={(e) => setF({ ...f, message: e.target.value })} className="w-full border rounded-lg px-4 py-2.5 text-sm" placeholder="Your Message" rows={4} style={box} />
+          {state === "error" && <p className="text-sm text-red-600">Please add an email or phone number so we can reply.</p>}
+          <button type="submit" disabled={state === "sending"} className="px-6 py-2.5 text-sm font-semibold text-white disabled:opacity-60" style={{ background: primary, borderRadius: btnRadius }}>
+            {state === "sending" ? "Sending…" : cj.buttonText || "Send Message"}
+          </button>
+        </form>
+      )}
+    </div>
+  );
 }

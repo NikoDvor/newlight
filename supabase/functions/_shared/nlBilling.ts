@@ -311,9 +311,15 @@ export async function markRowPaid(sb: SB, row: any, deal: any, opts: { via: "str
   try { const { notifyNewCommissionOwed } = await import("./closerCommission.ts"); await notifyNewCommissionOwed(sb); }
   catch (e) { console.error("[commission owed]", (e as Error).message); }
   const isFirst = ["setup", "setup_installment_1", "annual"].includes(row.kind);
+  // Dec 18 2026 (Niko): the 90-day guarantee clock starts at the Activation Meeting (4), not the first payment, so
+  // onboarding time doesn't count against it. Paying first only turns the guarantee on; the crm_deals trigger
+  // (crm_deals_guarantee_at_activation) stamps the start when fully_activated_at is set. Already activated → start now.
   if (isFirst && deal.package === "growth" && !deal.guarantee_started_at) {
-    const g = new Date(Date.now() + 90 * 86400_000);
-    await sb.from("crm_deals").update({ has_guarantee: true, guarantee_started_at: now, guarantee_ends_at: g.toISOString() }).eq("id", deal.id);
+    const { data: d2 } = await sb.from("crm_deals").select("fully_activated_at").eq("id", deal.id).maybeSingle();
+    const act = (d2 as any)?.fully_activated_at as string | null;
+    await sb.from("crm_deals").update(act
+      ? { has_guarantee: true, guarantee_started_at: act, guarantee_ends_at: new Date(Date.parse(act) + 90 * 86400_000).toISOString() }
+      : { has_guarantee: true }).eq("id", deal.id);
   }
   if (row.kind === "annual" || row.kind === "annual_renewal") {
     const next = addYearsUTC(parseYmd(row.due_date), 1);

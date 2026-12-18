@@ -20,12 +20,12 @@ export default function ClientReport() {
     (async () => {
       const [{ data: c }, { data: d }] = await Promise.all([
         db.from("clients").select("id, business_name, active_steps").eq("id", effectiveClientId).maybeSingle(),
-        db.from("crm_deals").select("initial_fee, guarantee_started_at, paid_signed_at").eq("provisioned_client_id", effectiveClientId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+        db.from("crm_deals").select("initial_fee, guarantee_started_at, fully_activated_at").eq("provisioned_client_id", effectiveClientId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
       ]);
       if (!c) { setClient(null); return; }
       setClient({
         id: c.id, name: c.business_name, services: modulesForSteps((c.active_steps || []).map(Number)),
-        guaranteeStart: d?.guarantee_started_at || d?.paid_signed_at || null, initialFee: d?.initial_fee != null ? Number(d.initial_fee) : null,
+        guaranteeStart: d?.guarantee_started_at || d?.fully_activated_at || null, initialFee: d?.initial_fee != null ? Number(d.initial_fee) : null,
       });
     })();
   }, [effectiveClientId]);

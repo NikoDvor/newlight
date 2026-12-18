@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect } from "react";
-import { Link, Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { getAccountScope } from "@/lib/accountScope";
 import { firmText } from "@/lib/firmAdminNav";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { CheckCircle2, ArrowRight } from "lucide-react";
 import { NewLightHero } from "@/components/admin/NewLightHero";
-import { OUTREACH_MODULES, outreachModule } from "@/lib/outreachModules";
+import { outreachModule } from "@/lib/outreachModules";
 import ServiceWorkspace from "@/components/outreach/ServiceWorkspace";
 import FirmServicePanel from "@/components/outreach/FirmServicePanel";
 import ModuleStudio from "@/components/studio/ModuleStudio";
@@ -47,7 +47,6 @@ export default function AdminOutreach() {
   const m = outreachModule(slug);
   if (!m) return <Navigate to="/admin/outreach/seo" replace />;
   const accent = (a: number) => `hsla(${m.hue},90%,62%,${a})`;
-  const siblings = OUTREACH_MODULES.filter((x) => x.step === m.step);
   const firm = !!getAccountScope();
 
   return (
@@ -59,19 +58,7 @@ export default function AdminOutreach() {
         </span>
       </NewLightHero>
 
-      <div className="mb-6 flex flex-wrap gap-2">
-        {siblings.map((s) => {
-          const on = s.slug === m.slug;
-          return (
-            <Link key={s.slug} to={`/admin/outreach/${s.slug}`}
-              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-all ${on ? "text-white" : "border-white/10 text-white/60 hover:text-white hover:bg-white/[0.06]"}`}
-              style={on ? { borderColor: accent(0.5), background: accent(0.15) } : undefined}>
-              <s.icon className="h-3.5 w-3.5" /> {s.title}
-            </Link>
-          );
-        })}
-      </div>
-
+      {/* Dec 18 2026 (Niko): each module stands alone: no links to the other modules from here (use the sidebar). */}
       {/* Dec 17 2026: compliance check for anything this module produces (rules + AI; Block = can't be used). */}
       <ModuleCompliancePanel key={m.slug} module={m.slug} title={m.title} />
       {!firm && <ServiceWorkspace m={m} />}

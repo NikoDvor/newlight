@@ -3,6 +3,8 @@
 // the firm's id and RLS decides what the firm may change (svc_can_collab: modules set to collaborate).
 import { supabase } from "@/integrations/supabase/client";
 import { kindOf, vaultPath } from "@/lib/studio";
+import { CONTENT_KINDS, PUBLISH_STATUSES, contentText } from "@/lib/contentVault";
+import { contentHash } from "@/lib/compliance/scan";
 
 const db = supabase as any;
 export const BUCKET = "svc-vault";
@@ -77,8 +79,24 @@ export async function listRecords(clientId: string, module: string, kind: string
   return must(await db.from("svc_records").select("*").eq("client_id", clientId).eq("module", module).eq("kind", kind).order("position").order("created_at", { ascending: false }).limit(2000)) || [];
 }
 export async function saveRecord(id: string | null, row: Partial<Rec> & { client_id: string; module: string; kind: string }): Promise<Rec> {
+  await assertPublishable(id, row);
   const body = { ...row, updated_at: new Date().toISOString() };
   return id ? must(await db.from("svc_records").update(body).eq("id", id).select("*").single()) : must(await db.from("svc_records").insert(body).select("*").single());
+}
+/**
+ * Dec 18 2026 publish gate: client-facing content can't be marked scheduled, published or live until it has passed
+ * the compliance check, the firm approved it, and NewLight gave the final approval in the Content Vault, and it
+ * hasn't been edited since. The database enforces the final-approval part too (svc_records_publish_gate).
+ */
+export async function assertPublishable(id: string | null, row: Partial<Rec> & { kind: string }) {
+  if (!row.status || !PUBLISH_STATUSES.includes(row.status) || !CONTENT_KINDS.includes(row.kind)) return;
+  let cur: any = null;
+  if (id) cur = must(await db.from("svc_records").select("title, status, data").eq("id", id).single());
+  if (cur && cur.status === row.status && !row.data && !row.title) return; // unchanged
+  const data = (row.data ?? cur?.data ?? {}) as Record<string, any>;
+  const title = (row.title ?? cur?.title ?? "") as string;
+  if (!data.final_approved_at) throw new Error("Not approved yet: it needs NewLight's final approval in the Content Vault before it can be scheduled or published.");
+  if (data.final_hash && data.final_hash !== contentHash(contentText({ title, data }))) throw new Error("This was edited after it was approved. Scan it again and get it re-approved in the Content Vault before publishing.");
 }
 export async function deleteRecord(id: string) { must(await db.from("svc_records").delete().eq("id", id)); }
 

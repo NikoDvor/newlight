@@ -77,9 +77,13 @@ Deno.serve(async (req) => {
     const now = Date.now();
     if (!((known.get(clientId) ?? 0) > now)) {
       const { data: sites } = await sb.from("client_websites").select("id, snippet_status").eq("client_id", clientId).limit(5);
-      if (!sites || sites.length === 0) return ok();
+      if (!sites || sites.length === 0) {
+        // Dec 18 2026: sites hosted in the app (/site/<slug>) have a website_sites row instead.
+        const { data: hosted } = await sb.from("website_sites").select("id").eq("client_id", clientId).limit(1);
+        if (!hosted || hosted.length === 0) return ok();
+      }
       known.set(clientId, now + 10 * 60_000);
-      const pending = sites.filter((s: { snippet_status: string | null }) => s.snippet_status !== "installed").map((s: { id: string }) => s.id);
+      const pending = (sites || []).filter((s: { snippet_status: string | null }) => s.snippet_status !== "installed").map((s: { id: string }) => s.id);
       if (pending.length) {
         await sb.from("client_websites").update({ snippet_status: "installed", snippet_installed: true }).in("id", pending);
       }

@@ -27,7 +27,7 @@ export const ACCOUNT_AREAS: { label: string; step: number }[] = [
   { label: "Dashboard, Signed Documents, Account", step: 0 },
   { label: "Website, SEO, AI Visibility, Social, Ads, Tracking", step: 1 },
   { label: "Reviews", step: 1 },
-  { label: "Market Research, Competitor Tracking, AI Insights", step: 1 },
+  { label: "Market Research, Competitor Tracking, AI Insights", step: 2 },
   { label: "AI Growth Advisor, Revenue Expansion", step: 2 },
   { label: "Pipeline: Deals, Tasks, Approvals", step: 3 },
   { label: "CRM: Contacts, Companies, AI Calendar, Call Tracking", step: 3 },
