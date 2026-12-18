@@ -7,6 +7,8 @@ export interface Approval {
   submitted_by: string | null; submitted_at: string; reviewer: string | null; approved_at: string | null;
   bd_reviewer: string | null; bd_approved_at: string | null; decision_note: string | null; in_library: boolean;
   expires_at: string | null; created_by: string | null; notes?: string | null; archived?: boolean;
+  /** Compliance check (Dec 17 2026): last result saved with the item; approval is refused when blocked or missing. */
+  compliance_verdict?: string | null; compliance_scan?: any; compliance_hash?: string | null; compliance_checked_at?: string | null;
 }
 
 export const KINDS: { k: string; l: string }[] = [

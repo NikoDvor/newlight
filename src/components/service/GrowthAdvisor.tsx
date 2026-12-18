@@ -8,6 +8,7 @@
 //   Results        this month across every client, by step.
 // Below it: the automatic checks, my meetings and service tasks (ServiceDashboard).
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ComplianceGuide } from "@/components/compliance/ComplianceGuide";
 import { Link, useNavigate } from "react-router-dom";
 import { AlertTriangle, ArrowUpRight, Building2, CalendarCheck, ChevronDown, ClipboardCheck, Clock, Gauge, RefreshCw, Rocket, Search, Send, Sparkles, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -40,9 +41,9 @@ interface Row {
 }
 export interface GoLive { client_id: string; name: string; finished: boolean; ticked: number; updated_at: string }
 
-export type AdvisorView = "today" | "services" | "clients" | "activations" | "results";
+export type AdvisorView = "today" | "services" | "clients" | "activations" | "results" | "compliance";
 const VIEWS: { k: AdvisorView; l: string }[] = [
-  { k: "today", l: "Today" }, { k: "services", l: "Services" }, { k: "clients", l: "Clients" }, { k: "activations", l: "Activations" }, { k: "results", l: "Results" },
+  { k: "today", l: "Today" }, { k: "services", l: "Services" }, { k: "clients", l: "Clients" }, { k: "activations", l: "Activations" }, { k: "results", l: "Results" }, { k: "compliance", l: "Compliance" },
 ];
 
 export default function GrowthAdvisor({ view = "today", slug }: { view?: AdvisorView; slug?: string } = {}) {
@@ -149,7 +150,7 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
       </div>
 
       {/* numbers */}
-      {view !== "today" && <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
+      {view !== "today" && view !== "compliance" && <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-8">
         {[
           { l: "Live clients", v: clients ? clients.length : "…", s: `${rows.filter((r) => r.c.steps.includes(1)).length} Step One · ${rows.filter((r) => r.c.steps.includes(2)).length} Step Two`, I: Building2 },
           { l: "Monthly revenue", v: usd(mrr), s: "retainers on live deals", I: Wallet },
@@ -170,6 +171,9 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
 
       {view === "today" && <TodayHub rows={rows} items={items} queue={queue} golive={golive} plans={plans} today={today} userId={user?.id} name={name}
         onItem={setItem} onActivate={(id) => navigate(`/admin/firm-activation/${id}`)} onOpenView={go} />}
+
+      {/* Compliance (Dec 17 2026): the guide, the checker, banned terms, disclosures and the compliance log. */}
+      {view === "compliance" && <ComplianceGuide defaultTab={slug || "check"} key={slug || "check"} />}
 
       {/* activations */}
       {view === "activations" && <div className={`${card} p-4`}>

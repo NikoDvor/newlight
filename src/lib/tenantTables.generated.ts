@@ -72,6 +72,7 @@ export const TENANT_TABLES: ReadonlySet<string> = new Set([
   "client_websites",
   "commission_billing_runs",
   "commission_records",
+  "compliance_scan_log",
   "contact_communication_preferences",
   "contract_records",
   "conversation_messages",

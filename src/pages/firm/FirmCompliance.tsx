@@ -11,6 +11,24 @@ import { useFirmSession } from "@/lib/firmTeam";
 import { approvalStage, approvePatch, canDecide, KINDS, kindLabel, libraryItems, starterDisclosures, toCsv, twoStepDefault, type Approval, type Disclosure } from "@/lib/firmCompliance";
 import { normalizePhone } from "@/lib/firmDialRules";
 import { card, input, primary } from "./FirmLeadSourcing";
+import { runComplianceCheck, ScanResultView, type CheckOutcome } from "@/components/compliance/ComplianceChecker";
+import { channelForKind, regimeFor } from "@/lib/compliance/rules";
+
+/** Columns saved on an approval row from a compliance check (Dec 17 2026). */
+const scanCols = (o: CheckOutcome) => ({
+  compliance_verdict: o.verdict, compliance_hash: o.hash, compliance_checked_at: new Date().toISOString(),
+  compliance_scan: { verdict: o.verdict, rulesVersion: o.result.rulesVersion, channel: o.result.channel, regime: o.result.regime, counts: o.result.counts,
+    hits: o.result.hits.map(({ why, fix, ...h }) => ({ ...h, why, fix })), ai: o.ai },
+});
+/** Rebuilds a saved scan for display. */
+const savedOutcome = (a: Approval): CheckOutcome | null => {
+  const sc = a.compliance_scan;
+  if (!sc || !a.content) return null;
+  const result = { verdict: sc.verdict, hits: sc.hits || [], counts: sc.counts || { block: 0, fix: 0, review: 0 }, channel: sc.channel, regime: sc.regime, scannedAt: a.compliance_checked_at || "", length: a.content.length, rulesVersion: sc.rulesVersion };
+  return { result, ai: sc.ai || null, verdict: (a.compliance_verdict || sc.verdict) as any, text: a.content, hash: a.compliance_hash || "" };
+};
+const VERDICT_TONE: Record<string, string> = { blocked: "bg-red-500 text-white", needs_fixes: "bg-amber-400 text-black", review: "bg-sky-400 text-black", clear: "bg-emerald-400 text-black" };
+const VERDICT_SHORT: Record<string, string> = { blocked: "Compliance: BLOCKED", needs_fixes: "Compliance: needs fixes", review: "Compliance: review", clear: "Compliance: nothing flagged" };
 
 const db = supabase as any;
 const TONE: Record<string, string> = { amber: "text-amber-200 border-amber-400/30", emerald: "text-emerald-300 border-emerald-400/30", rose: "text-rose-300 border-rose-400/30", slate: "text-white/50 border-white/10", sky: "text-sky-300 border-sky-400/30" };
@@ -56,6 +74,12 @@ export function ApprovalQueue() {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState({ title: "", kind: "post", channel: "", content: "", link: "" });
   const [note, setNote] = useState<Record<string, string>>({});
+  const [checking, setChecking] = useState<string | null>(null);
+  const [draftCheck, setDraftCheck] = useState<CheckOutcome | null>(null);
+  const [openScan, setOpenScan] = useState<string | null>(null);
+  const regime = regimeFor(scope.firmType);
+  const check = (text: string, kind: string, where: string | null, title: string) =>
+    runComplianceCheck({ text, channel: channelForKind(kind, where), regime, clientId: scope.clientId, module: "approval-queue", title, firmName: scope.name });
   const load = useCallback(async () => {
     const { data } = await db.from("firm_marketing_approvals").select("*").eq("archived", false).order("submitted_at", { ascending: false }).limit(500);
     setRows((data || []) as Approval[]);
@@ -66,14 +90,37 @@ export function ApprovalQueue() {
 
   const submit = async () => {
     if (!draft.title.trim() || !draft.content.trim()) { toast.error("Add a title and the exact wording"); return; }
-    const { error } = await db.from("firm_marketing_approvals").insert({ title: draft.title.trim(), kind: draft.kind, channel: draft.channel.trim() || kindLabel(draft.kind), content: draft.content, link: draft.link.trim() || null, status: "in_review", submitted_by: me.name, created_by: me.uid });
+    // Dec 17 2026: every submission is checked first; anything Block-level can't be sent in (hard stop).
+    setChecking("draft");
+    const o = await check(draft.content, draft.kind, draft.channel, draft.title.trim()).finally(() => setChecking(null));
+    setDraftCheck(o);
+    if (o.verdict === "blocked") { toast.error("Blocked by the compliance check. Fix the red items, then send it again."); return; }
+    const { error } = await db.from("firm_marketing_approvals").insert({ title: draft.title.trim(), kind: draft.kind, channel: draft.channel.trim() || kindLabel(draft.kind), content: draft.content, link: draft.link.trim() || null, status: "in_review", submitted_by: me.name, created_by: me.uid, ...scanCols(o) });
     if (error) { toast.error(error.message); return; }
-    toast.success("Sent for approval"); setAdding(false); setDraft({ title: "", kind: "post", channel: "", content: "", link: "" }); load();
+    toast.success("Sent for approval"); setAdding(false); setDraftCheck(null); setDraft({ title: "", kind: "post", channel: "", content: "", link: "" }); load();
+  };
+  /** Re-runs the check on a saved item and stores the result. */
+  const recheck = async (a: Approval) => {
+    if (!a.content) { toast.error("There's no wording to check"); return null; }
+    setChecking(a.id);
+    const o = await check(a.content, a.kind, a.channel, a.title).finally(() => setChecking(null));
+    await db.from("firm_marketing_approvals").update(scanCols(o)).eq("id", a.id);
+    setRows((rs) => (rs || []).map((x) => (x.id === a.id ? { ...x, ...scanCols(o) } : x)));
+    setOpenScan(a.id);
+    return o;
   };
   const decide = async (a: Approval, action: "approve" | "changes" | "reject", library = true) => {
     const n = (note[a.id] || "").trim();
     if (action !== "approve" && !n) { toast.error("Add a note saying why"); return; }
-    const patch = action === "approve" ? { ...approvePatch(a, twoStep, me.name), in_library: library, decision_note: n || a.decision_note }
+    let scan: Record<string, unknown> = {};
+    if (action === "approve") {
+      // Hard stop (Dec 17 2026): re-check the exact wording now; Block-level findings can't be approved.
+      const o = await recheck(a);
+      if (!o) return;
+      if (o.verdict === "blocked") { toast.error("Can't approve: the compliance check blocked this. Send it back for changes."); return; }
+      scan = scanCols(o);
+    }
+    const patch = action === "approve" ? { ...approvePatch(a, twoStep, me.name), in_library: library, decision_note: n || a.decision_note, ...scan }
       : { status: action === "changes" ? "changes_requested" : "rejected", reviewer: me.name, decision_note: n };
     const { error } = await db.from("firm_marketing_approvals").update(patch).eq("id", a.id);
     if (error) { toast.error(error.message); return; }
@@ -81,7 +128,14 @@ export function ApprovalQueue() {
     load();
   };
   const resubmit = async (a: Approval) => {
-    const { error } = await db.from("firm_marketing_approvals").update({ status: "in_review", content: a.content, approved_at: null, bd_approved_at: null }).eq("id", a.id);
+    if (!a.content) return;
+    setChecking(a.id);
+    const o = await check(a.content, a.kind, a.channel, a.title).finally(() => setChecking(null));
+    if (o.verdict === "blocked") {
+      setRows((rs) => (rs || []).map((x) => (x.id === a.id ? { ...x, ...scanCols(o) } : x))); setOpenScan(a.id);
+      toast.error("Still blocked by the compliance check. Fix the red items first."); return;
+    }
+    const { error } = await db.from("firm_marketing_approvals").update({ status: "in_review", content: a.content, approved_at: null, bd_approved_at: null, ...scanCols(o) }).eq("id", a.id);
     if (error) toast.error(error.message); else { toast.success("Sent back for review"); load(); }
   };
 
@@ -99,8 +153,12 @@ export function ApprovalQueue() {
             <input className={input} placeholder="Where it runs, e.g. LinkedIn, Google Ads" value={draft.channel} onChange={(e) => setDraft({ ...draft, channel: e.target.value })} />
             <input className={input} placeholder="Link to the draft (optional)" value={draft.link} onChange={(e) => setDraft({ ...draft, link: e.target.value })} />
           </div>
-          <textarea className={`${input} mt-2 min-h-[140px]`} placeholder="The exact wording that will go out" value={draft.content} onChange={(e) => setDraft({ ...draft, content: e.target.value })} />
-          <button onClick={submit} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Send for approval</button>
+          <textarea className={`${input} mt-2 min-h-[140px]`} placeholder="The exact wording that will go out" value={draft.content} onChange={(e) => { setDraft({ ...draft, content: e.target.value }); setDraftCheck(null); }} />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button onClick={submit} disabled={checking === "draft"} className="rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" style={primary}>{checking === "draft" ? "Running compliance check…" : "Check & send for approval"}</button>
+            <span className="text-[11px] text-white/45">Every submission runs the compliance check first. Anything not allowed is blocked.</span>
+          </div>
+          {draftCheck && <div className="mt-3"><ScanResultView out={draftCheck} /></div>}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
@@ -123,6 +181,14 @@ export function ApprovalQueue() {
                   <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TONE[st.tone]}`}>{st.label}</span>
                 </div>
                 {a.content && <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-white/[0.03] p-3 font-sans text-sm text-white/80">{a.content}</pre>}
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  {a.compliance_verdict
+                    ? <button type="button" onClick={() => setOpenScan(openScan === a.id ? null : a.id)} className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${VERDICT_TONE[a.compliance_verdict] || "bg-white/10 text-white"}`}>{VERDICT_SHORT[a.compliance_verdict] || a.compliance_verdict}</button>
+                    : <span className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase bg-white/10 text-white/70">Compliance: not checked</span>}
+                  {a.compliance_checked_at && <span className="text-[10px] text-white/40">checked {new Date(a.compliance_checked_at).toLocaleString()}</span>}
+                  <button type="button" onClick={() => recheck(a)} disabled={checking === a.id} className="text-[11px] text-[hsl(197,92%,68%)] hover:underline disabled:opacity-50">{checking === a.id ? "Checking…" : "Run compliance check"}</button>
+                </div>
+                {openScan === a.id && savedOutcome(a) && <div className="mt-2"><ScanResultView out={savedOutcome(a)!} /></div>}
                 {a.link && <a href={a.link} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-[hsl(197,92%,68%)] underline">Open the draft</a>}
                 <p className="mt-2 text-[11px] text-white/40">
                   {a.approved_at && `Firm approval: ${a.reviewer} · ${new Date(a.approved_at).toLocaleString()}`}

@@ -51,6 +51,8 @@ export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>([
   "support_requests",
   // Growth Studio (Dec 17 2026): a firm adds and edits these only where the module is set to collaborate (RLS checks it).
   "svc_assets", "svc_records",
+  // Compliance checker (Dec 17 2026): every check run in a firm account is logged to the firm's own rows.
+  "compliance_scan_log",
 ]);
 
 const MAPPED = Object.keys(FIRM_TABLES).sort((a, b) => b.length - a.length).join("|");
@@ -76,7 +78,7 @@ export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   admin_reassign_leads: "firm_reassign_leads",
   nl_meeting_effort: "firm_meeting_effort",
 };
-export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder", "nl-billing", "studio-ai"]);
+export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder", "nl-billing", "studio-ai", "compliance-ai-review"]);
 /** Roles a firm account may invite: the firm's own people only, never NewLight staff or admins. */
 export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_owner", "client_team"]);
 

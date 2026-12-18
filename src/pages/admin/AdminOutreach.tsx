@@ -9,6 +9,7 @@ import { OUTREACH_MODULES, outreachModule } from "@/lib/outreachModules";
 import ServiceWorkspace from "@/components/outreach/ServiceWorkspace";
 import FirmServicePanel from "@/components/outreach/FirmServicePanel";
 import ModuleStudio from "@/components/studio/ModuleStudio";
+import { ModuleCompliancePanel } from "@/components/compliance/ModuleCompliancePanel";
 
 // Dec 17 2026: each Outreach module is where NewLight runs that service for every client (ServiceWorkspace:
 // board, clients, results, playbook). Inside a firm account it shows the firm its progress, work waiting for its
@@ -71,6 +72,8 @@ export default function AdminOutreach() {
         })}
       </div>
 
+      {/* Dec 17 2026: compliance check for anything this module produces (rules + AI; Block = can't be used). */}
+      <ModuleCompliancePanel key={m.slug} module={m.slug} title={m.title} />
       {!firm && <ServiceWorkspace m={m} />}
       {firm && <FirmServicePanel m={m} />}
       {/* Dec 17 2026: the module's own tools (vault, trackers, planner, video studio, funnel map, connections). */}

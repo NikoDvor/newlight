@@ -5,7 +5,7 @@ import { useParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import GrowthAdvisor, { type AdvisorView } from "@/components/service/GrowthAdvisor";
 
-const VIEWS: AdvisorView[] = ["today", "services", "clients", "activations", "results"];
+const VIEWS: AdvisorView[] = ["today", "services", "clients", "activations", "results", "compliance"];
 
 export default function AdminGrowthAdvisor() {
   const { view, slug } = useParams();

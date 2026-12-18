@@ -687,3 +687,17 @@ export const DISCLOSURES: DisclosureCheck[] = [
     why: "Tax statements should be balanced and point people to a tax professional.",
     fix: "Add the tax disclaimer.", insert: "This is not tax advice. Consult a qualified tax professional about your situation." },
 ];
+
+/** Approval-queue kind (+ free-text "where it runs") → checker channel. */
+export function channelForKind(kind: string, where?: string | null): Channel {
+  const w = (where || "").toLowerCase();
+  if (/linkedin/.test(w)) return "linkedin";
+  if (/google business|gbp|google review|review reply|yelp/.test(w)) return "gbp";
+  if (/google ads|facebook ads|meta ads|\bads?\b|ppc|paid/.test(w)) return "ads";
+  if (/text|sms/.test(w)) return "text";
+  if (/email|newsletter/.test(w)) return "email";
+  if (/landing/.test(w)) return "landing";
+  if (/facebook|instagram|twitter|\bx\b|tiktok|youtube|social/.test(w)) return "social";
+  const map: Record<string, Channel> = { ad: "ads", page: "website", post: "social", email: "email", text: "text", script: "other", review: "gbp", content: "other" };
+  return map[kind] || "other";
+}

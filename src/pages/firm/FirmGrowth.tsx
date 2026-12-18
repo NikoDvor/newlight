@@ -1,5 +1,6 @@
 // Firm growth modules (Dec 16 2026): Google Business Profile, LinkedIn, Results, Referrals and Training.
 // Posts and replies never go out from here: they are sent to the Compliance approval queue.
+import { ModuleCompliancePanel } from "@/components/compliance/ModuleCompliancePanel";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Circle, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -68,6 +69,7 @@ export function ChannelProfiles({ channel }: { channel: "gbp" | "linkedin" }) {
   return (
     <div className="space-y-6">
       <NewLightHero title={gbp ? "Google Business Profile" : "LinkedIn"} subtitle={gbp ? "Each office's listing: verified, posting and collecting reviews within your policy." : "The company page and each advisor's profile, kept active with approved posts."} />
+      <ModuleCompliancePanel key={channel} module={gbp ? "gbp" : "linkedin"} title={gbp ? "Google Business Profile posts & review replies" : "LinkedIn posts & profiles"} />
       <Box>
         <H>{gbp ? "Add a listing" : "Add a page or profile"}</H>
         <div className="mt-3 grid gap-2 md:grid-cols-4">
