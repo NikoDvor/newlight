@@ -137,6 +137,84 @@ export default function ServiceDashboard({ hideServiceCards = false, underPriori
   const [ps] = bounds(period);
   const shown = (actions || []).filter((a) => !filter || serviceForModule(a.module) === filter);
 
+  const slotted = !!(underPriority || tasksSlot);
+  // Priority actions
+  const priorityCard = (
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] flex flex-col min-w-0">
+          <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
+            <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(0,72%,70%)]"><AlertTriangle className="h-3.5 w-3.5" /> Priority actions</span>
+            {filter && <button type="button" onClick={() => setFilter(null)} className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/70">{SERVICES.find((s) => s.key === filter)?.label} ×</button>}
+            <span className="text-[11px] text-white/40 ml-auto">{doneInPeriod} done {period === "today" ? "today" : period === "week" ? "this week" : "this month"}</span>
+          </div>
+          <div className={`${slotted ? "max-h-[340px]" : "max-h-[520px]"} overflow-y-auto flex-1 divide-y divide-white/[0.06]`}>
+            {actions === null ? <p className="text-center text-xs text-white/40 py-10">Loading…</p>
+              : shown.length === 0 ? (scanning ? <p className="text-center text-xs text-white/40 py-10">Checking…</p> : <ExampleRows className="py-2" note="Nothing flagged. Every client system looks fine. Problems show like this:" rows={[{ primary: "Booking page not loading", secondary: "Cedar Point Wealth · Website", meta: "Red" }, { primary: "Google listing missing hours", secondary: "Summit Shield Insurance · GBP", meta: "Yellow" }]} />)
+              : shown.map((a) => {
+                const f = fixFor(a.rule_key, a.module);
+                const isNew = new Date(a.created_at) >= ps;
+                return (
+                  <div key={a.id} className="p-3 sm:px-4 group">
+                    <div className="flex items-start gap-2">
+                      <span className={`mt-0.5 text-[9px] px-1.5 py-0.5 rounded font-bold uppercase shrink-0 ${a.priority === "high" ? "bg-red-500/20 text-red-300" : a.priority === "medium" ? "bg-amber-500/15 text-amber-300" : "bg-white/10 text-white/55"}`}>{a.priority}</span>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs text-white">
+                          <span className="font-semibold">{name(a.client_id)}</span> · {a.title}
+                          {isNew && <span className="ml-1.5 text-[9px] px-1 py-0.5 rounded bg-[hsl(211,96%,60%)]/20 text-[hsl(211,96%,75%)] font-semibold">NEW</span>}
+                        </div>
+                        <div className="text-[11px] text-white/50 mt-0.5"><span className="text-white/70">How to fix:</span> {f.how}</div>
+                        <Link to={growthLink(a.client_id, f.tab, f.sub)} className="mt-1 inline-flex items-center gap-1 text-[11px] text-[hsl(211,96%,70%)] hover:underline">
+                          Go to {f.where} <ArrowUpRight className="h-3 w-3" />
+                        </Link>
+                      </div>
+                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 shrink-0">
+                        {a.source !== "rule" && <button type="button" onClick={() => markDone(a)} title="Done" className="p-1 rounded hover:bg-white/10 text-emerald-300"><Check className="h-3.5 w-3.5" /></button>}
+                        <button type="button" onClick={() => dismiss(a)} title="Dismiss" className="p-1 rounded hover:bg-white/10 text-white/50"><X className="h-3.5 w-3.5" /></button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+          <p className="px-4 py-2 border-t border-white/10 text-[10px] text-white/35">Automatic actions close by themselves once the problem is fixed and the client is checked again.</p>
+        </div>
+  );
+  // My meetings
+  const meetingsCard = (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] flex flex-col min-w-0">
+            <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
+              <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(199,90%,62%)]"><CalendarClock className="h-3.5 w-3.5" /> My meetings</span>
+              <select value={mPeriod} onChange={(e) => setMPeriod(e.target.value as Period)} aria-label="Meetings period"
+                className="ml-auto rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-white">
+                <option value="today">Today</option><option value="week">This week</option><option value="month">This month</option>
+              </select>
+              <span className="text-[11px] text-white/40">{meetings ? meetings.length : "…"}</span>
+            </div>
+            {hasCalendar === false && (
+              <div className="m-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200 flex gap-2">
+                <CalendarX className="h-4 w-4 shrink-0" />
+                <span><b>Your calendar isn't connected yet.</b> Client meetings will show here once your calendar is set up in the app — to do.</span>
+              </div>
+            )}
+            <div className={`${slotted ? "max-h-[340px]" : "max-h-[260px]"} overflow-y-auto p-2 flex-1`}>
+              {meetings === null ? <p className="text-center text-xs text-white/40 py-6">Loading…</p>
+                : meetings.length === 0 ? <ExampleRows className="py-2" note={`No meetings ${mPeriod === "today" ? "today" : mPeriod === "week" ? "this week" : "this month"}. They show like this:`} rows={[{ primary: "Monthly results review", secondary: "Cedar Point Wealth · Jordan", meta: "Tue 10:00" }]} />
+                : meetings.map((m) => (
+                  <div key={m.id} className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-white/[0.04]">
+                    <div className="w-20 shrink-0 text-right">
+                      {mPeriod !== "today" && <div className="text-[10px] text-white/40">{new Date(m.starts_at).toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}</div>}
+                      <div className="text-xs font-semibold tabular-nums text-white">{new Date(m.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</div>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs text-white truncate">{m.title || "Meeting"}</div>
+                      {m.client_id && <div className="text-[10px] text-white/45 truncate">{name(m.client_id)}</div>}
+                    </div>
+                    {m.zoom_join_url && <a href={m.zoom_join_url} target="_blank" rel="noreferrer" className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/70 hover:text-white">Join</a>}
+                  </div>
+                ))}
+            </div>
+          </div>
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -179,88 +257,22 @@ export default function ServiceDashboard({ hideServiceCards = false, underPriori
         })}
       </div>}
 
-      <div className="grid gap-4 lg:grid-cols-[1.6fr_1fr]">
-        <div className="space-y-4">
-        {/* Priority actions */}
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
-          <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
-            <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(0,72%,70%)]"><AlertTriangle className="h-3.5 w-3.5" /> Priority actions</span>
-            {filter && <button type="button" onClick={() => setFilter(null)} className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/70">{SERVICES.find((s) => s.key === filter)?.label} ×</button>}
-            <span className="text-[11px] text-white/40 ml-auto">{doneInPeriod} done {period === "today" ? "today" : period === "week" ? "this week" : "this month"}</span>
-          </div>
-          <div className="max-h-[520px] overflow-y-auto divide-y divide-white/[0.06]">
-            {actions === null ? <p className="text-center text-xs text-white/40 py-10">Loading…</p>
-              : shown.length === 0 ? (scanning ? <p className="text-center text-xs text-white/40 py-10">Checking…</p> : <ExampleRows className="py-2" note="Nothing flagged. Every client system looks fine. Problems show like this:" rows={[{ primary: "Booking page not loading", secondary: "Cedar Point Wealth · Website", meta: "Red" }, { primary: "Google listing missing hours", secondary: "Summit Shield Insurance · GBP", meta: "Yellow" }]} />)
-              : shown.map((a) => {
-                const f = fixFor(a.rule_key, a.module);
-                const isNew = new Date(a.created_at) >= ps;
-                return (
-                  <div key={a.id} className="p-3 sm:px-4 group">
-                    <div className="flex items-start gap-2">
-                      <span className={`mt-0.5 text-[9px] px-1.5 py-0.5 rounded font-bold uppercase shrink-0 ${a.priority === "high" ? "bg-red-500/20 text-red-300" : a.priority === "medium" ? "bg-amber-500/15 text-amber-300" : "bg-white/10 text-white/55"}`}>{a.priority}</span>
-                      <div className="min-w-0 flex-1">
-                        <div className="text-xs text-white">
-                          <span className="font-semibold">{name(a.client_id)}</span> · {a.title}
-                          {isNew && <span className="ml-1.5 text-[9px] px-1 py-0.5 rounded bg-[hsl(211,96%,60%)]/20 text-[hsl(211,96%,75%)] font-semibold">NEW</span>}
-                        </div>
-                        <div className="text-[11px] text-white/50 mt-0.5"><span className="text-white/70">How to fix:</span> {f.how}</div>
-                        <Link to={growthLink(a.client_id, f.tab, f.sub)} className="mt-1 inline-flex items-center gap-1 text-[11px] text-[hsl(211,96%,70%)] hover:underline">
-                          Go to {f.where} <ArrowUpRight className="h-3 w-3" />
-                        </Link>
-                      </div>
-                      <div className="flex gap-1 opacity-0 group-hover:opacity-100 shrink-0">
-                        {a.source !== "rule" && <button type="button" onClick={() => markDone(a)} title="Done" className="p-1 rounded hover:bg-white/10 text-emerald-300"><Check className="h-3.5 w-3.5" /></button>}
-                        <button type="button" onClick={() => dismiss(a)} title="Dismiss" className="p-1 rounded hover:bg-white/10 text-white/50"><X className="h-3.5 w-3.5" /></button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-          </div>
-          <p className="px-4 py-2 border-t border-white/10 text-[10px] text-white/35">Automatic actions close by themselves once the problem is fixed and the client is checked again.</p>
+      {slotted ? (<>
+        {/* Dec 18 2026: three even cards across (what's broken · issues & approvals · meetings), then the to-do list full width. */}
+        <div className="grid gap-4 lg:grid-cols-3">
+          {priorityCard}
+          <div className="min-w-0 [&>*]:h-full">{underPriority}</div>
+          {meetingsCard}
         </div>
-        {underPriority}
+        {tasksSlot}
+      </>) : (
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        {priorityCard}
+        <div className="space-y-4 min-w-0">
+          {meetingsCard}
+          <TaskBox repNames={staff} category="service" title="Today's service tasks" />
         </div>
-
-        <div className="space-y-4">
-          {/* My meetings */}
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03]">
-            <div className="p-4 pb-3 flex items-center gap-2 border-b border-white/10">
-              <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider font-semibold text-[hsl(199,90%,62%)]"><CalendarClock className="h-3.5 w-3.5" /> My meetings</span>
-              <select value={mPeriod} onChange={(e) => setMPeriod(e.target.value as Period)} aria-label="Meetings period"
-                className="ml-auto rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-white">
-                <option value="today">Today</option><option value="week">This week</option><option value="month">This month</option>
-              </select>
-              <span className="text-[11px] text-white/40">{meetings ? meetings.length : "…"}</span>
-            </div>
-            {hasCalendar === false && (
-              <div className="m-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200 flex gap-2">
-                <CalendarX className="h-4 w-4 shrink-0" />
-                <span><b>Your calendar isn't connected yet.</b> Client meetings will show here once your calendar is set up in the app — to do.</span>
-              </div>
-            )}
-            <div className="max-h-[260px] overflow-y-auto p-2">
-              {meetings === null ? <p className="text-center text-xs text-white/40 py-6">Loading…</p>
-                : meetings.length === 0 ? <ExampleRows className="py-2" note={`No meetings ${mPeriod === "today" ? "today" : mPeriod === "week" ? "this week" : "this month"}. They show like this:`} rows={[{ primary: "Monthly results review", secondary: "Cedar Point Wealth · Jordan", meta: "Tue 10:00" }]} />
-                : meetings.map((m) => (
-                  <div key={m.id} className="flex items-center gap-3 px-2 py-1.5 rounded-lg hover:bg-white/[0.04]">
-                    <div className="w-20 shrink-0 text-right">
-                      {mPeriod !== "today" && <div className="text-[10px] text-white/40">{new Date(m.starts_at).toLocaleDateString(undefined, { weekday: "short", day: "numeric" })}</div>}
-                      <div className="text-xs font-semibold tabular-nums text-white">{new Date(m.starts_at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</div>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="text-xs text-white truncate">{m.title || "Meeting"}</div>
-                      {m.client_id && <div className="text-[10px] text-white/45 truncate">{name(m.client_id)}</div>}
-                    </div>
-                    {m.zoom_join_url && <a href={m.zoom_join_url} target="_blank" rel="noreferrer" className="text-[10px] px-1.5 py-0.5 rounded bg-white/10 text-white/70 hover:text-white">Join</a>}
-                  </div>
-                ))}
-            </div>
-          </div>
-
-          {tasksSlot ?? <TaskBox repNames={staff} category="service" title="Today's service tasks" />}
-        </div>
-      </div>
+      </div>)}
     </div>
   );
 }

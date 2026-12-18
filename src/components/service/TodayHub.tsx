@@ -78,7 +78,8 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
 
       {/* Dec 18 2026: needs attention + my day (priority actions, issues & approvals, meetings, my to-do list) */}
       {middle}
-      {/* filters */}
+      {/* client work: every client's service tasks (separate from the personal to-do list above) */}
+      <p className="pt-2 text-xs font-bold uppercase tracking-wider text-white/60">Client work</p>
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex rounded-lg border border-white/10 p-0.5">
           {([["all", "Everyone", Users], ["mine", "Mine", User]] as const).map(([k, l, I]) => (
@@ -96,10 +97,9 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        {/* tasks */}
-        <div className={`${card} p-4 lg:col-span-2`}>
-          <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><ClipboardCheck className="h-3.5 w-3.5 text-sky-300" />To do{who === "mine" ? " · mine" : ""}</p>
+      {/* tasks full width, then four even cards in a row: no stretched or empty boxes */}
+      <div className={`${card} p-4`}>
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><ClipboardCheck className="h-3.5 w-3.5 text-sky-300" />Client tasks due{who === "mine" ? " · mine" : ""}</p>
           {buckets.late.length + buckets.today.length + buckets.week.length === 0 ? (
             <ExampleRows className="py-2" note={`Nothing late or due this week${mod !== "all" ? ` in ${moduleTitle(mod)}` : ""}. Work shows like this:`} rows={[{ primary: "Keyword research for 3 new city pages", secondary: "Cedar Point Wealth · SEO", meta: "Due today" }, { primary: "Draft December ad variations", secondary: "Bluewater Advisors · Ads", meta: "Due Thu" }]} />
           ) : (
@@ -109,9 +109,9 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
               {buckets.week.length > 0 && <div><p className="mt-2 text-[11px] font-semibold text-white/60">This week · {buckets.week.length}</p>{buckets.week.slice(0, 40).map((i) => <Task key={i.id} i={i} tone="text-white/55" />)}</div>}
             </div>
           )}
-        </div>
+      </div>
 
-        <div className="space-y-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {/* activations */}
           <div className={`${card} p-4`}>
             <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-300/90"><Rocket className="h-3.5 w-3.5" />Activation Meeting (4)</p>
@@ -157,7 +157,6 @@ export default function TodayHub({ rows, items, queue, golive, plans, today, use
             ))}
           </div>
         </div>
-      </div>
     </div>
   );
 }

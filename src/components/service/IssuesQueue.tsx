@@ -63,11 +63,11 @@ export function IssuesQueue({ clientIds, name, onOpenView }: { clientIds: string
   }, [clientIds.join(",")]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4">
+    <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4 flex flex-col">
       <p className="mb-2 text-xs font-bold uppercase tracking-wider text-white/60">Issues & approvals {issues ? <span className="text-white/35">{issues.length}</span> : null}</p>
       {issues === null ? <p className="text-[12px] text-white/40">Loading…</p> : issues.length === 0
         ? <p className="text-[12px] text-white/40">Nothing waiting. Failed checks, firm change requests, final approvals, missed deliverables and website/ad issues show up here.</p>
-        : <div className="max-h-72 overflow-y-auto">{issues.slice(0, 60).map((x) => (
+        : <div className="max-h-[300px] overflow-y-auto">{issues.slice(0, 60).map((x) => (
           <button key={x.key} type="button" onClick={x.go} className="flex w-full items-center gap-2 border-t border-white/[0.06] py-1.5 text-left hover:bg-white/[0.03]">
             <x.icon className={`h-3.5 w-3.5 shrink-0 ${TONE[x.tone]}`} />
             <span className="min-w-0 flex-1 truncate text-[12.5px] text-white/85">{x.text}</span>

@@ -18,7 +18,7 @@ const fmtDay = (day: string, today: string) => {
 };
 const short = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 
-export function TodoBoard({ compact = false }: { compact?: boolean }) {
+export function TodoBoard(_props: { compact?: boolean } = {}) {
   const today = localToday();
   const [me, setMe] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -31,7 +31,7 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
   const [recur, setRecur] = useState<"" | Recur>("");
   const [open, setOpen] = useState<string | null>(null);
   const [showRepeat, setShowRepeat] = useState(false);
-  const [more, setMore] = useState(false);
+  const [kind, setKind] = useState<"all" | "claude" | "manual" | "repeat">("all");
 
   useEffect(() => {
     (async () => {
@@ -69,7 +69,11 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
   }, [owner, me, today]);
   useEffect(() => { load(); }, [load]);
 
-  const rows = useMemo(() => (items ? dayView(items, day, today) : []), [items, day, today]);
+  const allRows = useMemo(() => (items ? dayView(items, day, today) : []), [items, day, today]);
+  // Dec 18 2026: filter by who made it. Claude = Claude's app / client work; Manual = typed in; Repeating = daily/weekly/monthly.
+  const kindOf = (r: (typeof allRows)[number]) => (r.item.template_id || r.preview ? "repeat" : r.item.source === "claude" ? "claude" : "manual");
+  const counts = { all: allRows.length, claude: allRows.filter((r) => r.item.source === "claude").length, manual: allRows.filter((r) => kindOf(r) === "manual").length, repeat: allRows.filter((r) => kindOf(r) === "repeat").length };
+  const rows = kind === "all" ? allRows : kind === "claude" ? allRows.filter((r) => r.item.source === "claude") : allRows.filter((r) => kindOf(r) === kind);
   const next = useMemo(() => (items ? upcoming(items, today) : []), [items, today]);
   const templates = (items || []).filter((i) => i.is_template && !i.ended_on);
   const viewingOther = owner !== me;
@@ -107,11 +111,11 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
     setItems((xs) => (xs || []).map((x) => (x.id === i.id ? { ...x, notes } : x)));
   };
 
-  const openCount = rows.filter((r) => !r.item.done_at && !r.preview).length;
-  const doneCount = rows.filter((r) => r.item.done_at).length;
+  const openCount = allRows.filter((r) => !r.item.done_at && !r.preview).length;
+  const doneCount = allRows.filter((r) => r.item.done_at).length;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 min-w-0">
       <div className="flex flex-wrap items-center gap-2">
         {isAdmin && people.length > 0 && (
           <select value={owner || ""} onChange={(e) => { setOwner(e.target.value); setDay(today); }} className="rounded-lg border border-white/10 bg-[#0b1220] px-2 py-1.5 text-xs text-white" aria-label="Whose list">
@@ -140,9 +144,18 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
         </form>
       ) : null}
 
+      <div className="flex flex-wrap items-center gap-1.5">
+        {([["all", "All"], ["claude", "Claude"], ["manual", "Manual"], ["repeat", "Repeating"]] as const).map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setKind(k)}
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${kind === k ? (k === "claude" ? "border-violet-300/60 bg-violet-400/20 text-violet-100" : "border-white/40 bg-white/10 text-white") : "border-white/10 text-white/55 hover:text-white"}`}>
+            {k === "claude" && <Sparkles className="h-3 w-3" />}{k === "repeat" && <Repeat className="h-3 w-3" />}{l} <span className="text-white/45">{counts[k]}</span>
+          </button>
+        ))}
+      </div>
+
       <div className="rounded-xl border border-white/10 bg-white/[0.02]">
         {items === null ? <p className="p-4 text-sm text-white/45">Loading…</p> : rows.length === 0
-          ? <p className="p-4 text-sm text-white/45">{day < today ? "Nothing was on this day." : "Nothing on this day yet."}</p>
+          ? <p className="p-4 text-sm text-white/45">{kind !== "all" && allRows.length ? "Nothing of this kind on this day." : day < today ? "Nothing was on this day." : "Nothing on this day yet."}</p>
           : rows.map(({ item: i, carriedFrom, preview }) => {
             const claude = i.source === "claude";
             return (
@@ -154,11 +167,11 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
                   </button>
                   <button type="button" onClick={() => setOpen(open === i.id ? null : i.id)} className="min-w-0 flex-1 text-left">
                     <p className={`text-sm ${i.done_at ? "text-white/40 line-through" : "text-white"}`}>{i.title}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-2 text-[10.5px] text-white/45">
+                    <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2 text-[10.5px] text-white/45">
                       {claude && <span className="inline-flex items-center gap-1 rounded-full bg-violet-400/20 px-1.5 text-violet-200"><Sparkles className="h-2.5 w-2.5" />Claude</span>}
                       {(i.template_id || preview) && <span className="inline-flex items-center gap-1"><Repeat className="h-2.5 w-2.5" />repeats</span>}
                       {carriedFrom && !i.done_at && <span className="text-amber-200">from {short(carriedFrom)}</span>}
-                      {i.notes && <span className="truncate">{i.notes.split("\n")[0]}</span>}
+                      {i.notes && <span className="min-w-0 max-w-full truncate">{i.notes.split("\n")[0]}</span>}
                       {preview && <span>will appear that day</span>}
                     </p>
                   </button>
@@ -178,9 +191,8 @@ export function TodoBoard({ compact = false }: { compact?: boolean }) {
           })}
       </div>
 
-      {compact && <button type="button" onClick={() => setMore(!more)} className="text-[11px] text-sky-300 hover:underline">{more ? "Hide coming up & repeating" : `Coming up (${next.reduce((n, x) => n + x.open, 0)}) & repeating (${templates.length})`}</button>}
-      {(!compact || more) && (
-        <div className={`grid gap-3 ${compact ? "" : "md:grid-cols-2"}`}>
+      {(
+        <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">Coming up</p>
             <div className="grid grid-cols-7 gap-1">

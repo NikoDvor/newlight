@@ -133,7 +133,6 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
   const all = rollup(items);
   const name = (id: string) => clients?.find((c) => c.id === id)?.name || "Client";
   const sumMetric = (mods: string[], metric: string, p: string) => metrics.filter((m) => mods.includes(m.module) && m.metric === metric && m.period === p).reduce((n, m) => n + m.value, 0);
-  const waitingList = items.filter(awaitingClient).sort((a, b) => String(a.sent_for_approval_at).localeCompare(String(b.sent_for_approval_at))).slice(0, 8);
   const gCount = (s: string) => rows.filter((r) => r.g.state === s).length;
 
   return (
@@ -263,20 +262,6 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
             </table>
           </div>
         )}
-      </div>}
-
-      {/* waiting on client approval (late work is in the To do list above) */}
-      {view === "today" && <div>
-        <div className={`${card} p-4`}>
-          <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sky-300/90"><Send className="h-3.5 w-3.5" />Waiting on client approval · {all.waiting}</p>
-          {waitingList.length === 0 ? <ExampleRows note="Nothing waiting on a client. Items waiting on their approval show like this:" rows={[{ primary: "Approve the new homepage copy", secondary: "Summit Shield Insurance · Website", meta: "Sent 3 days ago" }]} /> : waitingList.map((i) => (
-            <button key={i.id} onClick={() => setItem(i)} className="flex w-full items-center gap-2 border-t border-white/[0.06] py-2 text-left hover:bg-white/[0.03]">
-              <span className="w-14 shrink-0 text-[11px] text-sky-200">{short(i.sent_for_approval_at)}</span>
-              <span className="min-w-0 flex-1 truncate text-[13px] text-white">{i.title}</span>
-              <span className="shrink-0 text-[11px] text-white/45">{name(i.client_id)} · {moduleTitle(i.module)}</span>
-            </button>
-          ))}
-        </div>
       </div>}
 
       {view === "services" && slug && clients && (
