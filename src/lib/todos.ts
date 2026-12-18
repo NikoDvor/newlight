@@ -79,9 +79,9 @@ export function upcoming(items: Todo[], today: string, days = 7) {
 export const recurLabel = (r?: Recur | null) => (r === "daily" ? "Every day" : r === "weekly" ? "Every week" : r === "monthly" ? "Every month" : "");
 
 /**
- * Reminders (Dec 18 2026). An item can carry remind_at; the 5-minute reminder job emails the owner once it passes.
- * A repeating item's reminder lives on its template and moves forward by its repeat after each send, so it fires on
- * every day the item falls on. The same function is copied to supabase/functions/_shared/todoReminderRules.ts.
+ * Reminders (Dec 18 2026). An item can carry remind_at; it shows as a notice at the top of AI Growth Advisor (no email).
+ * A repeating item's reminder lives on its template and moves forward by its repeat when dismissed or done, so it shows
+ * on every day the item falls on.
  */
 export function nextRemindAt(remindAt: string, recur: Recur | null | undefined, now: Date): string | null {
   const t = new Date(remindAt);
@@ -93,4 +93,19 @@ export function nextRemindAt(remindAt: string, recur: Recur | null | undefined, 
     else t.setUTCMonth(t.getUTCMonth() + 1);
   }
   return t.toISOString();
+}
+
+/**
+ * Reminders to show now (Dec 18 2026: shown as a notice at the top of AI Growth Advisor, no email). A one-off shows
+ * once remind_at passes until it's ticked or dismissed (reminded_at). A repeating item's reminder sits on its template:
+ * it shows unless that day's copy is ticked; dismissing moves remind_at to the next occurrence with nextRemindAt.
+ */
+export function dueReminders(items: Todo[], now: Date): Todo[] {
+  const done = new Set(items.filter((i) => i.template_id && i.done_at).map((i) => `${i.template_id}|${i.due_on}`));
+  return items.filter((t) => {
+    if (!t.remind_at || t.done_at || new Date(t.remind_at) > now) return false;
+    if (!t.is_template) return !t.reminded_at;
+    if (t.ended_on && t.ended_on < t.remind_at.slice(0, 10)) return false;
+    return !done.has(`${t.id}|${localToday(new Date(t.remind_at))}`);
+  }).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || String(a.remind_at).localeCompare(String(b.remind_at)));
 }

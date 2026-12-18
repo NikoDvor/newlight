@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Bell, BellOff, CalendarDays, Check, ChevronLeft, ChevronRight, Pencil, Plus, Repeat, Sparkles, StopCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -48,7 +48,6 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
   const [urgent, setUrgent] = useState(false);
   const [remindAt, setRemindAt] = useState("");
   const [showRemind, setShowRemind] = useState(false);
-  const toasted = useRef(new Set<string>());
 
   useEffect(() => {
     (async () => {
@@ -91,26 +90,6 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
   const kindOf = (r: (typeof allRows)[number]): Kind => (r.item.source === "claude" ? "claude" : r.item.template_id || r.preview || r.item.source === "recurring" ? "repeat" : "manual");
   const isUrgent = (r: (typeof allRows)[number]) => !!r.item.urgent && !r.item.done_at;
   const counts = { all: allRows.length, urgent: allRows.filter(isUrgent).length, claude: allRows.filter((r) => kindOf(r) === "claude").length, manual: allRows.filter((r) => kindOf(r) === "manual").length, repeat: allRows.filter((r) => kindOf(r) === "repeat").length };
-  // In-app pop-up while the list is open (the email goes out from the 5-minute reminder job either way).
-  useEffect(() => {
-    if (!items || owner !== me) return;
-    const check = () => {
-      const now = Date.now();
-      for (const t of items) {
-        if (!t.remind_at || t.done_at) continue;
-        const at = new Date(t.remind_at).getTime();
-        const key = `${t.id}|${t.remind_at}`;
-        if (at <= now && now - at < 15 * 60_000 && !toasted.current.has(key)) {
-          toasted.current.add(key);
-          (t.urgent ? toast.error : toast)(`${t.urgent ? "Urgent: " : "Reminder: "}${t.title}`, { duration: 20000 });
-        }
-      }
-    };
-    check();
-    const h = setInterval(check, 30_000);
-    return () => clearInterval(h);
-  }, [items, owner, me]);
-
   const rows = (kind === "all" ? allRows : kind === "urgent" ? allRows.filter(isUrgent) : allRows.filter((r) => kindOf(r) === kind))
     .map((r, n) => ({ r, n })).sort((a, b) => Number(isUrgent(b.r)) - Number(isUrgent(a.r)) || a.n - b.n).map((x) => x.r);
   const templateOf = (i: Todo) => (i.template_id ? (items || []).find((t) => t.id === i.template_id) : undefined);
@@ -167,7 +146,7 @@ export function TodoBoard(_props: { compact?: boolean } = {}) {
     }
     const { error } = await db.from("nl_todos").update({ remind_at: at, reminded_at: null }).eq("id", target.id);
     if (error) return toast.error(error.message);
-    toast.success(at ? `Reminder ${tpl ? `${recurLabel(tpl.recur)} at ${fmtTime(at)}` : fmtWhen(at)} · email to the list owner` : "Reminder removed");
+    toast.success(at ? `Reminder ${tpl ? `${recurLabel(tpl.recur)} at ${fmtTime(at)}` : fmtWhen(at)} · shows at the top of AI Growth Advisor` : "Reminder removed");
     load();
   };
   const saveNotes = async (i: Todo, notes: string) => {

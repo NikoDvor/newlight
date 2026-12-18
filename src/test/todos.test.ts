@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayView, missingInstances, occursOn, upcoming, type Todo } from "@/lib/todos";
+import { dayView, localToday, missingInstances, occursOn, upcoming, type Todo } from "@/lib/todos";
 
 const T = (o: Partial<Todo>): Todo => ({ id: Math.random().toString(36).slice(2), user_id: "u", title: "x", due_on: "2026-12-18", source: "manual", ...o });
 
@@ -48,7 +48,6 @@ describe("today's list", () => {
 });
 
 import { nextRemindAt } from "@/lib/todos";
-import { nextRemindAt as edgeNext } from "../../supabase/functions/_shared/todoReminderRules";
 describe("nextRemindAt", () => {
   const now = new Date("2026-12-18T21:00:00Z");
   it("one-off: keeps a future time, drops a past one", () => {
@@ -60,7 +59,22 @@ describe("nextRemindAt", () => {
     expect(nextRemindAt("2026-12-10T17:00:00Z", "weekly", now)).toBe("2026-12-24T17:00:00.000Z");
     expect(nextRemindAt("2026-11-18T17:00:00Z", "monthly", now)).toBe("2027-01-18T17:00:00.000Z");
   });
-  it("edge copy matches", () => {
-    for (const r of [null, "daily", "weekly", "monthly"] as const) expect(edgeNext("2026-12-01T09:30:00Z", r, now)).toBe(nextRemindAt("2026-12-01T09:30:00Z", r, now));
+});
+
+import { dueReminders } from "@/lib/todos";
+describe("dueReminders", () => {
+  const now = new Date("2026-12-18T21:00:00Z");
+  it("shows passed one-offs until ticked or dismissed; urgent first", () => {
+    const a = T({ title: "a", remind_at: "2026-12-18T20:00:00Z" });
+    const b = T({ title: "b", remind_at: "2026-12-18T20:30:00Z", urgent: true });
+    const c = T({ title: "c", remind_at: "2026-12-18T22:00:00Z" });
+    const d2 = T({ title: "d", remind_at: "2026-12-18T19:00:00Z", reminded_at: "2026-12-18T19:05:00Z" });
+    const e = T({ title: "e", remind_at: "2026-12-18T19:00:00Z", done_at: "2026-12-18T19:30:00Z" });
+    expect(dueReminders([a, b, c, d2, e], now).map((x) => x.title)).toEqual(["b", "a"]);
+  });
+  it("repeating: hidden when that day's copy is ticked", () => {
+    const t = T({ id: "t1", is_template: true, recur: "daily", remind_at: "2026-12-18T17:00:00Z" });
+    expect(dueReminders([t], now)).toHaveLength(1);
+    expect(dueReminders([t, T({ template_id: "t1", due_on: localToday(new Date("2026-12-18T17:00:00Z")), done_at: "2026-12-18T18:00:00Z" })], now)).toHaveLength(0);
   });
 });

@@ -32,6 +32,7 @@ import { IssuesQueue } from "@/components/service/IssuesQueue";
 import { TodoBoard } from "@/components/todos/TodoBoard";
 import ModuleOverview from "@/components/service/ModuleOverview";
 import TodayHub from "@/components/service/TodayHub";
+import { TodoReminderBanner } from "@/components/todos/TodoReminderBanner";
 
 const db = supabase as any;
 const card = "rounded-2xl border border-white/10 bg-white/[0.035]";
@@ -137,6 +138,8 @@ export default function GrowthAdvisor({ view = "today", slug }: { view?: Advisor
 
   return (
     <div className="space-y-5">
+      {/* Dec 18 2026: my to-do reminders that are due, at the very top */}
+      <TodoReminderBanner />
       {/* header actions */}
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-white/60">Every client's services in one place. Do the work in <b className="text-white/80">Outreach</b>; track it here.</p>
