@@ -1,3 +1,4 @@
+import { lastWeeks } from "@/lib/periodReport";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertOctagon, CheckCheck, FileBarChart2, Globe, Megaphone, Target } from "lucide-react";
@@ -22,7 +23,9 @@ export function IssuesQueue({ clientIds, name, onOpenView }: { clientIds: string
       const month = new Date().toISOString().slice(0, 7);
       const now = new Date();
       const lastMonthStart = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 1, 1)).toISOString();
-      const [{ data: rs }, { data: as }, { data: plans }, { data: wi }, { data: wr }, { data: ar }, { data: sentReports }, { data: svcRows }] = await Promise.all([
+      const lastWeek = lastWeeks(1)[0];
+      const lastWeekStart = new Date(`${lastWeek.start}T00:00:00`).toISOString();
+      const [{ data: rs }, { data: as }, { data: plans }, { data: wi }, { data: wr }, { data: ar }, { data: sentReports }, { data: svcRows }, { data: sentWeekly }] = await Promise.all([
         db.from("svc_records").select("id, client_id, module, kind, title, status, data").in("client_id", clientIds).in("kind", CONTENT_KINDS).neq("status", "archived").limit(2000),
         db.from("svc_assets").select("id, client_id, module, kind, name, status, note, meta").in("client_id", clientIds).neq("status", "archived").is("parent_id", null).limit(2000),
         db.from("svc_client_plan").select("client_id, deliverables").in("client_id", clientIds),
@@ -31,6 +34,7 @@ export function IssuesQueue({ clientIds, name, onOpenView }: { clientIds: string
         db.from("ad_recommendations").select("id, client_id, title, priority").in("client_id", clientIds).eq("status", "open").limit(200),
         db.from("client_reports").select("client_id").in("client_id", clientIds).eq("report_type", "monthly").eq("status", "sent").eq("period_start", lastMonthStart),
         db.from("svc_client_services").select("client_id").in("client_id", clientIds),
+        db.from("client_reports").select("client_id").in("client_id", clientIds).eq("report_type", "weekly").eq("status", "sent").eq("period_start", lastWeekStart),
       ]);
       const items = [
         ...((rs || []) as any[]).map((r) => ({ id: r.id, client_id: r.client_id, module: r.module, kind: r.kind, title: r.title, status: r.status, meta: r.data || {}, text: contentText({ title: r.title, data: r.data }) })),
@@ -56,6 +60,12 @@ export function IssuesQueue({ clientIds, name, onOpenView }: { clientIds: string
         const done = new Set(((sentReports || []) as any[]).map((x) => x.client_id));
         const served = new Set(((svcRows || []) as any[]).map((x) => x.client_id)); // Command Center-only clients get no report
         for (const id of clientIds) if (!done.has(id) && served.has(id)) out.push({ key: `rep-${id}`, tone: "sky", icon: FileBarChart2, text: `Monthly report ready: review and send`, client: id, go: () => onOpenView("reports") });
+      }
+      // Dec 18 2026 (Niko): every week the draft for last week is ready to edit, upload, present and send.
+      {
+        const doneW = new Set(((sentWeekly || []) as any[]).map((x) => x.client_id));
+        const served = new Set(((svcRows || []) as any[]).map((x) => x.client_id));
+        for (const id of clientIds) if (!doneW.has(id) && served.has(id)) out.push({ key: `wrep-${id}`, tone: "sky", icon: FileBarChart2, text: `Weekly report ready (${lastWeek.label}): edit, upload and send`, client: id, go: () => onOpenView("reports") });
       }
       const rank = { red: 0, violet: 1, amber: 2, sky: 3 };
       setIssues(out.sort((a, b) => rank[a.tone] - rank[b.tone]));

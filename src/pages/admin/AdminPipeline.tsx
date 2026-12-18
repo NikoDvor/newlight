@@ -1,3 +1,4 @@
+import { ContributionSection } from "@/components/insights/ContributionSection";
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
@@ -130,6 +131,8 @@ export default function AdminPipeline() {
           {rep && <p className="text-[11px] text-white/45 -mb-2">The revenue headline always shows the whole team; the widgets below follow the salesman filter.</p>}
           <OverdueAlert />
           <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" sections={["headline"]} />
+          {/* Dec 18 2026 (Niko): what NewLight's work brought (a firm's own, or every client's on NewLight's side) + tracking set-up. */}
+          <ContributionSection />
           <section id="dash-meetings" className="scroll-mt-4 space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
             <div className="grid items-start gap-4 lg:grid-cols-2">

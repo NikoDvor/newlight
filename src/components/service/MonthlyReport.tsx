@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { loadReport, reportEmailText, type Report, type ReportKpi } from "@/lib/clientReport";
 import { monthKey, prevMonth, monthLabel } from "@/lib/serviceOps";
+import { downloadDoc, lastWeeks, loadWeekly, reportDoc, weeksOfMonth, type ReportKind, type WeekReport } from "@/lib/periodReport";
+import { ReportFiles } from "@/components/service/ReportFiles";
 
 /**
  * Monthly client report (Dec 17 2026): real numbers for one client and month, printable to PDF and copyable as an
@@ -24,7 +26,73 @@ function Delta({ k }: { k: ReportKpi }) {
 
 export interface ReportClient { id: string; name: string; services: string[]; guaranteeStart: string | null; initialFee: number | null }
 
+/** Dec 18 2026 (Niko): weekly reports (drafted automatically, edited, uploaded, presented and sent from the app) and the
+ *  monthly report that combines the month's weeks. Staff see the Weekly / Monthly switch and the report file. */
 export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClient[]; fixedClientId?: string }) {
+  const staffView = !getAccountScope();
+  const [kind, setKind] = useState<ReportKind>(staffView ? "weekly" : "monthly");
+  const switcher = staffView && (
+    <div className="inline-flex rounded-xl border border-white/10 bg-white/[0.03] p-1 print:hidden" role="tablist" aria-label="Report">
+      {(["weekly", "monthly"] as ReportKind[]).map((k) => (
+        <button key={k} type="button" role="tab" aria-selected={kind === k} onClick={() => setKind(k)} className={`rounded-lg px-4 py-1.5 text-xs font-semibold ${kind === k ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`}>{k === "weekly" ? "Weekly" : "Monthly"}</button>
+      ))}
+    </div>
+  );
+  return kind === "weekly"
+    ? <div className="space-y-4">{switcher}<WeeklyReport clients={clients} fixedClientId={fixedClientId} /></div>
+    : <div className="space-y-4">{switcher}<MonthlyInner clients={clients} fixedClientId={fixedClientId} /></div>;
+}
+
+function WeeklyReport({ clients, fixedClientId }: { clients: ReportClient[]; fixedClientId?: string }) {
+  const weeks = useMemo(() => lastWeeks(12), []);
+  const [clientId, setClientId] = useState(fixedClientId || clients[0]?.id || "");
+  const [start, setStart] = useState(weeks[0].start);
+  const [w, setW] = useState<WeekReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const client = clients.find((c) => c.id === (fixedClientId || clientId));
+  const week = weeks.find((x) => x.start === start) || weeks[0];
+  useEffect(() => {
+    if (!client) { setW(null); return; }
+    setBusy(true);
+    loadWeekly({ clientId: client.id, clientName: client.name, week }).then(setW).catch(() => toast.error("Couldn't build the week")).finally(() => setBusy(false));
+  }, [client?.id, start]); // eslint-disable-line react-hooks/exhaustive-deps
+  const day = (d: string) => new Date(`${d}T00:00:00`).toISOString();
+  return (
+    <div className="space-y-4">
+      <div className={`${card} flex flex-wrap items-end gap-3`}>
+        <div>
+          <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-white"><FileBarChart2 className="h-5 w-5" />Weekly report</h2>
+          <p className="text-sm text-white/60">Built automatically each week from live numbers: website visitors and leads, work finished and AI answers.</p>
+        </div>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {!fixedClientId && <select value={clientId} onChange={(e) => setClientId(e.target.value)} className="rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white">
+            {!clients.length && <option value="">No live clients yet</option>}{clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}
+          <select value={start} onChange={(e) => setStart(e.target.value)} className="rounded-lg border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white">
+            {weeks.map((x) => <option key={x.start} value={x.start}>{x.label}</option>)}</select>
+        </div>
+      </div>
+      {client && <ReportFiles clientId={client.id} clientName={client.name} kind="weekly" periodStart={day(week.start)} periodEnd={day(week.end)} periodLabel={week.label}
+        onDraft={() => w ? downloadDoc(reportDoc({ kind: "weekly", clientName: client.name, weekly: w }), `${client.name} - ${week.label}`) : toast.error("Still building")} />}
+      {busy && <div className={`${card} inline-flex items-center gap-2 text-sm text-white/60`}><Loader2 className="h-4 w-4 animate-spin" />Building the week…</div>}
+      {client && w && !busy && (
+        <>
+          {w.highlights.length > 0 && <div className={card}><ul className="space-y-1">{w.highlights.map((h) => <li key={h} className="inline-flex w-full items-start gap-2 text-sm text-white/85"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />{h}</li>)}</ul></div>}
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            {w.kpis.map((k) => <div key={k.k} className={card}><p className="text-[11px] text-white/55">{k.label}</p><p className="text-2xl font-bold tabular-nums text-white">{fmt(k.value, k.unit)}</p>{k.prev != null && <p className="text-[11px] text-white/40">week before {fmt(k.prev, k.unit)}</p>}</div>)}
+          </div>
+          <div className={card}>
+            <p className="mb-2 text-sm font-semibold text-white">Work finished</p>
+            {w.work.length ? <ul className="space-y-1">{w.work.map((x, i) => <li key={i} className="flex justify-between border-t border-white/5 py-1 text-xs text-white/75"><span>{x.title}</span><span className="text-white/45">{x.module}</span></li>)}</ul>
+              : <p className="text-xs text-white/45">Nothing marked done this week.</p>}
+          </div>
+          {w.empty && <p className="text-sm text-amber-200/90">No tracked numbers this week yet.</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function MonthlyInner({ clients, fixedClientId }: { clients: ReportClient[]; fixedClientId?: string }) {
   const months = useMemo(() => { const out: string[] = []; let m = monthKey(new Date()); for (let i = 0; i < 12; i++) { out.push(m); m = prevMonth(m); } return out; }, []);
   const [clientId, setClientId] = useState(fixedClientId || clients[0]?.id || "");
   const [month, setMonth] = useState(prevMonth(monthKey(new Date())));
@@ -53,7 +121,6 @@ export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClien
   };
   // Dec 18 2026: Jordan reviews, then sends it to the client's owner email from team@newlightgen.com.
   const [sent, setSent] = useState<{ at: string; to: string } | null>(null);
-  const [sending, setSending] = useState(false);
   const staff = !getAccountScope();
   useEffect(() => {
     setSent(null);
@@ -63,17 +130,6 @@ export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClien
       .eq("period_start", new Date(Date.UTC(y, m - 1, 1)).toISOString()).order("created_at", { ascending: false }).limit(1).maybeSingle()
       .then(({ data }: any) => data && setSent({ at: data.report_data?.sent_at || data.created_at, to: data.report_data?.to || "" }));
   }, [client?.id, month, staff]); // eslint-disable-line react-hooks/exhaustive-deps
-  const send = async () => {
-    if (!r || !client) return;
-    const note = window.prompt(`Send the ${monthLabel(month)} report to ${client.name}'s owner email.\n\nAdd a short personal note at the top? (optional)`, "");
-    if (note === null) return;
-    setSending(true);
-    const { data, error } = await supabase.functions.invoke("client-report-send", { body: { client_id: client.id, month, text: reportEmailText(r), note } });
-    setSending(false);
-    if (error || !(data as any)?.ok) return toast.error((data as any)?.error || "Couldn't send the report");
-    setSent({ at: new Date().toISOString(), to: (data as any).to });
-    toast.success(`Sent to ${(data as any).to}`);
-  };
   const copy = async () => { if (r) { await navigator.clipboard.writeText(reportEmailText(r)).catch(() => {}); toast.success("Email text copied"); } };
 
   return (
@@ -95,13 +151,18 @@ export function MonthlyReport({ clients, fixedClientId }: { clients: ReportClien
           </select>
           {!getAccountScope() && <button type="button" onClick={pull} disabled={!client || pulling} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40">{pulling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}Refresh from Google</button>}
           <button type="button" onClick={copy} disabled={!r} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"><ClipboardCopy className="h-3.5 w-3.5" />Copy as email</button>
-          {staff && (sent
-            ? <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-200 text-xs font-semibold" title={sent.to}>Sent {new Date(sent.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
-            : <button type="button" onClick={send} disabled={!r || sending || !client} className="px-3 py-1.5 rounded-lg bg-[hsl(211,96%,55%)] hover:opacity-90 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40">{sending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Send to client</button>)}
+          {staff && sent && <span className="px-3 py-1.5 rounded-lg bg-emerald-500/15 text-emerald-200 text-xs font-semibold" title={sent.to}>Sent {new Date(sent.at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>}
           <button type="button" onClick={() => window.print()} disabled={!r} className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"><Printer className="h-3.5 w-3.5" />Print / PDF</button>
         </div>
       </div>
 
+      {staff && client && <ReportFiles clientId={client.id} clientName={client.name} kind="monthly" periodStart={(() => { const [y, m] = month.split("-").map(Number); return new Date(Date.UTC(y, m - 1, 1)).toISOString(); })()}
+        periodEnd={(() => { const [y, m] = month.split("-").map(Number); return new Date(Date.UTC(y, m, 1)).toISOString(); })()} periodLabel={monthLabel(month)}
+        onDraft={async () => {
+          if (!r) return toast.error("Still building");
+          const weeks = await Promise.all(weeksOfMonth(month).map((wk) => loadWeekly({ clientId: client.id, clientName: client.name, week: wk })));
+          downloadDoc(reportDoc({ kind: "monthly", clientName: client.name, monthly: r, weeks }), `${client.name} - ${monthLabel(month)}`);
+        }} />}
       {!client && (
         <div className={card}>
           <ExampleRows note="No live clients yet. Each client's report shows like this:" rows={[

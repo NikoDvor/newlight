@@ -7,6 +7,7 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { ContentVault } from "@/components/service/ContentVault";
 import { MonthlyReport } from "@/components/service/MonthlyReport";
+import { ContributionSection } from "@/components/insights/ContributionSection";
 import { ComplianceGuide } from "@/components/compliance/ComplianceGuide";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
 import { awaitingClient, guarantee, isLate, isOpen, modulesForSteps, moduleTitle, todayISO, type WorkItem } from "@/lib/serviceOps";
@@ -98,6 +99,8 @@ export default function FirmGrowthAdvisor() {
         ))}
       </div>
 
+      {/* Dec 18 2026: Growth-only firms open here, not AI Insights, so they see what NewLight brought them here too. */}
+      {view === "overview" && <ContributionSection />}
       {view === "overview" && <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           {[
