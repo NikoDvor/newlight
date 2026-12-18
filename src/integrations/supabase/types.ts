@@ -4737,6 +4737,69 @@ export type Database = {
           },
         ]
       }
+      compliance_scan_log: {
+        Row: {
+          ai_issues: Json | null
+          channel: string
+          client_id: string | null
+          content: string
+          content_hash: string
+          counts: NonNullable<Json>
+          created_at: string
+          hits: NonNullable<Json>
+          id: string
+          module: string
+          regime: string
+          rules_version: string
+          title: string | null
+          user_id: string
+          verdict: string
+        }
+        ComputedFields: never
+        Insert: {
+          ai_issues?: Json | null
+          channel: string
+          client_id?: string | null
+          content: string
+          content_hash: string
+          counts?: NonNullable<Json>
+          created_at?: string
+          hits?: NonNullable<Json>
+          id?: string
+          module: string
+          regime: string
+          rules_version: string
+          title?: string | null
+          user_id?: string
+          verdict: string
+        }
+        Update: {
+          ai_issues?: Json | null
+          channel?: string
+          client_id?: string | null
+          content?: string
+          content_hash?: string
+          counts?: NonNullable<Json>
+          created_at?: string
+          hits?: NonNullable<Json>
+          id?: string
+          module?: string
+          regime?: string
+          rules_version?: string
+          title?: string | null
+          user_id?: string
+          verdict?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compliance_scan_log_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contact_communication_preferences: {
         Row: {
           allow_email: boolean | null
@@ -8632,6 +8695,10 @@ export type Database = {
           bd_reviewer: string | null
           channel: string
           client_id: string
+          compliance_checked_at: string | null
+          compliance_hash: string | null
+          compliance_scan: Json | null
+          compliance_verdict: string | null
           content: string | null
           created_by: string | null
           decision_note: string | null
@@ -8657,6 +8724,10 @@ export type Database = {
           bd_reviewer?: string | null
           channel?: string
           client_id: string
+          compliance_checked_at?: string | null
+          compliance_hash?: string | null
+          compliance_scan?: Json | null
+          compliance_verdict?: string | null
           content?: string | null
           created_by?: string | null
           decision_note?: string | null
@@ -8681,6 +8752,10 @@ export type Database = {
           bd_reviewer?: string | null
           channel?: string
           client_id?: string
+          compliance_checked_at?: string | null
+          compliance_hash?: string | null
+          compliance_scan?: Json | null
+          compliance_verdict?: string | null
           content?: string | null
           created_by?: string | null
           decision_note?: string | null
