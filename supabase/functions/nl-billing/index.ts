@@ -7,6 +7,7 @@
 // POST { action: "waive", schedule_id }                         admin
 // POST { action: "resume", deal_id }                            admin (manual un-pause)
 // POST { action: "approve_price" | "reject_price", deal_id }    admin
+// POST { action: "approve_commission", schedule_id, amount?, note? }  admin: approve (optionally adjusted) and charge now
 // POST { action: "client_plan", client_id }                    client user with access to that workspace (or admin)
 // POST { action: "client_add_revenue", client_id, new_client_label, client_started_on, month, revenue }   client user
 // POST { action: "wire_settings_saved" }                       admin: email wire instructions to clients still waiting
@@ -14,7 +15,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.49.1";
 import {
-  chargeRow, confirmMadeBack, ensureCommission, ensureNextMonthly, madeBackSoFar, markRowPaid, maybeResume,
+  chargeRow, commissionApproved, confirmMadeBack, ensureCommission, ensureNextMonthly, madeBackSoFar, markRowPaid, maybeResume,
   notifyAll, once, pauseWork, setClientPaused, stripeClient, APP_BASE_URL, OPS_EMAIL, sendEmail, emailHtml, wireInstructions,
 } from "../_shared/nlBilling.ts";
 import { pacificDate, ymd, parseYmd, addDaysUTC, money } from "../_shared/packages.ts";
@@ -22,7 +23,7 @@ import { commissionOwedDigest, notifyNewCommissionOwed } from "../_shared/closer
 import { sendPendingWireInstructions, wireOverdueAlert } from "../_shared/wireNotice.ts";
 import { wireIsOverdue, wireReceipt } from "../_shared/wireRules.ts";
 
-const VERSION = "2026-11-02-packages";
+const VERSION = "2026-12-18-commission-review";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -100,6 +101,7 @@ Deno.serve(async (req) => {
     if (action === "retry_now") {
       const row = await getRow(body.schedule_id);
       if (!row || row.method !== "stripe") return json({ error: "Only Stripe charges can be retried" }, 400);
+      if (!commissionApproved(row)) return json({ error: "Approve this commission in AI Growth Advisor first" }, 400);
       const stripe = await stripeClient();
       if (!stripe) return json({ error: "Stripe not configured" }, 503);
       await chargeRow(sb, stripe, row, await getDeal(row.deal_id));
@@ -116,6 +118,27 @@ Deno.serve(async (req) => {
       const d = await getDeal(body.deal_id);
       if (d) await setClientPaused(sb, d, null, null);
       return json({ ok: true });
+    }
+    if (action === "approve_commission") {
+      const row = await getRow(body.schedule_id);
+      if (!row || row.kind !== "commission") return json({ error: "Commission not found" }, 404);
+      if (row.status !== "scheduled") return json({ error: `Already ${row.status}` }, 400);
+      if (commissionApproved(row)) return json({ ok: true, already: true });
+      const adjusted = body.amount != null && body.amount !== "" ? Math.round(Number(body.amount) * 100) / 100 : null;
+      if (adjusted != null && !(adjusted >= 0)) return json({ error: "Amount must be 0 or more" }, 400);
+      const entry = { type: "commission_approved", at: new Date().toISOString(), by: userId, calculated: Number(row.amount), amount: adjusted ?? Number(row.amount), note: String(body.note || "").slice(0, 500) || null };
+      const sent = Array.isArray(row.reminders_sent) ? row.reminders_sent : [];
+      const patch: Record<string, unknown> = { reminders_sent: [...sent, entry], updated_at: new Date().toISOString() };
+      if (adjusted != null) patch.amount = adjusted;
+      if (adjusted === 0) patch.status = "waived";
+      await sb.from("nl_billing_schedule").update(patch).eq("id", row.id);
+      if (adjusted === 0) return json({ ok: true, waived: true });
+      const stripe = await stripeClient();
+      if (!stripe) return json({ ok: true, charged: false, note: "Approved — Stripe isn't configured, so it charges on the next run" });
+      const deal = await getDeal(row.deal_id);
+      if (!deal || !["paid", "paid_signed"].includes(deal.pay_sign_status) || await billingStopped(sb, deal)) return json({ ok: true, charged: false, note: "Approved — billing is stopped for this client, so it wasn't charged" });
+      await chargeRow(sb, stripe, await getRow(row.id), deal);
+      return json({ ok: true, charged: true, row: await getRow(row.id) });
     }
     if (action === "approve_price" || action === "reject_price") {
       const status = action === "approve_price" ? "approved" : "rejected";
@@ -191,7 +214,7 @@ async function billingStopped(sb: any, deal: any): Promise<boolean> {
 async function runDaily(sb: any) {
   const today = pacificDate();
   const todayS = ymd(today);
-  const out = { charged: 0, retried: 0, wire_reminders: 0, late_wires: 0, overdue_wire_alerts: 0, guarantee: 0, commission: 0, monthly_rows: 0 };
+  const out = { charged: 0, retried: 0, wire_reminders: 0, late_wires: 0, overdue_wire_alerts: 0, guarantee: 0, commission: 0, monthly_rows: 0, commission_held: 0 };
   const stripe = await stripeClient();
 
   const { data: deals } = await sb.from("crm_deals").select("*").not("package", "is", null).not("paid_signed_at", "is", null);
@@ -245,6 +268,7 @@ async function runDaily(sb: any) {
     if (!stripe) break;
     if (!deal || !["paid", "paid_signed"].includes(deal.pay_sign_status)) continue; // nothing ongoing until the first payment lands
     if (await billingStopped(sb, deal)) continue;
+    if (!commissionApproved(row)) { out.commission_held++; continue; } // waits for NewLight's review
     await chargeRow(sb, stripe, row, deal); out.charged++;
   }
 

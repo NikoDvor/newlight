@@ -171,12 +171,20 @@ export async function ensureNextMonthly(sb: SB, deal: any) {
   }
 }
 
-/** On the 1st: creates last month's commission row from attributed revenue. */
+/**
+ * From the 1st: creates last month's commission row from the revenue the client confirmed (nl_attributed_revenue).
+ * Dec 18 2026: runs on any day of the month (once per month, keyed on period_start) so a missed run still bills, and the
+ * row is HELD for NewLight's review — the charge loop skips commission rows without a "commission_approved" entry.
+ * NewLight is told once by email and sees it on AI Growth Advisor → Today. Same maths as src/lib/commission.ts.
+ */
 export async function ensureCommission(sb: SB, deal: any, today: Date) {
-  if (deal.pricing_model !== "commission" || !deal.billing_start_date || today.getUTCDate() !== 1) return;
+  if (deal.pricing_model !== "commission" || !deal.billing_start_date) return;
   const start = parseYmd(deal.billing_start_date);
   if (today < firstOfNextMonth(start)) return;
   const prev = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
+  const prevEnd = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0));
+  const { data: existing } = await sb.from("nl_billing_schedule").select("id").eq("deal_id", deal.id).eq("kind", "commission").eq("period_start", ymd(prev)).limit(1);
+  if ((existing || []).length) return;
   const { data: rev } = await sb.from("nl_attributed_revenue").select("revenue, client_started_on").eq("deal_id", deal.id).eq("month", ymd(prev));
   let amount = 0;
   const r1 = Number(deal.commission_rate ?? 25), r2 = Number(deal.commission_rate_ongoing ?? 10);
@@ -186,10 +194,23 @@ export async function ensureCommission(sb: SB, deal: any, today: Date) {
   }
   amount = round2(amount);
   const label = prev.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
-  await sb.from("nl_billing_schedule").insert({
+  const { data: ins } = await sb.from("nl_billing_schedule").insert({
     deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "commission", method: "stripe", amount,
-    label: "Commission", covers: `New-client revenue in ${label}`, due_date: ymd(today), status: amount > 0 ? "scheduled" : "waived",
-  }).select("id");
+    label: "Commission", covers: `New-client revenue in ${label}`, period_start: ymd(prev), period_end: ymd(prevEnd),
+    due_date: ymd(today), status: amount > 0 ? "scheduled" : "waived",
+  }).select("id").maybeSingle();
+  if (amount > 0 && ins?.id && await once(sb, `commission-review:${ins.id}`, "commission_review", deal.id, ins.id, { amount })) {
+    await sendEmail([OPS_EMAIL], `Commission ready to review — ${deal.deal_name} (${label})`, emailHtml("Commission ready to review", [
+      `${deal.deal_name}: ${money(amount)} commission on the revenue they confirmed for ${label}.`,
+      "It is held until you approve it. Check the numbers, then approve to charge their saved payment method, adjust, or waive.",
+    ], `${APP_BASE_URL}/admin/growth-advisor/today`, "Review in AI Growth Advisor"));
+  }
+}
+
+/** Approved commission rows only (Dec 18 2026). */
+export function commissionApproved(row: any): boolean {
+  if (row?.kind !== "commission") return true;
+  return Array.isArray(row.reminders_sent) && row.reminders_sent.some((x: any) => x?.type === "commission_approved");
 }
 
 // ─── Stripe ────────────────────────────────────────────────────────────────
