@@ -1,4 +1,6 @@
 import { isAppHost } from "@/lib/siteHost";
+import { LEGACY_PATHS } from "@/lib/legacyRoutes";
+import LegacyRedirect from "@/components/LegacyRedirect";
 import { lazy, Suspense } from "react";
 import { SalesmanGuard } from "@/components/SalesmanGuard";
 import { Loader2 } from "lucide-react";
@@ -22,60 +24,14 @@ function lazyP<T extends React.ComponentType<any>>(factory: () => Promise<{ defa
   return C;
 }
 // Portal shells load on demand so each role only downloads its own layout.
-const AppLayout = lazyP(() => import("@/components/AppLayout").then(m => ({ default: m.AppLayout })));
 const AdminLayout = lazyP(() => import("@/components/AdminLayout").then(m => ({ default: m.AdminLayout })));
 const EmployeeLayout = lazyP(() => import("@/components/EmployeeLayout").then(m => ({ default: m.EmployeeLayout })));
-import { PermissionGuard } from "@/components/PermissionGuard";
 import { ClientFlagGate } from "@/components/ClientFlagGate";
 import { ChunkErrorBoundary } from "@/components/ChunkErrorBoundary";
 
 // Pages
-const Dashboard = lazyP(() => import("./pages/Dashboard"));
-const CRM = lazyP(() => import("./pages/CRM"));
-const ContactDetail = lazyP(() => import("./pages/ContactDetail"));
-const CompanyDetail = lazyP(() => import("./pages/CompanyDetail"));
-const Website = lazyP(() => import("./pages/Website"));
-const SocialMedia = lazyP(() => import("./pages/SocialMedia"));
-const SEO = lazyP(() => import("./pages/SEO"));
-const PaidAds = lazyP(() => import("./pages/PaidAds"));
-const Reviews = lazyP(() => import("./pages/Reviews"));
-const Meetings = lazyP(() => import("./pages/Meetings"));
-const Reports = lazyP(() => import("./pages/Reports"));
-const SalesPipelineInsights = lazyP(() => import("./pages/SalesPipelineInsights"));
-const AIInsights = lazyP(() => import("./pages/AIInsights"));
-const Training = lazyP(() => import("./pages/Training"));
 const PipelineGuide = lazyP(() => import("./pages/PipelineGuide"));
-const SettingsPage = lazyP(() => import("./pages/Settings"));
-const Billing = lazyP(() => import("./pages/Billing"));
-const Tasks = lazyP(() => import("./pages/Tasks"));
-const Pipeline = lazyP(() => import("./pages/Pipeline"));
-
-const ProspectDetail = lazyP(() => import("./pages/ProspectDetail"));
-const AuditPack = lazyP(() => import("./pages/AuditPack"));
-const MeetingOutcome = lazyP(() => import("./pages/MeetingOutcome"));
-const WebsiteBuilder = lazyP(() => import("./pages/WebsiteBuilder"));
-const FunnelBuilder = lazyP(() => import("./pages/FunnelBuilder"));
-const LandingPageEditor = lazyP(() => import("./pages/LandingPageEditor"));
-const FormBuilder = lazyP(() => import("./pages/FormBuilder"));
-const ClientPerformance = lazyP(() => import("./pages/ClientPerformance"));
-const ClientReport = lazyP(() => import("./pages/ClientReport"));
-const Notifications = lazyP(() => import("./pages/Notifications"));
-const AgencyDashboard = lazyP(() => import("./pages/AgencyDashboard"));
 const NotFound = lazyP(() => import("./pages/NotFound"));
-const BusinessHealth = lazyP(() => import("./pages/BusinessHealth"));
-const RevenueOpportunities = lazyP(() => import("./pages/RevenueOpportunities"));
-const PriorityActions = lazyP(() => import("./pages/PriorityActions"));
-const LiveActivity = lazyP(() => import("./pages/LiveActivity"));
-const MarketResearch = lazyP(() => import("./pages/MarketResearch"));
-const CompetitorTracking = lazyP(() => import("./pages/CompetitorTracking"));
-const MeetingIntelligence = lazyP(() => import("./pages/MeetingIntelligence"));
-const Integrations = lazyP(() => import("./pages/Integrations"));
-const GrowthAdvisor = lazyP(() => import("./pages/GrowthAdvisor"));
-const TrackingAttribution = lazyP(() => import("./pages/TrackingAttribution"));
-const LifecycleNurture = lazyP(() => import("./pages/LifecycleNurture"));
-const FinancialCompliance = lazyP(() => import("./pages/FinancialCompliance"));
-const ReferralProgram = lazyP(() => import("./pages/ReferralProgram"));
-const AIVisibility = lazyP(() => import("./pages/AIVisibility"));
 const Auth = lazyP(() => import("./pages/Auth"));
 const PaySign = lazyP(() => import("./pages/PaySign"));
 const MeetingTextsOptIn = lazyP(() => import("./pages/MeetingTextsOptIn"));
@@ -156,50 +112,18 @@ const WebinarRegistration = lazyP(() => import("./pages/WebinarRegistration"));
 const MeetingCancel = lazyP(() => import("./pages/MeetingCancel"));
 const CheckinReschedule = lazyP(() => import("./pages/CheckinReschedule"));
 const TodosPage = lazyP(() => import("./pages/TodosPage"));
-const Onboarding = lazyP(() => import("./pages/Onboarding"));
-const Enterprise = lazyP(() => import("./pages/Enterprise"));
-const ClientSetup = lazyP(() => import("./pages/ClientSetup"));
-const BrandAssets = lazyP(() => import("./pages/BrandAssets"));
-
-const PlaceholderPage = lazyP(() => import("./pages/PlaceholderPage"));
-const InternalSystem = lazyP(() => import("./pages/InternalSystem"));
-const CalendarPage = lazyP(() => import("./pages/CalendarPage"));
-const BrandingSettings = lazyP(() => import("./pages/BrandingSettings"));
-const EmailPage = lazyP(() => import("./pages/Email"));
 const HowItWorks = lazyP(() => import("./pages/HowItWorks"));
 const BookingPage = lazyP(() => import("./pages/BookingPage"));
 
 const WorkspaceEntry = lazyP(() => import("./pages/WorkspaceEntry"));
-const Workforce = lazyP(() => import("./pages/Workforce"));
-const Chat = lazyP(() => import("./pages/Chat"));
-const Proposals = lazyP(() => import("./pages/Proposals"));
-const ClientDocuments = lazyP(() => import("./pages/ClientDocuments"));
-const HelpDesk = lazyP(() => import("./pages/HelpDesk"));
-const KnowledgeBase = lazyP(() => import("./pages/KnowledgeBase"));
-const CalendarManagement = lazyP(() => import("./pages/CalendarManagement"));
-const CalendarDetail = lazyP(() => import("./pages/CalendarDetail"));
-const AppointmentDetail = lazyP(() => import("./pages/AppointmentDetail"));
-const TeamManagement = lazyP(() => import("./pages/TeamManagement"));
-const BDRTeamPipeline = lazyP(() => import("./pages/BDRTeamPipeline"));
 const BDRLeadSourcing = lazyP(() => import("./pages/BDRLeadSourcing"));
-const SalesTeamPipeline = lazyP(() => import("./pages/SalesTeamPipeline"));
-const CalendarIntegrations = lazyP(() => import("./pages/CalendarIntegrations"));
 const ProposalView = lazyP(() => import("./pages/ProposalView"));
 const ClientCloseAndSign = lazyP(() => import("./pages/ClientCloseAndSign"));
-const ClientAgreementTemplate = lazyP(() => import("./pages/ClientAgreementTemplate"));
-const ClientPaymentSettings = lazyP(() => import("./pages/ClientPaymentSettings"));
-const OnboardingPipelineSetup = lazyP(() => import("./pages/OnboardingPipelineSetup"));
-const ClientCloseAndSend = lazyP(() => import("./pages/ClientCloseAndSend"));
-const SetupCenter = lazyP(() => import("./pages/SetupCenter"));
-const ServiceManager = lazyP(() => import("./pages/ServiceManager"));
-const ClientSuccessCenter = lazyP(() => import("./pages/ClientSuccessCenter"));
-const SupportTickets = lazyP(() => import("./pages/SupportTickets"));
 const ConversationsPage = lazyP(() => import("./pages/ConversationsPage"));
 const FollowUpQueue = lazyP(() => import("./pages/FollowUpQueue"));
 const MessageTemplates = lazyP(() => import("./pages/MessageTemplates"));
 const PublicSite = lazyP(() => import("./pages/PublicSite"));
 
-const SetupPortal = lazyP(() => import("./pages/SetupPortal"));
 const Landing = lazyP(() => import("./pages/Landing"));
 const Install = lazyP(() => import("./pages/Install"));
 const ActivateAccount = lazyP(() => import("./pages/ActivateAccount"));
@@ -217,7 +141,6 @@ const AdminTeamTraining = lazyP(() => import("./pages/admin/AdminTeamTraining"))
 const EmployeeRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.EmployeeRecordings })));
 const AdminRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.AdminRecordings })));
 const AdminClientRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.AdminClientRecordings })));
-const ClientRecordings = lazyP(() => import("./pages/recordings/RecordingsPages").then(m => ({ default: m.ClientRecordings })));
 const BDRMyLeads = lazyP(() => import("./pages/employee/BDRMyLeads"));
 const LeadOrganization = lazyP(() => import("./pages/employee/LeadOrganization"));
 const BDRMyStats = lazyP(() => import("./pages/employee/BDRMyStats"));
@@ -248,9 +171,6 @@ const AdminMeetingVault = lazyP(() => import("./pages/admin/AdminMeetingVault"))
 const AdminStaffCalendarView = lazyP(() => import("./pages/admin/AdminStaffCalendarView"));
 const AdminEmployeePerformance = lazyP(() => import("./pages/admin/AdminEmployeePerformance"));
 const AdminWebsites = lazyP(() => import("./pages/admin/AdminWebsites"));
-const Approvals = lazyP(() => import("./pages/Approvals"));
-const CallTracking = lazyP(() => import("./pages/CallTracking"));
-const ClientOverview = lazyP(() => import("./pages/ClientOverview"));
 import SessionGate from "@/components/SessionGate";
 import { PWAUpdateBanner } from "@/components/PWAUpdateBanner";
 
@@ -621,113 +541,8 @@ const App = () => {
               <Route path="/f/:slug" element={<FirmFormPublic />} />
               <Route path="/admin/firm-activation" element={<FirmActivation />} />
               <Route path="/admin/firm-activation/:clientId" element={<FirmActivation />} />
-              <Route element={<AppLayout />}>
-                <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/crm" element={<PermissionGuard moduleKey="crm"><CRM /></PermissionGuard>} />
-                <Route path="/crm/contacts/:contactId" element={<PermissionGuard moduleKey="crm"><ContactDetail /></PermissionGuard>} />
-                <Route path="/crm/companies/:companyId" element={<PermissionGuard moduleKey="crm"><CompanyDetail /></PermissionGuard>} />
-                <Route path="/call-tracking" element={<PermissionGuard moduleKey="crm"><CallTracking /></PermissionGuard>} />
-                <Route path="/client-overview" element={<ClientOverview />} />
-                <Route path="/sales-team" element={<PermissionGuard moduleKey="crm"><ClientFlagGate flag="has_sales_team"><SalesTeamPipeline /></ClientFlagGate></PermissionGuard>} />
-                <Route path="/website" element={<PermissionGuard moduleKey="website"><Website /></PermissionGuard>} />
-                <Route path="/social-media" element={<PermissionGuard moduleKey="social"><SocialMedia /></PermissionGuard>} />
-                <Route path="/seo" element={<PermissionGuard moduleKey="seo"><SEO /></PermissionGuard>} />
-                <Route path="/paid-ads" element={<PermissionGuard moduleKey="ads"><PaidAds /></PermissionGuard>} />
-                <Route path="/reviews" element={<PermissionGuard moduleKey="reviews"><Reviews /></PermissionGuard>} />
-                <Route path="/approvals" element={<PermissionGuard moduleKey="approvals"><Approvals /></PermissionGuard>} />
-                <Route path="/meetings" element={<Meetings />} />
-                <Route path="/reports" element={<PermissionGuard moduleKey="reports"><Reports /></PermissionGuard>} />
-                <Route path="/ai-insights" element={<PermissionGuard moduleKey="ai"><AIInsights /></PermissionGuard>} />
-                <Route path="/training" element={<PermissionGuard moduleKey="training"><Training /></PermissionGuard>} />
-                <Route path="/profile" element={<MyProfilePage />} />
-                <Route path="/settings" element={<PermissionGuard moduleKey="settings"><SettingsPage /></PermissionGuard>} />
-                <Route path="/billing" element={<Billing />} />
-                <Route path="/tasks" element={<Tasks />} />
-                <Route path="/pipeline" element={<PermissionGuard moduleKey="crm"><Pipeline /></PermissionGuard>} />
-                <Route path="/pipeline-insights" element={<PermissionGuard moduleKey="reports"><SalesPipelineInsights /></PermissionGuard>} />
-                <Route path="/inbox" element={<Navigate to="/conversations" replace />} />
-
-                
-                <Route path="/prospect-detail" element={<ProspectDetail />} />
-                <Route path="/audit-pack" element={<AuditPack />} />
-                <Route path="/meeting-outcome" element={<MeetingOutcome />} />
-                <Route path="/proposal-draft" element={<Navigate to="/admin/packages-pricing" replace />} />
-                <Route path="/website-builder" element={<PermissionGuard moduleKey="website"><WebsiteBuilder /></PermissionGuard>} />
-                <Route path="/funnel-builder" element={<PermissionGuard moduleKey="website"><FunnelBuilder /></PermissionGuard>} />
-                <Route path="/landing-pages" element={<PermissionGuard moduleKey="website"><LandingPageEditor /></PermissionGuard>} />
-                <Route path="/forms" element={<PermissionGuard moduleKey="forms"><FormBuilder /></PermissionGuard>} />
-                <Route path="/automations" element={<PermissionGuard moduleKey="intelligence"><AdminAutomations /></PermissionGuard>} />
-                <Route path="/client-performance" element={<PermissionGuard moduleKey="reports"><ClientPerformance /></PermissionGuard>} />
-                <Route path="/client-report" element={<PermissionGuard moduleKey="reports"><ClientReport /></PermissionGuard>} />
-                <Route path="/notifications" element={<Notifications />} />
-                <Route path="/agency" element={<AgencyDashboard />} />
-                <Route path="/integrations" element={<PermissionGuard moduleKey="settings"><Integrations /></PermissionGuard>} />
-                <Route path="/growth-advisor" element={<PermissionGuard moduleKey="ai"><GrowthAdvisor /></PermissionGuard>} />
-                <Route path="/tracking-attribution" element={<PermissionGuard moduleKey="reports"><TrackingAttribution /></PermissionGuard>} />
-                <Route path="/lifecycle-nurture" element={<PermissionGuard moduleKey="intelligence"><LifecycleNurture /></PermissionGuard>} />
-                <Route path="/financial-compliance" element={<PermissionGuard moduleKey="finance"><FinancialCompliance /></PermissionGuard>} />
-                <Route path="/referral-program" element={<PermissionGuard moduleKey="intelligence"><ReferralProgram /></PermissionGuard>} />
-                <Route path="/ai-visibility" element={<PermissionGuard moduleKey="ai"><AIVisibility /></PermissionGuard>} />
-                <Route path="/business-health" element={<PermissionGuard moduleKey="reports"><BusinessHealth /></PermissionGuard>} />
-                <Route path="/revenue-opportunities" element={<PermissionGuard moduleKey="reports"><RevenueOpportunities /></PermissionGuard>} />
-                <Route path="/priority-actions" element={<PriorityActions />} />
-                <Route path="/live-activity" element={<LiveActivity />} />
-                <Route path="/market-research" element={<PermissionGuard moduleKey="reports"><MarketResearch /></PermissionGuard>} />
-                <Route path="/competitor-tracking" element={<PermissionGuard moduleKey="reports"><CompetitorTracking /></PermissionGuard>} />
-                <Route path="/meeting-intelligence" element={<PermissionGuard moduleKey="meeting_intel"><MeetingIntelligence /></PermissionGuard>} />
-                <Route path="/onboarding" element={<Onboarding />} />
-                <Route path="/enterprise" element={<Enterprise />} />
-                <Route path="/client-setup" element={<ClientSetup />} />
-                <Route path="/setup-portal" element={<SetupPortal />} />
-                <Route path="/brand-assets" element={<BrandAssets />} />
-                <Route path="/internal-system" element={<InternalSystem />} />
-                <Route path="/sops" element={<PlaceholderPage title="SOPs" description="Standard operating procedures for your team." />} />
-                <Route path="/workflows" element={<PlaceholderPage title="Workflows" description="Internal process workflows and step-by-step playbooks." />} />
-                <Route path="/roles-permissions" element={<PlaceholderPage title="Roles & Permissions" description="Manage team roles and access levels." />} />
-                <Route path="/calendar" element={<PermissionGuard moduleKey="calendar"><CalendarPage /></PermissionGuard>} />
-                <Route path="/calendar-management" element={<PermissionGuard moduleKey="calendar" minLevel="edit"><CalendarManagement /></PermissionGuard>} />
-                <Route path="/calendar-management/:calendarId" element={<PermissionGuard moduleKey="calendar" minLevel="edit"><CalendarDetail /></PermissionGuard>} />
-                <Route path="/appointments/:appointmentId" element={<PermissionGuard moduleKey="calendar"><AppointmentDetail /></PermissionGuard>} />
-                <Route path="/email" element={<PermissionGuard moduleKey="email"><EmailPage /></PermissionGuard>} />
-                <Route path="/branding-settings" element={<PermissionGuard moduleKey="settings"><BrandingSettings /></PermissionGuard>} />
-                <Route path="/welcome" element={<Dashboard />} />
-                <Route path="/how-it-works" element={<HowItWorks />} />
-                <Route path="/workforce" element={<PermissionGuard moduleKey="workforce"><Workforce /></PermissionGuard>} />
-                <Route path="/chat" element={<PermissionGuard moduleKey="messaging"><Chat /></PermissionGuard>} />
-                <Route path="/content-planner" element={<Navigate to="/social-media" replace />} />
-                <Route path="/proposals" element={<PermissionGuard moduleKey="proposals"><Proposals /></PermissionGuard>} />
-                <Route path="/agreement-template" element={<PermissionGuard moduleKey="settings" minLevel="manage"><ClientAgreementTemplate /></PermissionGuard>} />
-                <Route path="/payment-settings" element={<PermissionGuard moduleKey="settings" minLevel="manage"><ClientPaymentSettings /></PermissionGuard>} />
-                <Route path="/onboarding-pipeline" element={<PermissionGuard moduleKey="crm"><OnboardingPipelineSetup /></PermissionGuard>} />
-                <Route path="/close-and-send/:dealId" element={<PermissionGuard moduleKey="crm"><ClientCloseAndSend /></PermissionGuard>} />
-                <Route path="/documents" element={<ClientDocuments />} />
-                <Route path="/recordings" element={<ClientRecordings />} />
-                
-                <Route path="/help-desk" element={<PermissionGuard moduleKey="support"><HelpDesk /></PermissionGuard>} />
-                <Route path="/knowledge-base" element={<PermissionGuard moduleKey="support"><KnowledgeBase /></PermissionGuard>} />
-                <Route path="/team" element={<PermissionGuard moduleKey="team"><AdminTeam /></PermissionGuard>} />
-                <Route path="/staff-calendars" element={<PermissionGuard moduleKey="team"><AdminStaffCalendars /></PermissionGuard>} />
-                <Route path="/staff-calendars/:calendarId" element={<PermissionGuard moduleKey="team"><AdminStaffCalendarView /></PermissionGuard>} />
-                <Route path="/employee-performance" element={<PermissionGuard moduleKey="team"><AdminEmployeePerformance /></PermissionGuard>} />
-                <Route path="/contractors" element={<AdminContractors />} />
-                <Route path="/commissions" element={<AdminCommissions />} />
-                <Route path="/legal-vault" element={<ClientLegalVault />} />
-                <Route path="/training-center" element={<PermissionGuard moduleKey="training"><PlaceholderPage title="Training" description="Training for your team is coming soon." /></PermissionGuard>} />
-                <Route path="/revenue-expansion" element={<PermissionGuard moduleKey="intelligence"><AdminRevenueExpansion /></PermissionGuard>} />
-                <Route path="/audit-logs" element={<PermissionGuard moduleKey="intelligence"><AdminAuditLogs /></PermissionGuard>} />
-                <Route path="/team-management" element={<TeamManagement />} />
-                <Route path="/bdr-team-pipeline" element={<ClientFlagGate flag="has_sales_team"><BDRTeamPipeline /></ClientFlagGate>} />
-                <Route path="/bdr-lead-sourcing" element={<ClientFlagGate flag="has_sales_team"><BDRLeadSourcing /></ClientFlagGate>} />
-                <Route path="/bdr-dialer" element={<PermissionGuard moduleKey="crm"><ClientFlagGate flag="has_sales_team"><SellGate><BDRDialer /></SellGate></ClientFlagGate></PermissionGuard>} />
-                <Route path="/calendar-integrations" element={<PermissionGuard moduleKey="calendar"><CalendarIntegrations /></PermissionGuard>} />
-                <Route path="/setup-center" element={<SetupCenter />} />
-                <Route path="/service-manager" element={<PermissionGuard moduleKey="services"><ServiceManager /></PermissionGuard>} />
-                <Route path="/client-success" element={<ClientSuccessCenter />} />
-                <Route path="/support-tickets" element={<PermissionGuard moduleKey="support"><SupportTickets /></PermissionGuard>} />
-                <Route path="/conversations" element={<PermissionGuard moduleKey="messaging"><ConversationsPage /></PermissionGuard>} />
-                <Route path="/follow-ups" element={<PermissionGuard moduleKey="crm"><FollowUpQueue /></PermissionGuard>} />
-                <Route path="/message-templates" element={<PermissionGuard moduleKey="messaging"><MessageTemplates /></PermissionGuard>} />
-              </Route>
+              {/* Dec 18 2026: the old client workspace is retired — every old path lands on today's page (src/lib/legacyRoutes.ts). */}
+              {LEGACY_PATHS.map((p) => <Route key={p} path={p} element={<LegacyRedirect />} />)}
 
               <Route path="*" element={<NotFound />} />
               </Routes>
