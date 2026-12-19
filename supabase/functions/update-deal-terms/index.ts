@@ -2,6 +2,7 @@
 // Blocked once the deal is paid+signed (requires a formal amendment instead).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildServiceAgreementHtml } from "../_shared/service-agreement-html.ts";
+import { loadPromoterDocs, withPromoterDocs } from "../_shared/promoterDocs.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -126,7 +127,10 @@ Deno.serve(async (req) => {
         venueCounty: agencySettings?.venue_county || "Santa Barbara County",
         dataRetentionDays: deal.data_retention_days ?? 365,
       });
-      const summaryDataUrl = `data:text/html;base64,${btoa(unescape(encodeURIComponent(summaryHtml)))}`;
+      // Dec 18 2026: keep the attorney's Promoter Agreement + Disclosure on commission agreements when the switch is on.
+      const withDocs = withPromoterDocs(summaryHtml, isCommission ? await loadPromoterDocs(supabase) : null, isCommission,
+        businessName, agencySettings?.legal_entity_name || "NewLight Marketing, LLC");
+      const summaryDataUrl = `data:text/html;base64,${btoa(unescape(encodeURIComponent(withDocs)))}`;
 
       for (const name of ["Service Agreement", "Receipt / Terms Summary"]) {
         await supabase

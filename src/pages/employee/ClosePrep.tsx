@@ -18,7 +18,6 @@ import PlanBuilder, { initialPlanState, type PlanState } from "@/components/pack
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
 import { defaultPrices } from "@/lib/packages";
 import { getDemoPkg } from "@/lib/demoPackage";
-import { useCommissionSetup } from "@/hooks/useCommissionSetup";
 import { commissionEligibility, FIRM_TYPE_LABEL } from "@/lib/commissionEligibility";
 import { firmTypeFromNiche } from "@/lib/firmActivation";
 
@@ -58,11 +57,10 @@ export default function ClosePrep() {
   const { leadId } = useParams<{ leadId: string }>();
   const navigate = useNavigate();
   const [lead, setLead] = useState<Lead | null>(null);
-  // Dec 18 2026: the firm type decides whether commission can be offered (RIA / hybrid only, once switched on).
-  const { setup: commissionSetup } = useCommissionSetup();
+  // Dec 18 2026: the firm type decides whether commission can be offered (RIA / hybrid only).
   const [firmType, setFirmType] = useState<string>("");
   useEffect(() => { if (lead) setFirmType((t) => t || firmTypeFromNiche(lead.niche) || ""); }, [lead]);
-  const commissionGate = useMemo(() => commissionEligibility(firmType, commissionSetup), [firmType, commissionSetup]);
+  const commissionGate = useMemo(() => commissionEligibility(firmType), [firmType]);
   const NICHE_LABEL: Record<string, string> = { ria: "RIA", hybrid: "Hybrid", advisor: "Broker-dealer advisor", insurance: "Insurance" };
   const saveFirmType = async (t: string) => {
     setFirmType(t);

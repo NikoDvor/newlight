@@ -9,6 +9,7 @@ import { cancelReplacedMeeting } from "../_shared/meetingSync.ts";
 import { type MailAttachment, repInvite } from "../_shared/meetingIcs.ts";
 import { attendeeEmail, type MeetingAttendee } from "../_shared/meetingAttendees.ts";
 import { esc, fmtMoney, buildServiceAgreementHtml, applyPlanTerms, AGREEMENT_VERSION } from "../_shared/service-agreement-html.ts";
+import { loadPromoterDocs, withPromoterDocs } from "../_shared/promoterDocs.ts";
 import { mergeDefaults, defaultPrices, buildPlan, pacificDate, type PackageKey } from "../_shared/packages.ts";
 import { sendEmail as nlSendEmail, emailHtml as nlEmailHtml, OPS_EMAIL as NL_OPS_EMAIL, APP_BASE_URL as NL_APP_BASE } from "../_shared/nlBilling.ts";
 
@@ -157,11 +158,15 @@ Deno.serve(async (req) => {
     // 1. Load the lead & confirm ownership
     const { data: lead, error: leadErr } = await supabase
       .from("nl_bdr_leads")
-      .select("id, user_id, client_id, provisioned_client_id, business_name, owner_name, phone, email, crm_contact_id, crm_deal_id, pipeline_stage, outcome_history, customer_notes, website, logo_url")
+      .select("id, user_id, client_id, provisioned_client_id, business_name, owner_name, phone, email, crm_contact_id, crm_deal_id, pipeline_stage, outcome_history, customer_notes, website, logo_url, niche")
       .eq("id", lead_id)
       .maybeSingle();
     if (leadErr || !lead) {
       return new Response(JSON.stringify({ error: "Lead not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+    // Dec 18 2026: commission is for RIAs and hybrid firms only (broker-dealer advisors: FINRA 2040; insurance: producer licensing).
+    if (isCommission && /insurance|broker/i.test(String((lead as any).niche || ""))) {
+      return new Response(JSON.stringify({ error: "Commission is for RIAs and hybrid firms only — this firm goes on the retainer." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     if (lead.user_id !== userId) {
       const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", actorId).in("role", ["admin", "operator"]).limit(1);
@@ -457,13 +462,17 @@ Deno.serve(async (req) => {
       dataRetentionDays: 365,
       noticeEmail: (agencySettings as any)?.notice_email || null,
     });
-    const finalAgreementHtml = planInfo ? applyPlanTerms(summaryHtml, {
+    const planAgreementHtml = planInfo ? applyPlanTerms(summaryHtml, {
       packageKey: pkgKey!, packageLabel: planInfo.pkg.label, steps: planInfo.pkg.steps, cadence,
       ongoing: isCommission ? "commission" : "retainer", setup: Number(initial_fee || 0), monthly: Number(recurring_fee || 0),
       commissionRate: commission_rate != null ? Number(commission_rate) : null, commissionRateOngoing: commission_rate_ongoing != null ? Number(commission_rate_ongoing) : null,
       paymentPlan, paymentPlanTotal: planInfo.preview.paymentPlanTotal, annualFirst: planInfo.preview.annualFirst, annualRenewal: planInfo.preview.annualRenewal,
       minAdBudget: planInfo.pkg.min_ad_budget,
     }) : summaryHtml;
+    // Dec 18 2026: commission clients also get the attorney's Promoter Agreement + Disclosure when the switch is on.
+    const promoterDocs = pricing_model === "commission" ? await loadPromoterDocs(supabase) : null;
+    const finalAgreementHtml = withPromoterDocs(planAgreementHtml, promoterDocs, pricing_model === "commission",
+      lead.business_name, agencySettings?.legal_entity_name || "NewLight Marketing, LLC");
     const agreementHashBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(finalAgreementHtml)));
     const agreementSha256 = Array.from(agreementHashBytes).map((b) => b.toString(16).padStart(2, "0")).join("");
     const summaryDataUrl = `data:text/html;base64,${btoa(unescape(encodeURIComponent(finalAgreementHtml)))}`;
@@ -477,7 +486,7 @@ Deno.serve(async (req) => {
         // Real per-business workspace, used by client-facing document/billing views.
         provisioned_client_id: (lead as any).provisioned_client_id ?? null,
         envelope_type: "service_agreement",
-        title: `Service Agreement — ${lead.business_name}`,
+        title: promoterDocs ? `Service Agreement + Promoter Agreement — ${lead.business_name}` : `Service Agreement — ${lead.business_name}`,
         status: "draft",
         related_type: "crm_deal",
         related_id: dealId,
