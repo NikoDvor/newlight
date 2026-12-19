@@ -108,7 +108,7 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
   const isNew = leadId === "new";
   const { defs, loaded: defsLoaded } = usePackageDefaults();
   const [lead, setLead] = useState<Lead | null>(null);
-  // Dec 18 2026: commission only for RIAs / hybrids, once NewLight's commission setup is done and the state allows it.
+  // Dec 18 2026: commission only for RIAs / hybrids, once NewLight switches it on.
   const { setup: commissionSetup } = useCommissionSetup();
   const [firmType, setFirmType] = useState("");
   useEffect(() => { setFirmType(firmTypeFromNiche((lead as any)?.niche) || ""); }, [lead]);
@@ -479,7 +479,7 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
                       className={`rounded-md border px-2 py-1 text-[11px] ${firmType === t ? "border-sky-400 bg-sky-400/15 text-white" : "border-white/10 text-white/60"}`}>{FIRM_TYPE_LABEL[t]}</button>
                   ))}
                 </div>
-                <PlanBuilder defs={defs} value={plan} onChange={setPlan} commission={commissionEligibility(firmType, p.state, commissionSetup)} />
+                <PlanBuilder defs={defs} value={plan} onChange={setPlan} commission={commissionEligibility(firmType, commissionSetup)} />
               </> : <Loader2 className="h-4 w-4 animate-spin text-white/50" />}</div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block"><span className="mb-1 block text-[11px] text-white/55">Their goal (KPI target)</span><input className={field} value={kpi} onChange={(e) => setKpi(e.target.value)} placeholder="e.g. 20 booked meetings a month" /></label>

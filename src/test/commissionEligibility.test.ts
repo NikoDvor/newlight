@@ -1,35 +1,24 @@
 import { describe, it, expect } from "vitest";
 import { commissionEligibility, emptySetup, parseSetup, setupReady, type CommissionSetup } from "@/lib/commissionEligibility";
 
-const ready = (): CommissionSetup => ({
-  licensed: [{ name: "Niko", series65_passed_on: "2027-02-01", registered_states: ["MA", "NC"] }],
-  attorney_name: "Jane Law", attorney_approved_on: "2027-02-10",
-  disclosure_text: "NewLight is paid by the firm for introducing you; NewLight is not a client of the firm. This is a conflict of interest.",
-  states: { MO: "open", NC: "licensed", TX: "licensed", WI: "not_allowed" },
-});
+const ready = (): CommissionSetup => ({ ...emptySetup(), series65_done: true, attorney_done: true, disclosure_done: true });
 
 describe("commission eligibility", () => {
   it("only RIAs and hybrids", () => {
-    expect(commissionEligibility("insurance", "MO", ready()).ok).toBe(false);
-    expect(commissionEligibility("advisor", "MO", ready()).ok).toBe(false);
-    expect(commissionEligibility("ria", "MO", ready()).ok).toBe(true);
-    expect(commissionEligibility("hybrid", "MO", ready()).note).toMatch(/advisory fees only/);
-    expect(commissionEligibility("", "MO", ready()).ok).toBe(false);
+    expect(commissionEligibility("insurance", ready()).ok).toBe(false);
+    expect(commissionEligibility("advisor", ready()).ok).toBe(false);
+    expect(commissionEligibility("ria", ready()).ok).toBe(true);
+    expect(commissionEligibility("hybrid", ready()).note).toMatch(/advisory fees only/);
+    expect(commissionEligibility("", ready()).ok).toBe(false);
   });
-  it("locked until NewLight's setup is done", () => {
+  it("locked until all three switches are on", () => {
     expect(setupReady(emptySetup())).toBe(false);
-    expect(commissionEligibility("ria", "MO", emptySetup()).reason).toMatch(/isn't set up/);
+    expect(commissionEligibility("ria", emptySetup()).reason).toMatch(/isn't switched on/);
+    expect(commissionEligibility("ria", { ...ready(), attorney_done: false }).ok).toBe(false);
     expect(setupReady(ready())).toBe(true);
   });
-  it("follows the state survey", () => {
-    expect(commissionEligibility("ria", "WI", ready()).ok).toBe(false);
-    expect(commissionEligibility("ria", "nc", ready()).ok).toBe(true);   // licensed person registered there
-    expect(commissionEligibility("ria", "TX", ready()).ok).toBe(false);  // needs registration, none
-    expect(commissionEligibility("ria", "FL", ready()).ok).toBe(false);  // not surveyed
-    expect(commissionEligibility("ria", "", ready()).ok).toBe(false);
-  });
   it("parses stored JSON safely", () => {
-    expect(parseSetup("not json").licensed).toEqual([]);
-    expect(parseSetup(JSON.stringify(ready())).attorney_name).toBe("Jane Law");
+    expect(parseSetup("not json")).toEqual(emptySetup());
+    expect(parseSetup(JSON.stringify({ series65_done: true, licensed: [] })).series65_done).toBe(true);
   });
 });

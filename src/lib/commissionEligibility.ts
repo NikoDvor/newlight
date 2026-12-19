@@ -1,67 +1,66 @@
 /**
- * Who can be offered commission pricing (Dec 18 2026, Niko + compliance research):
+ * Who can be offered commission pricing (Dec 18 2026, Niko):
  *  - Firm types: RIA and hybrid only. Hybrid = commission on ADVISORY fees only. Advisors at broker-dealers ("advisor")
- *    and insurance firms get flat pricing (FINRA Rule 2040 / state insurance producer-licensing rules).
- *  - NewLight must be set up first: someone holds the Series 65, an attorney approved the commission / promoter terms,
- *    and the promoter disclosure text is written. Until then commission shows locked everywhere.
- *  - States: the attorney's state survey marks each state. "not_allowed" blocks commission for firms there;
- *    "licensed" needs a licensed person registered in that state; "open" needs nothing more; "unknown" counts as "licensed".
- * Stored as JSON in nl_contractor_settings (key "commission_setup"): admins write, staff read.
+ *    and insurance firms are always flat-fee (FINRA Rule 2040 / state insurance producer licensing).
+ *  - NewLight switches it on with three switches in Packages & Pricing → Commission setup: Series 65 passed, attorney
+ *    approved the terms, promoter disclosure ready. Until all three are on, commission shows locked everywhere.
+ *  - No state or territory logic in the app (Niko): state rules are taught in the training guide
+ *    (Our Offer → "Growth after 90 days — retainer or commission").
+ * Stored as JSON in nl_contractor_settings (key "commission_setup"): admins write, signed-in users read.
  */
 import type { FirmTypeKey } from "@/lib/subAccountPlan";
 
-export type StateRule = "open" | "licensed" | "not_allowed" | "unknown";
-export interface LicensedPerson { name: string; series65_passed_on: string; registered_states: string[] }
 export interface CommissionSetup {
-  licensed: LicensedPerson[];
+  series65_done: boolean;
+  attorney_done: boolean;
+  disclosure_done: boolean;
+  /** Optional details under each switch. */
+  series65_holder: string;
+  series65_passed_on: string;
   attorney_name: string;
   attorney_approved_on: string;
   disclosure_text: string;
-  states: Record<string, StateRule>;
 }
 export const SETUP_KEY = "commission_setup";
 export const COMMISSION_FIRM_TYPES: FirmTypeKey[] = ["ria", "hybrid"];
 
-export const US_STATES = ["AL","AK","AZ","AR","CA","CO","CT","DE","DC","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY"];
-
-export const emptySetup = (): CommissionSetup => ({ licensed: [], attorney_name: "", attorney_approved_on: "", disclosure_text: "", states: {} });
+export const emptySetup = (): CommissionSetup => ({
+  series65_done: false, attorney_done: false, disclosure_done: false,
+  series65_holder: "", series65_passed_on: "", attorney_name: "", attorney_approved_on: "", disclosure_text: "",
+});
 
 export function parseSetup(raw: string | null | undefined): CommissionSetup {
-  try { const v = JSON.parse(raw || ""); return { ...emptySetup(), ...v, licensed: Array.isArray(v?.licensed) ? v.licensed : [], states: v?.states || {} }; }
-  catch { return emptySetup(); }
+  try {
+    const v = JSON.parse(raw || "");
+    const e = emptySetup();
+    return {
+      series65_done: !!v?.series65_done, attorney_done: !!v?.attorney_done, disclosure_done: !!v?.disclosure_done,
+      series65_holder: String(v?.series65_holder ?? e.series65_holder), series65_passed_on: String(v?.series65_passed_on ?? ""),
+      attorney_name: String(v?.attorney_name ?? ""), attorney_approved_on: String(v?.attorney_approved_on ?? ""), disclosure_text: String(v?.disclosure_text ?? ""),
+    };
+  } catch { return emptySetup(); }
 }
 
-/** The NewLight-side checklist. */
+/** The three switches. */
 export function setupChecklist(s: CommissionSetup) {
   return [
-    { key: "series65", label: "Someone at NewLight passed the Series 65", done: s.licensed.some((p) => !!p.series65_passed_on && !!p.name.trim()) },
-    { key: "attorney", label: "A securities attorney approved the commission / promoter terms", done: !!s.attorney_name.trim() && !!s.attorney_approved_on },
-    { key: "disclosure", label: "Promoter disclosure written (what prospects are told: we're paid, not a client, the conflict)", done: s.disclosure_text.trim().length >= 40 },
-    { key: "states", label: "Attorney's state survey entered (at least one state marked)", done: Object.values(s.states).some((r) => r && r !== "unknown") },
+    { key: "series65_done" as const, label: "Series 65 passed", done: s.series65_done },
+    { key: "attorney_done" as const, label: "Attorney approved the commission terms", done: s.attorney_done },
+    { key: "disclosure_done" as const, label: "Promoter disclosure ready", done: s.disclosure_done },
   ];
 }
 export const setupReady = (s: CommissionSetup) => setupChecklist(s).every((c) => c.done);
 
-export const stateRule = (s: CommissionSetup, st?: string | null): StateRule => (st ? s.states[st.toUpperCase()] || "unknown" : "unknown");
-export const licensedIn = (s: CommissionSetup, st: string) => s.licensed.filter((p) => p.series65_passed_on && p.registered_states.map((x) => x.toUpperCase()).includes(st.toUpperCase()));
-
 export const FIRM_TYPE_LABEL: Record<string, string> = { ria: "RIA", hybrid: "Hybrid (RIA + broker-dealer)", advisor: "Advisor at a broker-dealer", insurance: "Insurance", agency: "Agency" };
 
 /** Can this firm be offered commission? `reason` says why not (shown on the locked option). */
-export function commissionEligibility(firmType: string | null | undefined, firmState: string | null | undefined, s: CommissionSetup): { ok: boolean; reason: string; note?: string } {
+export function commissionEligibility(firmType: string | null | undefined, s: CommissionSetup): { ok: boolean; reason: string; note?: string } {
   if (!firmType) return { ok: false, reason: "Pick the firm type first — commission is for RIAs and hybrid firms only." };
   if (!COMMISSION_FIRM_TYPES.includes(firmType as FirmTypeKey)) {
     return { ok: false, reason: firmType === "insurance"
       ? "Insurance firms are flat-fee: commission on insurance sales needs an insurance producer license."
       : firmType === "advisor" ? "Advisors at a broker-dealer are flat-fee: FINRA Rule 2040 bars sharing their commissions." : "Commission is for RIAs and hybrid firms only." };
   }
-  if (!setupReady(s)) return { ok: false, reason: "Commission isn't set up yet — finish Commission setup (Series 65, attorney approval, disclosure, state survey)." };
-  const st = (firmState || "").trim().toUpperCase();
-  if (!st) return { ok: false, reason: "Add the firm's state — commission depends on the state's rules." };
-  const rule = stateRule(s, st);
-  if (rule === "not_allowed") return { ok: false, reason: `Commission isn't allowed for firms in ${st} (attorney's state survey).` };
-  if ((rule === "licensed" || rule === "unknown") && !licensedIn(s, st).length) {
-    return { ok: false, reason: rule === "unknown" ? `${st} isn't in the state survey yet — mark it, or register a licensed person there.` : `${st} needs a licensed person registered there — none is yet.` };
-  }
+  if (!setupReady(s)) return { ok: false, reason: "Commission isn't switched on yet (Packages & Pricing → Commission setup)." };
   return { ok: true, reason: "", note: firmType === "hybrid" ? "Hybrid: commission is on their advisory fees only — never brokerage commissions." : undefined };
 }
