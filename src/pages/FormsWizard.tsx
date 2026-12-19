@@ -16,6 +16,9 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { computeAvailableSlots, weeklyMapToRows } from "@/lib/availabilitySlots";
 import { TEAM_SIZES, form1Modules } from "@/lib/form1Modules";
 import PlanBuilder, { initialPlanState, type PlanState } from "@/components/packages/PlanBuilder";
+import { useCommissionSetup } from "@/hooks/useCommissionSetup";
+import { commissionEligibility, FIRM_TYPE_LABEL } from "@/lib/commissionEligibility";
+import { firmTypeFromNiche } from "@/lib/firmActivation";
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
 import {
   FORMS, canSelect, formProgress, isPast, missingFields, nextForm, sectionState, toggleForm,
@@ -105,6 +108,10 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
   const isNew = leadId === "new";
   const { defs, loaded: defsLoaded } = usePackageDefaults();
   const [lead, setLead] = useState<Lead | null>(null);
+  // Dec 18 2026: commission only for RIAs / hybrids, once NewLight's commission setup is done and the state allows it.
+  const { setup: commissionSetup } = useCommissionSetup();
+  const [firmType, setFirmType] = useState("");
+  useEffect(() => { setFirmType(firmTypeFromNiche((lead as any)?.niche) || ""); }, [lead]);
   const [deal, setDeal] = useState<Deal | null>(null);
   const [marks, setMarks] = useState<FormMark[]>([]);
   const [discoveryAt, setDiscoveryAt] = useState<string | null>(null);
@@ -141,7 +148,7 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
   const load = useCallback(async () => {
     if (isNew) { setLead(null); setOwnerId(admin ? null : userId); return; }
     setLoading(true);
-    const { data: l } = await db.from("nl_bdr_leads").select("id, user_id, business_name, owner_name, email, phone, website, city, state, pipeline_stage, crm_deal_id, skipped_discovery, provisioned_client_id").eq("id", leadId).maybeSingle();
+    const { data: l } = await db.from("nl_bdr_leads").select("id, user_id, business_name, owner_name, email, phone, website, city, state, niche, pipeline_stage, crm_deal_id, skipped_discovery, provisioned_client_id").eq("id", leadId).maybeSingle();
     if (!l) { setLoading(false); setLead(null); return; }
     setLead(l); setOwnerId(l.user_id);
     setP({ owner_name: l.owner_name || "", business_name: l.business_name || "", email: l.email || "", phone: l.phone || "", website: l.website || "", city: l.city || "", state: l.state || "" });
@@ -464,7 +471,16 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
                   <div className="flex gap-2">{(["yes", "no"] as const).map((v) => <button key={v} onClick={() => setCompliance(v)} className={`flex-1 rounded-lg border px-3 py-2 text-sm ${compliance === v ? "border-sky-400 bg-sky-400/15 text-white" : "border-white/10 text-white/60"}`}>{v === "yes" ? "Yes" : "No"}</button>)}</div>
                 </div>
               </div>
-              <div className="rounded-xl border border-white/10 p-3">{plan && defsLoaded ? <PlanBuilder defs={defs} value={plan} onChange={setPlan} /> : <Loader2 className="h-4 w-4 animate-spin text-white/50" />}</div>
+              <div className="rounded-xl border border-white/10 p-3">{plan && defsLoaded ? <>
+                <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-white/55">Firm type</span>
+                  {(["ria", "hybrid", "advisor", "insurance"] as const).map((t) => (
+                    <button key={t} type="button" onClick={async () => { setFirmType(t); if (lead) await db.from("nl_bdr_leads").update({ niche: ({ ria: "RIA", hybrid: "Hybrid", advisor: "Broker-dealer advisor", insurance: "Insurance" } as any)[t] }).eq("id", lead.id); }}
+                      className={`rounded-md border px-2 py-1 text-[11px] ${firmType === t ? "border-sky-400 bg-sky-400/15 text-white" : "border-white/10 text-white/60"}`}>{FIRM_TYPE_LABEL[t]}</button>
+                  ))}
+                </div>
+                <PlanBuilder defs={defs} value={plan} onChange={setPlan} commission={commissionEligibility(firmType, p.state, commissionSetup)} />
+              </> : <Loader2 className="h-4 w-4 animate-spin text-white/50" />}</div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block"><span className="mb-1 block text-[11px] text-white/55">Their goal (KPI target)</span><input className={field} value={kpi} onChange={(e) => setKpi(e.target.value)} placeholder="e.g. 20 booked meetings a month" /></label>
                 <label className="block"><span className="mb-1 block text-[11px] text-white/55">Closer name (commission)</span><input className={field} value={closerName} onChange={(e) => setCloserName(e.target.value)} placeholder={admin ? "The salesman's name" : "Your full name"} /></label>

@@ -18,6 +18,9 @@ import PlanBuilder, { initialPlanState, type PlanState } from "@/components/pack
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
 import { defaultPrices } from "@/lib/packages";
 import { getDemoPkg } from "@/lib/demoPackage";
+import { useCommissionSetup } from "@/hooks/useCommissionSetup";
+import { commissionEligibility, FIRM_TYPE_LABEL } from "@/lib/commissionEligibility";
+import { firmTypeFromNiche } from "@/lib/firmActivation";
 
 // What an earlier Onboarding Prep (2) submission saved on the deal (re-opening Onboarding Prep (2) starts from these numbers).
 interface SavedDeal {
@@ -39,6 +42,8 @@ interface SavedDeal {
 
 interface Lead {
   id: string;
+  niche?: string | null;
+  state?: string | null;
   business_name: string;
   owner_name: string | null;
   phone: string | null;
@@ -53,6 +58,21 @@ export default function ClosePrep() {
   const { leadId } = useParams<{ leadId: string }>();
   const navigate = useNavigate();
   const [lead, setLead] = useState<Lead | null>(null);
+  // Dec 18 2026: firm type + state decide whether commission can be offered (RIA / hybrid only, state rules).
+  const { setup: commissionSetup } = useCommissionSetup();
+  const [firmType, setFirmType] = useState<string>("");
+  const [firmState, setFirmState] = useState<string>("");
+  useEffect(() => { if (lead) { setFirmType((t) => t || firmTypeFromNiche(lead.niche) || ""); setFirmState((x) => x || (lead.state || "").toUpperCase()); } }, [lead]);
+  const commissionGate = useMemo(() => commissionEligibility(firmType, firmState, commissionSetup), [firmType, firmState, commissionSetup]);
+  const NICHE_LABEL: Record<string, string> = { ria: "RIA", hybrid: "Hybrid", advisor: "Broker-dealer advisor", insurance: "Insurance" };
+  const saveFirmType = async (t: string) => {
+    setFirmType(t);
+    if (lead) await (supabase as any).from("nl_bdr_leads").update({ niche: NICHE_LABEL[t] || t }).eq("id", lead.id);
+  };
+  const saveFirmState = async (st: string) => {
+    const v = st.trim().toUpperCase().slice(0, 2); setFirmState(v);
+    if (lead && v.length === 2) await (supabase as any).from("nl_bdr_leads").update({ state: v }).eq("id", lead.id);
+  };
   const [availability, setAvailability] = useState<any>(null);
   const [calTimezone, setCalTimezone] = useState<string>("America/Los_Angeles");
   const [loading, setLoading] = useState(true);
@@ -111,7 +131,7 @@ export default function ClosePrep() {
 
       const { data: ld } = await (supabase as any)
         .from("nl_bdr_leads")
-        .select("id, business_name, owner_name, phone, email, website, city, user_id, crm_deal_id")
+        .select("id, business_name, owner_name, phone, email, website, city, state, niche, user_id, crm_deal_id")
         .eq("id", leadId)
         .maybeSingle();
       setLead(ld || null);
@@ -474,7 +494,18 @@ export default function ClosePrep() {
           <p className="text-[11px] text-white/45 mt-0.5">Pick the package and how they'll pay. Prices fill in automatically — use Edit only for a negotiated number. This is exactly what goes into their service agreement.</p>
         </div>
         {plan ? (
-          <PlanBuilder defs={defs} value={plan} onChange={setPlan} lockAvgFromDiscovery={discoveryAvg} />
+          <>
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-2.5">
+              <span className="text-[11px] uppercase tracking-wider text-white/50">Firm type</span>
+              {(["ria", "hybrid", "advisor", "insurance"] as const).map((t) => (
+                <button key={t} type="button" onClick={() => saveFirmType(t)}
+                  className={`rounded-md border px-2 py-1 text-[11.5px] ${firmType === t ? "border-sky-400 bg-sky-400/10 text-white" : "border-white/10 text-white/60 hover:text-white"}`}>{FIRM_TYPE_LABEL[t]}</button>
+              ))}
+              <span className="ml-2 text-[11px] uppercase tracking-wider text-white/50">State</span>
+              <Input value={firmState} onChange={(e) => saveFirmState(e.target.value)} placeholder="MA" maxLength={2} className="h-7 w-14 bg-white/5 border-white/10 text-white uppercase" />
+            </div>
+            <PlanBuilder defs={defs} value={plan} onChange={setPlan} lockAvgFromDiscovery={discoveryAvg} commission={commissionGate} />
+          </>
         ) : (
           <div className="py-6 text-center"><Loader2 className="h-5 w-5 animate-spin text-white/40 mx-auto" /></div>
         )}

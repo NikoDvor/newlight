@@ -10,12 +10,13 @@ import { DEFAULT_PACKAGES, PACKAGE_ORDER, annualAmounts, defaultPrices, money, t
 import PlanBuilder, { initialPlanState, type PlanState } from "@/components/packages/PlanBuilder";
 import { usePackageDefaults, MethodTag } from "@/components/packages/PlanPreview";
 import { AdminDealPlan } from "@/components/packages/PlanAccount";
+import { CommissionSetupPanel } from "@/components/admin/CommissionSetupPanel";
 
 /**
  * Packages & Pricing (admin): approvals for custom prices, every upcoming / overdue charge, package defaults,
  * a simulator (same engine as Onboarding Prep (2) and Pay & Sign), wire details, and the rules in plain words.
  */
-type Tab = "approvals" | "billing" | "defaults" | "simulator" | "wire" | "rules";
+type Tab = "approvals" | "billing" | "defaults" | "simulator" | "wire" | "rules" | "commission";
 const TABS: { k: Tab; label: string; icon: any }[] = [
   { k: "approvals", label: "Custom prices", icon: ShieldCheck },
   { k: "billing", label: "Charges", icon: Receipt },
@@ -23,6 +24,7 @@ const TABS: { k: Tab; label: string; icon: any }[] = [
   { k: "defaults", label: "Defaults", icon: Settings2 },
   { k: "wire", label: "Wire details", icon: Landmark },
   { k: "rules", label: "Rules", icon: BookOpen },
+  { k: "commission", label: "Commission setup", icon: ListChecks },
 ];
 const PK: Record<string, string> = { growth: "Growth", command_center: "Command Center", enterprise: "Enterprise" };
 
@@ -52,6 +54,7 @@ export default function AdminPackagesPricing() {
           {tab === "defaults" && <Defaults defs={defs} onSaved={reload} />}
           {tab === "wire" && <WireSettings />}
           {tab === "rules" && <Rules defs={defs} />}
+          {tab === "commission" && <CommissionSetupPanel />}
         </>
       )}
     </div>

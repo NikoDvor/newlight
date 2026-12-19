@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { Pencil, RotateCcw } from "lucide-react";
+import { Lock, Pencil, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
   PACKAGE_ORDER, avgWords, buildPlan, defaultPrices, money,
@@ -73,12 +73,14 @@ function PriceField({ label, val, def, editing, onEdit, onVal, hint }: { label: 
  * Package + price + payment-option picker with a live dated preview.
  * Prices fill in automatically (Growth from the average client value); each has an Edit pencil for negotiated numbers.
  */
-export default function PlanBuilder({ defs, value, onChange, showSignDate = false, lockAvgFromDiscovery }: {
+export default function PlanBuilder({ defs, value, onChange, showSignDate = false, lockAvgFromDiscovery, commission }: {
   defs: Record<PackageKey, PackageDefaults>;
   value: PlanState;
   onChange: (v: PlanState) => void;
   showSignDate?: boolean;
   lockAvgFromDiscovery?: number | null; // average client value found in Discovery numbers
+  /** Dec 18 2026: whether commission may be offered to this firm (RIA / hybrid, NewLight set up, state allows). Omit = allowed (admin pricing page). */
+  commission?: { ok: boolean; reason: string; note?: string };
 }) {
   const pkg = defs[value.pkg];
   const dflt = useMemo(() => defaultPrices(pkg, value.avgClient), [pkg, value.avgClient]);
@@ -96,6 +98,11 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
   const plan = useMemo(() => planFromState(defs, value), [defs, value]);
   const isGrowth = value.pkg === "growth";
 
+
+  // Commission can't stay picked once it's not allowed for this firm.
+  useEffect(() => {
+    if (commission && !commission.ok && value.ongoing === "commission") onChange({ ...value, ongoing: "retainer" });
+  }, [commission?.ok, value.ongoing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="space-y-4">
@@ -137,12 +144,20 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
             Payment plan · annual in 2 payments
           </button>
         )}
-        {isGrowth && value.cadence === "monthly" && (["retainer", "commission"] as const).map((o) => (
-          <button key={o} type="button" onClick={() => set({ ongoing: o })} className={chip(value.ongoing === o)}>
-            {o === "retainer" ? "Retainer" : `Commission ${value.commissionRate}% / ${value.commissionRateOngoing}%`}
-          </button>
-        ))}
+        {isGrowth && value.cadence === "monthly" && (["retainer", "commission"] as const).map((o) => {
+          const locked = o === "commission" && commission && !commission.ok;
+          return (
+            <button key={o} type="button" disabled={locked} title={locked ? commission!.reason : undefined} onClick={() => set({ ongoing: o })}
+              className={`${chip(value.ongoing === o)} ${locked ? "cursor-not-allowed opacity-45" : ""} inline-flex items-center gap-1.5`}>
+              {locked && <Lock className="h-3 w-3" />}
+              {o === "retainer" ? "Retainer" : `Commission ${value.commissionRate}% / ${value.commissionRateOngoing}%`}
+            </button>
+          );
+        })}
       </div>
+      {isGrowth && value.cadence === "monthly" && commission && (!commission.ok || commission.note) && (
+        <p className={`-mt-1 text-[11px] ${commission.ok ? "text-sky-200/80" : "text-white/45"}`}>{commission.ok ? commission.note : `Commission: ${commission.reason}`}</p>
+      )}
 
       {/* Prices */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

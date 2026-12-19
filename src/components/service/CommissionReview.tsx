@@ -15,7 +15,7 @@ const db = supabase as any;
 const money = (n: number) => `$${(Math.round(n * 100) / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const monthLabel = (d: string) => new Date(`${d.slice(0, 7)}-01T12:00:00Z`).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
 
-interface Item { row: any; deal: any; lines: any[]; tracked: { count: number; amount: number } }
+interface Item { row: any; deal: any; lines: any[]; tracked: { count: number; amount: number }; firmType?: string | null }
 
 export function CommissionReview() {
   const [items, setItems] = useState<Item[]>([]);
@@ -35,6 +35,8 @@ export function CommissionReview() {
       db.from("crm_deals").select("id, deal_name, commission_rate, commission_rate_ongoing, provisioned_client_id").in("id", dealIds),
       db.from("nl_attributed_revenue").select("deal_id, new_client_label, client_started_on, month, revenue").in("deal_id", dealIds),
     ]);
+    const cids = [...new Set(pending.map((r: any) => r.client_id).filter(Boolean))];
+    const { data: firms } = cids.length ? await db.from("clients").select("id, firm_type").in("id", cids) : { data: [] };
     const out: Item[] = [];
     for (const row of pending) {
       const deal = (deals || []).find((d: any) => d.id === row.deal_id) || {};
@@ -47,7 +49,7 @@ export function CommissionReview() {
           .neq("status", "confirmed").gte("created_at", `${row.period_start}T00:00:00Z`).lte("created_at", `${row.period_end}T23:59:59Z`);
         tracked = { count: (links || []).length, amount: (links || []).reduce((s: number, l: any) => s + (Number(l.matched_amount) || 0), 0) };
       }
-      out.push({ row, deal, lines, tracked });
+      out.push({ row, deal, lines, tracked, firmType: (firms || []).find((f: any) => f.id === cid)?.firm_type ?? null });
     }
     setItems(out);
   };
@@ -106,6 +108,8 @@ export function CommissionReview() {
                       {!calc.lines.length && <tr><td colSpan={4} className="text-white/50">No confirmed revenue lines found for this month.</td></tr>}
                     </tbody>
                   </table>
+                  {it.firmType && !["ria", "hybrid"].includes(it.firmType) && <p className="text-red-300">This firm is {it.firmType === "insurance" ? "an insurance firm" : it.firmType === "advisor" ? "a broker-dealer advisor" : `"${it.firmType}"`} — commission is only for RIAs and hybrid firms. Waive this and move them to a flat fee.</p>}
+                  {it.firmType === "hybrid" && <p className="text-sky-200/80">Hybrid firm: the revenue must be advisory fees only — no brokerage commissions.</p>}
                   {off && <p className="text-red-300">The lines add up to {money(calc.total)}, not {money(amt)} — revenue was changed after the row was made. Adjust to the right amount.</p>}
                   {it.tracked.count > 0 && <p className="text-white/50">Tracking also saw {it.tracked.count} more win{it.tracked.count === 1 ? "" : "s"}{it.tracked.amount ? ` worth ${money(it.tracked.amount)}` : ""} this month that the client hasn't confirmed. Not billed — ask them to confirm it in their account if it's theirs.</p>}
                   {adj ? (

@@ -377,7 +377,8 @@ export function ClientPlan({ clientId }: { clientId: string }) {
       {deal.package === "growth" && (
         <div className="rounded-xl border border-border bg-card p-4 space-y-2">
           <div className="text-sm font-semibold">Report revenue from new clients</div>
-          <p className="text-xs text-muted-foreground">Each month, add revenue from clients who came in through our campaigns. {deal.pricing_model === "commission" ? "Commission is billed from these numbers (or from your pipeline records if we don't hear back within 7 days)." : "This is how we track the guarantee."}</p>
+          <p className="text-xs text-muted-foreground">Each month, add revenue from clients who came in through our campaigns. {deal.pricing_model === "commission" ? "Commission is billed only from the numbers you confirm here — NewLight reviews each month before anything is charged." : "This is how we track the guarantee."}</p>
+          {deal.pricing_model === "commission" && <HybridAdvisoryNote clientId={clientId} />}
           <RevenueForm dark={false} onSubmit={async (v) => {
             try { await invokeBilling({ action: "client_add_revenue", client_id: clientId, ...v }); toast({ title: "Thanks — revenue recorded" }); await load(); }
             catch (e) { toast({ title: "Couldn't add", description: (e as Error).message, variant: "destructive" }); }
@@ -391,4 +392,15 @@ export function ClientPlan({ clientId }: { clientId: string }) {
       </div>
     </div>
   );
+}
+
+/** Dec 18 2026: hybrid firms report ADVISORY fees only — commission is never on brokerage commissions. */
+function HybridAdvisoryNote({ clientId }: { clientId: string }) {
+  const [hybrid, setHybrid] = useState(false);
+  useEffect(() => {
+    (supabase as any).from("clients").select("firm_type").eq("id", clientId).maybeSingle()
+      .then(({ data }: any) => setHybrid(data?.firm_type === "hybrid"), () => {});
+  }, [clientId]);
+  if (!hybrid) return null;
+  return <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs">Report <b>advisory fees only</b> from each new client — never commissions earned through your broker-dealer.</p>;
 }
