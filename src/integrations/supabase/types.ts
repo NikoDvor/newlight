@@ -23785,6 +23785,7 @@ export type Database = {
           rep_name: string
         }[]
       }
+      published_site_client: { Args: { p_slug: string }; Returns: string }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
