@@ -1,4 +1,5 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Lock, Pencil, RotateCcw } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import {
@@ -204,8 +205,33 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
   );
 }
 
+// Until crm_deals.terms exists (migration pending), only the no-charge path works (the browser marks it): the switches
+// that need the server (pay-only, sign-only, setup-only, tax) stay hidden so nothing looks set that isn't.
+let termsProbe: Promise<boolean> | null = null;
+function useTermsReady() {
+  const [ready, setReady] = useState<boolean | null>(null);
+  useEffect(() => {
+    termsProbe ??= Promise.resolve((supabase as any).from("crm_deals").select("terms").limit(1)).then((r: any) => !r.error).catch(() => false);
+    termsProbe.then(setReady);
+  }, []);
+  return ready;
+}
+
 /** Dec 18 2026: the four switches. Payment + Agreement off = Pay & Sign is skipped and the deal is Won · no charge. */
 function DealSwitches({ value, set }: { value: PlanState; set: (p: Partial<PlanState>) => void }) {
+  const ready = useTermsReady();
+  if (ready === null) return null;
+  if (!ready) {
+    const noCharge = value.payment === false && value.agreement === false;
+    return (
+      <button type="button" onClick={() => set({ payment: noCharge, agreement: noCharge })}
+        className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left ${noCharge ? "border-emerald-400/40 bg-emerald-400/[0.07]" : "border-white/10 bg-white/[0.03]"}`}>
+        <span><span className="block text-[12.5px] font-semibold text-white">No charge (no payment, nothing to sign)</span>
+          <span className="block text-[10.5px] text-white/45">{noCharge ? "Pay & Sign is skipped and they're Won · no charge." : "Turn on for a free client — they're marked Won with $0."}</span></span>
+        <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${noCharge ? "bg-emerald-500" : "bg-white/15"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${noCharge ? "left-[18px]" : "left-0.5"}`} /></span>
+      </button>
+    );
+  }
   const row = (label: string, hint: string, on: boolean, flip: () => void) => (
     <button type="button" onClick={flip} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left ${on ? "border-sky-400/40 bg-sky-400/[0.07]" : "border-white/10 bg-white/[0.02]"}`}>
       <span><span className="block text-[12.5px] font-semibold text-white">{label}</span><span className="block text-[10.5px] text-white/45">{hint}</span></span>
