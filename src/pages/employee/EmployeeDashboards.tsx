@@ -1,4 +1,5 @@
 import { CalendarClock, Clock3, DollarSign, Target, TrendingUp } from "lucide-react";
+import { CommissionAllowedButton } from "@/components/sales/CommissionAllowedButton";
 import { Card } from "@/components/ui/card";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { GenericPipelineDashboard } from "@/components/employee/GenericPipelineDashboard";
@@ -63,7 +64,10 @@ export function GenericEmployeeDashboard() {
   const name = employeeProfile?.full_name || user?.user_metadata?.full_name || user?.email;
   return (
     <div className="space-y-6">
-      <Header title={`${timeGreeting()}, ${firstName(name, user?.email)}`} />
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <Header title={`${timeGreeting()}, ${firstName(name, user?.email)}`} />
+        <CommissionAllowedButton />
+      </div>
       <ZoomSetupStep />
       <GenericPipelineDashboard />
     </div>

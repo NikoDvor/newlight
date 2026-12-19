@@ -1,4 +1,5 @@
 import { ListTodo } from "lucide-react";
+import { CommissionAllowedButton } from "@/components/sales/CommissionAllowedButton";
 import { TodoBoard } from "@/components/todos/TodoBoard";
 import { TodoReminderBanner } from "@/components/todos/TodoReminderBanner";
 import { SalesLiveItems } from "@/components/todos/SalesLiveItems";
@@ -112,6 +113,7 @@ export default function AdminPipeline() {
           ))}
         </div> : <span />}
         {tab === "overview" && <div className="flex items-center gap-2">
+          {!getAccountScope() && <CommissionAllowedButton />}
           {!getAccountScope() && <a href="/admin?tour=admin" className="rounded-lg border border-sky-400/30 px-2.5 py-1.5 text-xs font-semibold text-sky-200 hover:bg-sky-400/10">Tour the app</a>}
           <button type="button" role="switch" aria-checked={todayMode} onClick={() => setTodayMode((v) => !v)}
             title={todayMode ? "Every section shows today only" : "Each section uses its own time filter"}
