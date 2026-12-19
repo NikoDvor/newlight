@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { dealWonAt } from "@/lib/dealWon";
 import { periodAt, stepPeriod, type Period } from "@/lib/periods";
 
 /**
@@ -7,7 +8,7 @@ import { periodAt, stepPeriod, type Period } from "@/lib/periods";
  *
  * Definitions (sales meetings = bdr_calendar_events with a meeting_kind; Dialer call entries have none):
  *  - Booked      = a lead's FIRST booked meeting (its created_at = when it was booked). One per lead.
- *  - Won         = the lead's deal is paid + signed (crm_deals.paid_signed_at, or pay_sign_status paid_signed).
+ *  - Won         = the lead's deal is paid + signed (crm_deals.paid_signed_at, or pay_sign_status paid_signed), or won with no charge (src/lib/dealWon.ts).
  *  - Close rate  = of the leads first booked in the period, how many are won (whenever they closed).
  *  - Per meeting = wins in the period ÷ meetings held (attended) in the period.
  *  - Show-up     = attended ÷ (attended + no-show) for meetings that started in the period.
@@ -19,7 +20,7 @@ const db = supabase as any;
 
 export interface CRLead { id: string; user_id: string | null; crm_deal_id: string | null }
 export interface CREvent { lead_id: string | null; user_id: string | null; meeting_kind: string; attendance: string | null; starts_at: string; created_at: string }
-export interface CRDeal { id: string; paid_signed_at: string | null; pay_sign_status: string | null; close_prep_completed_at: string | null; updated_at: string | null }
+export interface CRDeal { id: string; paid_signed_at: string | null; pay_sign_status: string | null; close_prep_completed_at: string | null; updated_at: string | null; close_date?: string | null }
 export interface CRData { leads: CRLead[]; events: CREvent[]; deals: Record<string, CRDeal> }
 
 async function paged(make: (from: number) => any) {
@@ -42,7 +43,7 @@ export async function loadCloseRateData(): Promise<CRData> {
   const ids = Array.from(new Set(leads.map((l: CRLead) => l.crm_deal_id).filter(Boolean))) as string[];
   const deals: Record<string, CRDeal> = {};
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await db.from("crm_deals").select("id,paid_signed_at,pay_sign_status,close_prep_completed_at,updated_at").in("id", ids.slice(i, i + 200));
+    const { data, error } = await db.from("crm_deals").select("id,paid_signed_at,pay_sign_status,close_prep_completed_at,updated_at,close_date").in("id", ids.slice(i, i + 200));
     if (error) throw error;
     (data || []).forEach((d: CRDeal) => { deals[d.id] = d; });
   }
@@ -51,7 +52,7 @@ export async function loadCloseRateData(): Promise<CRData> {
 
 const t = (s: string | null | undefined) => (s ? Date.parse(s) : NaN);
 const inWin = (s: string | null | undefined, p: Period) => { const x = t(s); return x >= p.start.getTime() && x < p.end.getTime(); };
-const wonAt = (d?: CRDeal) => (!d ? null : d.paid_signed_at || (d.pay_sign_status === "paid_signed" ? d.updated_at : null));
+const wonAt = (d?: CRDeal) => dealWonAt(d); // Dec 18 2026: no-charge wins count too (src/lib/dealWon.ts)
 
 export interface Rate { num: number; den: number; pct: number | null }
 const rate = (num: number, den: number): Rate => ({ num, den, pct: den ? num / den : null });

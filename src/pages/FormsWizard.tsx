@@ -16,6 +16,7 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { computeAvailableSlots, weeklyMapToRows } from "@/lib/availabilitySlots";
 import { TEAM_SIZES, form1Modules } from "@/lib/form1Modules";
 import PlanBuilder, { initialPlanState, type PlanState } from "@/components/packages/PlanBuilder";
+import { markWonNoCharge, undoWonNoCharge } from "@/lib/dealWon";
 import { commissionEligibility, FIRM_TYPE_LABEL } from "@/lib/commissionEligibility";
 import { firmTypeFromNiche } from "@/lib/firmActivation";
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
@@ -239,13 +240,25 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
     if (skipReason.trim().length < 5) { toast.error("Write why this stage is skipped (a few words)"); return; }
     const { error } = await db.rpc("nl_mark_form", { p_lead: lead.id, p_form: skipFor, p_status: "skipped", p_reason: skipReason.trim() });
     if (error) { toast.error(error.message); return; }
+    // Dec 18 2026 (Niko): skipping Pay & Sign (3) = Won with no charge — counts as a win, $0 revenue, no commission.
+    if (skipFor === 3) {
+      const w = await markWonNoCharge({ leadId: lead.id, dealId: lead.crm_deal_id });
+      if (!w.ok) { toast.error(`Skipped, but couldn't mark Won: ${w.error}`); }
+      else { toast.success("Pay & Sign skipped — Won · no charge"); setSkipFor(null); setSkipReason(""); setSelected([]); load(); return; }
+    }
     toast.success(`${FORMS[skipFor - 1].name} skipped`);
     setSkipFor(null); setSkipReason(""); setSelected([]); load();
   };
   const unskip = async (n: FormNo) => {
     if (!lead) return;
     const { error } = await db.rpc("nl_unmark_form", { p_lead: lead.id, p_form: n });
-    if (error) toast.error(error.message); else { toast.success("Skip undone"); load(); }
+    if (error) { toast.error(error.message); return; }
+    // Undoing a Pay & Sign (3) skip also undoes the no-charge win (never touches a paid deal).
+    if (n === 3) {
+      const r = await undoWonNoCharge({ leadId: lead.id, dealId: lead.crm_deal_id });
+      if (!r.ok) toast.error(r.error || "Couldn't undo the win");
+    }
+    toast.success("Skip undone"); load();
   };
 
   // ── submit, in order ──
@@ -346,7 +359,10 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
         {skipFor && (
           <div className="mt-3 rounded-xl border border-amber-400/30 bg-amber-400/[0.06] p-3">
             <p className="text-sm font-semibold text-white">Skip {FORMS[skipFor - 1].name}?</p>
-            <p className="text-[11px] text-white/55">Moves the lead to {FORMS[skipFor - 1].stage} without this form. The reason is kept on the lead's history.</p>
+            <p className="text-[11px] text-white/55">{skipFor === 3
+              ? "Marks them Won with no charge: counts as a win, $0 revenue, no commission, and no payment reminders. If they pay later, send Pay & Sign and it counts from then."
+              : `Moves the lead to ${FORMS[skipFor - 1].stage} without this form.`} The reason is kept on the lead's history.</p>
+            {skipFor === 3 && <button type="button" onClick={() => setSkipReason("No charge")} className="mt-2 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-2 py-1 text-[11px] font-semibold text-emerald-100">No charge</button>}
             <textarea rows={2} value={skipReason} onChange={(e) => setSkipReason(e.target.value)} placeholder="Why? e.g. They signed on the first call" className={`${field} mt-2`} />
             <div className="mt-2 flex gap-2"><button onClick={skip} className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-semibold text-white">Skip it</button><button onClick={() => setSkipFor(null)} className="text-xs text-white/55">Cancel</button></div>
           </div>

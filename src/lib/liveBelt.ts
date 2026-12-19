@@ -42,6 +42,14 @@ export function behindPace(calls: number, goal: number, now = new Date()): boole
   return goal > 0 && done > 0.15 && calls < goal * done * 0.7;
 }
 
+/** Dec 18 2026: wins with no charge (no payment, close_date set) in [from, to) Pacific days — added to the "won" counts. */
+async function noChargeWins(by: (q: any, col: string) => any, from: Date, to: Date): Promise<number> {
+  const db = supabase as any;
+  const { count } = await by(db.from("crm_deals").select("id", { count: "exact", head: true }).eq("pay_sign_status", "no_charge")
+    .is("paid_signed_at", null).gte("close_date", ymd(from)).lt("close_date", ymd(to)), "assigned_user");
+  return count ?? 0;
+}
+
 export async function loadBelt(repUserId?: string): Promise<BeltData> {
   const uid = repUserId || null;
   const now = new Date();
@@ -75,7 +83,7 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
     by(db.from("crm_deals").select("id", { count: "exact", head: true }).gte("close_prep_completed_at", S).lt("close_prep_completed_at", E), "assigned_user").then(ok),
     by(db.from("nl_bdr_leads").select("id", { count: "exact", head: true }).is("released_at", null).eq("pipeline_stage", "expired_no_close_prep"), "user_id").then(ok),
     by(db.from("crm_deals").select("id, pay_sign_sent_at").not("pay_sign_sent_at", "is", null).is("paid_signed_at", null).is("lost_at", null)
-      .or("pay_sign_status.is.null,pay_sign_status.neq.paid_signed").limit(1000), "assigned_user").then(ok),
+      .or("pay_sign_status.is.null,pay_sign_status.not.in.(paid_signed,no_charge)").limit(1000), "assigned_user").then(ok),
     by(db.from("crm_deals").select("id", { count: "exact", head: true }).gte("paid_signed_at", S).lt("paid_signed_at", E), "assigned_user").then(ok),
     db.from("nl_billing_schedule").select("id", { count: "exact", head: true }).lt("due_date", ymd(now)).is("paid_at", null)
       .not("status", "in", "(paid,cancelled,waived)").then(ok),
@@ -146,7 +154,7 @@ export async function loadBelt(repUserId?: string): Promise<BeltData> {
     closing: meet("closing", false),
     extra2: meet("closing", true),
     form3: { n: waiting.length, sub: "waiting to pay & sign", late: waitingLate, lateLabel: "waiting 24h+" },
-    won: { n: (won as any).count ?? 0, sub: "won today", late: uid ? 0 : (overduePay as any).count ?? 0, lateLabel: "payments overdue" },
+    won: { n: ((won as any).count ?? 0) + await noChargeWins(by, s, e), sub: "won today", late: uid ? 0 : (overduePay as any).count ?? 0, lateLabel: "payments overdue" },
   };
 }
 
@@ -200,6 +208,6 @@ export async function loadBeltRange(repUserId: string | undefined, start: Date, 
     closing: { n: count("closing", false), sub: "meetings" },
     extra2: { n: count("closing", true), sub: "meetings" },
     form3: { n: (sent as any).count ?? 0, sub: "sent" },
-    won: { n: (won as any).count ?? 0, sub: "won" },
+    won: { n: ((won as any).count ?? 0) + await noChargeWins(by, start, end), sub: "won" },
   };
 }

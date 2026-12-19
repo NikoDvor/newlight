@@ -38,7 +38,7 @@ export async function loadClientList(): Promise<ClientListRow[]> {
   const { data: deals } = await db.from("crm_deals")
     .select("id, provisioned_client_id, assigned_user, paid_signed_at, package, billing_cadence, work_paused_at")
     .not("provisioned_client_id", "is", null)
-    .or("paid_signed_at.not.is.null,pay_sign_status.eq.paid_signed")
+    .or("paid_signed_at.not.is.null,pay_sign_status.eq.paid_signed,pay_sign_status.eq.no_charge")
     .order("paid_signed_at", { ascending: false });
   const list = ((deals || []) as any[]).filter((d, i, a) => !DEMO_OR_INTERNAL.includes(d.provisioned_client_id)
     && a.findIndex((x) => x.provisioned_client_id === d.provisioned_client_id) === i);

@@ -14,6 +14,7 @@
  * The main close rate stays first booked meeting → won (NewLight's definition).
  * Pure; tested in src/test/conversion.test.ts. Loader: loadConversionData() at the bottom.
  */
+import { dealWonAt, WON_COLS } from "@/lib/dealWon";
 import { supabase } from "@/integrations/supabase/client";
 import { NO_CONNECT } from "@/lib/bdrOutcomes";
 
@@ -113,7 +114,7 @@ export function conversion(cohort: LeadPath[]): Conversion {
     { key: "m1-held", label: "Meeting 1 held", category: "warm", count: heldN(1).length },
   ];
   for (let k = 2; k <= maxMeet; k++) raw.push({ key: `m${k}-held`, label: `Meeting ${k} held`, category: "hot", count: heldN(k).length });
-  raw.push({ key: "won", label: "Won (paid + signed)", category: "won", count: won.length });
+  raw.push({ key: "won", label: "Won (paid + signed, or no charge)", category: "won", count: won.length });
   const steps: Step[] = raw.map((s, i) => ({ ...s, step: rate(s.count, i ? raw[i - 1].count : n), fromStart: rate(s.count, n) }));
 
   const channels: ChannelRow[] = (["dialer", "text", "linkedin"] as Channel[]).map((ch) => {
@@ -173,8 +174,8 @@ export async function loadConversionData(): Promise<CData> {
   const ids = [...new Set(leads.map((l: any) => l.crm_deal_id).filter(Boolean))] as string[];
   const wonAt: Record<string, string | null> = {};
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await db.from("crm_deals").select("id,paid_signed_at,pay_sign_status,updated_at").in("id", ids.slice(i, i + 200));
-    for (const x of (data || []) as any[]) wonAt[x.id] = x.paid_signed_at || (x.pay_sign_status === "paid_signed" ? x.updated_at : null);
+    const { data } = await db.from("crm_deals").select("id," + WON_COLS).in("id", ids.slice(i, i + 200));
+    for (const x of (data || []) as any[]) wonAt[x.id] = dealWonAt(x); // Dec 18 2026: no-charge wins count
   }
   return {
     leads,

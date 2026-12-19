@@ -49,8 +49,8 @@ export async function loadClientTiers(): Promise<{ live: TierClient[]; prospects
     const isFirm = !!c.firm_type && c.firm_type !== "agency";
     // A Discovery Meeting (1) prospect demo is never live, even once paid: Activation Meeting (4) must clear its sample data first.
     const prospectDemo = !!c.is_demo && c.onboarding_stage === "prospect_demo";
-    // A Activation Meeting (4) firm account is live once activated (status active) and paid, or set up by hand with no deal.
-    const liveFirm = isFirm && !c.is_demo && activated && c.status === "active" && (paidSigned || !hasDeal.has(c.id));
+    // Dec 18 2026 (Niko): anyone whose Activation Meeting (4) is done is a live client — paid or not (no-charge wins included).
+    const liveFirm = isFirm && !c.is_demo && activated && c.status === "active";
     if (liveFirm) live.push({ ...c, stage: "live", firm: true });
     else if (!prospectDemo && !isFirm && paidSigned && activated) live.push({ ...c, stage: "live" });
     else if (isFirm && !prospectDemo && !hasDeal.has(c.id)) continue; // hand-made firm not activated yet, or a sales demo firm: Firm Workspaces lists those

@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
         .or("attendance.is.null,attendance.not.in.(rescheduled,cancelled,no_show)").limit(1000),
       admin.from("nl_bdr_leads").select("id", { count: "exact", head: true }).gte("callback_at", S).lt("callback_at", E),
       admin.from("crm_deals").select("id, pay_sign_sent_at").not("pay_sign_sent_at", "is", null).is("paid_signed_at", null).is("lost_at", null)
-        .or("pay_sign_status.is.null,pay_sign_status.neq.paid_signed").limit(500),
+        .or("pay_sign_status.is.null,pay_sign_status.not.in.(paid_signed,no_charge)").limit(500),
       admin.from("nl_billing_schedule").select("id", { count: "exact", head: true }).lt("due_date", dayKey).is("paid_at", null)
         .not("status", "in", "(paid,cancelled,waived)"),
       admin.from("nl_bdr_dial_log").select("id", { count: "exact", head: true }).gte("dialed_at", yS).lt("dialed_at", S),
@@ -169,7 +169,7 @@ Deno.serve(async (req) => {
   for (const env of (envs || []) as any[]) {
     if (!env.share_token || !env.recipient_email || CLOSED_ENVELOPE.includes(String(env.status || "").toLowerCase())) continue;
     const { data: deal } = await admin.from("crm_deals").select("id, deal_name, pay_sign_status, paid_signed_at, lost_at, assigned_user").eq("id", env.related_id).maybeSingle();
-    if (!deal || deal.paid_signed_at || deal.lost_at || deal.pay_sign_status === "paid_signed") continue;
+    if (!deal || deal.paid_signed_at || deal.lost_at || deal.pay_sign_status === "paid_signed" || deal.pay_sign_status === "no_charge") continue;
     if (!(await claim("pay_sign_unopened", env.id))) continue;
     const link = `${APP}/pay-sign/${env.share_token}`;
     const first = String(env.recipient_name || "").split(" ")[0] || "there";

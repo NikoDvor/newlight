@@ -1,4 +1,5 @@
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
+import { markWonNoCharge } from "@/lib/dealWon";
 import type { ModuleAccessLevel } from "@/lib/firmActivation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
@@ -196,6 +197,15 @@ export default function FirmActivation() {
         draft: { form_data: { firm4: s }, current_step: idx + 1 },
       } });
       if (ae) throw ae;
+      // Dec 18 2026 (Niko): finishing Activation Meeting (4) always makes the firm a Won, live client — a no-charge win if
+      // they never paid (src/lib/dealWon.ts). Paid deals are left as they are.
+      if (!s.is_demo) {
+        const { data: wonDeals } = await db.from("crm_deals").select("id").eq("provisioned_client_id", id);
+        const { data: wonLeads } = await db.from("nl_bdr_leads").select("id, crm_deal_id").eq("provisioned_client_id", id);
+        const dealIds = new Set<string>([...(wonDeals || []).map((d: any) => d.id), ...(wonLeads || []).map((l: any) => l.crm_deal_id).filter(Boolean)]);
+        for (const dealId of dealIds) await markWonNoCharge({ dealId });
+        for (const l of (wonLeads || []) as any[]) if (!l.crm_deal_id) await markWonNoCharge({ leadId: l.id });
+      }
       // Dec 17 2026: what the firm can do in each growth module (view / approve / collaborate). Kept on the client's
       // service plan; services already running take it now, ones started later take it when they start (trigger).
       const ma = s.module_access || {};

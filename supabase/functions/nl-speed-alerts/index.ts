@@ -94,7 +94,7 @@ Deno.serve(async (req) => {
     .limit(200);
   for (const env of envs || []) {
     const { data: deal } = await admin.from("crm_deals").select("id, client_id, deal_name, pay_sign_status, assigned_user").eq("id", env.related_id).maybeSingle();
-    if (!deal || deal.pay_sign_status === "paid_signed") continue;
+    if (!deal || deal.pay_sign_status === "paid_signed" || deal.pay_sign_status === "no_charge") continue; // Dec 18 2026: no-charge wins aren't chased
     const { data: lead } = await admin.from("nl_bdr_leads").select("user_id, owner_name, business_name, owner_direct_phone, phone").eq("crm_deal_id", deal.id).maybeSingle();
     const repId = lead?.user_id || deal.assigned_user;
     if (!repId) continue;

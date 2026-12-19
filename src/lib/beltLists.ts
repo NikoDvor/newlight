@@ -180,7 +180,7 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
   if (stop === "form3") {
     const deals = ok(await by(db.from("crm_deals").select("id, deal_name, assigned_user, pay_sign_sent_at, package, initial_fee")
       .not("pay_sign_sent_at", "is", null).is("paid_signed_at", null).is("lost_at", null)
-      .or("pay_sign_status.is.null,pay_sign_status.neq.paid_signed").order("pay_sign_sent_at").limit(200), "assigned_user")).data as any[];
+      .or("pay_sign_status.is.null,pay_sign_status.not.in.(paid_signed,no_charge)").order("pay_sign_sent_at").limit(200), "assigned_user")).data as any[];
     const dl = deals.length ? ok(await db.from("nl_bdr_leads").select("id, crm_deal_id, phone, owner_direct_phone").in("crm_deal_id", deals.map((d) => d.id))).data as any[] : [];
     const nm = await names(deals.map((d) => d.assigned_user));
     return deals.map((d) => {
@@ -195,7 +195,11 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
   // ── Won today + payments overdue ──
   if (stop === "won") {
     const [{ data: wonToday }, overdue] = await Promise.all([
-      by(db.from("crm_deals").select("id, deal_name, assigned_user, paid_signed_at, package, provisioned_client_id").gte("paid_signed_at", S).lt("paid_signed_at", E), "assigned_user").then(ok),
+      // Dec 18 2026: no-charge wins today count too (close_date today, no payment).
+      Promise.all([
+        by(db.from("crm_deals").select("id, deal_name, assigned_user, paid_signed_at, package, provisioned_client_id").gte("paid_signed_at", S).lt("paid_signed_at", E), "assigned_user").then(ok),
+        by(db.from("crm_deals").select("id, deal_name, assigned_user, paid_signed_at, package, provisioned_client_id, close_date").eq("pay_sign_status", "no_charge").is("paid_signed_at", null).eq("close_date", ymd(now)), "assigned_user").then(ok),
+      ]).then(([a, b]: any[]) => ({ data: [...(a.data || []), ...(b.data || []).map((d: any) => ({ ...d, paid_signed_at: null, _noCharge: true }))] })),
       uid ? Promise.resolve([]) : db.from("nl_billing_schedule").select("id, deal_id, due_date, amount, label").lt("due_date", ymd(now)).is("paid_at", null)
         .not("status", "in", "(paid,cancelled,waived)").order("due_date").limit(200).then((r: any) => ok(r).data || []),
     ]);
@@ -209,8 +213,8 @@ export async function loadStopList(stop: string, repUserId?: string): Promise<St
           when: `Due ${o.due_date}`, who: nm.get(d?.assigned_user), state: `Overdue ${days}d`, tone: "late" as const,
           href: d?.provisioned_client_id ? `/admin/won-clients/${d.provisioned_client_id}` : undefined };
       }),
-      ...((wonToday || []) as any[]).map((d) => ({ key: d.id, title: d.deal_name || "Client", detail: d.package || undefined, when: time(d.paid_signed_at),
-        who: nm.get(d.assigned_user), state: "Won", tone: "ok" as const, href: d.provisioned_client_id ? `/admin/won-clients/${d.provisioned_client_id}` : undefined })),
+      ...((wonToday || []) as any[]).map((d) => ({ key: d.id, title: d.deal_name || "Client", detail: d.package || undefined, when: d.paid_signed_at ? time(d.paid_signed_at) : "Today",
+        who: nm.get(d.assigned_user), state: d._noCharge ? "Won · no charge" : "Won", tone: "ok" as const, href: d.provisioned_client_id ? `/admin/won-clients/${d.provisioned_client_id}` : undefined })),
     ];
   }
   return [];

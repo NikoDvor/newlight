@@ -29,7 +29,7 @@ export function SalesLiveItems({ repUserId }: { repUserId?: string }) {
           .gte("starts_at", new Date(now - 7 * 24 * H).toISOString()).lt("starts_at", new Date(now - 2 * H).toISOString())
           .or("attendance.is.null,attendance.not.in.(rescheduled,cancelled,no_show)").limit(1000), "user_id"),
         mine(db.from("crm_deals").select("id, pay_sign_sent_at").not("pay_sign_sent_at", "is", null).is("paid_signed_at", null).is("lost_at", null)
-          .or("pay_sign_status.is.null,pay_sign_status.neq.paid_signed").limit(500), "assigned_user"),
+          .or("pay_sign_status.is.null,pay_sign_status.not.in.(paid_signed,no_charge)").limit(500), "assigned_user"),
       ]);
       const past = ((ev.data || []) as any[]).filter((e) => (Date.parse(e.ends_at || "") || Date.parse(e.starts_at) + H) + 2 * H < now);
       let missing = 0;
