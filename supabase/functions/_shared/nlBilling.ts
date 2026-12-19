@@ -9,6 +9,7 @@ import {
 } from "./packages.ts";
 import { sendPaymentConfirmation } from "./pay-sign-notify.ts";
 import { notifyPaidSignedIfTransition } from "./paid-signed-notify.ts";
+import { dealTerms, withTax } from "./dealTerms.ts";
 
 import { deliverEmail, deliverSms } from "./sendLog.ts";
 export const OPS_EMAIL = "team@newlightgen.com";
@@ -122,6 +123,7 @@ export async function planForDeal(sb: SB, deal: any, signDate: Date) {
     ongoing: deal.pricing_model === "commission" ? "commission" : "retainer",
     commissionRate: deal.commission_rate ?? undefined, commissionRateOngoing: deal.commission_rate_ongoing ?? undefined,
     signDate, madeBackDate: deal.made_back_at ? new Date(deal.made_back_at) : null,
+    recurring: dealTerms(deal).recurring, taxRate: dealTerms(deal).tax_rate ?? 0,
   });
 }
 
@@ -139,7 +141,8 @@ export async function materializeSigning(sb: SB, deal: any, signDate: Date = pac
     const signing = ["setup", "setup_installment_1", "setup_installment_2", "annual"].includes(l.kind);
     const firstMonthlyFixed = l.kind === "monthly" && deal.package !== "growth" && rows.every((r) => r.kind !== "monthly");
     if (!signing && !firstMonthlyFixed) continue;
-    rows.push({ deal_id: deal.id, client_id: cid, kind: l.kind, method: l.method, amount: l.amount, label: l.label, covers: l.covers ?? null, due_date: l.date });
+    // Dec 18 2026: amount is what's charged (incl. sales tax); tax_amount is the tax part.
+    rows.push({ deal_id: deal.id, client_id: cid, kind: l.kind, method: l.method, amount: l.amount != null ? round2(l.amount + (l.tax || 0)) : null, tax_amount: l.tax || 0, label: l.label, covers: l.covers ?? null, due_date: l.date });
   }
   if (rows.length) await sb.from("nl_billing_schedule").insert(rows);
   const patch: Record<string, unknown> = { setup_method: plan.lines[0]?.method ?? null };
@@ -154,12 +157,14 @@ export async function materializeSigning(sb: SB, deal: any, signDate: Date = pac
 /** Ensures the next monthly retainer row exists (one ahead). Called daily. */
 export async function ensureNextMonthly(sb: SB, deal: any) {
   if (deal.billing_cadence === "annual" || deal.pricing_model === "commission" || !deal.billing_start_date) return;
+  if (!dealTerms(deal).recurring) return; // Dec 18 2026: setup only
+  const rate = dealTerms(deal).tax_rate;
   const { data: last } = await sb.from("nl_billing_schedule").select("due_date").eq("deal_id", deal.id).eq("kind", "monthly").neq("status", "cancelled").order("due_date", { ascending: false }).limit(1).maybeSingle();
   const monthly = Number(deal.recurring_fee || 0);
   if (!(monthly > 0)) return;
   if (!last) {
     const f = firstMonthlyCharge(parseYmd(deal.billing_start_date), monthly);
-    await sb.from("nl_billing_schedule").insert({ deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "monthly", method: "stripe", amount: f.amount, label: "Monthly — first charge", covers: f.covers, due_date: ymd(f.date) });
+    await sb.from("nl_billing_schedule").insert({ deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "monthly", method: "stripe", ...withTax(f.amount, rate), label: "Monthly — first charge", covers: f.covers, due_date: ymd(f.date) });
     return;
   }
   const today = pacificDate();
@@ -167,7 +172,7 @@ export async function ensureNextMonthly(sb: SB, deal: any) {
   if (lastDate <= today) {
     const next = addMonthsUTC(lastDate, 1);
     const label = next.toLocaleDateString("en-US", { month: "long", timeZone: "UTC" });
-    await sb.from("nl_billing_schedule").insert({ deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "monthly", method: "stripe", amount: round2(monthly), label: "Monthly", covers: label, due_date: ymd(next) });
+    await sb.from("nl_billing_schedule").insert({ deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "monthly", method: "stripe", ...withTax(round2(monthly), rate), label: "Monthly", covers: label, due_date: ymd(next) });
   }
 }
 
@@ -179,6 +184,7 @@ export async function ensureNextMonthly(sb: SB, deal: any) {
  */
 export async function ensureCommission(sb: SB, deal: any, today: Date) {
   if (deal.pricing_model !== "commission" || !deal.billing_start_date) return;
+  if (!dealTerms(deal).recurring) return; // Dec 18 2026: setup only
   const start = parseYmd(deal.billing_start_date);
   if (today < firstOfNextMonth(start)) return;
   const prev = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 1, 1));
@@ -195,7 +201,7 @@ export async function ensureCommission(sb: SB, deal: any, today: Date) {
   amount = round2(amount);
   const label = prev.toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   const { data: ins } = await sb.from("nl_billing_schedule").insert({
-    deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "commission", method: "stripe", amount,
+    deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "commission", method: "stripe", ...withTax(amount, dealTerms(deal).tax_rate),
     label: "Commission", covers: `New-client revenue in ${label}`, period_start: ymd(prev), period_end: ymd(prevEnd),
     due_date: ymd(today), status: amount > 0 ? "scheduled" : "waived",
   }).select("id").maybeSingle();
@@ -346,7 +352,7 @@ export async function markRowPaid(sb: SB, row: any, deal: any, opts: { via: "str
     const next = addYearsUTC(parseYmd(row.due_date), 1);
     const renewal = Number(deal.annual_amount_renewal || 0);
     if (renewal > 0) {
-      await sb.from("nl_billing_schedule").insert({ deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "annual_renewal", method: "wire", amount: renewal, label: "Annual renewal", covers: "12 months", due_date: ymd(next) });
+      if (dealTerms(deal).recurring) await sb.from("nl_billing_schedule").insert({ deal_id: deal.id, client_id: deal.provisioned_client_id, kind: "annual_renewal", method: "wire", ...withTax(renewal, dealTerms(deal).tax_rate), label: "Annual renewal", covers: "12 months", due_date: ymd(next) });
       await sb.from("crm_deals").update({ next_charge_at: next.toISOString() }).eq("id", deal.id);
     }
   }
@@ -420,7 +426,8 @@ async function firstPaymentFollowUps(sb: SB, deal: any, row: any) {
       if (env?.share_token) paySignUrl = `${APP_BASE_URL}/pay-sign/${env.share_token}`;
     }
     if (invId) await sendPaymentConfirmation(sb, deal.id, { invoiceId: invId, paySignUrl });
-    if (envStatus === "signed") await notifyPaidSignedIfTransition(sb, deal.id, { envelopeId: deal.service_agreement_envelope_id, paySignUrl });
+    // Dec 18 2026: with the Service agreement switch off there's nothing to sign — paid is done.
+    if (envStatus === "signed" || !dealTerms(deal).agreement) await notifyPaidSignedIfTransition(sb, deal.id, { envelopeId: deal.service_agreement_envelope_id, paySignUrl });
     else await sb.from("crm_deals").update({ pay_sign_status: "paid" }).eq("id", deal.id).neq("pay_sign_status", "paid_signed");
     const paidClient = billClientId(deal);
     if (paidClient) await sb.from("clients").update({ payment_status: "paid" }).eq("id", paidClient);

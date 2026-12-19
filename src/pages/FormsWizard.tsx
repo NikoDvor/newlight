@@ -15,7 +15,7 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { computeAvailableSlots, weeklyMapToRows } from "@/lib/availabilitySlots";
 import { TEAM_SIZES, form1Modules } from "@/lib/form1Modules";
-import PlanBuilder, { initialPlanState, type PlanState } from "@/components/packages/PlanBuilder";
+import PlanBuilder, { initialPlanState, termsOf, type PlanState } from "@/components/packages/PlanBuilder";
 import { markWonNoCharge, undoWonNoCharge } from "@/lib/dealWon";
 import { commissionEligibility, FIRM_TYPE_LABEL } from "@/lib/commissionEligibility";
 import { firmTypeFromNiche } from "@/lib/firmActivation";
@@ -307,10 +307,18 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
           retainer_kpi: kpi || null, closing_notes: closingNotes || null, closer_name: closerName.trim() || null,
           meeting_starts_at: f2Meet ? f2Slot : null, duration_minutes: 60, away: false, attendees: [],
           client_details: { full_name: fields.owner_name, email: fields.email, phone: fields.phone, has_sales_team: team === "yes", sales_team_size: team === "yes" ? teamSize || null : null, compliance_restrictions: compliance, modules_of_interest: form1Modules(team, compliance) },
+          terms: termsOf(plan),
         } });
         const err = (error as any)?.message || (data as any)?.error; if (err) throw new Error(`Onboarding Prep (2): ${err}`);
         if ((data as any)?.envelope_share_token) setShareToken((data as any).envelope_share_token);
         log.push(f2Meet ? "Onboarding Prep (2) sent · closing meeting booked" : "Onboarding Prep (2) sent (no closing meeting)");
+        // Dec 18 2026: Payment and Agreement both off → Pay & Sign is skipped and they're Won · no charge.
+        const t = termsOf(plan);
+        if (!t.payment && !t.agreement) {
+          await db.rpc("nl_mark_form", { p_lead: id, p_form: 3, p_status: "skipped", p_reason: "No charge (Payment and Agreement off)" });
+          const w = await markWonNoCharge({ leadId: id, dealId: (data as any)?.deal_id || null });
+          log.push(w.ok ? "Pay & Sign skipped · Won · no charge" : `Couldn't mark Won: ${w.error}`);
+        }
       }
       setDone(log);
       setStep(null); setSelected([]);
@@ -493,7 +501,7 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
                       className={`rounded-md border px-2 py-1 text-[11px] ${firmType === t ? "border-sky-400 bg-sky-400/15 text-white" : "border-white/10 text-white/60"}`}>{FIRM_TYPE_LABEL[t]}</button>
                   ))}
                 </div>
-                <PlanBuilder defs={defs} value={plan} onChange={setPlan} commission={commissionEligibility(firmType)} />
+                <PlanBuilder defs={defs} value={plan} onChange={setPlan} commission={commissionEligibility(firmType)} showSwitches />
               </> : <Loader2 className="h-4 w-4 animate-spin text-white/50" />}</div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block"><span className="mb-1 block text-[11px] text-white/55">Their goal (KPI target)</span><input className={field} value={kpi} onChange={(e) => setKpi(e.target.value)} placeholder="e.g. 20 booked meetings a month" /></label>

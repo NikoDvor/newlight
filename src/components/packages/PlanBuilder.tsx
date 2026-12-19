@@ -20,7 +20,20 @@ export interface PlanState {
   commissionRate: number;
   commissionRateOngoing: number;
   signDate: string; // YYYY-MM-DD
+  /** Dec 18 2026 switches (admins + salesmen): Payment, Service agreement, Recurring fee (all on by default), Sales tax (off). */
+  payment?: boolean;
+  agreement?: boolean;
+  recurring?: boolean;
+  taxOn?: boolean;
+  taxRate?: number;
 }
+
+/** The switches as stored on the deal (crm_deals.terms). */
+export interface DealTerms { payment: boolean; agreement: boolean; recurring: boolean; tax_rate: number | null }
+export const termsOf = (s: Pick<PlanState, "payment" | "agreement" | "recurring" | "taxOn" | "taxRate">): DealTerms => ({
+  payment: s.payment !== false, agreement: s.agreement !== false, recurring: s.recurring !== false,
+  tax_rate: s.taxOn && Number(s.taxRate) > 0 ? Number(s.taxRate) : null,
+});
 
 export function initialPlanState(defs: Record<PackageKey, PackageDefaults>, avgClient = 0): PlanState {
   const p = defs.growth;
@@ -39,6 +52,7 @@ export function planFromState(defs: Record<PackageKey, PackageDefaults>, s: Plan
     pkg: defs[s.pkg], setup: s.setup, monthly: s.monthly, cadence: s.cadence, paymentPlan: s.paymentPlan,
     ongoing: s.pkg === "growth" ? s.ongoing : "retainer", commissionRate: s.commissionRate, commissionRateOngoing: s.commissionRateOngoing,
     signDate: new Date(Date.UTC(y, m - 1, d)),
+    recurring: s.recurring !== false, taxRate: termsOf(s).tax_rate ?? 0,
   });
 }
 
@@ -73,7 +87,7 @@ function PriceField({ label, val, def, editing, onEdit, onVal, hint }: { label: 
  * Package + price + payment-option picker with a live dated preview.
  * Prices fill in automatically (Growth from the average client value); each has an Edit pencil for negotiated numbers.
  */
-export default function PlanBuilder({ defs, value, onChange, showSignDate = false, lockAvgFromDiscovery, commission }: {
+export default function PlanBuilder({ defs, value, onChange, showSignDate = false, lockAvgFromDiscovery, commission, showSwitches = false }: {
   defs: Record<PackageKey, PackageDefaults>;
   value: PlanState;
   onChange: (v: PlanState) => void;
@@ -81,6 +95,8 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
   lockAvgFromDiscovery?: number | null; // average client value found in Discovery numbers
   /** Dec 18 2026: whether commission may be offered to this firm (RIA / hybrid, NewLight set up, state allows). Omit = allowed (admin pricing page). */
   commission?: { ok: boolean; reason: string; note?: string };
+  /** Show the Payment / Agreement / Recurring fee / Sales tax switches (Onboarding Prep (2) and the Forms wizard). */
+  showSwitches?: boolean;
 }) {
   const pkg = defs[value.pkg];
   const dflt = useMemo(() => defaultPrices(pkg, value.avgClient), [pkg, value.avgClient]);
@@ -132,6 +148,8 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
         </div>
       )}
 
+      {showSwitches && <DealSwitches value={value} set={set} />}
+
       {/* Payment options */}
       <div className="flex flex-wrap gap-2">
         {(["monthly", "annual"] as const).map((c) => (
@@ -182,6 +200,37 @@ export default function PlanBuilder({ defs, value, onChange, showSignDate = fals
 
 
       <PlanPreview plan={plan} />
+    </div>
+  );
+}
+
+/** Dec 18 2026: the four switches. Payment + Agreement off = Pay & Sign is skipped and the deal is Won · no charge. */
+function DealSwitches({ value, set }: { value: PlanState; set: (p: Partial<PlanState>) => void }) {
+  const row = (label: string, hint: string, on: boolean, flip: () => void) => (
+    <button type="button" onClick={flip} className={`flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-left ${on ? "border-sky-400/40 bg-sky-400/[0.07]" : "border-white/10 bg-white/[0.02]"}`}>
+      <span><span className="block text-[12.5px] font-semibold text-white">{label}</span><span className="block text-[10.5px] text-white/45">{hint}</span></span>
+      <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${on ? "bg-sky-500" : "bg-white/15"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${on ? "left-[18px]" : "left-0.5"}`} /></span>
+    </button>
+  );
+  const payment = value.payment !== false, agreement = value.agreement !== false, recurring = value.recurring !== false, tax = !!value.taxOn;
+  return (
+    <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <div className="text-[11px] uppercase tracking-wider text-white/50">Payment & agreement</div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {row("Payment", payment ? "They pay on Pay & Sign" : "No charge — nothing is collected", payment, () => set({ payment: !payment }))}
+        {row("Service agreement", agreement ? "They sign the service agreement" : "Nothing to sign", agreement, () => set({ agreement: !agreement }))}
+        {row("Recurring fee", recurring ? "Monthly / commission after setup" : "Setup only — one-time", recurring, () => set({ recurring: !recurring }))}
+        {row("Sales tax", tax ? "Added on top of every charge" : "No tax", tax, () => set({ taxOn: !tax }))}
+      </div>
+      {tax && (
+        <label className="flex items-center gap-2 text-[12px] text-white/70">Tax rate
+          <Input type="number" min={0} max={20} step={0.01} value={value.taxRate ?? ""} onChange={(e) => set({ taxRate: Number(e.target.value || 0) })} placeholder="6.25" className="h-8 w-24 bg-white/5 border-white/10 text-white" />%
+          {!(Number(value.taxRate) > 0) && <span className="text-[11px] text-amber-200">Enter the rate</span>}
+        </label>
+      )}
+      {!payment && !agreement && <p className="text-[11px] text-emerald-200/90">Pay & Sign is skipped: they're marked <b>Won · no charge</b> — counts as a win, $0 revenue, no commission. Turn Payment on later if they start paying.</p>}
+      {payment && !agreement && <p className="text-[11px] text-amber-200/80">Pay only, no signature. Automatic charges are harder to defend without a signed authorization.</p>}
+      {!payment && agreement && <p className="text-[11px] text-white/50">Sign only — nothing is charged.</p>}
     </div>
   );
 }

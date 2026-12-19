@@ -247,13 +247,18 @@ export default function PaySign() {
 
   const isPkg = !!ctx?.deal?.package && !!ctx?.package_plan;
   const invoicePaid = ctx?.invoice?.invoice_status === "paid";
+  // Dec 18 2026: the Onboarding Prep (2) switches — Payment off = no pay step; Service agreement off = nothing to sign.
+  const terms = (ctx?.deal?.terms || {}) as { payment?: boolean; agreement?: boolean };
+  const needPay = terms.payment !== false, needSign = terms.agreement !== false;
+  // Nothing to sign → nothing to review first.
+  useEffect(() => { if (ctx && !needSign) setReviewed(true); }, [ctx, needSign]);
   // Package deals: the pay step is done once paid/clearing, or (wire first) once a method is saved — they can sign while the wire travels.
-  const isPaid = invoicePaid || (isPkg && packagePayDone(ctx?.package_plan));
+  const isPaid = !needPay || invoicePaid || (isPkg && packagePayDone(ctx?.package_plan));
   const initialFeeDue = Number(ctx?.deal?.initial_fee ?? 0);
   const amountDue = initialFeeDue;
   const scheduledAt: string | null = ctx?.onboarding_meeting?.starts_at || null;
   const scheduled = !!scheduledAt;
-  const bothDone = isPaid && signed;
+  const bothDone = isPaid && (signed || !needSign);
   const allDone = bothDone && scheduled;
 
   const slots = useMemo(() => {
@@ -280,7 +285,7 @@ export default function PaySign() {
     ? "review"
     : !isPaid
     ? "pay"
-    : !signed
+    : !signed && needSign
     ? "sign"
     : "schedule";
 
@@ -482,7 +487,7 @@ export default function PaySign() {
 
 
         {/* Review agreement */}
-        {!bothDone && (
+        {!bothDone && needSign && (
           <Card className="p-6 mb-6">
             <div className="flex items-start justify-between gap-4 mb-4">
               <div className="flex items-center gap-3">
@@ -550,10 +555,10 @@ export default function PaySign() {
         )}
 
         {/* Payment card */}
-        {!bothDone && isPkg && token && (
+        {!bothDone && needPay && isPkg && token && (
           <PackagePayCard token={token} deal={ctx.deal} plan={ctx.package_plan!} enabled={reviewed} onChanged={load} />
         )}
-        {!bothDone && !isPkg && (
+        {!bothDone && needPay && !isPkg && (
           <Card className={cn("p-6 mb-6 transition-opacity", !reviewed && "opacity-50 pointer-events-none")}>
             <div className="flex items-start justify-between gap-4 mb-4">
               <div className="flex items-center gap-3">
@@ -578,7 +583,7 @@ export default function PaySign() {
         )}
 
         {/* Signature card */}
-        {!bothDone && (
+        {!bothDone && needSign && (
           <Card className={cn("p-6 mb-6 transition-opacity", (!reviewed || !isPaid) && !signed && "opacity-50 pointer-events-none")}>
             <div className="flex items-start justify-between gap-4 mb-4">
               <div className="flex items-center gap-3">

@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
   if (envelope.related_type === "crm_deal" && envelope.related_id) {
     const { data: d } = await supabase
       .from("crm_deals")
-      .select("id, client_id, provisioned_client_id, deal_name, initial_fee, pricing_model, recurring_fee, commission_rate, commission_rate_ongoing, payment_invoice_id, pay_sign_status, contact_id, proposal_id_current, assigned_user, onboarding_meeting_id, pay_sign_sent_at, package, billing_cadence, payment_plan, payment_plan_total, avg_client_value, has_guarantee, annual_amount_first, annual_amount_renewal, price_approval_status, recurring_method_saved_at, made_back_at, service_agreement_envelope_id, work_paused_at")
+      .select("id, client_id, provisioned_client_id, deal_name, initial_fee, pricing_model, recurring_fee, commission_rate, commission_rate_ongoing, payment_invoice_id, pay_sign_status, contact_id, proposal_id_current, assigned_user, onboarding_meeting_id, pay_sign_sent_at, package, billing_cadence, payment_plan, payment_plan_total, avg_client_value, has_guarantee, annual_amount_first, annual_amount_renewal, price_approval_status, recurring_method_saved_at, made_back_at, service_agreement_envelope_id, work_paused_at, terms")
       .eq("id", envelope.related_id)
       .maybeSingle();
     deal = d;

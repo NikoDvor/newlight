@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { notifyPaidSignedIfTransition } from "../_shared/paid-signed-notify.ts";
+import { dealTerms, markWonNoChargeServer } from "../_shared/dealTerms.ts";
 import { generateSignedAgreementPdf } from "../_shared/agreement-pdf.ts";
 
 import { deliverEmail } from "../_shared/sendLog.ts";
@@ -221,10 +222,13 @@ serve(async (req) => {
       if (envelope.envelope_type === "service_agreement" && envelope.related_type === "crm_deal" && envelope.related_id) {
         const { data: deal } = await supabase
           .from("crm_deals")
-          .select("id, payment_invoice_id")
+          .select("id, payment_invoice_id, terms")
           .eq("id", envelope.related_id)
           .maybeSingle();
-        if (deal?.payment_invoice_id) {
+        // Dec 18 2026: Payment switched off on Onboarding Prep (2) → signing finishes it: Won · no charge.
+        if (deal && !dealTerms(deal).payment) {
+          await markWonNoChargeServer(supabase, deal.id);
+        } else if (deal?.payment_invoice_id) {
           const { data: inv } = await supabase
             .from("invoices")
             .select("invoice_status")

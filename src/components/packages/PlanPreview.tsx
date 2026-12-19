@@ -37,8 +37,8 @@ export default function PlanPreview({ plan, compact = false, maxLines = 14 }: { 
           </>
         ) : (
           <>
-            <Stat label="First 12 months" value={plan.firstYearTotal != null ? money(plan.firstYearTotal, true) : "Varies"} />
-            <Stat label={plan.guaranteeEnds ? "Guarantee ends" : "Billing starts"} value={plan.guaranteeEnds ? fmtDate(plan.guaranteeEnds) : plan.billingStart ? fmtDate(plan.billingStart) : "—"} />
+            <Stat label={plan.taxRate ? `First 12 months + ${plan.taxRate}% tax` : "First 12 months"} value={plan.firstYearTotal != null ? money(plan.firstYearTotal + (plan.firstYearTax || 0), true) : "Varies"} />
+            <Stat label={plan.guaranteeEnds ? "Guarantee ends" : "Billing starts"} value={plan.guaranteeEnds ? fmtDate(plan.guaranteeEnds) : plan.billingStart ? fmtDate(plan.billingStart) : "One-time"} />
             <Stat label="Setup" value="Paid in full" />
           </>
         )}
@@ -63,7 +63,8 @@ export default function PlanPreview({ plan, compact = false, maxLines = 14 }: { 
                   <div className="text-[13px] font-medium text-white">{it.l.label}</div>
                   {it.l.covers && <div className="text-[11px] text-white/45">{it.l.covers}</div>}
                 </div>
-                <div className="text-right text-[14px] font-semibold tabular-nums text-white">{it.l.amount != null ? money(it.l.amount, true) : "Varies"}</div>
+                <div className="text-right text-[14px] font-semibold tabular-nums text-white">{it.l.amount != null ? money(it.l.amount + (it.l.tax || 0), true) : "Varies"}
+                  {it.l.tax ? <div className="text-[10.5px] font-normal text-white/45">{money(it.l.amount!, true)} + {money(it.l.tax, true)} tax</div> : it.l.amount == null && plan.taxRate ? <div className="text-[10.5px] font-normal text-white/45">+ {plan.taxRate}% tax</div> : null}</div>
               </div>
             )}
           </motion.div>

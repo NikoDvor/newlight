@@ -10,6 +10,7 @@ import { type MailAttachment, repInvite } from "../_shared/meetingIcs.ts";
 import { attendeeEmail, type MeetingAttendee } from "../_shared/meetingAttendees.ts";
 import { esc, fmtMoney, buildServiceAgreementHtml, applyPlanTerms, AGREEMENT_VERSION } from "../_shared/service-agreement-html.ts";
 import { loadPromoterDocs, withPromoterDocs } from "../_shared/promoterDocs.ts";
+import { dealTerms } from "../_shared/dealTerms.ts";
 import { mergeDefaults, defaultPrices, buildPlan, pacificDate, type PackageKey } from "../_shared/packages.ts";
 import { sendEmail as nlSendEmail, emailHtml as nlEmailHtml, OPS_EMAIL as NL_OPS_EMAIL, APP_BASE_URL as NL_APP_BASE } from "../_shared/nlBilling.ts";
 
@@ -87,6 +88,8 @@ Deno.serve(async (req) => {
     let userEmail = authData.user.email as string | undefined;
 
     const body = await req.json();
+    // Dec 18 2026: the Onboarding Prep (2) switches (supabase/functions/_shared/dealTerms.ts).
+    const termsIn = dealTerms({ terms: body?.terms && typeof body.terms === "object" ? body.terms : {} });
     const {
       lead_id,
       initial_fee,
@@ -401,12 +404,13 @@ Deno.serve(async (req) => {
       // No approval gate: custom prices go straight through; admins can reject a deal afterwards.
       const approval = "not_needed";
       const preview = buildPlan({ pkg, setup: setupN, monthly: monthlyN, cadence, paymentPlan, ongoing: isCommission ? "commission" : "retainer",
-        commissionRate: commission_rate != null ? Number(commission_rate) : undefined, commissionRateOngoing: commission_rate_ongoing != null ? Number(commission_rate_ongoing) : undefined, signDate: pacificDate() });
+        commissionRate: commission_rate != null ? Number(commission_rate) : undefined, commissionRateOngoing: commission_rate_ongoing != null ? Number(commission_rate_ongoing) : undefined, signDate: pacificDate(),
+        recurring: termsIn.recurring, taxRate: termsIn.tax_rate ?? 0 });
       planInfo = { pkg, dflt, custom, approval, preview };
     }
 
     // 5a. Create Proposal row (Onboarding Prep (2) artifact #1)
-    const priceLineForDoc = planInfo ? (
+    let priceLineForDoc = planInfo ? (
       `${planInfo.pkg.label} — ` + (cadence === "annual"
         ? `Annual ${fmtMoney(planInfo.preview.annualFirst)} first year${paymentPlan ? ` (payment plan: 2 payments of ${fmtMoney(Number(planInfo.preview.paymentPlanTotal || 0) / 2)}, 30 days apart)` : ""}, then ${fmtMoney(planInfo.preview.annualRenewal)}/yr`
         : `Setup ${fmtMoney(Number(initial_fee ?? 0))} + ` +
@@ -416,6 +420,11 @@ Deno.serve(async (req) => {
         ? `Commission — Initial ${fmtMoney(Number(initial_fee ?? 0))} + ${Number(commission_rate ?? 0)}% yr 1 / ${Number(commission_rate_ongoing ?? 0)}% ongoing of Attributable Revenue`
         : `Retainer — Initial ${fmtMoney(Number(initial_fee ?? 0))} + ${fmtMoney(Number(recurring_fee ?? 0))}/month`) +
       (kpi ? ` · KPI: ${kpi}` : "");
+    // Dec 18 2026: the switches on the price line (every deal).
+    priceLineForDoc +=
+      (!termsIn.recurring ? " · one-time setup only, no recurring fee" : "") +
+      (termsIn.tax_rate ? ` · plus ${termsIn.tax_rate}% sales tax` : "") +
+      (!termsIn.payment ? " · no charge" : "");
 
     const { data: proposal, error: propErr } = await supabase
       .from("proposals")
@@ -532,6 +541,7 @@ Deno.serve(async (req) => {
       proposal_id_current: proposalId,
       service_agreement_envelope_id: envelopeId,
       pay_sign_status: "pending",
+      terms: termsIn,
     };
     // Who closed it (Onboarding Prep (2) "Commission" section): the signed-in salesman, under the name they confirmed. No amounts here.
     {

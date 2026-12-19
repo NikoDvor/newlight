@@ -14,7 +14,8 @@ import { TEAM_SIZES, form1Modules } from "@/lib/form1Modules";
 import AttendeesEditor, { AwayToggle } from "@/components/employee/AttendeesEditor";
 import { cleanDrafts, type AttendeeDraft } from "@/lib/meetingAttendees";
 import { computeDiscovery } from "@/lib/discoveryNumbers";
-import PlanBuilder, { initialPlanState, type PlanState } from "@/components/packages/PlanBuilder";
+import PlanBuilder, { initialPlanState, termsOf, type PlanState } from "@/components/packages/PlanBuilder";
+import { markWonNoCharge } from "@/lib/dealWon";
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
 import { defaultPrices } from "@/lib/packages";
 import { getDemoPkg } from "@/lib/demoPackage";
@@ -293,6 +294,7 @@ export default function ClosePrep() {
           compliance_restrictions: cdCompliance || null,
           modules_of_interest: form1Modules(cdSalesTeam, cdCompliance),
         },
+        terms: termsOf(plan!),
       },
     });
 
@@ -307,6 +309,13 @@ export default function ClosePrep() {
     }
     setShareToken((data as any)?.envelope_share_token || null);
     setApprovalPending((data as any)?.price_approval_status === "pending");
+    // Dec 18 2026: Payment and Agreement both off → Pay & Sign is skipped and they're Won · no charge.
+    const t = termsOf(plan!);
+    if (!t.payment && !t.agreement && lead) {
+      await (supabase as any).rpc("nl_mark_form", { p_lead: lead.id, p_form: 3, p_status: "skipped", p_reason: "No charge (Payment and Agreement off)" });
+      const w = await markWonNoCharge({ leadId: lead.id, dealId: (data as any)?.deal_id || null });
+      toast({ title: w.ok ? "Won · no charge" : "Saved, but couldn't mark Won", description: w.ok ? "Pay & Sign skipped — counts as a win, $0 revenue." : w.error });
+    }
     setDone(true);
     toast({ title: "Onboarding prep complete", description: !scheduleMeeting ? "Saved without a closing meeting. Send the Pay & Sign link when you're ready." : away ? "Closing meeting scheduled (away from our Zoom — nothing sent to the client)." : "Closing meeting scheduled and notifications sent." });
   };
@@ -496,7 +505,7 @@ export default function ClosePrep() {
                   className={`rounded-md border px-2 py-1 text-[11.5px] ${firmType === t ? "border-sky-400 bg-sky-400/10 text-white" : "border-white/10 text-white/60 hover:text-white"}`}>{FIRM_TYPE_LABEL[t]}</button>
               ))}
             </div>
-            <PlanBuilder defs={defs} value={plan} onChange={setPlan} lockAvgFromDiscovery={discoveryAvg} commission={commissionGate} />
+            <PlanBuilder defs={defs} value={plan} onChange={setPlan} lockAvgFromDiscovery={discoveryAvg} commission={commissionGate} showSwitches />
           </>
         ) : (
           <div className="py-6 text-center"><Loader2 className="h-5 w-5 animate-spin text-white/40 mx-auto" /></div>

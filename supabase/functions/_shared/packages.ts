@@ -101,6 +101,10 @@ export interface PlanInput {
   commissionRateOngoing?: number;
   signDate: Date;                // date of signing / first payment
   madeBackDate?: Date | null;    // growth: when "Made it back" was confirmed (preview assumes by day 90)
+  /** Dec 18 2026 switches (Onboarding Prep (2)): false = setup only, no monthly / commission / renewal and no guarantee. */
+  recurring?: boolean;
+  /** Sales tax in percent (e.g. 6.25), added on top of every charge; 0 / undefined = no tax. */
+  taxRate?: number;
 }
 
 export interface ChargeLine {
@@ -110,6 +114,8 @@ export interface ChargeLine {
   amount: number | null;         // null = depends on revenue (commission)
   label: string;
   covers?: string;
+  /** Sales tax on this charge (on top of amount). Commission: worked out when charged, at taxRate. */
+  tax?: number;
 }
 
 export interface PlanResult {
@@ -121,6 +127,8 @@ export interface PlanResult {
   firstYearTotal: number | null; // known amounts in the first 12 months (null if commission)
   billingStart: string | null;   // date ongoing billing starts (growth after guarantee)
   guaranteeEnds: string | null;
+  taxRate?: number;              // percent, when sales tax is on
+  firstYearTax?: number | null;  // tax on the known first-year charges
 }
 
 // ─── date helpers (calendar dates; UTC-safe) ───────────────────────────────
@@ -185,7 +193,7 @@ export function annualCovers(pkg: PackageDefaults): string {
 export function setupMethod(pkg: PackageKey): Method { return pkg === "growth" ? "stripe" : "wire"; }
 
 /** Builds the full dated schedule for the first ~13 months (+ next renewal for annual). */
-export function buildPlan(p: PlanInput): PlanResult {
+function buildPlanBase(p: PlanInput): PlanResult {
   const sign = new Date(Date.UTC(p.signDate.getUTCFullYear(), p.signDate.getUTCMonth(), p.signDate.getUTCDate()));
   const lines: ChargeLine[] = [];
   const milestones: { date: string; label: string }[] = [];
@@ -258,6 +266,34 @@ export function buildPlan(p: PlanInput): PlanResult {
     lines, milestones, annualFirst: null, annualRenewal: null, paymentPlanTotal: planTotal,
     firstYearTotal: ongoing === "commission" ? null : round2(known), billingStart, guaranteeEnds,
   };
+}
+
+/** Taxes a pre-tax amount at `rate` percent (rounded to cents). */
+export const taxOn = (amount: number, rate?: number | null) => (rate && rate > 0 ? round2(amount * rate / 100) : 0);
+
+/**
+ * The schedule with the Onboarding Prep (2) switches applied (Dec 18 2026):
+ *  - recurring false: only the first payment(s) — no monthly, commission or annual renewal, and no guarantee milestones.
+ *  - taxRate: every known charge gets `tax` on top (amount stays pre-tax); commission is taxed when it's worked out.
+ */
+export function buildPlan(p: PlanInput): PlanResult {
+  const base = buildPlanBase(p);
+  let lines = base.lines, milestones = base.milestones;
+  let out: PlanResult = base;
+  if (p.recurring === false) {
+    lines = lines.filter((l) => !["monthly", "commission", "annual_renewal"].includes(l.kind));
+    milestones = milestones.filter((m) => !/guarantee|Made it back|renews/i.test(m.label));
+    const known = lines.reduce((t, l) => t + (l.amount || 0), 0);
+    out = { ...base, lines, milestones, annualRenewal: null, billingStart: null, guaranteeEnds: null, firstYearTotal: round2(known) };
+  }
+  const rate = Number(p.taxRate || 0);
+  if (rate > 0) {
+    const horizon = addYearsUTC(p.signDate, 1);
+    const taxed = out.lines.map((l) => (l.amount != null ? { ...l, tax: taxOn(l.amount, rate) } : l));
+    const firstYearTax = round2(taxed.filter((l) => l.amount != null && parseYmd(l.date) < horizon).reduce((t, l) => t + (l.tax || 0), 0));
+    out = { ...out, lines: taxed, taxRate: rate, firstYearTax };
+  }
+  return out;
 }
 
 /** True when an entered price is more than discount_approval_pct below its default. */
