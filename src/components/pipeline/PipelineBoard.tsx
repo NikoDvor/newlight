@@ -2,7 +2,8 @@ import { scopedText } from "@/lib/firmAdminNav";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, CalendarClock, Loader2, AlertTriangle, Phone } from "lucide-react";
+import { Search, CalendarClock, Loader2, AlertTriangle, Phone, Maximize2 } from "lucide-react";
+import StageTable from "@/components/pipeline/StageTable";
 import { supabase } from "@/integrations/supabase/client";
 import CustomerProfilePanel from "@/components/CustomerProfilePanel";
 import { fmtMoney } from "@/lib/pipelineRevenue";
@@ -10,8 +11,8 @@ import { computeDiscovery, type DiscoveryInputs } from "@/lib/discoveryNumbers";
 import { useLiveRefresh, useLiveVersion } from "@/hooks/useLiveRefresh";
 
 /**
- * The pipeline as a board. Cold is the call list, so it's a single count tile
- * (→ Dialer); the board itself is Warm / Hot / Won (Expired behind a toggle).
+ * The pipeline as a board: Cold / Warm / Hot / Won (Expired behind a toggle), 10 a page per column, a search per
+ * column, and a full-screen table per column (StageTable).
  * Every card says what needs doing — flags: outcome overdue, no-show timer,
  * Pay & Sign waiting, no next meeting — and flagged deals sort to the top.
  * Money on a card: Warm = their gap to goal (discovery numbers), Hot = the
@@ -26,8 +27,9 @@ const BOARD: { key: StageKey; label: string; color: string; hint: string }[] = [
 ];
 const EXPIRED = { key: "expired_no_close_prep" as StageKey, label: "Expired — No Onboarding Prep (2)", color: "hsl(215,12%,55%)", hint: "Discovery Meeting (1) but no Onboarding Prep (2) in time" };
 const COLD = { key: "cold" as StageKey, label: "Cold", color: "hsl(211,90%,60%)", hint: "No Discovery Meeting (1) yet" };
-// Dec 18 2026 (Niko): every lead shows from import (Cold is a column), each column a page at a time.
-const PAGE = 25;
+// Dec 18 2026 (Niko): every lead shows from import (Cold is a column), 10 a page per column, each column has its own
+// search, and ⤢ opens the whole column full screen as a filterable table (StageTable).
+const PAGE = 10;
 const TRACKED = ["discovery", "closing", "onboarding", "check_in"];
 
 interface LeadCard {
@@ -54,7 +56,11 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
   const [picked, setPicked] = useState<StageKey>("cold");
   const [pages, setPages] = useState<Record<string, number>>({});
   const pageOf = (k: string) => pages[k] || 0;
-  useEffect(() => { setPages({}); }, [query, repUserId, scope]);
+  const [colSearch, setColSearch] = useState<Record<string, string>>({});
+  const [colQuery, setColQuery] = useState<Record<string, string>>({});
+  const [fullStage, setFullStage] = useState<StageKey | null>(null);
+  useEffect(() => { const t = setTimeout(() => setColQuery(colSearch), 300); return () => clearTimeout(t); }, [colSearch]);
+  useEffect(() => { setPages({}); }, [query, colQuery, repUserId, scope]);
 
   useEffect(() => { const t = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(t); }, [search]);
 
@@ -78,6 +84,8 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
         q = st === "cold" ? q.or("pipeline_stage.is.null,pipeline_stage.eq.cold") : q.eq("pipeline_stage", st);
         if (uid) q = q.eq("user_id", uid);
         if (query) q = q.ilike("business_name", `%${query.replace(/[%_]/g, "")}%`);
+        const cq = (colQuery[st] || "").trim().replace(/[%_,()]/g, "");
+        if (cq) q = q.or(`business_name.ilike.%${cq}%,owner_name.ilike.%${cq}%,phone.ilike.%${cq}%,city.ilike.%${cq}%`);
         return q;
       }));
       if (cancelled) return;
@@ -170,7 +178,7 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [scope, repUserId, query, reload, pages]);
+  }, [scope, repUserId, query, colQuery, reload, pages]);
 
   const columns = [COLD, ...BOARD, ...(showExpired ? [EXPIRED] : [])];
   const Pager = ({ k, count }: { k: string; count: number }) => {
@@ -184,6 +192,16 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
       </div>
     );
   };
+  const colSearchBox = (k: string) => (
+    <div className="relative border-b border-white/10 px-2 py-1.5">
+      <Search className="absolute left-3.5 top-1/2 h-3 w-3 -translate-y-1/2 text-muted-foreground" />
+      <input value={colSearch[k] || ""} onChange={(e) => setColSearch((x) => ({ ...x, [k]: e.target.value }))} placeholder="Search this column…"
+        className="w-full rounded-md border border-white/10 bg-white/5 py-1 pl-6 pr-2 text-[11px] placeholder:text-muted-foreground focus:outline-none" />
+    </div>
+  );
+  const fullBtn = (k: StageKey) => (
+    <button type="button" onClick={() => setFullStage(k)} title="Open the full table" className="rounded p-1 text-muted-foreground hover:bg-white/10 hover:text-white"><Maximize2 className="h-3.5 w-3.5" /></button>
+  );
   const fmtWhen = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const flaggedCount = Object.keys(flags).length;
   const renderCard = (l: LeadCard) => {
@@ -253,7 +271,8 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
           const col = cols[c.key] || { rows: [], count: 0 };
           return (
             <div className="rounded-xl border bg-white/[0.02] p-2 space-y-1.5" style={{ borderColor: c.color }}>
-              <div className="px-1 pb-1 text-xs font-semibold" style={{ color: c.color }}>{c.label} · {col.count}</div>
+              <div className="flex items-center justify-between px-1 pb-1 text-xs font-semibold" style={{ color: c.color }}><span>{c.label} · {col.count}</span>{fullBtn(c.key)}</div>
+              {colSearchBox(c.key)}
               {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? "$10,000 + $5,000/mo" : c.hint }]} /></div>}
               {col.rows.map(renderCard)}
               <Pager k={c.key} count={col.count} />
@@ -272,8 +291,9 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
                   <div className="text-xs font-semibold" style={{ color: c.color }}>{c.label}</div>
                   <div className="text-[10px] text-muted-foreground">{c.hint}</div>
                 </div>
-                <span className="text-sm font-bold tabular-nums">{col.count}</span>
+                <div className="flex items-center gap-1"><span className="text-sm font-bold tabular-nums">{col.count}</span>{fullBtn(c.key)}</div>
               </div>
+              {colSearchBox(c.key)}
               <div className="p-2 space-y-1.5 overflow-y-auto" style={{ maxHeight: "62vh" }}>
                 {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? "$10,000 + $5,000/mo" : c.hint }]} /></div>}
                 {col.rows.map(renderCard)}
@@ -290,6 +310,9 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
         })}
       </div>
 
+      {fullStage && (() => { const c = [COLD, ...BOARD, EXPIRED].find((x) => x.key === fullStage)!; return (
+        <StageTable stage={fullStage} label={c.label} color={c.color} scope={scope} repUserId={repUserId} onClose={() => { setFullStage(null); setReload((n) => n + 1); }} />
+      ); })()}
       <CustomerProfilePanel open={!!openLead} onOpenChange={(o) => { if (!o) { setOpenLead(null); setReload((n) => n + 1); } }} leadId={openLead} />
     </div>
   );

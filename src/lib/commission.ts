@@ -34,3 +34,7 @@ export const approvalOf = (remindersSent: any): any | null =>
 /** A commission row waits for review until it carries an approval. */
 export const needsReview = (row: { kind: string; status: string; reminders_sent?: any }) =>
   row.kind === "commission" && row.status === "scheduled" && !approvalOf(row.reminders_sent);
+
+/** Who may approve a commission charge (Dec 18 2026, Niko): Jordan only. Mirrors COMMISSION_APPROVERS in nl-billing. */
+export const COMMISSION_APPROVERS = ["7f1f00c6-5c46-4a09-ac95-69443ed6953a"];
+export const canApproveCommission = (userId: string | null | undefined) => !!userId && COMMISSION_APPROVERS.includes(userId);

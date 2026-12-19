@@ -21,3 +21,12 @@ describe("commission", () => {
     expect(needsReview({ kind: "monthly", status: "scheduled" })).toBe(false);
   });
 });
+
+import { canApproveCommission } from "@/lib/commission";
+describe("commission approver", () => {
+  it("only Jordan approves", () => {
+    expect(canApproveCommission("7f1f00c6-5c46-4a09-ac95-69443ed6953a")).toBe(true);
+    expect(canApproveCommission("4fb1be12-62be-433a-89e4-19dd90039f7a")).toBe(false);
+    expect(canApproveCommission(null)).toBe(false);
+  });
+});

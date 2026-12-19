@@ -7,7 +7,7 @@
 // POST { action: "waive", schedule_id }                         admin
 // POST { action: "resume", deal_id }                            admin (manual un-pause)
 // POST { action: "approve_price" | "reject_price", deal_id }    admin
-// POST { action: "approve_commission", schedule_id, amount?, note? }  admin: approve (optionally adjusted) and charge now
+// POST { action: "approve_commission", schedule_id, amount?, note?, lines? }  Jordan only: approve (optionally edited) and charge now
 // POST { action: "client_plan", client_id }                    client user with access to that workspace (or admin)
 // POST { action: "client_add_revenue", client_id, new_client_label, client_started_on, month, revenue }   client user
 // POST { action: "wire_settings_saved" }                       admin: email wire instructions to clients still waiting
@@ -23,7 +23,9 @@ import { commissionOwedDigest, notifyNewCommissionOwed } from "../_shared/closer
 import { sendPendingWireInstructions, wireOverdueAlert } from "../_shared/wireNotice.ts";
 import { wireIsOverdue, wireReceipt } from "../_shared/wireRules.ts";
 
-const VERSION = "2026-12-18-commission-review";
+const VERSION = "2026-12-18-commission-jordan";
+// Who may approve a commission charge: Jordan (mirrors src/lib/commission.ts).
+const COMMISSION_APPROVERS = ["7f1f00c6-5c46-4a09-ac95-69443ed6953a"];
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret",
@@ -122,11 +124,14 @@ Deno.serve(async (req) => {
     if (action === "approve_commission") {
       const row = await getRow(body.schedule_id);
       if (!row || row.kind !== "commission") return json({ error: "Commission not found" }, 404);
+      // Dec 18 2026 (Niko): Jordan approves commission charges — nobody else, the cron included.
+      if (!userId || !COMMISSION_APPROVERS.includes(userId)) return json({ error: "Only Jordan can approve commission charges" }, 403);
       if (row.status !== "scheduled") return json({ error: `Already ${row.status}` }, 400);
       if (commissionApproved(row)) return json({ ok: true, already: true });
       const adjusted = body.amount != null && body.amount !== "" ? Math.round(Number(body.amount) * 100) / 100 : null;
       if (adjusted != null && !(adjusted >= 0)) return json({ error: "Amount must be 0 or more" }, 400);
-      const entry = { type: "commission_approved", at: new Date().toISOString(), by: userId, calculated: Number(row.amount), amount: adjusted ?? Number(row.amount), note: String(body.note || "").slice(0, 500) || null };
+      const entry = { type: "commission_approved", at: new Date().toISOString(), by: userId, calculated: Number(row.amount), amount: adjusted ?? Number(row.amount), note: String(body.note || "").slice(0, 500) || null,
+        lines: Array.isArray(body.lines) ? body.lines.slice(0, 100).map((l: any) => ({ label: String(l.label || "").slice(0, 120), revenue: Number(l.revenue) || 0, rate: Number(l.rate) || 0, amount: Number(l.amount) || 0 })) : null };
       const sent = Array.isArray(row.reminders_sent) ? row.reminders_sent : [];
       const patch: Record<string, unknown> = { reminders_sent: [...sent, entry], updated_at: new Date().toISOString() };
       if (adjusted != null) patch.amount = adjusted;
