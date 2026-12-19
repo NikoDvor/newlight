@@ -23,11 +23,11 @@ export function CommissionReview() {
   const [busy, setBusy] = useState<string | null>(null);
   const [adjust, setAdjust] = useState<Record<string, { amount: string; note: string; revenue: string[] } | undefined>>({});
   const [me, setMe] = useState<string | null>(null);
-  useEffect(() => { supabase.auth.getUser().then(({ data }) => setMe(data.user?.id ?? null)); }, []);
+  useEffect(() => { Promise.resolve(supabase.auth?.getUser?.()).then((r: any) => setMe(r?.data?.user?.id ?? null)).catch(() => setMe(null)); }, []);
   const isJordan = canApproveCommission(me);
 
   const load = async () => {
-    const { data: rows } = await db.from("nl_billing_schedule").select("*").eq("kind", "commission").eq("status", "scheduled").order("due_date");
+    const { data: rows } = await Promise.resolve(db.from("nl_billing_schedule").select("*").eq("kind", "commission").eq("status", "scheduled").order("due_date")).catch(() => ({ data: [] as any[] }));
     const pending = (rows || []).filter(needsReview);
     if (!pending.length) { setItems([]); return; }
     const dealIds = [...new Set(pending.map((r: any) => r.deal_id))];
@@ -51,7 +51,7 @@ export function CommissionReview() {
     }
     setItems(out);
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load().catch(() => setItems([])); }, []);
 
   const approve = async (it: Item, amount?: number, note?: string, lines?: any[]) => {
     setBusy(it.row.id);
