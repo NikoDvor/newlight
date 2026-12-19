@@ -1,3 +1,4 @@
+import { domainVariants } from "@/lib/siteHost";
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,8 +37,11 @@ interface SectionData {
   page_key: string;
 }
 
-export default function PublicSite() {
-  const { clientSlug, pageSlug } = useParams();
+/** domain (Dec 18 2026): the client's own domain (src/lib/siteHost.ts); otherwise /site/:clientSlug. */
+export default function PublicSite({ domain }: { domain?: string } = {}) {
+  const params = useParams();
+  const { clientSlug } = params;
+  const pageSlug = params.pageSlug;
   const [site, setSite] = useState<SiteData | null>(null);
   const [pages, setPages] = useState<PageData[]>([]);
   const [sections, setSections] = useState<SectionData[]>([]);
@@ -53,12 +57,15 @@ export default function PublicSite() {
 
   const loadSite = async () => {
     setLoading(true);
-    // Find client by workspace slug
-    const { data: client } = await supabase
-      .from("clients")
-      .select("id")
-      .eq("workspace_slug", clientSlug)
-      .maybeSingle();
+    // On the client's own domain: the published site whose custom_domain matches. Otherwise by workspace slug.
+    let client: { id: string } | null = null;
+    if (domain) {
+      const { data: ws } = await supabase.from("website_sites").select("client_id, custom_domain").eq("publish_status", "published").in("custom_domain", domainVariants(domain)).limit(1);
+      client = ws?.[0] ? { id: (ws[0] as any).client_id } : null;
+    } else {
+      const { data } = await supabase.from("clients").select("id").eq("workspace_slug", clientSlug).maybeSingle();
+      client = data;
+    }
 
     if (!client) { setError("Site not found"); setLoading(false); return; }
     setClientId(client.id);
@@ -136,7 +143,7 @@ export default function PublicSite() {
             {pages.map((p: any) => (
               <a
                 key={p.slug || p.page_name}
-                href={`/site/${clientSlug}/${p.slug || p.page_name?.toLowerCase().replace(/\s+/g, "-")}`}
+                href={domain ? `/${p.slug || p.page_name?.toLowerCase().replace(/\s+/g, "-")}` : `/site/${clientSlug}/${p.slug || p.page_name?.toLowerCase().replace(/\s+/g, "-")}`}
                 className="text-sm hover:opacity-70 transition-opacity"
                 style={{ color: (p.slug || "home") === currentSlug ? primary : "#666", fontWeight: (p.slug || "home") === currentSlug ? 600 : 400 }}
               >

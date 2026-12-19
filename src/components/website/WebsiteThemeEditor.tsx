@@ -1,3 +1,4 @@
+import { bareDomain } from "@/lib/siteHost";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,7 +46,9 @@ export function WebsiteThemeEditor({ site, onSave }: Props) {
       social_linkedin: form.social_linkedin, social_twitter: form.social_twitter,
       social_youtube: form.social_youtube, global_cta_text: form.global_cta_text,
       global_cta_url: form.global_cta_url,
-    });
+      // Dec 18 2026: the client's own domain (stored bare, e.g. summitwealth.com; www works too).
+      custom_domain: form.custom_domain ? bareDomain(String(form.custom_domain)) || null : null,
+    } as any);
   };
 
   return (
@@ -56,6 +59,11 @@ export function WebsiteThemeEditor({ site, onSave }: Props) {
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2"><Label>Site Name</Label><Input value={form.site_name || ""} onChange={e => set("site_name", e.target.value)} /></div>
           <div className="space-y-2"><Label>Tagline</Label><Input value={form.tagline || ""} onChange={e => set("tagline", e.target.value)} /></div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label>Their domain</Label>
+            <Input value={(form as any).custom_domain || ""} onChange={e => set("custom_domain", e.target.value)} placeholder="summitwealth.com" />
+            <p className="text-[11px] text-muted-foreground">Once the site is published: point the domain's DNS at the app (as Lovable's domain settings show) and add the domain there once. Visitors to it then see this site, and every visit counts in their results.</p>
+          </div>
         </div>
       </div>
 

@@ -1,3 +1,4 @@
+import { isAppHost } from "@/lib/siteHost";
 import { lazy, Suspense } from "react";
 import { SalesmanGuard } from "@/components/SalesmanGuard";
 import { Loader2 } from "lucide-react";
@@ -292,7 +293,20 @@ function RoutePreloader() {
   return null;
 }
 
+// Dec 18 2026 (Niko): opened on a client's own domain, the app is just that client's website.
+const ClientDomainSite = () => (
+  <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+    <Suspense fallback={null}>
+      <Routes>
+        <Route path="/" element={<PublicSite domain={window.location.hostname} />} />
+        <Route path="/:pageSlug" element={<PublicSite domain={window.location.hostname} />} />
+      </Routes>
+    </Suspense>
+  </BrowserRouter>
+);
+
 const App = () => {
+  if (typeof window !== "undefined" && !isAppHost(window.location.hostname)) return <ClientDomainSite />;
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
