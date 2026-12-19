@@ -242,7 +242,7 @@ export function TodoBoard({ range }: { compact?: boolean; range?: DayRange } = {
                     <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2 text-[10.5px] text-white/45">
                       {hot && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 font-semibold ${TONE.urgent.chip}`}><AlertTriangle className="h-2.5 w-2.5" />Urgent · today</span>}
                       {k === "claude" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.claude.chip}`}><Sparkles className="h-2.5 w-2.5" />Claude</span>}
-                      {k === "repeat" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.repeat.chip}`}><Repeat className="h-2.5 w-2.5" />{tpl ? recurLabel(tpl.recur) : "Repeats"}</span>}
+                      {k === "repeat" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.repeat.chip}`}><Repeat className="h-2.5 w-2.5" />{tpl ? (tpl.ended_on && tpl.ended_on <= today ? "Stopped repeating" : recurLabel(tpl.recur)) : "Repeats"}</span>}
                       {k === "manual" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.manual.chip}`}><Pencil className="h-2.5 w-2.5" />Manual</span>}
                       {reminder && <span className="inline-flex items-center gap-1 text-white/70"><Bell className="h-2.5 w-2.5" />{tpl ? fmtTime(reminder) : fmtWhen(reminder)}</span>}
                       {carriedFrom && !i.done_at && <span className="text-amber-200">from {short(carriedFrom)}</span>}

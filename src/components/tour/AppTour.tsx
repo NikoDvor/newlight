@@ -106,11 +106,12 @@ export function AppTour() {
       const el = document.querySelector(step.target!) as HTMLElement | null;
       if (el && el.offsetParent !== null) {
         el.scrollIntoView({ block: "center", behavior: "smooth" });
-        setTimeout(() => {
+        // Pages keep loading after the target appears (things above it grow), so measure again for a few seconds.
+        [350, 800, 1400, 2200, 3200].forEach((ms) => setTimeout(() => {
           if (cancelled) return;
           const r = el.getBoundingClientRect();
           setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
-        }, 350);
+        }, ms));
       } else if (tries++ < 20) setTimeout(find, 200);
     };
     find();

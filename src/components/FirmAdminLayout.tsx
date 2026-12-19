@@ -266,7 +266,7 @@ export default function FirmAdminLayout() {
                 allowed
                   ? <QueryClientProvider client={queryClient}><FirmSessionContext.Provider value={session}>
                       {/* Owners and managers see what's left to set up on the dashboard (not while previewing a position). */}
-                      {(location.pathname === "/firm" || (location.pathname === "/firm/growth" && !steps.includes(3))) && session.canManageTeam && !session.previewing && <FirmGetStarted key={`gs-${firm.id}`} />}
+                      {(location.pathname === "/firm" || (location.pathname === "/firm/growth" && !steps.includes(3))) && session.canManageTeam && !session.previewing && !firm.is_demo && <FirmGetStarted key={`gs-${firm.id}`} />}
                       {pageLocked ? (
                         <div className="relative">
                           <div className="pointer-events-none select-none opacity-30 blur-[1.5px]" aria-hidden><Outlet key={firm.id} /></div>
