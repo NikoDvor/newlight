@@ -4434,6 +4434,7 @@ export type Database = {
           provisional_profile: string | null
           revenue_target: number | null
           revenue_webhook_token: string
+          sales_demo: boolean
           secondary_contact_email: string | null
           secondary_contact_name: string | null
           secondary_contact_phone: string | null
@@ -4496,6 +4497,7 @@ export type Database = {
           provisional_profile?: string | null
           revenue_target?: number | null
           revenue_webhook_token?: string
+          sales_demo?: boolean
           secondary_contact_email?: string | null
           secondary_contact_name?: string | null
           secondary_contact_phone?: string | null
@@ -4557,6 +4559,7 @@ export type Database = {
           provisional_profile?: string | null
           revenue_target?: number | null
           revenue_webhook_token?: string
+          sales_demo?: boolean
           secondary_contact_email?: string | null
           secondary_contact_name?: string | null
           secondary_contact_phone?: string | null
@@ -15147,6 +15150,73 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_sales_team_members: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          team_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          team_id: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          team_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nl_sales_team_members_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "nl_sales_team_members_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "nl_sales_teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      nl_sales_teams: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "nl_sales_teams_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       nl_sending_inboxes: {
         Row: {
           active: boolean
@@ -15552,6 +15622,7 @@ export type Database = {
           ended_on: string | null
           id: string
           is_template: boolean
+          list: string
           notes: string | null
           recur: string | null
           remind_at: string | null
@@ -15572,6 +15643,7 @@ export type Database = {
           ended_on?: string | null
           id?: string
           is_template?: boolean
+          list?: string
           notes?: string | null
           recur?: string | null
           remind_at?: string | null
@@ -15591,6 +15663,7 @@ export type Database = {
           ended_on?: string | null
           id?: string
           is_template?: boolean
+          list?: string
           notes?: string | null
           recur?: string | null
           remind_at?: string | null
