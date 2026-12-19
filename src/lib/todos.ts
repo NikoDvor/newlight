@@ -13,6 +13,8 @@ export interface Todo {
   ended_on?: string | null; created_by?: string | null; created_at?: string;
   /** Dec 18 2026: urgent = must happen today (manual items); remind_at = when to email the owner. */
   urgent?: boolean | null; remind_at?: string | null; reminded_at?: string | null;
+  /** Dec 18 2026: which list — "service" (AI Growth Advisor) or "sales" (AI Insights). */
+  list?: "service" | "sales" | null;
 }
 
 const d = (s: string) => new Date(`${s}T12:00:00Z`);

@@ -35,8 +35,14 @@ const short = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString(un
 
 /** Dec 18 2026: pass `range` to follow a page's time picker (AI Growth Advisor); without it the list shows its own.
  *  One day = that day's checklist; a longer range = a schedule grouped by day. */
-export function TodoBoard({ range }: { compact?: boolean; range?: DayRange } = {}) {
+/** Does nl_todos have the `list` column yet? (Dec 18 2026: added with the sales list; until then everything is the service list.) */
+let listColumn: Promise<boolean> | null = null;
+const hasListColumn = () => (listColumn ??= db.from("nl_todos").select("list").limit(1).then(({ error }: any) => !error, () => false));
+
+export function TodoBoard({ range, list: which = "service" }: { compact?: boolean; range?: DayRange; list?: "service" | "sales" } = {}) {
   const today = localToday();
+  const [listReady, setListReady] = useState<boolean | null>(null);
+  useEffect(() => { hasListColumn().then(setListReady); }, []);
   const [ownRange, setOwnRange] = useState<DayRange>(() => rangeAt("day", today));
   const r = range ?? ownRange;
   const single = isSingleDay(r);
@@ -73,23 +79,25 @@ export function TodoBoard({ range }: { compact?: boolean; range?: DayRange } = {
   }, []);
 
   const load = useCallback(async () => {
-    if (!owner) return;
+    if (!owner || listReady === null) return;
+    if (!listReady && which === "sales") { setItems([]); return; }
     const since = r.from < addDays(today, -60) ? r.from : addDays(today, -60);
-    const { data, error } = await db.from("nl_todos").select("*").eq("user_id", owner)
-      .or(`is_template.eq.true,done_at.is.null,due_on.gte.${since}`).order("created_at").limit(2000);
+    let q = db.from("nl_todos").select("*").eq("user_id", owner);
+    if (listReady) q = which === "sales" ? q.eq("list", "sales") : q.or("list.is.null,list.eq.service");
+    const { data, error } = await q.or(`is_template.eq.true,done_at.is.null,due_on.gte.${since}`).order("created_at").limit(2000);
     if (error) { setItems([]); return; }
     let list = (data || []) as Todo[];
     // Today's repeating items are created when the owner opens their list (never for someone else's view).
     if (owner === me) {
       const miss = missingInstances(list, today);
       if (miss.length) {
-        const { data: ins } = await db.from("nl_todos").insert(miss.map((t) => ({ user_id: owner, title: t.title, notes: t.notes || null, due_on: today, source: t.source === "claude" ? "claude" : "recurring", template_id: t.id, created_by: t.created_by || owner })))
+        const { data: ins } = await db.from("nl_todos").insert(miss.map((t) => ({ user_id: owner, title: t.title, notes: t.notes || null, due_on: today, source: t.source === "claude" ? "claude" : "recurring", template_id: t.id, created_by: t.created_by || owner, ...(listReady ? { list: which } : {}) })))
           .select("*");
         list = [...list, ...((ins || []) as Todo[])];
       }
     }
     setItems(list);
-  }, [owner, me, today, r.from]);
+  }, [owner, me, today, r.from, listReady, which]);
   useEffect(() => { load(); }, [load]);
   // New items default to the first day of the range when it's in the future.
   useEffect(() => { setAddDay(r.from > today ? r.from : today); }, [r.from, today]);
@@ -110,7 +118,7 @@ export function TodoBoard({ range }: { compact?: boolean; range?: DayRange } = {
   const add = async () => {
     const t = title.trim();
     if (!t || !owner) return;
-    const row: any = { user_id: owner, title: t, due_on: addDay, source: "manual", created_by: me };
+    const row: any = { user_id: owner, title: t, due_on: addDay, source: "manual", created_by: me, ...(listReady ? { list: which } : {}) };
     if (recur) Object.assign(row, { is_template: true, recur });
     else if (urgent) row.urgent = true;
     if (remindAt) {
@@ -170,6 +178,7 @@ export function TodoBoard({ range }: { compact?: boolean; range?: DayRange } = {
 
   return (
     <div className="space-y-3 min-w-0">
+      {which === "sales" && listReady === false && <p className="rounded-xl border border-amber-300/30 bg-amber-400/10 px-3 py-2 text-xs text-amber-100">The sales to-do list switches on with the next database update. Until then your items are on the AI Growth Advisor list.</p>}
       {!range && <RangePicker value={ownRange} onChange={setOwnRange} today={today} />}
       <div className="flex flex-wrap items-center gap-2">
         {isAdmin && people.length > 0 && (

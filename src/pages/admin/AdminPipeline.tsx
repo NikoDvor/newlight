@@ -1,3 +1,7 @@
+import { ListTodo } from "lucide-react";
+import { TodoBoard } from "@/components/todos/TodoBoard";
+import { TodoReminderBanner } from "@/components/todos/TodoReminderBanner";
+import { SalesLiveItems } from "@/components/todos/SalesLiveItems";
 import { ContributionSection } from "@/components/insights/ContributionSection";
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
@@ -132,6 +136,15 @@ export default function AdminPipeline() {
           {rep && <p className="text-[11px] text-white/45 -mb-2">The revenue headline always shows the whole team; the widgets below follow the salesman filter.</p>}
           <OverdueAlert />
           <PipelineRevenueOpportunity clientId={NEWLIGHT_INTERNAL_CLIENT_ID} variant="admin" source="bdr" sections={["headline"]} />
+          {/* Dec 18 2026 (Niko): the sales to-do list (separate from AI Growth Advisor's service list), with live pipeline items on top. */}
+          {!getAccountScope() && (
+            <section id="dash-todos" className="scroll-mt-4 space-y-2">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[hsl(152,70%,60%)]"><ListTodo className="h-3.5 w-3.5" />My to-do list · sales</p>
+              <TodoReminderBanner />
+              <SalesLiveItems />
+              <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><TodoBoard list="sales" /></div>
+            </section>
+          )}
           {/* Dec 18 2026 (Niko): what NewLight's work brought (a firm's own, or every client's on NewLight's side) + tracking set-up. */}
           <ContributionSection />
           <section id="dash-meetings" className="scroll-mt-4 space-y-2">
