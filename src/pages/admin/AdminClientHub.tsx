@@ -1,6 +1,7 @@
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useMemo, useState } from "react";
 import { endClientCheckins } from "@/lib/offboarding";
+import { HandBack } from "@/components/service/HandBack";
 import { Link, NavLink, Navigate, useNavigate, useParams } from "react-router-dom";
 import GrowthAdvisor from "@/components/service/GrowthAdvisor";
 import { ArrowLeft, ExternalLink, FileText, KeyRound, Loader2, Mail, Phone, Search } from "lucide-react";
@@ -181,7 +182,7 @@ function ClientFileView({ clientId }: { clientId: string }) {
     if (error) return toast.error(error.message);
     // Dec 18 2026: their future check-ins end too (Zoom deleted, no cancellation emails).
     const ended = toFormer ? await endClientCheckins(clientId).catch(() => 0) : 0;
-    toast.success(toFormer ? `Marked former${ended ? ` · ${ended} upcoming check-in${ended === 1 ? "" : "s"} cancelled` : ""}` : "Marked current. Set up their check-ins again from Account settings → Recurring Meetings.");
+    toast.success(toFormer ? `Marked former${ended ? ` · ${ended} upcoming check-in${ended === 1 ? "" : "s"} cancelled` : ""} · hand-back checklist added to their file` : "Marked current. Set up their check-ins again from Account settings → Recurring Meetings.");
     reload();
   };
   const saveNotes = async () => {
@@ -190,7 +191,11 @@ function ClientFileView({ clientId }: { clientId: string }) {
     setBusy(null);
     error ? toast.error(error.message) : toast.success("Notes saved");
   };
-  const openApp = () => { setViewMode("workspace"); setActiveClientId(clientId); navigate("/dashboard"); };
+  // Dec 18 2026: firm accounts open in /firm; only clients without one still use the old workspace (being retired).
+  const openApp = () => {
+    if (c.firm_type) { try { sessionStorage.setItem("nl-firm-last", clientId); } catch { /* storage off */ } navigate("/firm"); return; }
+    setViewMode("workspace"); setActiveClientId(clientId); navigate("/dashboard");
+  };
 
   return (
     <div className="space-y-4">
@@ -271,6 +276,8 @@ function ClientFileView({ clientId }: { clientId: string }) {
         </div>
       </div>
 
+      {/* Dec 18 2026 (Niko): a former client gets everything we built or ran handed back. */}
+      {c.former_client_at && <HandBack clientId={clientId} />}
       <SalesmanCommissionCard deal={d} clientStatus={{ former: !!c.former_client_at, paused: !!c.billing_paused_at }} />
 
       <div className={card}>

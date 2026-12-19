@@ -11,6 +11,17 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar, CheckCircle2, Loader2, Clock, MapPin, Video, Phone, Globe, AlertCircle } from "lucide-react";
 import { motion } from "framer-motion";
 
+/** "How did you hear about us?" → the lead source saved on the contact and deal (Results groups by it). */
+const HEARD: { k: string; l: string; source: string }[] = [
+  { k: "referral", l: "Someone referred me", source: "referral" },
+  { k: "google", l: "Google search", source: "seo" },
+  { k: "gbp", l: "Google Maps / Business Profile", source: "gbp" },
+  { k: "website", l: "Your website", source: "website" },
+  { k: "linkedin", l: "LinkedIn", source: "linkedin" },
+  { k: "ad", l: "An ad", source: "ads" },
+  { k: "other", l: "Something else", source: "booking_page" },
+];
+
 export default function BookingPage() {
   const { slug } = useParams<{ slug: string }>();
   // slug format: "workspace-slug" or could be a booking link slug
@@ -31,6 +42,11 @@ export default function BookingPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
+  // Dec 18 2026 (Niko): how they found the firm, so referrals and channels count in Results and Statistics.
+  const [heard, setHeard] = useState("");
+  const [referrer, setReferrer] = useState("");
+  const source = HEARD.find((h) => h.k === heard)?.source || "booking_page";
+  const sourceNote = heard === "referral" && referrer.trim() ? `Referred by ${referrer.trim().slice(0, 120)}` : "";
   const [company, setCompany] = useState("");
   const [bookedAppt, setBookedAppt] = useState<any>(null);
 
@@ -151,7 +167,7 @@ export default function BookingPage() {
           full_name: name.trim(),
           email: email.trim().toLowerCase(),
           phone: phone || null,
-          lead_source: "booking_page",
+          lead_source: source,
           pipeline_stage: "appointment_booked",
           first_contact_date: new Date().toISOString(),
           last_interaction_date: new Date().toISOString(),
@@ -198,7 +214,7 @@ export default function BookingPage() {
               pipeline_stage: "appointment_booked",
               deal_value: 0,
               status: "open",
-              lead_source: "booking_page",
+              lead_source: source,
               qualification_status: "unqualified",
             }).select("id").single();
             dealId = newDeal?.id || null;
@@ -262,14 +278,14 @@ export default function BookingPage() {
         contact_id: contactId || null,
         assigned_user_id: assignedUserId,
         title: selectedType?.name || "Appointment",
-        description: notes || null,
+        description: [sourceNote, notes].filter(Boolean).join("\n") || null,
         start_time: startTime.toISOString(),
         end_time: endTime.toISOString(),
         timezone: calendar.timezone || "America/Los_Angeles",
         location: selectedType?.location_type || null,
         booking_source: "booking_page",
         status: "scheduled",
-        customer_notes: notes || null,
+        customer_notes: [sourceNote, notes].filter(Boolean).join("\n") || null,
       }).select().single();
 
       if (apptErr) throw apptErr;
@@ -510,6 +526,14 @@ export default function BookingPage() {
                   <div>
                     <Label className="text-xs">Company (optional)</Label>
                     <Input value={company} onChange={e => setCompany(e.target.value)} placeholder="Your company" className="bg-background border-border" />
+                  </div>
+                  <div>
+                    <Label className="text-xs">How did you hear about us?</Label>
+                    <select value={heard} onChange={(e) => setHeard(e.target.value)} className="h-10 w-full rounded-md border border-border bg-background px-3 text-sm text-foreground">
+                      <option value="">Choose one (optional)</option>
+                      {HEARD.map((h) => <option key={h.k} value={h.k}>{h.l}</option>)}
+                    </select>
+                    {heard === "referral" && <Input value={referrer} onChange={(e) => setReferrer(e.target.value)} placeholder="Who referred you?" className="mt-2 bg-background border-border" />}
                   </div>
                   <div>
                     <Label className="text-xs">Notes</Label>

@@ -26,7 +26,8 @@ const BOARD: { key: StageKey; label: string; color: string; hint: string }[] = [
 ];
 const EXPIRED = { key: "expired_no_close_prep" as StageKey, label: "Expired — No Onboarding Prep (2)", color: "hsl(215,12%,55%)", hint: "Discovery Meeting (1) but no Onboarding Prep (2) in time" };
 const COLD = { key: "cold" as StageKey, label: "Cold", color: "hsl(211,90%,60%)", hint: "No Discovery Meeting (1) yet" };
-const PER_COLUMN = 150;
+// Dec 18 2026 (Niko): every lead shows from import (Cold is a column), each column a page at a time.
+const PAGE = 25;
 const TRACKED = ["discovery", "closing", "onboarding", "check_in"];
 
 interface LeadCard {
@@ -50,7 +51,10 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
   // Live: the board re-reads when leads, meetings, outcomes or deals change.
   useLiveRefresh(() => setReload((x) => x + 1), ["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals"]);
   // Phone view: colored stage tiles; tap one to open its leads as a list.
-  const [picked, setPicked] = useState<StageKey>("warm");
+  const [picked, setPicked] = useState<StageKey>("cold");
+  const [pages, setPages] = useState<Record<string, number>>({});
+  const pageOf = (k: string) => pages[k] || 0;
+  useEffect(() => { setPages({}); }, [query, repUserId, scope]);
 
   useEffect(() => { const t = setTimeout(() => setQuery(search.trim()), 300); return () => clearTimeout(t); }, [search]);
 
@@ -67,11 +71,10 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
       }
       const stages: StageKey[] = ["cold", "warm", "hot", "won", "expired_no_close_prep"];
       const results = await Promise.all(stages.map((st) => {
-        // Cold: count only, unless searching.
-        const coldCountOnly = st === "cold" && !query;
+        const from = pageOf(st) * PAGE;
         let q = db.from("nl_bdr_leads")
-          .select("id, user_id, business_name, owner_name, pipeline_stage, updated_at, unattended_since, crm_deal_id", { count: "exact", head: coldCountOnly }).is("released_at", null)
-          .order("updated_at", { ascending: false }).limit(st === "cold" ? 40 : PER_COLUMN);
+          .select("id, user_id, business_name, owner_name, pipeline_stage, updated_at, unattended_since, crm_deal_id", { count: "exact" }).is("released_at", null)
+          .order("updated_at", { ascending: false }).range(from, from + PAGE - 1);
         q = st === "cold" ? q.or("pipeline_stage.is.null,pipeline_stage.eq.cold") : q.eq("pipeline_stage", st);
         if (uid) q = q.eq("user_id", uid);
         if (query) q = q.ilike("business_name", `%${query.replace(/[%_]/g, "")}%`);
@@ -167,9 +170,20 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
       setLoading(false);
     })();
     return () => { cancelled = true; };
-  }, [scope, repUserId, query, reload]);
+  }, [scope, repUserId, query, reload, pages]);
 
-  const columns = [...(query ? [COLD] : []), ...BOARD, ...(showExpired ? [EXPIRED] : [])];
+  const columns = [COLD, ...BOARD, ...(showExpired ? [EXPIRED] : [])];
+  const Pager = ({ k, count }: { k: string; count: number }) => {
+    if (count <= PAGE) return null;
+    const p = pageOf(k), last = Math.ceil(count / PAGE) - 1;
+    return (
+      <div className="flex items-center justify-between gap-2 border-t border-white/10 px-2 py-1.5 text-[10px] text-muted-foreground">
+        <button type="button" disabled={p === 0} onClick={() => setPages((x) => ({ ...x, [k]: p - 1 }))} className="rounded px-1.5 py-0.5 hover:bg-white/10 disabled:opacity-30">‹ Prev</button>
+        <span className="tabular-nums">{(p * PAGE + 1).toLocaleString()}–{Math.min(count, (p + 1) * PAGE).toLocaleString()} of {count.toLocaleString()}</span>
+        <button type="button" disabled={p >= last} onClick={() => setPages((x) => ({ ...x, [k]: p + 1 }))} className="rounded px-1.5 py-0.5 hover:bg-white/10 disabled:opacity-30">Next ›</button>
+      </div>
+    );
+  };
   const fmtWhen = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const flaggedCount = Object.keys(flags).length;
   const renderCard = (l: LeadCard) => {
@@ -217,30 +231,9 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
         {loading && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
       </div>
 
-      {/* Cold = the call list: a count, not a column */}
-      {!query && (
-        <div className="rounded-xl border border-white/10 bg-white/[0.02] px-4 py-3 flex items-center justify-between gap-3"
-          style={{ boxShadow: `inset 3px 0 0 ${COLD.color}` }}>
-          <div>
-            <div className="text-xs font-semibold" style={{ color: COLD.color }}>Cold · to call</div>
-            <div className="text-[11px] text-muted-foreground">Leads with no Discovery Meeting (1) yet — they live in the Dialer, not on the board.</div>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xl font-bold tabular-nums">{(cols.cold?.count ?? 0).toLocaleString()}</span>
-            {scope === "mine" ? (
-              <Link to="/employee/dialer" className="text-xs inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[hsla(211,96%,60%,.18)] hover:bg-[hsla(211,96%,60%,.28)]">
-                <Phone className="h-3.5 w-3.5" /> Dialer
-              </Link>
-            ) : (
-              <Link to="/admin/lead-organization/territories" className="text-xs text-primary hover:underline">Territories →</Link>
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Phone: colored stage tiles — tap to open that stage's leads as a list */}
       <div className="md:hidden space-y-2">
-        <div className="grid-preserve grid grid-cols-3 gap-2">
+        <div className="grid-preserve grid grid-cols-2 gap-2">
           {columns.map((c) => {
             const on = picked === c.key;
             const f = flaggedIn(c.key);
@@ -263,15 +256,13 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
               <div className="px-1 pb-1 text-xs font-semibold" style={{ color: c.color }}>{c.label} · {col.count}</div>
               {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? "$10,000 + $5,000/mo" : c.hint }]} /></div>}
               {col.rows.map(renderCard)}
-              {col.count > col.rows.length && (
-                <p className="text-[10px] text-muted-foreground text-center py-1">+{col.count - col.rows.length} more — search to find them</p>
-              )}
+              <Pager k={c.key} count={col.count} />
             </div>
           );
         })()}
       </div>
 
-      <div className={`hidden md:grid gap-3 ${columns.length >= 4 ? "md:grid-cols-2 xl:grid-cols-4" : "md:grid-cols-3"}`}>
+      <div className={`hidden md:grid gap-3 md:grid-cols-2 ${columns.length >= 5 ? "xl:grid-cols-5" : "xl:grid-cols-4"}`}>
         {columns.map((c) => {
           const col = cols[c.key] || { rows: [], count: 0 };
           return (
@@ -286,10 +277,14 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
               <div className="p-2 space-y-1.5 overflow-y-auto" style={{ maxHeight: "62vh" }}>
                 {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? "$10,000 + $5,000/mo" : c.hint }]} /></div>}
                 {col.rows.map(renderCard)}
-                {col.count > col.rows.length && (
-                  <p className="text-[10px] text-muted-foreground text-center py-1">+{col.count - col.rows.length} more — search to find them</p>
-                )}
               </div>
+              <Pager k={c.key} count={col.count} />
+              {c.key === "cold" && (
+                <div className="border-t border-white/10 px-2 py-1.5 text-right">
+                  {scope === "mine" ? <Link to="/employee/dialer" className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline"><Phone className="h-3 w-3" />Call them in the Dialer</Link>
+                    : <Link to="/admin/lead-organization/territories" className="text-[11px] text-primary hover:underline">Territories →</Link>}
+                </div>
+              )}
             </div>
           );
         })}

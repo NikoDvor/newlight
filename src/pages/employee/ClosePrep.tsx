@@ -17,6 +17,7 @@ import { computeDiscovery } from "@/lib/discoveryNumbers";
 import PlanBuilder, { initialPlanState, type PlanState } from "@/components/packages/PlanBuilder";
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
 import { defaultPrices } from "@/lib/packages";
+import { getDemoPkg } from "@/lib/demoPackage";
 
 // What an earlier Onboarding Prep (2) submission saved on the deal (re-opening Onboarding Prep (2) starts from these numbers).
 interface SavedDeal {
@@ -210,6 +211,13 @@ export default function ClosePrep() {
         commissionRate: saved.commission_rate != null ? Number(saved.commission_rate) : base.commissionRate,
         commissionRateOngoing: saved.commission_rate_ongoing != null ? Number(saved.commission_rate_ongoing) : base.commissionRateOngoing,
       });
+      return;
+    }
+    // Dec 18 2026 (Niko): a new Onboarding Prep (2) starts on the package shown in the Calculator / Demo (Enterprise by default).
+    const shown = getDemoPkg();
+    if (defs[shown] && shown !== base.pkg) {
+      const d = defaultPrices(defs[shown], base.avgClient);
+      setPlan({ ...base, pkg: shown, setup: d.setup, monthly: d.monthly, commissionRate: defs[shown].commission_rate, commissionRateOngoing: defs[shown].commission_rate_ongoing });
       return;
     }
     setPlan(base);
