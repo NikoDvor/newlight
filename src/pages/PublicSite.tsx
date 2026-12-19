@@ -63,8 +63,14 @@ export default function PublicSite({ domain }: { domain?: string } = {}) {
       const { data: ws } = await supabase.from("website_sites").select("client_id, custom_domain").eq("publish_status", "published").in("custom_domain", domainVariants(domain)).limit(1);
       client = ws?.[0] ? { id: (ws[0] as any).client_id } : null;
     } else {
-      const { data } = await supabase.from("clients").select("id").eq("workspace_slug", clientSlug).maybeSingle();
-      client = data;
+      // Dec 18 2026: signed-out visitors can't read clients, so the slug resolves through published_site_client()
+      // (returns the id only when that firm has a published site). Falls back to the direct read for staff.
+      const { data: viaRpc } = await (supabase as any).rpc("published_site_client", { p_slug: clientSlug });
+      if (viaRpc) client = { id: viaRpc as string };
+      else {
+        const { data } = await supabase.from("clients").select("id").eq("workspace_slug", clientSlug).maybeSingle();
+        client = data;
+      }
     }
 
     if (!client) { setError("Site not found"); setLoading(false); return; }
