@@ -71,7 +71,7 @@ export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** NewLight's service work for the firm (Dec 17 2026): read inside the firm account, filtered to the firm, never written. */
 export const SERVICE_TABLES: ReadonlySet<string> = new Set<string>(["svc_client_services", "svc_work_items", "svc_metrics", "svc_client_plan"]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
-export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_team_logins", "log_app_error", "svc_client_decide", "svc_client_review"]);
+export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_team_logins", "log_app_error", "svc_client_decide", "svc_client_review", "firm_mark_me_active"]);
 /** NewLight functions the admin pages call → the firm versions on the firm's own tables (each takes p_client_id). */
 export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   nl_rep_scorecard: "firm_rep_scorecard",
@@ -79,7 +79,17 @@ export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   nl_pool_stats: "firm_pool_stats",
   admin_reassign_leads: "firm_reassign_leads",
   nl_meeting_effort: "firm_meeting_effort",
+  // Dec 22 2026: the salesperson tools (Dialer, My Leads, My Stats, profile) on the firm's own tables.
+  nl_dialer_lead_details: "firm_dialer_lead_details",
+  nl_dialer_find_by_phone: "firm_dialer_find_by_phone",
+  check_lead_claimed: "firm_check_lead_claimed",
+  nl_noshows_to_rebook: "firm_noshows_to_rebook",
+  set_my_avatar: "firm_set_my_avatar",
 };
+/** A NewLight function that changes data and has no firm version: refuse it out loud instead of pretending it saved. */
+export const isWriteRpc = (fn: string) =>
+  /^(nl_|firm_|admin_)?(save|delete|log|mark|update|set|activate|submit|send|create|claim|reassign|approve|book|assign)_/.test(fn) ||
+  /_(save|delete|end|skip|countersign|import|pull|pull_now|move|assign|refresh_status|offboard_assets|reactivation)$/.test(fn);
 export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder", "nl-billing", "studio-ai", "compliance-ai-review", "site-compliance-crawl"]);
 /** Roles a firm account may invite: the firm's own people only, never NewLight staff or admins. */
 export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_owner", "client_team"]);
@@ -197,7 +207,7 @@ export function installAccountScope(client: any) {
         .then((r: any) => ({ data: null, error: r.error || null }));
     }
     if (FIRM_RPC_MAP[fn]) return rpc(FIRM_RPC_MAP[fn], { ...(args || {}), p_client_id: current.clientId }, opts);
-    if (!FIRM_RPCS.has(fn)) return stubQuery(ok(null));
+    if (!FIRM_RPCS.has(fn)) return stubQuery(isWriteRpc(fn) ? fail(NOT_READY_MESSAGE) : ok(null));
     return rpc(fn, { ...(args || {}), p_client_id: current.clientId }, opts);
   };
   if (typeof window !== "undefined" && window.history) {

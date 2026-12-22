@@ -55,7 +55,8 @@ Deno.serve(async (req) => {
     // Dec 16 2026: a firm's owner or a manager (head of operations, compliance, lead advisor) invites their own
     // team into their own firm account only. They can add team members; only an owner can add another owner.
     // They can never touch NewLight staff accounts or any other firm.
-    const MANAGER = /owner|lead \/ senior|operations|compliance/i;
+    // Dec 22 2026: one rule everywhere (screen, database firm_can_manage_team, here): owner, operations, lead / senior.
+    const MANAGER = /owner|lead \/ senior|operations/i;
     let firmCaller: { clientId: string; isOwner: boolean; name: string | null } | null = null;
     if (!callerRole) {
       const body0 = await req.clone().json().catch(() => ({}));

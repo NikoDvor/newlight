@@ -70,9 +70,9 @@ export async function ensureFirmCalendar(a: { clientId: string; userId: string; 
 }
 
 /** After a team invite inside a firm account: salespeople and the owner get a calendar. Never blocks the invite. */
-export async function calendarForInvitee(position: string | null | undefined, userId: string | null | undefined, name: string): Promise<void> {
+export async function calendarForInvitee(position: string | null | undefined, userId: string | null | undefined, name: string, sells = false): Promise<void> {
   const clientId = getAccountScope()?.clientId;
-  if (!clientId || !userId || !(isSalesperson(position) || /owner/i.test(position || ""))) return;
+  if (!clientId || !userId || !(sells || isSalesperson(position) || /owner/i.test(position || ""))) return;
   try {
     const { data: c } = await db.from("clients").select("timezone").eq("id", clientId).maybeSingle();
     await ensureFirmCalendar({ clientId, userId, name, timezone: c?.timezone || null });

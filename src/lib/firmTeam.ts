@@ -5,7 +5,13 @@ export interface TeamMember {
   id: string; client_id: string; full_name: string | null; email: string; phone?: string | null; position: string;
   license?: string | null; states?: string | null; user_id?: string | null;
   status: "added" | "invited" | "active" | "removed"; invited_at?: string | null;
+  /** Dec 22 2026: the person's own job title (shown everywhere); `position` stays their access level. */
+  title?: string | null;
+  /** Dec 22 2026: also works their own leads (dialer, leads, calendar, sales board), whatever the position. */
+  sells?: boolean | null;
 }
+/** What to call a team member: their own title, else their position. */
+export const memberTitle = (m: Pick<TeamMember, "title" | "position">) => (m.title || "").trim() || m.position;
 export interface RosterPerson { name?: string; email?: string; phone?: string; role?: string; license?: string; states?: string }
 
 const MANAGER = /(owner|operations|lead \/ senior)/i;
@@ -29,7 +35,7 @@ export function rosterNotAdded(roster: RosterPerson[], members: Pick<TeamMember,
 }
 
 /** Who is using the firm account: their own position (null = sees everything) and whether they manage the team. */
-export interface FirmSession { position: string | null; myPosition: string | null; canManageTeam: boolean; previewing: boolean }
+export interface FirmSession { position: string | null; myPosition: string | null; canManageTeam: boolean; previewing: boolean; sells?: boolean; title?: string | null }
 export const FirmSessionContext = createContext<FirmSession>({ position: null, myPosition: null, canManageTeam: false, previewing: false });
 export const useFirmSession = () => useContext(FirmSessionContext);
 

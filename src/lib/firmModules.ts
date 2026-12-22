@@ -238,7 +238,7 @@ const RULES: { test: RegExp; access: Access; why: string }[] = [
   { test: /recruiter|sourcer|recruiting coordinator|account manager/i, access: ["insights", "calendars", "forms", "training", "library", "meeting-vault", "contact-rules", ...CLIENT_SIDE], why: "Works candidates and open roles: files, placements, check-ins." },
   { test: /associate advisor|paraplanner/i, access: ["insights", "prospects", "meeting-vault", "calendars", "recordings", "training", ...CLIENT_SIDE], why: "Prepares plans and meetings for clients." },
   { test: /marketing/i, access: ["insights", "statistics", ...MARKETING, "approvals", "library", "disclosures", "reviews-policy", "branding"], why: "Runs content and campaigns; submits for approval." },
-  { test: /client service|customer service|csr|csa|operations|admin|contracting|commissions/i, access: ["insights", "calendars", "forms", "training", "library", ...CLIENT_SIDE, "positions", "settings", "lead-sourcing"], why: "Keeps client files, paperwork and service moving." },
+  { test: /client service|customer service|service team|csr|csa|operations|admin|contracting|commissions/i, access: ["insights", "calendars", "forms", "training", "library", ...CLIENT_SIDE, "positions", "settings", "lead-sourcing"], why: "Keeps client files, paperwork and service moving." },
 ];
 /** What a position can open, and why. Unknown titles get the dashboard only. */
 export function positionAccess(position: string): { access: Access; why: string } {
@@ -252,9 +252,10 @@ export function firmPositions(firmType: FirmTypeKey): string[] {
 }
 
 /** The sidebar a firm sees: its package, then (optionally) one position's access. Empty groups drop out. */
-export function firmNav(firmType: FirmTypeKey, steps: number[], position?: string | null): FirmGroup[] {
+export function firmNav(firmType: FirmTypeKey, steps: number[], position?: string | null, sells = false): FirmGroup[] {
   const access = position ? positionAccess(position).access : ALL_ACCESS;
-  const can = (x: FirmModule) => (access === ALL_ACCESS ? !x.salesOnly : access.includes(x.key));
+  // Dec 22 2026: "Works their own leads" adds the salesperson tools (My Work) to any position.
+  const can = (x: FirmModule) => (sells && x.salesOnly) || (access === ALL_ACCESS ? !x.salesOnly : access.includes(x.key));
   return firmGroups(firmType)
     .filter((g) => stepsAllow(g.steps, steps))
     .map((g) => ({ ...g, modules: g.modules.filter((x) => stepsAllow(x.steps, steps) && can(x)) }))
@@ -281,9 +282,9 @@ export function moduleForPath(path: string, firmType: FirmTypeKey): FirmModule |
   return k ? all.find((x) => x.key === k) || null : null;
 }
 /** Can this path open for this firm (package + position)? */
-export function pathAllowed(path: string, firmType: FirmTypeKey, steps: number[], position?: string | null): boolean {
+export function pathAllowed(path: string, firmType: FirmTypeKey, steps: number[], position?: string | null, sells = false): boolean {
   const mod = moduleForPath(path, firmType);
   if (!mod) return false;
-  return firmNav(firmType, steps, position).some((g) => g.modules.some((x) => x.key === mod.key));
+  return firmNav(firmType, steps, position, sells).some((g) => g.modules.some((x) => x.key === mod.key));
 }
 

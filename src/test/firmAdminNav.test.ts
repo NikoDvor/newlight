@@ -139,6 +139,6 @@ describe("firmText", () => {
     expect(firmText("Every client's website", "ria", "Cedar", true)).toBe("Your firm's website");
     expect(firmText("NewLight's logo", "ria", "Cedar")).toBe("Cedar's logo");
     expect(firmText("Won Clients", "insurance", "X")).toBe("Policyholders");
-    expect(firmText("Deals by salesman", "ria", "X")).toBe("Prospects by salesman");
+    expect(firmText("Deals by salesman", "ria", "X")).toBe("Prospects by sales rep");
   });
 });

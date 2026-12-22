@@ -12,6 +12,25 @@ export const TEMPLATE_KINDS: { k: TemplateKind; l: string; hint: string }[] = [
 ];
 
 /** won/wonOne: what the sales pipeline wins, when it differs from the people the firm serves (recruiters: hiring firms). */
+/** What a firm calls its salespeople (Dec 22 2026, Niko): NewLight's "Salesman" reads as this in firm accounts. */
+export interface RepWords { one: string; many: string; oneLower: string; manyLower: string }
+export const REP_WORDS: Record<FirmTypeKey, RepWords> = {
+  ria: { one: "Sales rep", many: "Sales reps", oneLower: "sales rep", manyLower: "sales reps" },
+  advisor: { one: "Sales rep", many: "Sales reps", oneLower: "sales rep", manyLower: "sales reps" },
+  hybrid: { one: "Sales rep", many: "Sales reps", oneLower: "sales rep", manyLower: "sales reps" },
+  insurance: { one: "Agent", many: "Agents", oneLower: "agent", manyLower: "agents" },
+  recruiter: { one: "BD rep", many: "BD reps", oneLower: "BD rep", manyLower: "BD reps" },
+  agency: { one: "Salesman", many: "Salesmen", oneLower: "salesman", manyLower: "salesmen" },
+};
+export const repWords = (t?: string | null): RepWords => REP_WORDS[(t as FirmTypeKey) in REP_WORDS ? (t as FirmTypeKey) : "ria"];
+/** "Salesman / Salesmen" → the firm's word, keeping capitals and possessives. */
+export function withRepWords(text: string, w: RepWords): string {
+  if (!/alesm[ae]n/.test(text)) return text;
+  return text
+    .replace(/\bSalesmen\b/g, w.many).replace(/\bSalesman\b/g, w.one)
+    .replace(/\bsalesmen\b/g, w.manyLower).replace(/\bsalesman\b/g, w.oneLower);
+}
+
 export const FIRM_WORDS: Record<FirmTypeKey, { clients: string; client: string; value: string; holdings: string; won?: string; wonOne?: string }> = {
   ria: { clients: "Households", client: "Household", value: "AUM", holdings: "Accounts" },
   advisor: { clients: "Households", client: "Household", value: "Assets", holdings: "Accounts" },

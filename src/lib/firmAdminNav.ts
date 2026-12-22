@@ -2,7 +2,7 @@
 // src/lib/firmModules.ts; this file turns that into sidebar groups and swaps admin wording for the firm's.
 // Pure; tested in src/test/firmAdminNav.test.ts.
 import type { NavGroup } from "@/components/AdminSidebar";
-import { firmWords } from "@/lib/firmWorkspace";
+import { firmWords, repWords, withRepWords } from "@/lib/firmWorkspace";
 import { PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNav, pathAllowed } from "@/lib/firmModules";
 import { getAccountScope } from "@/lib/accountScope";
@@ -19,8 +19,8 @@ export function firmSteps(activeSteps: number[] | null | undefined, servicePacka
 }
 
 /** Admin or firm path → can this firm (package, optionally one position) open it? See src/lib/firmModules.ts. */
-export function moduleAllowed(path: string, steps: number[], firmType: FirmTypeKey = "ria", position?: string | null): boolean {
-  return pathAllowed(path, firmType, steps, position);
+export function moduleAllowed(path: string, steps: number[], firmType: FirmTypeKey = "ria", position?: string | null, sells = false): boolean {
+  return pathAllowed(path, firmType, steps, position, sells);
 }
 
 /** Marketing pages (Growth Systems, Outreach) talk about the business being marketed: for a firm, itself. */
@@ -40,7 +40,7 @@ export function firmText(text: string, firmType: FirmTypeKey, firmName: string, 
       .replace(/\b(Each|Every) client's\b/g, "Your firm's").replace(/\b(each|every) client's\b/g, "your firm's")
       .replace(/\b(Each|Every) client\b/g, "Your firm").replace(/\b(each|every) client\b/g, "your firm")
     : text;
-  return t
+  return withRepWords(t, repWords(firmType))
     // NewLight's form names (Dec 17 2026: Discovery Meeting (1), Onboarding Prep (2), Pay & Sign (3), Activation Meeting (4)).
     .replace(/\s*\(Form [1-4]\)/g, "")
     .replace(/\s*·\s*(Discovery Meeting \(1\)|Onboarding Prep \(2\)|Pay & Sign \(3\)|Activation Meeting \(4\))/g, "")
@@ -61,9 +61,10 @@ export function firmText(text: string, firmType: FirmTypeKey, firmName: string, 
 
 /** The firm's sidebar groups for AdminSidebar: package-trimmed, optionally previewed as one position.
  *  lockPkg (Dec 18 2026): a demo shown as a smaller package keeps every module but marks the ones it lacks as locked. */
-export function firmNavGroups(firmType: FirmTypeKey, steps: number[], position?: string | null, lockPkg?: PackageKey | null): NavGroup[] {
-  return firmNav(firmType, steps, position).map((g) => {
-    const item = (m: (typeof g.modules)[number]) => ({ title: m.title, description: m.description, url: m.path ? `/firm/${m.path}` : "/firm", icon: m.icon, ...(lockPkg && demoLocked(m.steps, lockPkg) ? { locked: true } : {}) });
+export function firmNavGroups(firmType: FirmTypeKey, steps: number[], position?: string | null, lockPkg?: PackageKey | null, sells = false): NavGroup[] {
+  const rw = repWords(firmType);
+  return firmNav(firmType, steps, position, sells).map((g) => {
+    const item = (m: (typeof g.modules)[number]) => ({ title: withRepWords(m.title, rw), description: withRepWords(m.description, rw), url: m.path ? `/firm/${m.path}` : "/firm", icon: m.icon, ...(lockPkg && demoLocked(m.steps, lockPkg) ? { locked: true } : {}) });
     const items = g.modules.map(item);
     const names = [...new Set(g.modules.map((m) => m.section).filter(Boolean))] as string[];
     const sections = names.length ? names.map((label) => ({ label, items: g.modules.filter((m) => m.section === label).map(item) })) : undefined;

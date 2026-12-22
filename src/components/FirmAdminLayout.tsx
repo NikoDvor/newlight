@@ -23,6 +23,7 @@ import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
 import { watchFirmWords } from "@/lib/firmWords";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
+import { repWords } from "@/lib/firmWorkspace";
 import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
 import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
 import { toast } from "sonner";
@@ -74,20 +75,27 @@ export default function FirmAdminLayout() {
   // Shared sales pages say "Discovery Meeting (1)", "Pay & Sign": plain steps for a firm (NewLight Account keeps NewLight's words).
   const [mainEl, mainRef] = useState<HTMLElement | null>(null);
   const plainWords = !!scope && scope.firmType !== "agency";
-  useEffect(() => { if (plainWords && mainEl) return watchFirmWords(mainEl); }, [plainWords, mainEl, scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (plainWords && mainEl) return watchFirmWords(mainEl, repWords(scope?.firmType)); }, [plainWords, mainEl, scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Whose access limits the app: a firm user's own position (Positions & Access), or for NewLight admins a
   // "View as" preview. The scope is set above, so this read is limited to the firm.
   const viewAs = useViewAs();
   const positions = useMemo(() => firmPositions(firmType), [firmType]);
-  const [me, setMe] = useState<{ firm: string; position: string | null } | null>(null);
+  const [me, setMe] = useState<{ firm: string; position: string | null; title: string | null; sells: boolean } | null>(null);
   useEffect(() => {
     if (!scope || !user?.email) return;
     let live = true;
-    (supabase as any).from("firm_team_members").select("position, status").ilike("email", user.email).neq("status", "removed").maybeSingle()
-      .then(({ data }: any) => { if (live) setMe({ firm: scope.clientId, position: data?.position || null }); });
+    (supabase as any).from("firm_team_members").select("position, status, title, sells").ilike("email", user.email).neq("status", "removed").limit(1).maybeSingle()
+      .then(({ data }: any) => {
+        if (!live) return;
+        setMe({ firm: scope.clientId, position: data?.position || null, title: data?.title || null, sells: !!data?.sells });
+        // Dec 22 2026: the first time an invited person opens the firm account, their status turns Active.
+        if (data?.status === "invited") (supabase as any).rpc("firm_mark_me_active", { p_client_id: scope.clientId }).then(() => {}, () => {});
+      });
     return () => { live = false; };
   }, [scope, user?.email]);
   const myPosition = me && me.firm === firm?.id ? me.position : null;
+  // A NewLight admin previewing a position sees it without the "works own leads" extra.
+  const mySells = !!(me && me.firm === firm?.id && me.sells) && !(isAdmin && !!viewAs);
 
   // Calling rules for every call link in the firm account: do-not-call, calling hours, licensed states.
   useEffect(() => {
@@ -97,7 +105,7 @@ export default function FirmAdminLayout() {
       const [{ data: d }, { data: leads }, { data: mine }, { data: cs }] = await Promise.all([
         db.from("firm_dnc").select("phone_normalized").limit(50000),
         db.from("nl_bdr_leads").select("phone_normalized, owner_direct_phone_normalized, front_desk_phone_normalized, phone, state").eq("user_id", user.id).limit(10000),
-        db.from("firm_team_members").select("position, states").ilike("email", user.email || "").neq("status", "removed").maybeSingle(),
+        db.from("firm_team_members").select("position, states, sells").ilike("email", user.email || "").neq("status", "removed").limit(1).maybeSingle(),
         db.from("firm_compliance_settings").select("calling_start, calling_end, dnc_registry_checked_on, calls_businesses_only").maybeSingle(),
       ]);
       const leadState = new Map<string, string>();
@@ -107,7 +115,7 @@ export default function FirmAdminLayout() {
       }
       return {
         dnc: new Set(((d || []) as any[]).map((x) => x.phone_normalized)), leadState,
-        licensed: isSalesperson(mine?.position) ? parseStates(mine?.states) : null,
+        licensed: isSalesperson(mine?.position) || mine?.sells ? parseStates(mine?.states) : null,
         start: cs?.calling_start || "08:00", end: cs?.calling_end || "21:00",
         // Demo firms practice freely; real firms calling consumers need a registry check within 31 days.
         registry: firm?.is_demo || cs?.calls_businesses_only ? null : { checkedOn: cs?.dnc_registry_checked_on || null },
@@ -118,14 +126,14 @@ export default function FirmAdminLayout() {
     return () => { off(); stop(); };
   }, [scope, user]);
   const position = effectivePosition({ isAdmin, preview: viewAs && positions.includes(viewAs) ? viewAs : null, myPosition, isOwnerRole: userRole === "client_owner" });
-  const session = useMemo<FirmSession>(() => ({ position, myPosition, previewing: isAdmin && !!position, canManageTeam: isAdmin || managesTeam(myPosition) || (!myPosition && userRole === "client_owner") }), [position, myPosition, isAdmin, userRole]);
+  const session = useMemo<FirmSession>(() => ({ position, myPosition, previewing: isAdmin && !!position, canManageTeam: isAdmin || managesTeam(myPosition) || userRole === "client_owner", sells: mySells, title: me?.title || null }), [position, myPosition, isAdmin, userRole, mySells, me?.title]);
   // Dec 18 2026 (Niko): an Enterprise demo always shows the Enterprise UI; picking Growth or Command Center (here, in the
   // Demo or in the Calculator) locks what that package lacks: still visible, faded, with a lock.
   const [demoPkg, setDemoPkgState] = useState<PackageKey>(getDemoPkg);
   useEffect(() => { const on = (e: Event) => setDemoPkgState((e as CustomEvent).detail as PackageKey); window.addEventListener("nl-demo-pkg", on); return () => window.removeEventListener("nl-demo-pkg", on); }, []);
   const fullDemo = !!firm?.is_demo && [1, 2, 3].every((s) => steps.includes(s));
   const lockPkg: PackageKey | null = fullDemo && demoPkg !== "enterprise" ? demoPkg : null;
-  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg) : []), [firm, steps, firmType, position, lockPkg]);
+  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg, mySells) : []), [firm, steps, firmType, position, lockPkg, mySells]);
 
   if (isSessionLoading) return null;
   if (!user || !user.email_confirmed_at) return <Navigate to="/auth" replace />;
@@ -162,7 +170,7 @@ export default function FirmAdminLayout() {
     );
   }
 
-  const allowed = moduleAllowed(location.pathname, steps, firmType, position);
+  const allowed = moduleAllowed(location.pathname, steps, firmType, position, mySells);
   const pageModule = lockPkg ? moduleForPath(location.pathname, firmType) : null;
   const pageLocked = !!pageModule && !!lockPkg && demoLocked(pageModule.steps, lockPkg);
   // Salespeople start on their own pipeline, not the firm's dashboard.

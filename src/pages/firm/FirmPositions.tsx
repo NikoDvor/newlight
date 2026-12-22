@@ -8,9 +8,10 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { ALL_ACCESS, firmNav, firmPositions, positionAccess } from "@/lib/firmModules";
+import { ALL_ACCESS, firmNav, firmPositions, isSalesperson, positionAccess } from "@/lib/firmModules";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
-import { inviteRoleFor, rosterNotAdded, useFirmSession, validEmail, type RosterPerson, type TeamMember } from "@/lib/firmTeam";
+import { inviteRoleFor, memberTitle, rosterNotAdded, useFirmSession, validEmail, type RosterPerson, type TeamMember } from "@/lib/firmTeam";
+import { repWords } from "@/lib/firmWorkspace";
 import { calendarForInvitee } from "@/lib/firmGoLive";
 
 const db = supabase as any;
@@ -30,7 +31,8 @@ export default function FirmPositions() {
   const viewAs = useViewAs();
   const [members, setMembers] = useState<TeamMember[] | null>(null);
   const [roster, setRoster] = useState<RosterPerson[]>([]);
-  const [adding, setAdding] = useState<RosterPerson | null>(null);
+  const [adding, setAdding] = useState<(RosterPerson & { title?: string; sells?: boolean }) | null>(null);
+  const rw = repWords(scope.firmType);
   const [busy, setBusy] = useState<string | null>(null);
 
   const positions = useMemo(() => firmPositions(scope.firmType), [scope.firmType]);
@@ -49,12 +51,13 @@ export default function FirmPositions() {
   const fromForm4 = useMemo(() => rosterNotAdded(roster, members || []), [roster, members]);
   const byPosition = (p: string) => (members || []).filter((m) => m.position === p);
 
-  const save = async (p: RosterPerson) => {
+  const save = async (p: RosterPerson & { title?: string; sells?: boolean }) => {
     const email = (p.email || "").trim();
     if (!validEmail(email)) { toast.error("Enter a valid email"); return; }
     if (!p.role) { toast.error("Pick a position"); return; }
     setBusy("add");
-    const { error } = await db.from("firm_team_members").insert({ full_name: (p.name || "").trim() || null, email, phone: (p.phone || "").trim() || null, position: p.role, license: p.license || null, states: p.states || null });
+    const { error } = await db.from("firm_team_members").insert({ full_name: (p.name || "").trim() || null, email, phone: (p.phone || "").trim() || null, position: p.role, license: p.license || null, states: p.states || null,
+      title: (p.title || "").trim() || null, sells: !isSalesperson(p.role) && !!p.sells });
     setBusy(null);
     if (error) { toast.error(/duplicate|unique/i.test(error.message) ? "That email is already on the team" : error.message); return; }
     toast.success(`${p.name || email} added as ${p.role}`);
@@ -67,6 +70,17 @@ export default function FirmPositions() {
     if (error) toast.error(error.message); else { toast.success(`${m.full_name || m.email} is now ${position}`); load(); }
   };
 
+  // Dec 22 2026: a person's own job title, and "works their own leads" for positions that aren't sales seats.
+  const patch = async (m: TeamMember, v: Partial<Pick<TeamMember, "title" | "sells">>, done: string) => {
+    const { error } = await db.from("firm_team_members").update({ ...v, updated_at: new Date().toISOString() }).eq("id", m.id);
+    if (error) toast.error(error.message);
+    else {
+      toast.success(done);
+      if (v.sells) await calendarForInvitee("sells", m.user_id, m.full_name || m.email, true);
+      load();
+    }
+  };
+
   const remove = async (m: TeamMember) => {
     if (!window.confirm(`Remove ${m.full_name || m.email} from the team? Their access to ${scope.name} ends.`)) return;
     const { error } = await db.from("firm_team_members").update({ status: "removed", updated_at: new Date().toISOString() }).eq("id", m.id);
@@ -76,7 +90,7 @@ export default function FirmPositions() {
   const invite = async (m: TeamMember) => {
     setBusy(m.id);
     const { data, error } = await supabase.functions.invoke("invite-user", {
-      body: { email: m.email, role: inviteRoleFor(m.position), full_name: m.full_name || undefined, position: m.position, phone: m.phone || undefined },
+      body: { email: m.email, role: inviteRoleFor(m.position), full_name: m.full_name || undefined, position: memberTitle(m), phone: m.phone || undefined },
     });
     if (error || data?.error) { setBusy(null); toast.error(data?.error || error?.message || "Invite failed"); return; }
     await db.from("firm_team_members").update({
@@ -84,7 +98,7 @@ export default function FirmPositions() {
       user_id: data?.user_id || m.user_id || null, updated_at: new Date().toISOString(),
     }).eq("id", m.id);
     // Dec 16 2026: salespeople and the owner get their calendar and booking link at the invite, not on first visit.
-    await calendarForInvitee(m.position, (data as any)?.user_id || m.user_id, m.full_name || m.email);
+    await calendarForInvitee(m.position, (data as any)?.user_id || m.user_id, m.full_name || m.email, !!m.sells);
     setBusy(null);
     const text = data?.sms_status === "sent" ? " and texted" : data?.sms_status && data.sms_status !== "sent" ? ` (text: ${data.sms_status})` : "";
     toast.success(data?.invite_email_sent === false ? `Account ready, but the email didn't send${text}. Use Resend.` : `Invite emailed to ${m.email}${text}`);
@@ -115,10 +129,17 @@ export default function FirmPositions() {
               <option value="">Position…</option>
               {positions.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
+            <input className={input} placeholder="Job title they use, e.g. Wealth advisor (optional)" value={adding.title || ""} onChange={(e) => setAdding({ ...adding, title: e.target.value })} />
             <input className={input} placeholder={scope.firmType === "insurance" ? "License number (optional)" : scope.firmType === "recruiter" ? "Licenses or certifications (optional)" : "CRD / licenses (optional)"} value={adding.license || ""} onChange={(e) => setAdding({ ...adding, license: e.target.value })} />
             <input className={input} placeholder="Licensed states, e.g. CA, TX (optional)" value={adding.states || ""} onChange={(e) => setAdding({ ...adding, states: e.target.value })} />
           </div>
-          {adding.role && <p className="mt-3 text-xs text-white/50">{adding.role}: {positionAccess(adding.role).why}</p>}
+          {adding.role && <p className="mt-3 text-xs text-white/50">{adding.role}: {positionAccess(adding.role).why}{isSalesperson(adding.role) ? ` Shows as a ${rw.oneLower} on the sales board.` : ""}</p>}
+          {adding.role && !isSalesperson(adding.role) && (
+            <label className="mt-2 flex items-center gap-2 text-xs text-white/70">
+              <input type="checkbox" checked={!!adding.sells} onChange={(e) => setAdding({ ...adding, sells: e.target.checked })} />
+              Also works their own leads (dialer, leads, calendar, sales board). Keeps everything else they see.
+            </label>
+          )}
           <div className="mt-4 flex gap-2">
             <button disabled={busy === "add"} onClick={() => save(adding)} className="rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Add to team</button>
             <button onClick={() => setAdding(null)} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/70">Cancel</button>
@@ -139,8 +160,21 @@ export default function FirmPositions() {
             {members.map((m) => (
               <div key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
                 <div className="min-w-0 flex-1 basis-48">
-                  <p className="truncate text-sm text-white">{m.full_name || m.email}</p>
+                  <p className="truncate text-sm text-white">{m.full_name || m.email}{m.title ? <span className="ml-2 text-xs text-white/55">{m.title}</span> : null}</p>
                   <p className="truncate text-xs text-white/45">{[m.email, m.phone, m.license, m.states].filter(Boolean).join(" · ")}</p>
+                  {canManageTeam && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3">
+                      <input aria-label={`Job title for ${m.full_name || m.email}`} defaultValue={m.title || ""} placeholder="Job title (optional)"
+                        onBlur={(e) => { const v = e.target.value.trim(); if (v !== (m.title || "")) patch(m, { title: v || null }, v ? `Title set to ${v}` : "Title cleared"); }}
+                        className="w-48 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-[11px] text-white/80 placeholder:text-white/30" />
+                      {isSalesperson(m.position) ? <span className="text-[11px] text-white/45">Sales seat: own leads only</span> : (
+                        <label className="flex items-center gap-1.5 text-[11px] text-white/60">
+                          <input type="checkbox" checked={!!m.sells} onChange={(e) => patch(m, { sells: e.target.checked }, e.target.checked ? `${m.full_name || m.email} now works their own leads too` : "Removed from the sales tools")} />
+                          Also works own leads
+                        </label>
+                      )}
+                    </div>
+                  )}
                 </div>
                 {canManageTeam ? (
                   <select aria-label={`Position for ${m.full_name || m.email}`} value={m.position} onChange={(e) => setPosition(m, e.target.value)} className="max-w-[14rem] rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-xs text-white/80">
@@ -195,7 +229,7 @@ export default function FirmPositions() {
               </div>
               <p className="mt-3 text-[10px] font-bold uppercase tracking-wider text-white/40">
                 {access === ALL_ACCESS ? "Everything in the package" : `${mods.length} module${mods.length === 1 ? "" : "s"}`}
-                {ppl.length > 0 && <span className="ml-2 normal-case tracking-normal text-white/50">· {ppl.map((x) => x.full_name || x.email).join(", ")}</span>}
+                {ppl.length > 0 && <span className="ml-2 normal-case tracking-normal text-white/50">· {ppl.map((x) => (x.full_name || x.email) + (x.title ? ` (${x.title})` : "")).join(", ")}</span>}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {mods.map((m) => (

@@ -1,3 +1,4 @@
+import { withRepWords, type RepWords } from "@/lib/firmWorkspace";
 // Firm accounts (Dec 16 2026): NewLight's own meeting-form names in shared sales pages ("Discovery Meeting (1) booked",
 // "waiting on Pay & Sign") read as plain steps for a firm. Applied to on-screen text only (never inputs).
 // NewLight Account (agency) keeps NewLight's words. Tested in src/test/firmWords.test.ts.
@@ -24,7 +25,8 @@ const RULES: [RegExp, string][] = [
   [/\bthe Zoom link and reminders\b/g, "reminders"],
 ];
 
-export function firmWords(text: string): string {
+export function firmWords(text: string): string { return baseWords(text); }
+function baseWords(text: string): string {
   if (!/Form [1-4]|Discovery Meeting \(1\)|Onboarding Prep \(2\)|Activation Meeting \(4\)|Pay & Sign|pay & sign|Zoom link and/.test(text)) return text;
   let t = text;
   for (const [re, to] of RULES) t = t.replace(re, to);
@@ -32,8 +34,10 @@ export function firmWords(text: string): string {
   return t.replace(/([a-z,(]\s)(First meeting|Second meeting|Agreement)\b/g, (_m, pre: string, w: string) => pre + w.toLowerCase());
 }
 
-/** Keeps every text node under `root` in firm words while it is on screen. Returns a stop function. */
-export function watchFirmWords(root: HTMLElement): () => void {
+/** Keeps every text node under `root` in firm words while it is on screen. Returns a stop function.
+ *  Dec 22 2026: `rep` also turns "Salesman / Salesmen" into the firm's word (Sales rep, Agent, BD rep). */
+export function watchFirmWords(root: HTMLElement, rep?: RepWords): () => void {
+  const firmWords = (v: string) => { const t = baseWords(v); return rep ? withRepWords(t, rep) : t; };
   const fix = (n: Node) => {
     if (n.nodeType === Node.TEXT_NODE) {
       const v = n.nodeValue || "";
