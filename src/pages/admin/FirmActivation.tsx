@@ -158,9 +158,14 @@ export default function FirmActivation() {
   const go = async (d: number) => {
     if (stage === "confirm" && d > 0 && (!s.business_name.trim() || !s.firm_type || !s.package)) return toast.error("Add the firm name, firm type and package first.");
     setBusy(true);
-    const id = await ensureClient();
-    if (id) await saveDraft(id);
-    setBusy(false);
+    // Dec 22 2026: a save that fails or hangs (e.g. the database is unreachable) must not leave "Saving…" stuck.
+    let id: string | null = null;
+    try {
+      id = await Promise.race([ensureClient(), new Promise<never>((_, rej) => setTimeout(() => rej(new Error("Couldn't reach the database. Try again in a minute.")), 20000))]);
+      if (id) await saveDraft(id);
+    } catch (e: any) { toast.error(e?.message || "Couldn't save. Try again."); return; }
+    finally { setBusy(false); }
+    if (!id) return;
     const next = stages[idx + d]; if (next) { setStage(next.id); window.scrollTo(0, 0); }
   };
 
