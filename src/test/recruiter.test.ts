@@ -12,7 +12,7 @@ import { scanContent } from "@/lib/compliance/scan";
 import { regimeFor } from "@/lib/compliance/rules";
 import { demoRows, demoChildRows } from "@/lib/firmDemoSeed";
 import { placementTotals } from "@/pages/firm/FirmPlacements";
-import { commissionEligibility } from "@/lib/commissionEligibility";
+import { commissionEligibility, needsPromoterDocs } from "@/lib/commissionEligibility";
 import { firmDemoContent } from "@/lib/firmDemoContent";
 
 describe("Recruiter firm type", () => {
@@ -58,7 +58,10 @@ describe("Recruiter firm type", () => {
     expect(Object.keys(firmDemoContent())).toContain("recruiter");
   });
   it("is flat-fee for now", () => {
-    expect(commissionEligibility("recruiter").ok).toBe(false);
+    expect(commissionEligibility("recruiter").ok).toBe(true);
+    expect(needsPromoterDocs("recruiter")).toBe(false);
+    expect(needsPromoterDocs("Recruiting agency")).toBe(false);
+    expect(needsPromoterDocs("ria")).toBe(true);
   });
 });
 

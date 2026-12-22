@@ -2,7 +2,7 @@
 // Blocked once the deal is paid+signed (requires a formal amendment instead).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { buildServiceAgreementHtml } from "../_shared/service-agreement-html.ts";
-import { loadPromoterDocs, withPromoterDocs } from "../_shared/promoterDocs.ts";
+import { loadPromoterDocs, withPromoterDocs, needsPromoterDocs } from "../_shared/promoterDocs.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -94,9 +94,11 @@ Deno.serve(async (req) => {
     const envelopeId = deal.service_agreement_envelope_id as string | null;
     if (envelopeId) {
       let businessName = deal.deal_name || "Client";
+      let firmType: string | null = null;
       if (deal.client_id) {
-        const { data: client } = await supabase.from("clients").select("name:business_name").eq("id", deal.client_id).maybeSingle();
+        const { data: client } = await supabase.from("clients").select("name:business_name, firm_type").eq("id", deal.client_id).maybeSingle();
         if (client?.name) businessName = client.name;
+        firmType = (client as any)?.firm_type ?? null;
       }
 
       const { data: agencySettings } = await supabase
@@ -128,7 +130,7 @@ Deno.serve(async (req) => {
         dataRetentionDays: deal.data_retention_days ?? 365,
       });
       // Dec 18 2026: keep the attorney's Promoter Agreement + Disclosure on commission agreements when the switch is on.
-      const withDocs = withPromoterDocs(summaryHtml, isCommission ? await loadPromoterDocs(supabase) : null, isCommission,
+      const withDocs = withPromoterDocs(summaryHtml, isCommission && needsPromoterDocs(firmType) ? await loadPromoterDocs(supabase) : null, isCommission,
         businessName, agencySettings?.legal_entity_name || "NewLight Marketing, LLC");
       const summaryDataUrl = `data:text/html;base64,${btoa(unescape(encodeURIComponent(withDocs)))}`;
 

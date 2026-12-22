@@ -1,6 +1,7 @@
 /**
  * Commission pricing (Dec 18 2026, Niko — final):
  *  - Offered to RIAs and hybrid firms only, in every state, by firm type alone (hybrid = advisory fees only).
+ *    Dec 22 2026 (Niko): and recruiters, on placement fees, with no promoter papers (needsPromoterDocs).
  *    Advisors at broker-dealers and insurance firms are always flat-fee (FINRA Rule 2040 / insurance producer licensing).
  *  - No licensing gate and no state or territory logic.
  *  - One switch, "Attorney paperwork" (Packages & Pricing → Commission setup): when ON, every commission client's Pay & Sign
@@ -19,7 +20,8 @@ export interface CommissionSetup {
   disclosure_text: string;
 }
 export const SETUP_KEY = "commission_setup";
-export const COMMISSION_FIRM_TYPES: FirmTypeKey[] = ["ria", "hybrid"];
+// Dec 22 2026 (Niko): recruiters too — a share of the placement fees from hires NewLight brings in. No promoter papers for them.
+export const COMMISSION_FIRM_TYPES: FirmTypeKey[] = ["ria", "hybrid", "recruiter"];
 
 export const emptySetup = (): CommissionSetup => ({ paperwork_on: false, attorney_name: "", attorney_approved_on: "", agreement_text: "", disclosure_text: "" });
 
@@ -33,6 +35,9 @@ export function parseSetup(raw: string | null | undefined): CommissionSetup {
   } catch { return emptySetup(); }
 }
 
+/** The SEC promoter papers (Schedule P / D) are for investment advisers only, never recruiters. Same rule as _shared/promoterDocs.ts. */
+export const needsPromoterDocs = (firmTypeOrNiche: string | null | undefined) => !/recruit|staffing|search firm/i.test(String(firmTypeOrNiche || ""));
+
 /** The switch can only be on when both documents have text. */
 export const paperworkReady = (s: CommissionSetup) => s.agreement_text.trim().length >= 40 && s.disclosure_text.trim().length >= 40;
 export const paperworkActive = (s: CommissionSetup) => s.paperwork_on && paperworkReady(s);
@@ -41,12 +46,13 @@ export const FIRM_TYPE_LABEL: Record<string, string> = { ria: "RIA", hybrid: "Hy
 
 /** Can this firm be offered commission? Firm type only. `reason` says why not (shown on the locked option). */
 export function commissionEligibility(firmType: string | null | undefined): { ok: boolean; reason: string; note?: string } {
-  if (!firmType) return { ok: false, reason: "Pick the firm type first — commission is for RIAs and hybrid firms only." };
+  if (!firmType) return { ok: false, reason: "Pick the firm type first — commission is for RIAs, hybrid firms and recruiters only." };
   if (!COMMISSION_FIRM_TYPES.includes(firmType as FirmTypeKey)) {
     return { ok: false, reason: firmType === "insurance"
       ? "Insurance firms are flat-fee: commission on insurance sales needs an insurance producer license."
       : firmType === "advisor" ? "Advisors at a broker-dealer are flat-fee: FINRA Rule 2040 bars sharing their commissions."
-      : firmType === "recruiter" ? "Recruiters are flat-fee for now: commission pricing is set up for RIAs and hybrid firms only." : "Commission is for RIAs and hybrid firms only." };
+      : "Commission is for RIAs, hybrid firms and recruiters only." };
   }
-  return { ok: true, reason: "", note: firmType === "hybrid" ? "Hybrid: commission is on their advisory fees only — never brokerage commissions." : undefined };
+  return { ok: true, reason: "", note: firmType === "hybrid" ? "Hybrid: commission is on their advisory fees only — never brokerage commissions."
+    : firmType === "recruiter" ? "Recruiter: commission is a share of the placement fees from hires NewLight's channels bring in. No Promoter Agreement (that's only for investment advisers)." : undefined };
 }

@@ -34,8 +34,8 @@ export function CommissionSetupPanel() {
   return (
     <div className="space-y-3">
       <div className={card}>
-        <div className="text-sm font-semibold text-white">Commission is offered to RIAs and hybrid firms</div>
-        <p className="mt-0.5 text-xs text-white/50">Picked by firm type in Onboarding Prep (2). Hybrid: on advisory fees only. Advisors at broker-dealers and insurance firms are always on the retainer.</p>
+        <div className="text-sm font-semibold text-white">Commission is offered to RIAs, hybrid firms and recruiters</div>
+        <p className="mt-0.5 text-xs text-white/50">Picked by firm type in Onboarding Prep (2). Hybrid: on advisory fees only. Recruiters: on placement fees, and the attorney paperwork below is never added for them. Advisors at broker-dealers and insurance firms are always on the retainer.</p>
       </div>
 
       <div className={`${card} ${active ? "border-emerald-400/40" : ""}`}>

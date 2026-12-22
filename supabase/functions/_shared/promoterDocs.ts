@@ -5,6 +5,9 @@
 // OFF = the regular service agreement, unchanged. Same rules as src/lib/commissionEligibility.ts (paperworkActive).
 import { esc } from "./service-agreement-html.ts";
 
+/** Recruiters (firm type 'recruiter' or a recruiting niche) never get the SEC promoter schedules. Mirrors needsPromoterDocs in src/lib/commissionEligibility.ts. */
+export const needsPromoterDocs = (firmTypeOrNiche: string | null | undefined) => !/recruit|staffing|search firm/i.test(String(firmTypeOrNiche || ""));
+
 export interface PromoterDocs { agreement: string; disclosure: string; attorney: string; approvedOn: string }
 
 // deno-lint-ignore no-explicit-any

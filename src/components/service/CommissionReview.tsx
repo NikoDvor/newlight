@@ -108,8 +108,9 @@ export function CommissionReview() {
                       {!calc.lines.length && <tr><td colSpan={4} className="text-white/50">No confirmed revenue lines found for this month.</td></tr>}
                     </tbody>
                   </table>
-                  {it.firmType && !["ria", "hybrid"].includes(it.firmType) && <p className="text-red-300">This firm is {it.firmType === "insurance" ? "an insurance firm" : it.firmType === "advisor" ? "a broker-dealer advisor" : `"${it.firmType}"`} — commission is only for RIAs and hybrid firms. Waive this and move them to a flat fee.</p>}
+                  {it.firmType && !["ria", "hybrid", "recruiter"].includes(it.firmType) && <p className="text-red-300">This firm is {it.firmType === "insurance" ? "an insurance firm" : it.firmType === "advisor" ? "a broker-dealer advisor" : `"${it.firmType}"`} — commission is only for RIAs, hybrid firms and recruiters. Waive this and move them to a flat fee.</p>}
                   {it.firmType === "hybrid" && <p className="text-sky-200/80">Hybrid firm: the revenue must be advisory fees only — no brokerage commissions.</p>}
+                  {it.firmType === "recruiter" && <p className="text-sky-200/80">Recruiter: the revenue must be placement fees from hires NewLight brought in.</p>}
                   {off && <p className="text-red-300">The lines add up to {money(calc.total)}, not {money(amt)} — revenue was changed after the row was made. Adjust to the right amount.</p>}
                   {it.tracked.count > 0 && <p className="text-white/50">Tracking also saw {it.tracked.count} more win{it.tracked.count === 1 ? "" : "s"}{it.tracked.amount ? ` worth ${money(it.tracked.amount)}` : ""} this month that the client hasn't confirmed. Not billed — ask them to confirm it in their account if it's theirs.</p>}
                   {adj ? (

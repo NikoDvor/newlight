@@ -9,7 +9,7 @@ import { cancelReplacedMeeting } from "../_shared/meetingSync.ts";
 import { type MailAttachment, repInvite } from "../_shared/meetingIcs.ts";
 import { attendeeEmail, type MeetingAttendee } from "../_shared/meetingAttendees.ts";
 import { esc, fmtMoney, buildServiceAgreementHtml, applyPlanTerms, AGREEMENT_VERSION } from "../_shared/service-agreement-html.ts";
-import { loadPromoterDocs, withPromoterDocs } from "../_shared/promoterDocs.ts";
+import { loadPromoterDocs, withPromoterDocs, needsPromoterDocs } from "../_shared/promoterDocs.ts";
 import { dealTerms } from "../_shared/dealTerms.ts";
 import { mergeDefaults, defaultPrices, buildPlan, pacificDate, type PackageKey } from "../_shared/packages.ts";
 import { sendEmail as nlSendEmail, emailHtml as nlEmailHtml, OPS_EMAIL as NL_OPS_EMAIL, APP_BASE_URL as NL_APP_BASE } from "../_shared/nlBilling.ts";
@@ -167,9 +167,9 @@ Deno.serve(async (req) => {
     if (leadErr || !lead) {
       return new Response(JSON.stringify({ error: "Lead not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    // Dec 18 2026: commission is for RIAs and hybrid firms only (broker-dealer advisors: FINRA 2040; insurance: producer licensing).
+    // Dec 18 2026: commission is for RIAs and hybrid firms (Dec 22: and recruiters) only (broker-dealer advisors: FINRA 2040; insurance: producer licensing).
     if (isCommission && /insurance|broker/i.test(String((lead as any).niche || ""))) {
-      return new Response(JSON.stringify({ error: "Commission is for RIAs and hybrid firms only — this firm goes on the retainer." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ error: "Commission is for RIAs, hybrid firms and recruiters only — this firm goes on the retainer." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     if (lead.user_id !== userId) {
       const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", actorId).in("role", ["admin", "operator"]).limit(1);
@@ -479,7 +479,7 @@ Deno.serve(async (req) => {
       minAdBudget: planInfo.pkg.min_ad_budget,
     }) : summaryHtml;
     // Dec 18 2026: commission clients also get the attorney's Promoter Agreement + Disclosure when the switch is on.
-    const promoterDocs = pricing_model === "commission" ? await loadPromoterDocs(supabase) : null;
+    const promoterDocs = pricing_model === "commission" && needsPromoterDocs((lead as any).niche) ? await loadPromoterDocs(supabase) : null;
     const finalAgreementHtml = withPromoterDocs(planAgreementHtml, promoterDocs, pricing_model === "commission",
       lead.business_name, agencySettings?.legal_entity_name || "NewLight Marketing, LLC");
     const agreementHashBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(finalAgreementHtml)));
