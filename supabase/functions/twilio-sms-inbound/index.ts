@@ -1,3 +1,4 @@
+import { twilioBase, twilioAuth, twilioKeys } from "../_shared/twilioGateway.ts";
 // Incoming texts to the NewLight toll-free number (Twilio webhook). A STOP reply puts the number on the permanent
 // text opt-out list (nl_sms_optouts), which every sales text checks before sending.
 //
@@ -19,10 +20,10 @@ Deno.serve(async (req) => {
     const form = new URLSearchParams(await req.text());
     const sid = Sid.safeParse(form.get("MessageSid") || form.get("SmsSid") || "");
     if (!sid.success) return new Response(JSON.stringify({ error: { MessageSid: ["A Twilio message id is required"] } }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY"), TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
+    const LOVABLE_API_KEY = twilioKeys().gatewayKey, TWILIO_API_KEY = twilioKeys().connKey;
     if (!LOVABLE_API_KEY || !TWILIO_API_KEY) { console.error("[twilio-sms-inbound] text service key missing"); return twiml(); }
-    const res = await fetch(`https://connector-gateway.lovable.dev/twilio/Messages/${sid.data}.json`, {
-      headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "X-Connection-Api-Key": TWILIO_API_KEY },
+    const res = await fetch(`${twilioBase()}/Messages/${sid.data}.json`, {
+      headers: { ...twilioAuth(LOVABLE_API_KEY, TWILIO_API_KEY) },
     });
     if (!res.ok) { console.warn(`[twilio-sms-inbound] message ${sid.data} not found at Twilio (${res.status}) — ignored`); return twiml(); }
     const msg = await res.json();

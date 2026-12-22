@@ -1,3 +1,4 @@
+import { twilioBase, twilioAuth, twilioKeys } from "./twilioGateway.ts";
 // The ONE place a NewLight sales email or text leaves the app.
 // Every send (or refusal) writes a row: emails → email_send_log, texts → message_send_log, with status and error.
 // Logging can never break a send, and a send can never throw.
@@ -103,15 +104,15 @@ export async function deliverSms(a: {
   let r: SendResult;
   const why = a.block || (await optedOut(to) ? "opted out (replied STOP)" : null)
     || suppressReason("sms", to, `${a.body}\n${a.testContext || ""}`, { allowTestSms: a.allowTestSms });
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
+  const LOVABLE_API_KEY = twilioKeys().gatewayKey;
+  const TWILIO_API_KEY = twilioKeys().connKey;
   if (why) r = { ok: false, status: "suppressed", detail: why };
   else if (!LOVABLE_API_KEY || !TWILIO_API_KEY) r = { ok: false, status: "failed", detail: "text service key missing" };
   else {
     try {
-      const res = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
+      const res = await fetch(`${twilioBase()}/Messages.json`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "X-Connection-Api-Key": TWILIO_API_KEY, "Content-Type": "application/x-www-form-urlencoded" },
+        headers: { ...twilioAuth(LOVABLE_API_KEY, TWILIO_API_KEY), "Content-Type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ To: to, From: FROM_SMS, Body: a.body }),
       });
       const body = await res.text().catch(() => "");

@@ -1,3 +1,4 @@
+import { aiUrl, aiKey, aiModel } from "../_shared/aiGateway.ts";
 // compliance-ai-review (Dec 17 2026): the AI second pass behind "Run compliance check". The keyword rules
 // (src/lib/compliance) run first in the browser; this reads the content in context and returns extra issues the
 // word lists can miss (implied promises, misleading framing, missing balance, testimonial-like stories, etc.).
@@ -38,7 +39,7 @@ Deno.serve(async (req) => {
     const channel = String(b?.channel || "other").slice(0, 40);
     const regime = REGIME[String(b?.regime || "ria")] || REGIME.ria;
     const already = Array.isArray(b?.already) ? b.already.slice(0, 60).map((x: any) => `- ${String(x).slice(0, 160)}`).join("\n") : "";
-    const KEY = Deno.env.get("LOVABLE_API_KEY");
+    const KEY = aiKey();
     if (!KEY) return json({ error: "AI isn't set up" }, 500);
 
     const system = `You are a strict financial-services marketing compliance reviewer in the United States. The author is ${regime}. Channel: ${channel}.
@@ -50,9 +51,9 @@ Severity: "block" = prohibited or indefensible as written; "fix" = needs a discl
 Never say the content is compliant or approved. Reply with JSON only:
 {"issues":[{"quote":"exact words from the content, or empty if it's about something missing","severity":"block|fix|review","label":"short name","why":"one or two sentences citing the rule","fix":"compliant alternative wording or the disclosure to add","cite":"rule citation"}],"summary":"one sentence"}`;
 
-    const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const r = await fetch(aiUrl(), {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash", max_tokens: 3000, messages: [{ role: "system", content: system }, { role: "user", content: `CONTENT TO REVIEW:\n"""\n${content}\n"""` }] }),
+      body: JSON.stringify({ model: aiModel("google/gemini-2.5-flash"), max_tokens: 3000, messages: [{ role: "system", content: system }, { role: "user", content: `CONTENT TO REVIEW:\n"""\n${content}\n"""` }] }),
     });
     if (r.status === 429) return json({ error: "AI is busy, try again in a minute" }, 429);
     if (r.status === 402) return json({ error: "AI credits are used up for this workspace" }, 402);

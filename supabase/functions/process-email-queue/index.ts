@@ -1,4 +1,17 @@
 import { sendLovableEmail } from 'npm:@lovable.dev/email-js'
+
+// Same inputs as sendLovableEmail; throws on failure so the queue's retry logic is unchanged.
+async function sendViaResend(p: any, o: { apiKey?: string }): Promise<void> {
+  // Note: Lovable hosted the one-click unsubscribe page. Off Lovable there is none yet (see docs/self-hosting.md),
+  // so only transactional mail (login emails) should go through here until one is built.
+  const headers: Record<string, string> = {}
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${o.apiKey}`, 'Content-Type': 'application/json', ...(p.idempotency_key ? { 'Idempotency-Key': String(p.idempotency_key).slice(0, 256) } : {}) },
+    body: JSON.stringify({ from: p.from, to: [p.to], subject: p.subject, html: p.html, text: p.text, headers }),
+  })
+  if (!r.ok) { const t = await r.text().catch(() => ''); const e: any = new Error(`Resend ${r.status}: ${t.slice(0, 300)}`); e.status = r.status; throw e }
+}
 import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const MAX_RETRIES = 5
@@ -80,7 +93,9 @@ async function moveToDlq(
 }
 
 Deno.serve(async (req) => {
-  const apiKey = Deno.env.get('LOVABLE_API_KEY')
+  // Dec 22 2026: EMAIL_SENDER=resend (with RESEND_API_KEY) sends through Resend instead of Lovable's email service.
+  const useResend = Deno.env.get('EMAIL_SENDER') === 'resend'
+  const apiKey = useResend ? Deno.env.get('RESEND_API_KEY') : Deno.env.get('LOVABLE_API_KEY')
   const supabaseUrl = Deno.env.get('SUPABASE_URL')
   const supabaseServiceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')
 
@@ -251,7 +266,7 @@ Deno.serve(async (req) => {
       }
 
       try {
-        await sendLovableEmail(
+        await (useResend ? sendViaResend : sendLovableEmail)(
           {
             run_id: payload.run_id,
             to: payload.to,

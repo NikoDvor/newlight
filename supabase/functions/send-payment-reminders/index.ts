@@ -1,3 +1,4 @@
+import { twilioBase, twilioAuth, twilioKeys } from "../_shared/twilioGateway.ts";
 // Daily 24-hour-ahead payment reminders (pg_cron).
 import { billClientId } from "../_shared/nlBilling.ts";
 // Covers non-package deals (retainer / commission) via crm_deals.next_charge_at. Package deals and legacy
@@ -49,8 +50,8 @@ async function sendEmail(to: string, subject: string, html: string, text: string
 /** Twilio send via the Lovable connector gateway (same pattern as send-compliance-text). */
 // deno-lint-ignore no-explicit-any
 async function sendSms(supabase: any, clientId: string, to: string, body: string) {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
+  const LOVABLE_API_KEY = twilioKeys().gatewayKey;
+  const TWILIO_API_KEY = twilioKeys().connKey;
   const FROM = "+18555066111";
   let status = "sent";
   let errorNote: string | null = null;
@@ -60,11 +61,10 @@ async function sendSms(supabase: any, clientId: string, to: string, body: string
     errorNote = "Twilio credentials not configured in this environment.";
   } else {
     try {
-      const resp = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
+      const resp = await fetch(`${twilioBase()}/Messages.json`, {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${LOVABLE_API_KEY}`,
-          "X-Connection-Api-Key": TWILIO_API_KEY,
+          ...twilioAuth(LOVABLE_API_KEY, TWILIO_API_KEY),
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: new URLSearchParams({ To: to, From: FROM, Body: body }),

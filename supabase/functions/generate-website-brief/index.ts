@@ -1,3 +1,4 @@
+import { aiUrl, aiKey, aiModel } from "../_shared/aiGateway.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
 import { requireClientAccess, authJson } from "../_shared/auth.ts";
 
@@ -99,14 +100,14 @@ NewLight website standards (must be followed and stated in the prompt):
 The prompt should be self-contained — someone should be able to paste it directly into a new Lovable project and get a complete working website. Be specific about colors, fonts, layout, and copy. Use the actual business name and details throughout.`;
 
     // Call Lovable AI gateway
-    const aiResponse = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const aiResponse = await fetch(aiUrl(), {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${Deno.env.get("LOVABLE_API_KEY")}`,
+        "Authorization": `Bearer ${aiKey()}`,
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: aiModel("google/gemini-2.5-flash"),
         max_tokens: 4000,
         messages: [{ role: "user", content: userPrompt }],
       }),

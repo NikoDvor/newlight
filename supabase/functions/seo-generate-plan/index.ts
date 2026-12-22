@@ -1,3 +1,4 @@
+import { aiUrl, aiKey, aiModel } from "../_shared/aiGateway.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.99.1";
 import { cronAuthorized, requireStaff, requireClientAccess, authJson } from "../_shared/auth.ts";
 
@@ -472,14 +473,14 @@ Requirements:
 
 - content_opportunities: 6 to 8 entries focused on driving local organic traffic.`;
 
-    const aiRes = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const aiRes = await fetch(aiUrl(), {
       method: "POST",
       headers: {
         Authorization: `Bearer ${lovableKey}`,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "google/gemini-2.5-flash",
+        model: aiModel("google/gemini-2.5-flash"),
         messages: [
           { role: "system", content: "You output strict JSON only." },
           { role: "user", content: prompt },
@@ -602,7 +603,7 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
-  const lovableKey = Deno.env.get("LOVABLE_API_KEY");
+  const lovableKey = aiKey();
 
   // AUTH: cron secret header OR a signed-in user (checked per request type below)
   const supabase = createClient(supabaseUrl, serviceKey);

@@ -1,3 +1,4 @@
+import { twilioBase, twilioAuth, twilioKeys } from "../_shared/twilioGateway.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
 const corsHeaders = {
@@ -204,20 +205,19 @@ Deno.serve(async (req) => {
 
     // ── SMS ──────────────────────────────────────────────────────────
     if (shouldSms) {
-      const twilioApiKey = Deno.env.get("TWILIO_API_KEY");
-      const lovableApiKey = Deno.env.get("LOVABLE_API_KEY");
+      const twilioApiKey = twilioKeys().connKey;
+      const lovableApiKey = twilioKeys().gatewayKey;
 
       if (twilioApiKey && lovableApiKey) {
         try {
           // Twilio connector gateway — path auto-prefixes /2010-04-01/Accounts/{AccountSid}
-          const GATEWAY_URL = "https://connector-gateway.lovable.dev/twilio";
+          const GATEWAY_URL = twilioBase();
           const smsText = buildSmsText({ businessName: displayName, ownerName: owner_name, downloadUrl });
 
           const smsResponse = await fetch(`${GATEWAY_URL}/Messages.json`, {
             method: "POST",
             headers: {
-              "Authorization": `Bearer ${lovableApiKey}`,
-              "X-Connection-Api-Key": twilioApiKey,
+              ...twilioAuth(lovableApiKey, twilioApiKey),
               "Content-Type": "application/x-www-form-urlencoded",
             },
             body: new URLSearchParams({

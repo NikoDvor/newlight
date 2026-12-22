@@ -1,3 +1,4 @@
+import { aiUrl, aiKey, aiModel } from "../_shared/aiGateway.ts";
 // studio-ai (Dec 17 2026): AI help inside the Growth Studio trackers. Two jobs, both compliance-aware for
 // financial firms (no promised returns, no "best", no guarantees, testimonials only with the SEC Marketing Rule
 // disclosures, plain-English):
@@ -38,7 +39,7 @@ Deno.serve(async (req) => {
       const { data: svc } = await sb.from("svc_client_services").select("client_access").eq("client_id", client_id).eq("module", module).maybeSingle();
       if (!role || svc?.client_access !== "collaborate" || c.roles.includes("salesman")) return json({ error: "Not allowed" }, 403);
     }
-    const KEY = Deno.env.get("LOVABLE_API_KEY");
+    const KEY = aiKey();
     if (!KEY) return json({ error: "AI isn't set up" }, 500);
 
     const { data: cl } = await sb.from("clients").select("business_name, firm_type, primary_location, website_url, industry").eq("id", client_id).maybeSingle();
@@ -57,9 +58,9 @@ ${fieldList}`
 Return a JSON array of objects: { "title": short name, "data": { field values } } using these field keys:
 ${fieldList}`;
 
-    const r = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    const r = await fetch(aiUrl(), {
       method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${KEY}` },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash", max_tokens: 3500, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
+      body: JSON.stringify({ model: aiModel("google/gemini-2.5-flash"), max_tokens: 3500, messages: [{ role: "system", content: system }, { role: "user", content: user }] }),
     });
     if (r.status === 429) return json({ error: "AI is busy, try again in a minute" }, 429);
     if (r.status === 402) return json({ error: "AI credits are used up for this workspace" }, 402);

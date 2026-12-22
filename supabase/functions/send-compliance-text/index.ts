@@ -1,3 +1,4 @@
+import { twilioBase, twilioAuth, twilioKeys } from "../_shared/twilioGateway.ts";
 // Send an outbound SMS via Twilio and log it (success OR failure) into
 // client_text_messages for RIA/BD-style recordkeeping. Uses the same Twilio
 // connector-gateway pattern as booking-confirmation-sms.
@@ -123,19 +124,18 @@ Deno.serve(async (req) => {
     const finalBody = /reply\s+stop/i.test(message_body) ? message_body : `${message_body.trimEnd()} ${STOP_LINE}`;
 
     // Attempt Twilio send
-    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-    const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
+    const LOVABLE_API_KEY = twilioKeys().gatewayKey;
+    const TWILIO_API_KEY = twilioKeys().connKey;
     const FROM = "+18555066111";
     if (!LOVABLE_API_KEY || !TWILIO_API_KEY) {
       status = "failed";
       errorNote = "Twilio credentials not configured in this environment (LOVABLE_API_KEY or TWILIO_API_KEY missing).";
     } else {
       try {
-        const resp = await fetch("https://connector-gateway.lovable.dev/twilio/Messages.json", {
+        const resp = await fetch(`${twilioBase()}/Messages.json`, {
           method: "POST",
           headers: {
-            Authorization: `Bearer ${LOVABLE_API_KEY}`,
-            "X-Connection-Api-Key": TWILIO_API_KEY,
+            ...twilioAuth(LOVABLE_API_KEY, TWILIO_API_KEY),
             "Content-Type": "application/x-www-form-urlencoded",
           },
           body: new URLSearchParams({ To: phone_number, From: FROM, Body: finalBody }),

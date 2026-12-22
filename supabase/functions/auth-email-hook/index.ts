@@ -3,6 +3,7 @@ import { renderAsync } from 'npm:@react-email/components@0.0.22'
 import { parseEmailWebhookPayload } from 'npm:@lovable.dev/email-js'
 import { WebhookError, verifyWebhookRequest } from 'npm:@lovable.dev/webhooks-js'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
+import { Webhook } from 'npm:standardwebhooks@1.0.0'
 import { SignupEmail } from '../_shared/email-templates/signup.tsx'
 import { InviteEmail } from '../_shared/email-templates/invite.tsx'
 import { MagicLinkEmail } from '../_shared/email-templates/magic-link.tsx'
@@ -191,6 +192,17 @@ async function handlePreview(req: Request): Promise<Response> {
 
 // Webhook handler - verifies signature and sends email
 async function handleWebhook(req: Request): Promise<Response> {
+  // Dec 22 2026: on our own Supabase (no Lovable) the auth system calls this as a standard "Send Email" hook.
+  // SEND_EMAIL_HOOK_SECRET set → verify that hook's signature and turn its payload into the shape below.
+  const hookSecret = Deno.env.get('SEND_EMAIL_HOOK_SECRET')
+  if (hookSecret) {
+    let mapped: any
+    try { mapped = await verifySupabaseHook(req, hookSecret) } catch (e) {
+      console.error('Invalid auth hook signature', { error: (e as Error)?.message })
+      return new Response(JSON.stringify({ error: 'Invalid signature' }), { status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+    }
+    return await renderAndQueue(mapped, mapped.run_id)
+  }
   const apiKey = Deno.env.get('LOVABLE_API_KEY')
 
   if (!apiKey) {
@@ -263,6 +275,10 @@ async function handleWebhook(req: Request): Promise<Response> {
     )
   }
 
+  return await renderAndQueue(payload, run_id)
+}
+
+async function renderAndQueue(payload: any, run_id: string): Promise<Response> {
   // The email action type is in payload.data.action_type (e.g., "signup", "recovery")
   // payload.type is the hook event type ("auth")
   const emailType = payload.data.action_type
@@ -372,6 +388,30 @@ async function handleWebhook(req: Request): Promise<Response> {
     JSON.stringify({ success: true, queued: true }),
     { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
   )
+}
+
+
+// Supabase "Send Email" hook (Standard Webhooks). Secret looks like "v1,whsec_<base64>".
+async function verifySupabaseHook(req: Request, secret: string): Promise<any> {
+  const body = await req.text()
+  const wh = new Webhook(secret.replace(/^v1,whsec_/, ''))
+  const h = Object.fromEntries(req.headers)
+  const { user, email_data } = wh.verify(body, h) as any
+  const base = Deno.env.get('SUPABASE_URL')
+  const verifyUrl = (hash: string) => `${base}/auth/v1/verify?token=${encodeURIComponent(hash)}&type=${encodeURIComponent(email_data.email_action_type)}&redirect_to=${encodeURIComponent(email_data.redirect_to || email_data.site_url || '')}`
+  const type = email_data.email_action_type === 'email_change' ? 'email_change' : email_data.email_action_type
+  return {
+    run_id: crypto.randomUUID(),
+    version: '1',
+    data: {
+      action_type: type,
+      email: user.email,
+      url: verifyUrl(email_data.token_hash),
+      token: email_data.token,
+      old_email: type === 'email_change' ? user.email : undefined,
+      new_email: type === 'email_change' ? user.new_email : undefined,
+    },
+  }
 }
 
 Deno.serve(async (req) => {

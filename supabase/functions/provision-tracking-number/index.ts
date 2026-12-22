@@ -1,3 +1,4 @@
+import { twilioBase, twilioAuth, twilioKeys } from "../_shared/twilioGateway.ts";
 // Purchases a Twilio local number for a client's marketing channel and wires
 // its voice webhook to the public track-call function.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -14,20 +15,19 @@ const json = (body: unknown, status = 200) =>
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 
-const GATEWAY_URL = "https://connector-gateway.lovable.dev/twilio";
+const GATEWAY_URL = twilioBase();
 
 const VALID_CHANNELS = ["google_ads", "meta_ads", "website", "organic_seo", "print", "referral"];
 
 async function twilio(path: string, init: { method: string; body?: URLSearchParams }) {
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
+  const LOVABLE_API_KEY = twilioKeys().gatewayKey;
+  const TWILIO_API_KEY = twilioKeys().connKey;
   if (!LOVABLE_API_KEY || !TWILIO_API_KEY) throw new Error("Twilio is not connected for this project.");
 
   const res = await fetch(`${GATEWAY_URL}${path}`, {
     method: init.method,
     headers: {
-      Authorization: `Bearer ${LOVABLE_API_KEY}`,
-      "X-Connection-Api-Key": TWILIO_API_KEY,
+      ...twilioAuth(LOVABLE_API_KEY, TWILIO_API_KEY),
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: init.body,

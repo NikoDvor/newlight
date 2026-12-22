@@ -1,3 +1,4 @@
+import { twilioBase, twilioAuth, twilioKeys } from "../_shared/twilioGateway.ts";
 import { cronAuthorized, requireStaff, authJson } from "../_shared/auth.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
@@ -471,8 +472,8 @@ async function queueReminder(supabase: any, prospectId: string, type: string, ch
 
 async function sendSms(to: string, body: string): Promise<boolean> {
   // Check if Twilio is configured
-  const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
-  const TWILIO_API_KEY = Deno.env.get("TWILIO_API_KEY");
+  const LOVABLE_API_KEY = twilioKeys().gatewayKey;
+  const TWILIO_API_KEY = twilioKeys().connKey;
 
   if (!LOVABLE_API_KEY || !TWILIO_API_KEY) {
     console.log(`[SMS QUEUED] To: ${to} | Body: ${body.substring(0, 100)}...`);
@@ -480,12 +481,11 @@ async function sendSms(to: string, body: string): Promise<boolean> {
   }
 
   try {
-    const GATEWAY_URL = "https://connector-gateway.lovable.dev/twilio";
+    const GATEWAY_URL = twilioBase();
     const response = await fetch(`${GATEWAY_URL}/Messages.json`, {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${LOVABLE_API_KEY}`,
-        "X-Connection-Api-Key": TWILIO_API_KEY,
+        ...twilioAuth(LOVABLE_API_KEY, TWILIO_API_KEY),
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: new URLSearchParams({ To: to, From: "+18555066111", Body: body }),
