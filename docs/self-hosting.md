@@ -36,6 +36,17 @@ When none of those secrets are set, every function behaves exactly as it does on
 7. **Login emails**: Authentication → Hooks → Send Email → HTTP → `https://<ref>.supabase.co/functions/v1/auth-email-hook` → copy its secret into the function secret `SEND_EMAIL_HOOK_SECRET`. Authentication → URL configuration → Site URL `https://newlight-app.com`.
 8. **Resend**: verify the `notify.newlightgen.com` domain (DNS records Resend shows).
 
+## Status (Dec 22 2026)
+
+New project: `vpxmcmapkqdcoweulfcq` (Supabase org NikoDvor, Pro). Done:
+- Schema imported from the live database export (`docs/migration/`): 351 tables, 298 functions, 890 policies, 30 scheduled jobs (all OFF).
+- All 238,320 rows copied and counted table by table, plus 6 logins (passwords kept) and their identities. Sequences set.
+- Vault: this project's own service-role key and a new cron secret (set server-side, never seen in chat).
+- Files: 75 of 76 logos copied. 11 private files (signed agreements, firm vault, one recording) + 1 logo still to copy (needs an admin signed in to the old app).
+- Repo migrations baselined (`_nl_applied_migrations`), so the deploy workflow won't re-run old files.
+- A temporary `nl-import` function is deployed; delete it after cutover.
+At cutover: freeze changes, copy the data again (rows changed after Dec 22 must come over), then switch.
+
 ## Claude's steps
 
 1. Run the deploy (GitHub Actions → Deploy backend → Run). It builds the schema (419 migrations) and deploys all functions.

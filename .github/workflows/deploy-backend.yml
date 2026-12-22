@@ -26,6 +26,8 @@ jobs:
       - name: Install psql
         run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
       - name: Apply database migrations
+        # Needs the SUPABASE_DB_URL secret. Everything up to Dec 22 2026 is already recorded as applied in the new project.
+        if: env.DATABASE_URL != ''
         run: node scripts/apply-migrations.mjs
       - name: Deploy edge functions
         run: supabase functions deploy --project-ref "$NEW_PROJECT_REF" --use-api
