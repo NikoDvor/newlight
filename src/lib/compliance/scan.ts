@@ -28,7 +28,7 @@ export interface ScanResult {
 }
 export interface ScanOptions { channel: Channel; regime: Regime; firmName?: string; bdName?: string; disabledRules?: string[] }
 
-export const RULES_VERSION = "2026-12-17";
+export const RULES_VERSION = "2026-12-22";
 
 export const VERDICT_LABEL: Record<Verdict, string> = {
   blocked: "Blocked: not allowed as written",
@@ -38,6 +38,12 @@ export const VERDICT_LABEL: Record<Verdict, string> = {
 };
 /** Shown under every clean result: the checker never approves anything. */
 export const NOT_APPROVAL = "The automatic check is a screening aid, not legal or compliance advice and not an approval. Your firm's chief compliance officer or registered principal must review and approve every piece before it's used.";
+
+/** Recruiting agencies (Dec 22 2026): the investment rules don't apply; these general ones (FTC reviews, pressure,
+ *  hype, regulator endorsement) do, alongside the recruiter-only hiring and advisor-recruiting rules. */
+export const RECRUITER_SHARED = new Set(["REV-GATE", "REV-PAY", "REV-FAKE", "REV-FILTER", "URG-PRESSURE", "CMP-BETTER", "CMP-HYPE", "REG-APPROVED", "REG-LOGO", "REG-FINRA-REVIEWED", "PRIV-NAMED"]);
+const appliesTo = (regimes: Regime[] | undefined, id: string, regime: Regime) =>
+  regimes ? regimes.includes(regime) : regime !== "recruiter" || RECRUITER_SHARED.has(id);
 
 function effectiveSev(r: Rule, o: ScanOptions): Severity {
   return r.sevByChannel?.[o.channel] || r.sevByRegime?.[o.regime] || r.sev;
@@ -51,7 +57,7 @@ export function scanContent(raw: string, o: ScanOptions): ScanResult {
 
   for (const r of RULES) {
     if (disabled.has(r.id)) continue;
-    if (r.regimes && !r.regimes.includes(o.regime)) continue;
+    if (!appliesTo(r.regimes, r.id, o.regime)) continue;
     if (r.unlessText && r.unlessText.test(text)) continue;
     const sev = effectiveSev(r, o);
     for (const p of r.patterns) {
@@ -77,7 +83,7 @@ export function scanContent(raw: string, o: ScanOptions): ScanResult {
   if (text.trim().length >= 20 && o.channel !== "research") {
     for (const d of DISCLOSURES) {
       if (disabled.has(d.id)) continue;
-      if (d.regimes && !d.regimes.includes(o.regime)) continue;
+      if (!appliesTo(d.regimes, d.id, o.regime)) continue;
       if (d.channels && !d.channels.includes(o.channel)) continue;
       if (d.when && !d.when.test(text)) continue;
       if (d.present.test(text)) continue;

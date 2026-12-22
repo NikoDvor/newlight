@@ -4,7 +4,7 @@
  * src/lib/packages.ts so the showcase always matches Onboarding Prep and Pay & Sign.
  * Who codes: lead = prospect, rep = advisor, admin = firm owner, nl = NewLight team, robot = automatic, data = saved/measured.
  */
-export type Niche = "advisor" | "ria" | "hybrid" | "insurance";
+export type Niche = "advisor" | "ria" | "hybrid" | "insurance" | "recruiter";
 export type PkgKey = "growth" | "cc" | "ent";
 export type Who = "lead" | "rep" | "admin" | "nl" | "robot" | "data" | "";
 export interface Box { h: string; items: [Who, string][] }
@@ -14,7 +14,7 @@ export interface Station {
 }
 export interface Pkg { k: PkgKey; l: string; steps: number[]; who: string; get: string[]; pricingKey: "growth" | "command_center" | "enterprise" }
 
-export const NICHES: { k: Niche; l: string }[] = [{ k: "advisor", l: "Financial advisor" }, { k: "ria", l: "RIA" }, { k: "hybrid", l: "Hybrid" }, { k: "insurance", l: "Insurance" }];
+export const NICHES: { k: Niche; l: string }[] = [{ k: "advisor", l: "Financial advisor" }, { k: "ria", l: "RIA" }, { k: "hybrid", l: "Hybrid" }, { k: "insurance", l: "Insurance" }, { k: "recruiter", l: "Recruiter" }];
 export const PKGS: Pkg[] = [
   { k: "growth", l: "Growth", pricingKey: "growth", steps: [1, 2], who: "For firms that want to be found online and get more qualified meetings on the calendar.",
     get: ["Steps 1 + 2 · Get Found, Fill the Calendar", "Market research, website and SEO, AI visibility, content and social", "Paid campaigns aimed at their ideal client", "Landing page, booking form and qualifying questions", "Confirmations and reminders so people show up", "90-day guarantee: if the setup isn't made back, we keep working at no extra charge until it is"] },
@@ -25,26 +25,30 @@ export const PKGS: Pkg[] = [
 ];
 export const STEPS: Record<number, { t: string; s: string; c: string }> = { 1: { t: "Get Found", s: "Market research and organic visibility", c: "s1" }, 2: { t: "Fill the Calendar", s: "Paid traffic turned into qualified appointments", c: "s2" }, 3: { t: "Win the Client", s: "More booked appointments become won clients", c: "won" } };
 export const ZONES: Record<string, { l: string; c: string }> = { s1: { l: "Step 1 · Get Found", c: "s1" }, s2: { l: "Step 2 · Fill the Calendar", c: "s2" }, booked: { l: "Booked", c: "cold" }, meet: { l: "Meeting", c: "warm" }, prop: { l: "Proposal and signing", c: "hot" }, won: { l: "", c: "won" } };
-export const inv = (n: Niche) => n !== "insurance";
-export const WON = (n: Niche) => inv(n) ? "Funded" : "Placed";
-export const NW: Record<Niche, string> = { advisor: "advisor", ria: "RIA", hybrid: "hybrid firm", insurance: "agency" };
+export const inv = (n: Niche) => n !== "insurance" && n !== "recruiter";
+const rec = (n: Niche) => n === "recruiter";
+export const WON = (n: Niche) => rec(n) ? "Placed" : inv(n) ? "Funded" : "Placed";
+export const NW: Record<Niche, string> = { advisor: "advisor", ria: "RIA", hybrid: "hybrid firm", insurance: "agency", recruiter: "recruiting agency" };
 
 export const Q1: Record<Niche, string[]> = {
   advisor: ["Roughly how much they have invested", "What they want help with: retirement, income, college, a windfall", "Who they work with now", "When they want to make a change", "Who else decides with them"],
   ria: ["Investable assets compared to the firm's minimum", "Goals and how complex things are: taxes, estate, business ownership", "Who they work with now and what they pay", "When they want to make a change", "Spouse or other decision makers"],
   hybrid: ["Roughly how much they have invested", "Fee-based account, commission account, or not sure yet", "Products they already own, like annuities or insurance", "Goals and timeline", "Who else decides with them"],
   insurance: ["Coverage they need: life, disability, long-term care, annuity", "Age and basic health questions", "Monthly budget", "Policies they already have", "Who they want to protect"],
+  recruiter: ["Roles they're hiring for now", "How long the hardest role has been open", "Salary range", "How they find people today and which agencies they use", "Who decides on the hire"],
 };
 const F2: Record<Niche, { t: string; d: string; kid: string; l: string[] }> = {
   advisor: { t: "Recommendation and pricing", d: "You write up your recommendation and how they'll pay for it: an advisory fee or a commission.", kid: "You write down your plan for them and what it costs.", l: ["The recommendation, written up for them", "Advisory fee or commission, shown clearly", "Your firm's pricing rules applied the same way every time"] },
   ria: { t: "Plan and fee schedule", d: "You write up the plan and the advisory fee straight from your fee schedule, like 1% on the first $1M and less above it.", kid: "You write down your plan for them and what it costs.", l: ["The financial plan or proposal", "Advisory fee from your tiered fee schedule", "Planning fee, if you charge one", "Same pricing rules on every proposal"] },
   hybrid: { t: "Plan and account choice", d: "You write up the plan and mark each account advisory (fee) or brokerage (commission), with what each one costs.", kid: "You write down your plan and which kind of account fits each part.", l: ["The plan or proposal", "Each account marked advisory or brokerage", "The cost of each, side by side"] },
+  recruiter: { t: "Job intake and fee terms", d: "You take the job details and agree the fee and guarantee, like 20% of first-year salary with a 90-day replacement.", kid: "You write down the job and what you'll charge to fill it.", l: ["Job intake: role, must-haves, pay range", "Fee and replacement guarantee", "Same fee rules on every agreement"] },
   insurance: { t: "Needs analysis and quote", d: "You work out how much coverage they need and attach the carrier quote or illustration.", kid: "You figure out how much coverage they need and what it will cost.", l: ["Needs analysis: how much coverage and why", "Carrier quote or illustration", "Options side by side if you show more than one carrier"] },
 };
 const F3: Record<Niche, { t: string; l: string[] }> = {
   advisor: { t: "Disclosures, agreement and account forms", l: ["Client relationship summary (Form CRS)", "Best-interest (Reg BI) disclosures", "New account forms"] },
   ria: { t: "Disclosures and advisory agreement", l: ["Client relationship summary (Form CRS)", "Advisory brochure and supplement (Form ADV Part 2A and 2B)", "Investment advisory agreement"] },
   hybrid: { t: "Disclosures, agreements and account forms", l: ["Client relationship summary (Form CRS) covering both kinds of accounts", "Advisory brochure (Form ADV Part 2) for advisory accounts", "Advisory agreement and brokerage account forms"] },
+  recruiter: { t: "Fee agreement signed", l: ["Contingency or retained fee agreement", "Replacement guarantee terms", "Billing contact and payment terms"] },
   insurance: { t: "Application signed", l: ["Insurance application", "Replacement forms if an existing policy is being replaced", "Annuity best-interest forms where the state requires them"] },
 };
 
@@ -56,7 +60,7 @@ const S1 = (n: Niche): Station[] => [
     kid: "We look around your town to see who your best clients are and which other firms they're finding right now.",
     feat: ["Ideal client profile", "Competitor map", "Search demand"],
     hang: [["nl", "Study the market"], ["nl", "Map the competitors"], ["data", "Ideal client written down"]],
-    boxes: [box("NewLight team does", [["nl", "Defines the ideal client by life stage, " + (inv(n) ? "assets and goals" : "coverage need and budget")], ["nl", "Maps the firms that rank, advertise and get recommended locally"], ["nl", "Finds the questions and searches those clients actually type"]]),
+    boxes: [box("NewLight team does", [["nl", "Defines the ideal client by life stage, " + (rec(n) ? "industry, size and roles they hire" : inv(n) ? "assets and goals" : "coverage need and budget")], ["nl", "Maps the firms that rank, advertise and get recommended locally"], ["nl", "Finds the questions and searches those clients actually type"]]),
       box("Firm does", [["admin", "A kickoff call: who their best clients are today and who they want more of"]]),
       box("What you get", [["data", "A written market plan that Steps 1 and 2 are built on"]]),
       box("Goal", [["", "Know exactly who to reach and who you're up against."]])] },
@@ -66,7 +70,7 @@ const S1 = (n: Niche): Station[] => [
     feat: ["Search-built pages", "Local SEO", "Google Business Profile", "Booking buttons"],
     hang: [["nl", "Build pages around real searches"], ["nl", "Local SEO + Google profile"], ["lead", "Prospect finds the site"]],
     boxes: [box("NewLight team does", [["nl", "Pages built around the searches from the research"], ["nl", "Local SEO and Google Business Profile"], ["nl", "Clear booking buttons on every page"]]),
-      box("Compliance", [["", n === "insurance" ? "Content follows state insurance advertising rules" : "Content written to fit the SEC Marketing Rule" + (n !== "ria" ? ", with FINRA review where it applies" : "")]]),
+      box("Compliance", [["", rec(n) ? "Job ads checked for pay ranges and fair-hiring wording" : n === "insurance" ? "Content follows state insurance advertising rules" : "Content written to fit the SEC Marketing Rule" + (n !== "ria" ? ", with FINRA review where it applies" : "")]]),
       box("Measured", [["data", "Where the firm ranks for its key searches"], ["data", "Website visits and booking clicks"]]),
       box("Goal", [["", "Show up when people in your area search for what you do."]])] },
   { id: "ai", z: "s1", t: "AI search visibility", small: "Step 1",
@@ -89,11 +93,11 @@ const S2 = (n: Niche, growth: boolean): Station[] => {
   const a: Station[] = [];
   a.push(
     { id: "target", z: "s2", t: "The ideal client", small: "Step 2",
-      d: inv(n) ? "We decide exactly which households to reach: life stage, goals and assets that fit the firm's minimum, in the area the firm serves." : "We decide exactly who to reach: the coverage they need, their age range and household, in the states the agency is licensed in.",
+      d: rec(n) ? "We decide exactly who to reach: hiring managers at companies that hire the roles the agency fills, in the markets it serves." : inv(n) ? "We decide exactly which households to reach: life stage, goals and assets that fit the firm's minimum, in the area the firm serves." : "We decide exactly who to reach: the coverage they need, their age range and household, in the states the agency is licensed in.",
       kid: "First we decide exactly who we want to meet with, so nobody's time gets wasted.",
       feat: ["Who", "Where", "Minimum"],
       hang: [["nl", "Pick who to reach"], ["admin", "Firm approves the target"]],
-      boxes: [box("NewLight team does", inv(n) ? [["nl", "Life stage and goals (retirement, income, business owners)"], ["nl", "Asset range that fits the firm's minimum"], ["nl", "The area the firm serves"]] : [["nl", "Coverage type: life, disability, long-term care, annuities"], ["nl", "Age range and household situation"], ["nl", "States the agency is licensed in"]]),
+      boxes: [box("NewLight team does", rec(n) ? [["nl", "Industries and company sizes that hire the agency's roles"], ["nl", "Hiring-manager titles to reach"], ["nl", "The markets the agency serves"]] : inv(n) ? [["nl", "Life stage and goals (retirement, income, business owners)"], ["nl", "Asset range that fits the firm's minimum"], ["nl", "The area the firm serves"]] : [["nl", "Coverage type: life, disability, long-term care, annuities"], ["nl", "Age range and household situation"], ["nl", "States the agency is licensed in"]]),
         box("Firm does", [["admin", "Approves the target and the minimum"]]),
         box("Goal", [["", "Spend only on people who could become clients."]])] },
     { id: "ads", z: "s2", t: "Paid campaigns", small: "Step 2",
@@ -103,7 +107,7 @@ const S2 = (n: Niche, growth: boolean): Station[] => {
       hang: [["nl", "Run the ads"], ["lead", "Prospect sees the firm"], ["data", "Cost per meeting tracked"]],
       boxes: [box("NewLight team does", [["nl", "Builds and runs the campaigns"], ["nl", "Recommends the ad budget in writing"], ["nl", "Moves money to the ads that book meetings"]]),
         box("Firm does", [["admin", "Pays the ad platforms directly at the recommended budget"]]),
-        box("Compliance", [["", n === "insurance" ? "Ads follow state insurance advertising rules" : "Ads written to fit the SEC Marketing Rule" + (n !== "ria" ? ", with FINRA approval where required" : "")]]),
+        box("Compliance", [["", rec(n) ? "Job and recruiting ads follow EEO and pay-transparency rules" : n === "insurance" ? "Ads follow state insurance advertising rules" : "Ads written to fit the SEC Marketing Rule" + (n !== "ria" ? ", with FINRA approval where required" : "")]]),
         box("Measured", [["data", "Cost per click, cost per booked meeting"], ["data", "Which ad booked which meeting"]]),
         box("Goal", [["", "Put the firm in front of the right people every day."]])] },
     { id: "landing", z: "s2", t: "Landing page and booking form", small: "Step 2",
@@ -149,7 +153,7 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
       hang: [["lead", "Prospect picks a time"], ["robot", "Video link + calendar invite"], ["robot", "Confirmations to both"], ["data", "Saved with where they came from"]],
       boxes: [box("Prospect does", [["lead", "Picks a time on the booking page"], ["lead", "Gets a confirmation by email, and by text if they agreed"]]),
         box("Advisor does", [["rep", "Nothing. It's already on the calendar"], ["rep", "Gets a new-booking alert"]]),
-        box("Automatic", [["robot", "Creates the video link and calendar invite"], ["robot", "Sends confirmations to both sides"], ["robot", "Starts the reminder schedule"], ["robot", "Tags the source: website, ad, referral, event, " + (inv(n) ? "CPA or attorney" : "partner")]]),
+        box("Automatic", [["robot", "Creates the video link and calendar invite"], ["robot", "Sends confirmations to both sides"], ["robot", "Starts the reminder schedule"], ["robot", "Tags the source: website, ad, referral, event, " + (rec(n) ? "job board" : inv(n) ? "CPA or attorney" : "partner")]]),
         box("Saved", [["data", "Prospect record, meeting, source, advisor, time booked"]]),
         box("Shows up", [["rep", "Advisor's calendar and the Booked column"], ["admin", "Firm owner's dashboard: new meetings this week"]]),
         box("Measured", [["data", "Meetings booked by source and by advisor"]])] },
@@ -207,10 +211,10 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
       feat: ["Editable template", "Pricing rules", "Meeting 2 booked"],
       hang: [["rep", "Fills the proposal"], ["rep", "Books Meeting 2 with every decision maker"], ["robot", "Confirmations + reminders"]],
       boxes: [box("What's in it", f2.l.map((x): [Who, string] => ["rep", x])),
-        box("Firm owner does", [["admin", "Sets the template and " + (inv(n) ? "fee schedule" : "carrier options")], ["admin", "Approves anything below the firm's pricing rules"]]),
+        box("Firm owner does", [["admin", "Sets the template and " + (rec(n) ? "fee terms" : inv(n) ? "fee schedule" : "carrier options")], ["admin", "Approves anything below the firm's pricing rules"]]),
         box("Automatic", [["robot", "Confirmations and reminders for Meeting 2"]]),
         box("Saved", [["data", "The proposal, the price and the booked closing meeting"]]),
-        box("Measured", [["data", "Share of first meetings that reach a proposal"], ["data", inv(n) ? "Average proposed account size" : "Average proposed premium"]])] },
+        box("Measured", [["data", "Share of first meetings that reach a proposal"], ["data", rec(n) ? "Average fee per placement" : inv(n) ? "Average proposed account size" : "Average proposed premium"]])] },
     { id: "m2", z: "prop", t: "Meeting 2 · Closing", small: "Meeting 2", results: true,
       d: "The advisor walks them through the proposal and they decide, ideally while still on the call.",
       kid: "You show them the plan, answer their questions, and they decide.",
@@ -236,7 +240,16 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
         box("Automatic", [["robot", "Time-stamped record of every document delivered"], ["robot", "Opened but not finished after 15 minutes: advisor alerted"]]),
         box("Saved", [["data", "Signed documents and the delivery record"]]),
         box("Measured", [["data", "Share of proposals signed"], ["data", "Days from proposal to signature"]])] },
-    inv(n)
+    rec(n)
+      ? { id: "fund", z: "prop", t: "Search to start date", small: "After signing", tag: ["plan", "Planned"] as [string, string],
+          d: "After the fee agreement, the agency presents candidates, the client interviews, an offer goes out and the hire starts. The fee only counts once the person starts, and the guarantee clock runs from there.",
+          kid: "They find the right person, the company hires them, and the job starts.",
+          feat: ["Shortlist sent", "Offer accepted", "Started"],
+          hang: [["rep", "Shortlist sent"], ["robot", "Search stalls? Alert"], ["data", "Start date saved"]],
+          boxes: [box("Stages", [["rep", "Shortlist sent to the hiring manager"], ["rep", "Interviews and offer"], ["data", "Started: the fee is earned"]]),
+            box("Automatic", [["robot", "A search with no activity for 7 days gets flagged"], ["robot", "30/60/90-day check-ins after the start"]]),
+            box("Measured", [["data", "Days from agreement to start"], ["data", "Share of searches filled"]])] }
+      : inv(n)
       ? { id: "fund", z: "prop", t: "Accounts opened and funded", small: "After signing", tag: ["plan", "Planned"] as [string, string],
           d: "After signing, accounts open at the custodian and assets transfer in. A lot of advisor deals fall apart right here, so the app tracks every account until it's funded.",
           kid: "Their money moves over to you. That's when it really counts.",
@@ -256,9 +269,9 @@ const S3 = (n: Niche, fromAds: boolean): Station[] => {
     { id: "won", z: "won", end: true, t: WON(n) + " · Client", small: "Won",
       d: "They're a client. The app counts it, credits the source that produced it, and learns what worked.",
       kid: "They're your client now. The app counts it and learns what worked.",
-      feat: [inv(n) ? "Assets won" : "Premium placed", "Credited to its source", "Onboarding starts"],
-      hang: [["data", inv(n) ? "Assets won counted" : "Premium placed counted"], ["admin", "Owner sees it by advisor + source"], ["robot", "Onboarding starts"]],
-      boxes: [box("Firm owner sees", [["admin", (inv(n) ? "Assets won" : "Premium placed") + " by advisor and by source"], ["admin", "Close rate and meetings to close"], ["admin", "Where deals stall and the top objections"]]),
+      feat: [rec(n) ? "Fees billed" : inv(n) ? "Assets won" : "Premium placed", "Credited to its source", "Onboarding starts"],
+      hang: [["data", rec(n) ? "Fees billed counted" : inv(n) ? "Assets won counted" : "Premium placed counted"], ["admin", "Owner sees it by advisor + source"], ["robot", "Onboarding starts"]],
+      boxes: [box("Firm owner sees", [["admin", (rec(n) ? "Fees billed" : inv(n) ? "Assets won" : "Premium placed") + " by " + (rec(n) ? "recruiter" : "advisor") + " and by source"], ["admin", "Close rate and meetings to close"], ["admin", "Where deals stall and the top objections"]]),
         box("Automatic", [["robot", "Client onboarding begins"], ["robot", "AI Insights suggests what to fix next"]]),
         box("Saved", [["data", "The full history, from the first booking to " + WON(n).toLowerCase()]])] },
   ];
@@ -281,7 +294,7 @@ export const CLOCK = (n: Niche, p: PkgKey): [Who, string, string][] => {
     c.push(["robot", "Every hour", "Missed-meeting clock: a reminder to the advisor before 72 hours, then the follow-up lane."]);
     c.push(["robot", "Every day", "Proposals that went quiet too long are closed out as 'went silent', so close rates stay honest."]);
     c.push(["robot", "On the follow-up date", "'Not now' prospects come back to the advisor at the right time."]);
-    c.push(["robot", "Every day (planned)", (inv(n) ? "Transfers" : "Applications") + " that stall get flagged."]);
+    c.push(["robot", "Every day (planned)", (rec(n) ? "Searches" : inv(n) ? "Transfers" : "Applications") + " that stall get flagged."]);
     c.push(["robot", "Every week", "AI Insights: what changed, where deals are stalling, what to fix next."]);
   }
   return c;

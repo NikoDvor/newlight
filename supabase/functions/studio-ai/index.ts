@@ -12,7 +12,7 @@ import { getCaller } from "../_shared/auth.ts";
 
 const json = (p: unknown, status = 200) => new Response(JSON.stringify(p), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const MODULES = ["market-research", "website", "seo", "ai-visibility", "social-media", "ads", "landing-pages", "funnels"];
-const TYPE: Record<string, string> = { ria: "registered investment adviser (RIA)", advisor: "financial advisor (broker-dealer affiliated)", hybrid: "hybrid RIA / broker-dealer advisory firm", insurance: "insurance agency", agency: "marketing agency for financial firms" };
+const TYPE: Record<string, string> = { ria: "registered investment adviser (RIA)", advisor: "financial advisor (broker-dealer affiliated)", hybrid: "hybrid RIA / broker-dealer advisory firm", insurance: "insurance agency", recruiter: "recruiting / staffing agency", agency: "marketing agency for financial firms" };
 
 /** Pulls the first JSON value out of a model reply (tolerates ```json fences and prose around it). */
 export function parseJson(text: string): any {
@@ -46,7 +46,8 @@ Deno.serve(async (req) => {
     const firm = `${cl?.business_name || "the firm"}, a ${TYPE[cl?.firm_type || ""] || cl?.industry || "financial services firm"}${cl?.primary_location ? ` in ${cl.primary_location}` : ""}${cl?.website_url ? ` (${cl.website_url})` : ""}`;
     const fieldList = (fields as any[]).slice(0, 20).map((f) => `- "${f.k}" (${f.l}; ${f.type}${f.options ? `; one of: ${f.options.join(", ")}` : ""})`).join("\n");
     const system = `You write marketing work for ${firm}. Module: ${module}. ${plan?.goal ? `Client goal: ${plan.goal}. ` : ""}
-Rules for financial-services marketing: never promise or imply returns or guaranteed results; no "best", "#1", "guaranteed", "risk-free"; no specific performance numbers; no testimonials or endorsements unless marked "needs Marketing Rule disclosure"; educational, plain English, warm and specific to the firm's area; insurance content must not promise coverage or rates. Keep it compliant enough for a compliance officer to approve with light edits.
+${cl?.firm_type === "recruiter" ? `Rules for recruiting marketing: describe jobs by skills, never by age, sex, religion, national origin, disability or family status (no "young", "digital native", "native English speaker"); include a pay range in job posts; candidates never pay fees; never promise a job, interview or placement; no "best", "#1" or earnings claims ("earn up to", "unlimited income") without proof; texts end with "Reply STOP to opt out"; when recruiting financial advisors, never promise clients will follow or describe transition money as a bonus. Keep it ready for the agency to approve with light edits.
+` : ""}Rules for financial-services marketing (when the firm is a financial firm): never promise or imply returns or guaranteed results; no "best", "#1", "guaranteed", "risk-free"; no specific performance numbers; no testimonials or endorsements unless marked "needs Marketing Rule disclosure"; educational, plain English, warm and specific to the firm's area; insurance content must not promise coverage or rates. Keep it compliant enough for a compliance officer to approve with light edits.
 Reply with JSON only, no prose.`;
     const user = job === "fill"
       ? `Fill in this ${noun || kind}. Title: "${String(title || "").slice(0, 300)}". Current values: ${JSON.stringify(data || {}).slice(0, 2000)}.

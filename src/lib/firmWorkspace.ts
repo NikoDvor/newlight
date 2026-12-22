@@ -11,11 +11,14 @@ export const TEMPLATE_KINDS: { k: TemplateKind; l: string; hint: string }[] = [
   { k: "booking_questions", l: "Quick qualifying questions", hint: "Asked on the phone before booking a first meeting." },
 ];
 
-export const FIRM_WORDS: Record<FirmTypeKey, { clients: string; client: string; value: string; holdings: string }> = {
+/** won/wonOne: what the sales pipeline wins, when it differs from the people the firm serves (recruiters: hiring firms). */
+export const FIRM_WORDS: Record<FirmTypeKey, { clients: string; client: string; value: string; holdings: string; won?: string; wonOne?: string }> = {
   ria: { clients: "Households", client: "Household", value: "AUM", holdings: "Accounts" },
   advisor: { clients: "Households", client: "Household", value: "Assets", holdings: "Accounts" },
   hybrid: { clients: "Households", client: "Household", value: "AUM", holdings: "Accounts & policies" },
   insurance: { clients: "Policyholders", client: "Policyholder", value: "Annual premium", holdings: "Policies" },
+  // Recruiting agencies (Dec 22 2026): candidates are the people; hiring firms are who the salespeople win and who pay.
+  recruiter: { clients: "Candidates", client: "Candidate", value: "Placement fee", holdings: "Placements", won: "Hiring Firms", wonOne: "Hiring Firm" },
   // NewLight's own showcase account (NewLight Account): a marketing agency, in NewLight's own words.
   agency: { clients: "Clients", client: "Client", value: "Contract value", holdings: "Services" },
 };
@@ -30,6 +33,27 @@ const ADVISORY_SCRIPTS = [
   "Think about it: \"Of course. So I can help, what part are you still weighing: the fit, the cost, or the timing?\"",
   "Spouse: \"That makes sense. Should we set a short call with both of you so all the questions get answered at once?\"",
 ];
+// Recruiting (researched Dec 22 2026): business development with hiring managers → job order (intake) → fee agreement
+// signed → shortlist → interviews → offer → start → guarantee period. Contingency fees commonly 15–25% of first-year base.
+const RECRUITER_TEMPLATES: Record<TemplateKind, string[]> = {
+  pipeline_stages: ["Lead", "Intro call", "Job intake", "Fee agreement sent", "Fee agreement signed", "First placement"],
+  meeting_types: ["Intro call (15 min)", "Job intake (30–45 min)", "Shortlist review (30 min)", "Offer and start check (15 min)", "Quarterly hiring plan (30 min)"],
+  meeting_agendas: [
+    "Intro call: what they hire for, what's open now, how they find people today; book the job intake.",
+    "Job intake: the role, must-haves vs nice-to-haves, salary range, interview steps and who decides, timeline; agree the fee and guarantee.",
+    "Shortlist review: walk through each candidate, collect feedback, set interviews.",
+    "Offer and start: offer terms, counter-offer risk, start date, first-week check-in plan.",
+    "Quarterly hiring plan: roles coming up, what worked last quarter, any replacements under guarantee.",
+  ],
+  objections: ["We're not hiring right now", "Your fee is too high", "We use other agencies already", "We hire through job boards and LinkedIn", "Send me some information", "HR handles that"],
+  scripts: [
+    "Not hiring: \"Understood. Most clients come to us before a role opens. When do you plan next quarter's hiring?\"",
+    "Fee: \"Compare it with the cost of the empty seat and your managers' screening time, and you only pay when someone starts.\"",
+    "Other agencies: \"Most companies use a few. Give us the role that's been hardest to fill and judge us on that.\"",
+    "Send info: \"Happy to. What's the role and salary range, so it's useful?\"",
+  ],
+  booking_questions: ["What roles are you hiring for now?", "How long has the hardest one been open?", "What's the salary range?", "Who decides on the hire?"],
+};
 export const DEFAULT_TEMPLATES_BASE: Record<"ria" | "advisor" | "hybrid" | "insurance", Record<TemplateKind, string[]>> = {
   ria: {
     pipeline_stages: ["Inquiry", "Intro call", "Discovery", "Plan presented", "Agreement signed", "Accounts transferred"],
@@ -93,7 +117,7 @@ export const DEFAULT_TEMPLATES_BASE: Record<"ria" | "advisor" | "hybrid" | "insu
     booking_questions: ["What coverage do you have today?", "Who depends on your income?", "What's prompting you to look now?", "What monthly budget feels comfortable?"],
   },
 };
-export const DEFAULT_TEMPLATES: Record<FirmTypeKey, Record<TemplateKind, string[]>> = { ...DEFAULT_TEMPLATES_BASE, agency: DEFAULT_TEMPLATES_BASE.ria };
+export const DEFAULT_TEMPLATES: Record<FirmTypeKey, Record<TemplateKind, string[]>> = { ...DEFAULT_TEMPLATES_BASE, recruiter: RECRUITER_TEMPLATES, agency: DEFAULT_TEMPLATES_BASE.ria };
 export const defaultTemplate = (firmType: string | null | undefined, kind: TemplateKind) =>
   DEFAULT_TEMPLATES[(firmType as FirmTypeKey) in DEFAULT_TEMPLATES ? (firmType as FirmTypeKey) : "ria"][kind];
 
@@ -141,6 +165,11 @@ export function monitorAlerts(households: MonitorHousehold[], members: MonitorMe
   for (const p of holdings) {
     if (!p.renewal_at || p.status === "lapsed") continue;
     const days = Math.floor((new Date(p.renewal_at + "T00:00:00Z").getTime() - now.getTime()) / DAY);
+    // Recruiters (Dec 22 2026): a placement's renewal date is the end of its replacement guarantee.
+    if (p.kind === "placement") {
+      if (days <= 30) out.push({ key: `guarantee:${p.household_id}:${p.label}`, household_id: p.household_id, household: name.get(p.household_id) || "", kind: "guarantee", title: `${p.label}: guarantee ${days < 0 ? "ended" : "ends soon"}`, due: p.renewal_at, tone: days < 0 ? "blue" : "amber" });
+      continue;
+    }
     if (days <= 60) out.push({ key: `renew:${p.household_id}:${p.label}`, household_id: p.household_id, household: name.get(p.household_id) || "", kind: "renewal", title: `${p.label} ${days < 0 ? "renewal passed" : "renews soon"}`, due: p.renewal_at, tone: days < 0 ? "red" : "amber" });
   }
   return out.sort((a, b) => a.due.localeCompare(b.due));
@@ -150,7 +179,7 @@ export function monitorAlerts(households: MonitorHousehold[], members: MonitorMe
 export const IMPORT_FIELDS = ["name", "first_name", "last_name", "email", "phone", "city", "state", "status", "value_amount", "birth_date", "external_id"] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 const SYNONYMS: Record<ImportField, string[]> = {
-  name: ["household", "household name", "name", "full name", "contact name", "account name", "client name"],
+  name: ["household", "household name", "name", "full name", "contact name", "account name", "client name", "candidate", "candidate name"],
   first_name: ["first name", "firstname", "first"],
   last_name: ["last name", "lastname", "last", "surname"],
   email: ["email", "email address", "primary email", "e-mail"],
@@ -158,9 +187,9 @@ const SYNONYMS: Record<ImportField, string[]> = {
   city: ["city", "mailing city"],
   state: ["state", "mailing state", "province"],
   status: ["status", "type", "contact type", "client type", "stage"],
-  value_amount: ["aum", "assets", "total assets", "premium", "annual premium", "value", "net worth"],
+  value_amount: ["aum", "assets", "total assets", "premium", "annual premium", "value", "net worth", "fee", "placement fee", "salary", "desired salary"],
   birth_date: ["birthday", "birth date", "date of birth", "dob", "birthdate"],
-  external_id: ["id", "contact id", "record id", "redtail id", "wealthbox id", "crm id"],
+  external_id: ["id", "contact id", "record id", "redtail id", "wealthbox id", "crm id", "candidate id", "bullhorn id"],
 };
 export function guessMapping(headers: string[]): Partial<Record<ImportField, string>> {
   const out: Partial<Record<ImportField, string>> = {};
@@ -188,7 +217,7 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
-const CLIENT_WORDS = ["client", "active", "customer", "in force", "inforce", "policyholder"];
+const CLIENT_WORDS = ["client", "active", "customer", "in force", "inforce", "policyholder", "placed"];
 const FORMER_WORDS = ["former", "inactive", "lost", "closed", "lapsed"];
 export function importStatus(v?: string): "prospect" | "client" | "former" {
   const s = (v || "").toLowerCase();
@@ -215,6 +244,8 @@ export const CRM_PROVIDERS: { k: string; l: string; for: string; how: string }[]
   { k: "wealthbox", l: "Wealthbox", for: "RIA · Advisor · Hybrid", how: "Settings → Export Data → Contacts (CSV)." },
   { k: "salesforce", l: "Salesforce / Financial Services Cloud", for: "RIA · Hybrid · larger firms", how: "Data Export, or a Households/Contacts report exported as CSV." },
   { k: "agencybloc", l: "AgencyBloc", for: "Financial Insurance", how: "Reports → Individuals or Policies → export CSV." },
+  { k: "bullhorn", l: "Bullhorn", for: "Recruiter", how: "Candidates or Contacts list → select all → Export (CSV). Admins can export everything." },
+  { k: "loxo", l: "Loxo / Recruit CRM / JobAdder / Crelate", for: "Recruiter", how: "People or Candidates list → Export to CSV." },
   { k: "hubspot", l: "HubSpot", for: "Any", how: "Contacts → Export → CSV." },
   { k: "csv", l: "Spreadsheet / other CRM", for: "Any", how: "Any CSV with a name column. Excel: File → Save As → CSV." },
 ];

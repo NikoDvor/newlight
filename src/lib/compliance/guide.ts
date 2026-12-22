@@ -7,7 +7,7 @@
 export interface GuideSection { h: string; body?: string; bullets?: string[]; table?: { cols: string[]; rows: string[][] } }
 export interface GuidePage { id: string; title: string; group: string; summary: string; sections: GuideSection[]; cites?: string[] }
 
-export const GUIDE_UPDATED = "December 17, 2026";
+export const GUIDE_UPDATED = "December 22, 2026";
 
 export const GUIDE: GuidePage[] = [
   {
@@ -220,6 +220,32 @@ export const GUIDE: GuidePage[] = [
       { h: "Privacy (Reg S-P)", body: "Never identify a client or their finances without written consent, including in review replies and case studies." },
     ],
     cites: ["FTC-465", "FDIC-328", "SEC-2024-36", "FINRA-2026", "RegSP"],
+  },
+  {
+    id: "recruiting", group: "Recruiting agencies", title: "Job ads, candidates & hiring rules",
+    summary: "For Recruiter accounts: EEO wording, pay ranges, candidate fees, job and earnings claims, AI screening, texting.",
+    sections: [
+      { h: "The short version", bullets: [
+        "Describe the job, never the person: skills, experience and licenses, not age, sex, religion, national origin, disability or family status.",
+        "Put a good-faith pay range in every post for a role in a pay-transparency state (posts made by a recruiter for a client count).",
+        "Candidates never pay a fee to get a job. Hiring companies pay you.",
+        "Never promise a job, interview or placement. A client's replacement guarantee is fine when it's in the fee agreement.",
+        "Earnings claims (\"earn up to $250K\", \"unlimited income\") need proof of what typical people earn.",
+        "If AI screens, ranks or interviews candidates, tell them, keep a human in the loop and keep the bias-audit and notice records.",
+        "Texts to candidates need consent and \"Reply STOP to opt out\".",
+      ] },
+      { h: "Job-ad wording (federal)", body: "Title VII bars job notices that show a preference by race, color, religion, sex or national origin; the ADEA bars notices showing an age preference against people 40 and older (\"young\", \"digital native\", an age range); the ADA bars disability preferences. Citizenship can be required only where a law or government contract requires it; otherwise ask about work authorization." },
+      { h: "Pay transparency", body: "As of 2026 more than a dozen states plus D.C. require pay ranges in job postings, including California, Colorado, Connecticut (from Oct 1, 2026), Hawaii, Illinois, Maine (from July 29, 2026), Maryland, Massachusetts, Minnesota, New Jersey, New York, Vermont, Virginia (from July 1, 2026) and Washington, plus cities like NYC and Jersey City. Washington's range must be a good-faith estimate from Jan 1, 2026. Remote roles open to people in those states are usually covered." },
+      { h: "Criminal records", body: "Many states and cities (California's Fair Chance Act, NYC and others) bar record questions in the ad or before a conditional offer. Write \"offer contingent on a background check, as allowed by law\". For financial-advisor roles, \"must be eligible for FINRA registration\" is the precise requirement." },
+      { h: "AI in hiring", bullets: ["NYC Local Law 144: a yearly independent bias audit and notice to candidates before using an automated hiring tool.", "Illinois (Jan 1, 2026): notify people when AI is used in hiring decisions; no AI that discriminates.", "California FEHA regulations (Oct 1, 2025) cover automated decision systems and require keeping records.", "Colorado's AI law was rewritten in 2026 (SB 26-189) around notice, disclosure and human review."] },
+      { h: "Recruiting financial advisors", bullets: [
+        "FINRA Rule 2273: when a recruited rep contacts former customers about moving assets, the hiring firm must deliver FINRA's educational communication.",
+        "Transition money must be described accurately: usually forgivable loans with conditions, not bonuses.",
+        "\"Bring your book\": non-solicit agreements, the Broker Protocol and privacy rules decide what can move; never promise clients will follow.",
+        "Nobody advises or sells securities before they're registered (FINRA Rule 1210).",
+      ] },
+    ],
+    cites: ["TitleVII-704b", "ADEA-623e", "ADA", "IRCA-1324b", "PayTransparency", "FairChance", "AgencyFees", "FTC-jobs", "FTC-earnings", "NYC-LL144", "IL-HB3773", "CO-AI", "TCPA", "FINRA-2273", "FINRA-1210"],
   },
   {
     id: "cases", group: "Enforcement", title: "Real cases: the exact language that got firms fined",

@@ -111,7 +111,7 @@ const cityOf = (l: { city: string | null }) => {
 const readPref = (k: string, d: string) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 const nicheOf = (l: { niche: string | null }) => (l.niche || "").trim() || NO_NICHE;
 /** Firm-type niches in a fixed order; anything a rep typed sorts after them, "No niche yet" last. */
-const NICHE_ORDER = ["RIA", "Hybrid", "Advisor", "Insurance"];
+const NICHE_ORDER = ["RIA", "Hybrid", "Advisor", "Insurance", "Recruiting agency"];
 const nicheRank = (n: string) => (n === NO_NICHE ? 99 : NICHE_ORDER.indexOf(n) >= 0 ? NICHE_ORDER.indexOf(n) : 50);
 
 function inBucket(dateStr: string | null, bucket: "today" | "week" | "month" | "all") {

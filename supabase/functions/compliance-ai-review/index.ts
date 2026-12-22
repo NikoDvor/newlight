@@ -14,6 +14,7 @@ const REGIME: Record<string, string> = {
   bd: "a broker-dealer registered representative (FINRA Rule 2210 and Reg BI apply; may not use 'advisor' unless dually registered)",
   hybrid: "a hybrid RIA / broker-dealer (both the SEC Marketing Rule and FINRA 2210 apply)",
   insurance: "an insurance agency (NAIC Model 570 advertising rules, state insurance rules, CMS rules for Medicare)",
+  recruiter: "a recruiting / staffing agency (EEO rules on job ads: Title VII, ADEA, ADA; state pay-transparency laws; state employment-agency fee rules; FTC Act on job, placement and earnings claims; FTC review rule; TCPA for texts; AI-in-hiring notice and bias-audit laws such as NYC Local Law 144 and Illinois; and, when it recruits financial advisors, FINRA rules such as 2273 and registration requirements). Do not apply investment-adviser performance rules to recruiting content",
 };
 
 function parseJson(text: string): any {

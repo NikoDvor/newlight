@@ -115,7 +115,7 @@ export default function FirmPositions() {
               <option value="">Position…</option>
               {positions.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
-            <input className={input} placeholder={scope.firmType === "insurance" ? "License number (optional)" : "CRD / licenses (optional)"} value={adding.license || ""} onChange={(e) => setAdding({ ...adding, license: e.target.value })} />
+            <input className={input} placeholder={scope.firmType === "insurance" ? "License number (optional)" : scope.firmType === "recruiter" ? "Licenses or certifications (optional)" : "CRD / licenses (optional)"} value={adding.license || ""} onChange={(e) => setAdding({ ...adding, license: e.target.value })} />
             <input className={input} placeholder="Licensed states, e.g. CA, TX (optional)" value={adding.states || ""} onChange={(e) => setAdding({ ...adding, states: e.target.value })} />
           </div>
           {adding.role && <p className="mt-3 text-xs text-white/50">{adding.role}: {positionAccess(adding.role).why}</p>}

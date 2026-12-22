@@ -29,7 +29,9 @@ export const isMarketingPath = (path: string) => /^\/(admin|firm)\/(growth|outre
 /** NewLight's admin wording → the firm's. Used on sidebar text and page headers. */
 export function firmText(text: string, firmType: FirmTypeKey, firmName: string, marketing = false): string {
   if (firmType === "agency") return text; // NewLight Account: NewLight's own words
-  const w = firmWords(firmType);
+  const fw = firmWords(firmType);
+  // Admin pages talk about the clients NewLight's sales side wins; for a recruiter those are hiring firms, not candidates.
+  const w = { ...fw, clients: fw.won || fw.clients, client: fw.wonOne || fw.client };
   const clients = w.clients.toLowerCase();
   const client = w.client.toLowerCase();
   const t = marketing

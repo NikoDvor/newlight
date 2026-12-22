@@ -37,7 +37,7 @@ export function parseSetup(raw: string | null | undefined): CommissionSetup {
 export const paperworkReady = (s: CommissionSetup) => s.agreement_text.trim().length >= 40 && s.disclosure_text.trim().length >= 40;
 export const paperworkActive = (s: CommissionSetup) => s.paperwork_on && paperworkReady(s);
 
-export const FIRM_TYPE_LABEL: Record<string, string> = { ria: "RIA", hybrid: "Hybrid (RIA + broker-dealer)", advisor: "Advisor at a broker-dealer", insurance: "Insurance", agency: "Agency" };
+export const FIRM_TYPE_LABEL: Record<string, string> = { ria: "RIA", hybrid: "Hybrid (RIA + broker-dealer)", advisor: "Advisor at a broker-dealer", insurance: "Insurance", recruiter: "Recruiter", agency: "Agency" };
 
 /** Can this firm be offered commission? Firm type only. `reason` says why not (shown on the locked option). */
 export function commissionEligibility(firmType: string | null | undefined): { ok: boolean; reason: string; note?: string } {
@@ -45,7 +45,8 @@ export function commissionEligibility(firmType: string | null | undefined): { ok
   if (!COMMISSION_FIRM_TYPES.includes(firmType as FirmTypeKey)) {
     return { ok: false, reason: firmType === "insurance"
       ? "Insurance firms are flat-fee: commission on insurance sales needs an insurance producer license."
-      : firmType === "advisor" ? "Advisors at a broker-dealer are flat-fee: FINRA Rule 2040 bars sharing their commissions." : "Commission is for RIAs and hybrid firms only." };
+      : firmType === "advisor" ? "Advisors at a broker-dealer are flat-fee: FINRA Rule 2040 bars sharing their commissions."
+      : firmType === "recruiter" ? "Recruiters are flat-fee for now: commission pricing is set up for RIAs and hybrid firms only." : "Commission is for RIAs and hybrid firms only." };
   }
   return { ok: true, reason: "", note: firmType === "hybrid" ? "Hybrid: commission is on their advisory fees only — never brokerage commissions." : undefined };
 }

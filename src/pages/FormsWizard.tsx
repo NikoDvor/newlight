@@ -496,8 +496,8 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
               <div className="rounded-xl border border-white/10 p-3">{plan && defsLoaded ? <>
                 <div className="mb-2 flex flex-wrap items-center gap-1.5">
                   <span className="text-[11px] text-white/55">Firm type</span>
-                  {(["ria", "hybrid", "advisor", "insurance"] as const).map((t) => (
-                    <button key={t} type="button" onClick={async () => { setFirmType(t); if (lead) await db.from("nl_bdr_leads").update({ niche: ({ ria: "RIA", hybrid: "Hybrid", advisor: "Broker-dealer advisor", insurance: "Insurance" } as any)[t] }).eq("id", lead.id); }}
+                  {(["ria", "hybrid", "advisor", "insurance", "recruiter"] as const).map((t) => (
+                    <button key={t} type="button" onClick={async () => { setFirmType(t); if (lead) await db.from("nl_bdr_leads").update({ niche: ({ ria: "RIA", hybrid: "Hybrid", advisor: "Broker-dealer advisor", insurance: "Insurance", recruiter: "Recruiting agency" } as any)[t] }).eq("id", lead.id); }}
                       className={`rounded-md border px-2 py-1 text-[11px] ${firmType === t ? "border-sky-400 bg-sky-400/15 text-white" : "border-white/10 text-white/60"}`}>{FIRM_TYPE_LABEL[t]}</button>
                   ))}
                 </div>

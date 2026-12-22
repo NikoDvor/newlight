@@ -159,7 +159,7 @@ export default function AdminFirmVault() {
                           <Stat label="Won value" value={usd(f.sales.won_value)} />
                           <Stat label="Close rate" value={f.sales.with_meeting ? `${Math.round((f.sales.won_all / f.sales.with_meeting) * 100)}%` : "—"} sub="all time" />
                         </div>
-                        <p className="mt-3 text-[11px] text-white/40">Last call {when(f.sales.last_call_at).toLowerCase()} · {f.sales.clients} {f.firm_type === "insurance" ? "policyholders" : f.firm_type === "agency" ? "clients" : "households"}</p>
+                        <p className="mt-3 text-[11px] text-white/40">Last call {when(f.sales.last_call_at).toLowerCase()} · {f.sales.clients} {f.firm_type === "insurance" ? "policyholders" : f.firm_type === "recruiter" ? "candidates & hiring firms" : f.firm_type === "agency" ? "clients" : "households"}</p>
                       </Section>
                     )}
                     <Section icon={Users} title="Team">

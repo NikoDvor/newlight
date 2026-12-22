@@ -2,7 +2,7 @@
 // The account starts from Enterprise (everything); each package removes what it doesn't include.
 // Display only for now: nothing here changes what a sub-account shows yet.
 
-export type FirmTypeKey = "ria" | "advisor" | "hybrid" | "insurance" | "agency";
+export type FirmTypeKey = "ria" | "advisor" | "hybrid" | "insurance" | "recruiter" | "agency";
 export type PackageKey = "growth" | "command_center" | "enterprise";
 
 export const FIRM_TYPES: { k: FirmTypeKey; l: string; blurb: string; template: string[] }[] = [
@@ -14,6 +14,8 @@ export const FIRM_TYPES: { k: FirmTypeKey; l: string; blurb: string; template: s
     template: ["Intake: fee vs commission preference, assets, insurance needs", "Stages: intro → discovery → plan + product → onboarding", "Both BD and RIA compliance review", "Objections: how you're paid, conflicts, fees"] },
   { k: "insurance", l: "Financial Insurance", blurb: "Life, annuity and protection agencies.",
     template: ["Intake: coverage held, household, health basics, budget", "Stages: lead → needs analysis → quote → application → policy issued", "State insurance and TCPA rules on calls and texts", "Objections: price, \"I have coverage through work\", health"] },
+  { k: "recruiter", l: "Recruiter", blurb: "Recruiting and staffing agencies: candidates and hiring firms.",
+    template: ["Intake: roles hired for, open job orders, fee and guarantee", "Stages: lead → intro call → job intake → fee agreement signed → first placement", "Job-ad pay and fair-hiring rules, TCPA on calls and texts; FINRA rules when placing advisors", "Objections: \"not hiring\", fee, \"we use other agencies\""] },
 ];
 
 export const PACKAGES: { k: PackageKey; l: string; steps: number[]; blurb: string }[] = [

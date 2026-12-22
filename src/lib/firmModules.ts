@@ -51,8 +51,33 @@ const AGENCY_TITLES: Partial<Record<ModuleKey, [string, string]>> = {
   households: ["Clients", "Every client: contacts, services, meetings, documents and history."],
   vault: ["Documents", "Signed agreements and client files."],
 };
+/** Recruiting agencies (Dec 22 2026): same modules, recruiting words. Candidates and hiring firms share the people
+ *  pages; placements use the holdings pages; compliance is hiring-ad, contact and (for advisor placements) FINRA rules. */
+const RECRUITER_TITLES: Partial<Record<ModuleKey, [string, string, string[]?]>> = {
+  prospects: ["Prospects", "Every hiring firm from first call to signed fee agreement, by salesman."],
+  "lead-sourcing": ["Lead Sourcing", "Load hiring companies from your list or a bought list, and hand leads to salespeople."],
+  forms: ["Forms & Booking", "Booking, job intake and client onboarding forms, tied to your calendars.", ["Booking form for hiring managers and candidates", "Job intake form before the intake call", "Client onboarding: fee terms, billing contact, guarantee"]],
+  households: ["Candidates & Hiring Firms", "Every candidate and hiring firm: people, placements, interviews, documents and contact history."],
+  accounts: ["Placements", "Every placement: candidate, hiring firm, role, fee, start date and guarantee end.", ["Placements by hiring firm, fee and start date", "Guarantee-end alerts", "Imported from your ATS, not typed twice"]],
+  health: ["Check-ins & Guarantees", "Start-day and 30/60/90-day check-ins, guarantees ending and quiet candidates.", ["30/60/90-day check-ins after each start", "Guarantee periods ending", "Each alert assigned to a person with a due date"]],
+  referrals: ["Referrals", "Referral asks after a placement, from candidates and hiring managers.", ["Ask after each successful start", "Who referred whom, and what it led to", "Referral bonuses tracked"]],
+  vault: ["Documents", "Resumes, fee agreements, offer letters and consent forms, kept with a retention date."],
+  "crm-import": ["Bring your ATS", "Import from Bullhorn, Loxo, Recruit CRM, JobAdder or any CSV; sync later.", ["CSV import with column matching", "Bullhorn and other ATS exports", "Your ATS stays the record; no double entry"]],
+  salesmen: ["Salesmen", "One file per salesman: territory, numbers, recordings and training."],
+  approvals: ["Approval Queue", "Every ad, job post, page and message waits here for review before it goes out.", ["Submit: NewLight, marketing and salesmen send drafts in; nothing publishes or sends without approval", "Review: approve, request changes or reject, with notes", "Job posts checked for pay ranges and fair-hiring wording", "Every decision kept: draft, approver, date"]],
+  disclosures: ["Disclosures", "Agency license numbers, EEO statements and pay-range notes, added automatically.", ["Agency license or registration by state", "EEO statement and pay-range rules for job posts", "Added to every approved piece automatically"]],
+  "contact-rules": ["Contact Rules", "Do-not-call, opt-outs, calling hours and texting registration in one place.", ["Do-not-call and opt-out lists, honored on every channel at once", "Calling hours by time zone", "Consent source on every candidate", "Texting registration (A2P 10DLC) status"]],
+  "exam-export": ["Audit Export", "Communications log and audit trail, ready for an audit or a client's request.", ["Every approved item with its approval record", "Texts, emails and call logs by date range", "One download for an audit"]],
+  linkedin: ["LinkedIn", "Company page and recruiters' profiles, kept active.", ["Company page and each recruiter's profile", "Job and content calendar (approved first)", "Followers, views and conversations started"]],
+};
 export function firmGroups(firmType: FirmTypeKey): FirmGroup[] {
   const groups = firmGroupsFor(firmType);
+  if (firmType === "recruiter") {
+    return groups.map((g) => ({
+      ...g, label: g.label === "Candidates" ? "Recruiting" : g.label,
+      modules: g.modules.map((x) => { const t = RECRUITER_TITLES[x.key]; return t ? { ...x, title: t[0], description: t[1], ...(t[2] ? { plan: t[2] } : {}) } : x; }),
+    }));
+  }
   if (firmType !== "agency") return groups;
   return groups.filter((g) => g.label !== "Compliance").map((g) => ({
     ...g,
@@ -210,6 +235,7 @@ const RULES: { test: RegExp; access: Access; why: string }[] = [
   { test: /compliance|cco|supervising/i, access: ["insights", "statistics", ...COMPLIANCE, "meeting-vault", "recordings", "text-linkedin", "households", "positions"], why: "Approves what goes out and checks the records." },
   { test: /sales rep|writing agent|producer/i, access: [...MY_WORK, "library", "training", "forms", "households", "contact-rules"], why: "Works their own leads and meetings; uses approved scripts." },
   { test: /booker|assistant/i, access: [...MY_WORK, "library", "training", "forms", "contact-rules"], why: "Books meetings from their own lead list; no advice." },
+  { test: /recruiter|sourcer|recruiting coordinator|account manager/i, access: ["insights", "calendars", "forms", "training", "library", "meeting-vault", "contact-rules", ...CLIENT_SIDE], why: "Works candidates and open roles: files, placements, check-ins." },
   { test: /associate advisor|paraplanner/i, access: ["insights", "prospects", "meeting-vault", "calendars", "recordings", "training", ...CLIENT_SIDE], why: "Prepares plans and meetings for clients." },
   { test: /marketing/i, access: ["insights", "statistics", ...MARKETING, "approvals", "library", "disclosures", "reviews-policy", "branding"], why: "Runs content and campaigns; submits for approval." },
   { test: /client service|customer service|csr|csa|operations|admin|contracting|commissions/i, access: ["insights", "calendars", "forms", "training", "library", ...CLIENT_SIDE, "positions", "settings", "lead-sourcing"], why: "Keeps client files, paperwork and service moving." },

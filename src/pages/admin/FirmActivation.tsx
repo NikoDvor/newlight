@@ -20,7 +20,7 @@ import {
   emptyFirm4, stagesFor, stepsForPackage, waitingItems, prefillFirm4, payWarning, templatesFor, formsFor,
   rolesFor, crmOptions, crmSync, PAY_TYPES, type Firm4State, type AccessRow, type StageId, type TeamRow,
 } from "@/lib/firmActivation";
-import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS } from "@/lib/firmDemoSeed";
+import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER_DOCS } from "@/lib/firmDemoSeed";
 import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
 import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@/lib/firmGoLive";
 
@@ -382,23 +382,23 @@ export default function FirmActivation() {
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Registration</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="How they're registered"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.registration} onChange={(e) => set("registration", e.target.value)}>
-                  {["", "SEC-registered RIA", "State-registered RIA", "Broker-dealer affiliated (FINRA member)", "Dually registered (hybrid)", "Licensed insurance agency"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}
+                  {["", "SEC-registered RIA", "State-registered RIA", "Broker-dealer affiliated (FINRA member)", "Dually registered (hybrid)", "Licensed insurance agency", "Licensed employment / staffing agency", "Recruiting agency (no state license needed)"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}
                 </select></Field>
-                <Field label={s.firm_type === "insurance" ? "Agency / carrier partners" : s.firm_type === "hybrid" ? "Broker-dealer (approves marketing too)" : "Broker-dealer (if any)"}><Input className={inputCls} value={s.broker_dealer} onChange={(e) => set("broker_dealer", e.target.value)} /></Field>
+                <Field label={s.firm_type === "recruiter" ? "Industries and roles they place" : s.firm_type === "insurance" ? "Agency / carrier partners" : s.firm_type === "hybrid" ? "Broker-dealer (approves marketing too)" : "Broker-dealer (if any)"}><Input className={inputCls} value={s.broker_dealer} onChange={(e) => set("broker_dealer", e.target.value)} /></Field>
                 <Field label="States they're registered or licensed in"><Input className={inputCls} value={s.license_states} onChange={(e) => set("license_states", e.target.value)} /></Field>
-                <Field label={s.firm_type === "insurance" ? "Annual premium written" : "Assets under management"}><Input className={inputCls} value={s.aum_or_premium} onChange={(e) => set("aum_or_premium", e.target.value)} /></Field>
-                <Field label="Number of clients"><Input className={inputCls} value={s.clients_count} onChange={(e) => set("clients_count", e.target.value)} /></Field>
+                <Field label={s.firm_type === "recruiter" ? "Placements per year" : s.firm_type === "insurance" ? "Annual premium written" : "Assets under management"}><Input className={inputCls} value={s.aum_or_premium} onChange={(e) => set("aum_or_premium", e.target.value)} /></Field>
+                <Field label={s.firm_type === "recruiter" ? "Active hiring clients" : "Number of clients"}><Input className={inputCls} value={s.clients_count} onChange={(e) => set("clients_count", e.target.value)} /></Field>
               </div>
             </div>
             <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Compliance</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={s.firm_type === "insurance" ? "Compliance contact" : "Chief compliance officer (CCO)"}><Input className={inputCls} value={s.compliance_name} onChange={(e) => set("compliance_name", e.target.value)} /></Field>
+                <Field label={s.firm_type === "recruiter" ? "Compliance / HR contact" : s.firm_type === "insurance" ? "Compliance contact" : "Chief compliance officer (CCO)"}><Input className={inputCls} value={s.compliance_name} onChange={(e) => set("compliance_name", e.target.value)} /></Field>
                 <Field label="Compliance email"><Input className={inputCls} value={s.compliance_email} onChange={(e) => set("compliance_email", e.target.value)} /></Field>
                 <Field label="How approvals work (who signs off, through what system)" wide><Input className={inputCls} value={s.approval_process} onChange={(e) => set("approval_process", e.target.value)} /></Field>
                 <Field label="Typical approval time (days)"><Input className={inputCls} value={s.approval_days} onChange={(e) => set("approval_days", e.target.value)} /></Field>
-                <Field label="Email/text archiving vendor"><Input className={inputCls} placeholder="e.g. Smarsh, Global Relay, none" value={s.archiving_vendor} onChange={(e) => set("archiving_vendor", e.target.value)} /></Field>
-                {s.firm_type !== "insurance" && <>
+                <Field label={s.firm_type === "recruiter" ? "Where emails, texts and candidate records are kept" : "Email/text archiving vendor"}><Input className={inputCls} placeholder={s.firm_type === "recruiter" ? "e.g. Bullhorn, Google Workspace, none" : "e.g. Smarsh, Global Relay, none"} value={s.archiving_vendor} onChange={(e) => set("archiving_vendor", e.target.value)} /></Field>
+                {s.firm_type !== "insurance" && s.firm_type !== "recruiter" && <>
                   <Field label="Form ADV link"><Input className={inputCls} value={s.adv_link} onChange={(e) => set("adv_link", e.target.value)} /></Field>
                   <Field label="Form CRS link"><Input className={inputCls} value={s.crs_link} onChange={(e) => set("crs_link", e.target.value)} /></Field>
                 </>}
@@ -410,7 +410,11 @@ export default function FirmActivation() {
               <p className="mb-3 text-[11px] text-white/45">Their CRM stays their system of record. We hand off booked meetings, outcomes and notes into it, tagged "Source: NewLight".</p>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="CRM"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.current_crm} onChange={(e) => set("current_crm", e.target.value)}>{["", ...crmOptions(s.firm_type)].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
-                {s.firm_type === "insurance" ? <>
+                {s.firm_type === "recruiter" ? <>
+                  <Field label="Job boards"><Input className={inputCls} placeholder="e.g. LinkedIn, Indeed, ZipRecruiter, niche boards" value={s.carriers} onChange={(e) => set("carriers", e.target.value)} /></Field>
+                  <Field label="Sourcing tools"><Input className={inputCls} placeholder="e.g. LinkedIn Recruiter, SeekOut, Apollo" value={s.planning_tool} onChange={(e) => set("planning_tool", e.target.value)} /></Field>
+                  <Field label="Background-check vendor"><Input className={inputCls} placeholder="e.g. Checkr, HireRight, client handles it" value={s.fmo_upline} onChange={(e) => set("fmo_upline", e.target.value)} /></Field>
+                </> : s.firm_type === "insurance" ? <>
                   <Field label="FMO / IMO upline"><Input className={inputCls} placeholder="Who handles their carrier contracts" value={s.fmo_upline} onChange={(e) => set("fmo_upline", e.target.value)} /></Field>
                   <Field label="Main carriers" wide><Input className={inputCls} placeholder="e.g. Humana, Aetna, Mutual of Omaha" value={s.carriers} onChange={(e) => set("carriers", e.target.value)} /></Field>
                   <Field label="Quoting / enrollment tool"><Input className={inputCls} placeholder="e.g. Sunfire, ConnectureDRX, carrier e-apps" value={s.planning_tool} onChange={(e) => set("planning_tool", e.target.value)} /></Field>
@@ -477,7 +481,7 @@ export default function FirmActivation() {
                       <Input className={inputCls} placeholder="Name" value={r.name} onChange={(e) => up({ name: e.target.value })} />
                       <Input className={inputCls} placeholder="Email" value={r.email} onChange={(e) => up({ email: e.target.value })} />
                       <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.role} onChange={(e) => up({ role: e.target.value })}>{[...new Set([...rolesFor(s.firm_type), r.role].filter(Boolean))].map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
-                      <Input className={inputCls} placeholder={s.firm_type === "insurance" ? "NPN / license #" : "CRD #"} value={r.license} onChange={(e) => up({ license: e.target.value })} />
+                      <Input className={inputCls} placeholder={s.firm_type === "insurance" ? "NPN / license #" : s.firm_type === "recruiter" ? "Licenses (if any)" : "CRD #"} value={r.license} onChange={(e) => up({ license: e.target.value })} />
                       <Input className={inputCls} placeholder="Licensed states" value={r.states} onChange={(e) => up({ states: e.target.value })} />
                       <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.pay_type} onChange={(e) => up({ pay_type: e.target.value })}>{PAY_TYPES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
                       <Input className={inputCls} placeholder="Amount (e.g. 40% split, $75/meeting)" value={r.pay_amount} onChange={(e) => up({ pay_amount: e.target.value })} />
@@ -572,7 +576,7 @@ async function seedDemo(id: string, s: Firm4State): Promise<string> {
   await db.from("firm_household_members").insert(members);
   if (holdings.length) await db.from("firm_holdings").insert(holdings);
   await db.from("firm_monitor_items").insert(monitor.filter((m) => m.household_id));
-  const docs = t === "insurance" ? DEMO_INSURANCE_DOCS : DEMO_DOCS;
+  const docs = t === "insurance" ? DEMO_INSURANCE_DOCS : t === "recruiter" ? DEMO_RECRUITER_DOCS : DEMO_DOCS;
   for (const [i, d] of docs.entries()) {
     const target = hh[i % 3];
     const path = `${id}/${target.id}/${Date.now()}-${i}.txt`;
@@ -583,9 +587,11 @@ async function seedDemo(id: string, s: Firm4State): Promise<string> {
   if (booking) {
     const pros = hh.filter((h: any) => h.status === "prospect").slice(0, 2);
     await db.from("firm_form_submissions").insert(pros.map((h: any) => ({ client_id: id, form_id: booking.id, household_id: h.id, contact_name: h.name.replace(/^The | Family$/g, ""), email: "sample@example.com",
-      answers: { a: { q: "What would you like help with?", a: ["Retirement planning"] }, b: { q: "Best days and times for you", a: "Weekday mornings" } } })));
+      answers: t === "recruiter"
+        ? { a: { q: "I am…", a: "Hiring for a role" }, b: { q: "Role or job title", a: "Senior Accountant" } }
+        : { a: { q: "What would you like help with?", a: ["Retirement planning"] }, b: { q: "Best days and times for you", a: "Weekday mornings" } } })));
   }
-  return ` Sample data loaded: ${hh.length} ${t === "insurance" ? "policyholders" : "households"}.`;
+  return ` Sample data loaded: ${hh.length} ${t === "insurance" ? "policyholders" : t === "recruiter" ? "candidates and hiring firms" : "households"}.`;
 }
 
 // Dec 17 2026: per growth module, what the firm can do in its studio (vault, trackers, planner, video studio).

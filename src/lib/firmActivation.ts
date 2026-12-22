@@ -18,23 +18,27 @@ export const ROLES_BY_TYPE: Record<FirmTypeKey, string[]> = {
   advisor: ADVISORY_ROLES.map((r) => r === "Chief compliance officer (CCO)" ? "Compliance / supervising principal" : r),
   hybrid: [...ADVISORY_ROLES, "Broker-dealer supervising principal"],
   agency: ["Owner / principal", "Head of operations", "Sales rep (salesman)", "Service team", "Marketing"],
+  recruiter: ["Agency owner / principal", "Business development (sales rep)", "Recruiter", "Sourcer / researcher", "Account manager", "Recruiting coordinator", "Operations / admin", "Compliance / HR", "Marketing", "Booker / assistant (unlicensed)"],
   insurance: ["Agency owner / principal", "Writing agent (producer)", "Customer service rep (CSR)", "Contracting & licensing admin", "Commissions admin", "Compliance", "Marketing", "Booker / assistant (unlicensed)"],
 };
 export const rolesFor = (t: FirmTypeKey | "") => ROLES_BY_TYPE[t || "ria"];
 export const ROLES = rolesFor("ria");
 
 // The firm's software (they keep their CRM as the system of record; we sync at the handoff).
-export const CRM_OPTIONS: Record<"advisory" | "insurance", string[]> = {
+export const CRM_OPTIONS: Record<"advisory" | "insurance" | "recruiter", string[]> = {
   advisory: ["Redtail", "Wealthbox", "Advyzon", "Salesforce Financial Services Cloud", "Practifi", "Tamarac CRM", "HubSpot", "Spreadsheet", "None"],
   insurance: ["AgencyBloc", "Applied Epic", "AMS360", "EZLynx", "HawkSoft", "NextAgency", "Radius", "HubSpot", "Spreadsheet", "None"],
+  // Recruiting ATS / CRM (Dec 22 2026)
+  recruiter: ["Bullhorn", "Loxo", "Recruit CRM", "JobAdder", "Crelate", "Zoho Recruit", "Ceipal", "HubSpot", "Spreadsheet", "None"],
 };
-export const crmOptions = (t: FirmTypeKey | "") => CRM_OPTIONS[t === "insurance" ? "insurance" : "advisory"];
+export const crmOptions = (t: FirmTypeKey | "") => CRM_OPTIONS[t === "insurance" ? "insurance" : t === "recruiter" ? "recruiter" : "advisory"];
 /** How we connect to each CRM today. */
 export function crmSync(crm: string): { level: "native" | "zapier" | "csv"; note: string } {
   if (crm === "Redtail") return { level: "native", note: "API key (firm-only access, free to request) + the user's Redtail sign-in. Two-way sync planned." };
   if (crm === "Wealthbox") return { level: "native", note: "OAuth sign-in. No instant webhooks, so we sync on a schedule." };
   if (["Salesforce Financial Services Cloud", "HubSpot"].includes(crm)) return { level: "zapier", note: "Zapier now; native sync later. Bigger firms usually have a Salesforce admin." };
   if (["AgencyBloc", "Applied Epic", "AMS360", "EZLynx"].includes(crm)) return { level: "zapier", note: "API is partner-gated. Start with CSV export + Zapier." };
+  if (["Bullhorn", "Loxo", "Recruit CRM", "JobAdder", "Crelate", "Zoho Recruit", "Ceipal"].includes(crm)) return { level: "zapier", note: "ATS export (CSV) now; Zapier or the ATS's API later. Bullhorn's API needs a partner key from Bullhorn." };
   return { level: "csv", note: "CSV import (Bring your CRM)." };
 }
 export const PAY_TYPES = ["Commission % or split", "Flat per booked meeting", "Hourly", "Salary", "Not tracked in the app"];
@@ -113,14 +117,15 @@ export function waitingItems(s: Firm4State): string[] {
   if (steps.includes(1)) out.push(...acc(s.access1));
   if (steps.includes(2)) { out.push(...acc(s.access2)); if (!s.ad_budget) out.push("Confirm the monthly ad budget"); if (!s.approved_offers) out.push("Get offers and claims approved by compliance"); }
   if (!s.compliance_email) out.push("Name a compliance contact");
-  if (!s.archiving_vendor) out.push("Confirm how emails, texts and social posts are archived (5-year rule)");
+  if (!s.archiving_vendor) out.push(s.firm_type === "recruiter" ? "Confirm where emails, texts and candidate records are kept" : "Confirm how emails, texts and social posts are archived (5-year rule)");
   if (s.firm_type === "hybrid" && !s.broker_dealer) out.push("Name the broker-dealer that approves marketing");
   if (s.firm_type === "insurance" && !s.fmo_upline) out.push("Name the FMO / IMO upline");
+  if (s.firm_type === "recruiter" && !s.registration) out.push("Confirm agency licenses or registrations by state (where required)");
   if (steps.includes(3)) {
     if (!s.team.length) out.push("Add your team");
     if (!s.a2p_owner) out.push("Register business texting (carrier A2P 10DLC)");
     if (!s.email_domain) out.push("Set up your email sending domain");
-    if (s.current_crm && s.current_crm !== "None" && !s.crm_import) out.push(`Export your clients from ${s.current_crm}`);
+    if (s.current_crm && s.current_crm !== "None" && !s.crm_import) out.push(s.firm_type === "recruiter" ? `Export your candidates and clients from ${s.current_crm}` : `Export your clients from ${s.current_crm}`);
   }
   return out;
 }
@@ -129,7 +134,7 @@ export function waitingItems(s: Firm4State): string[] {
 export const payWarning = (r: TeamRow) => r.role.includes("unlicensed") && r.pay_type.startsWith("Commission")
   ? "Unlicensed staff generally can't be paid commission on securities or insurance sales. Use flat or hourly pay, or have compliance confirm." : "";
 
-const NICHE: Record<string, FirmTypeKey> = { ria: "ria", "registered investment": "ria", hybrid: "hybrid", insurance: "insurance", advisor: "advisor", wealth: "ria", "financial advisor": "advisor", broker: "advisor" };
+const NICHE: Record<string, FirmTypeKey> = { recruit: "recruiter", staffing: "recruiter", "search firm": "recruiter", ria: "ria", "registered investment": "ria", hybrid: "hybrid", insurance: "insurance", advisor: "advisor", wealth: "ria", "financial advisor": "advisor", broker: "advisor" };
 export function firmTypeFromNiche(niche?: string | null): FirmTypeKey | "" {
   const n = (niche || "").toLowerCase();
   const hit = Object.keys(NICHE).find((k) => n.includes(k));

@@ -58,6 +58,13 @@ export function starterDisclosures(firmType: FirmTypeKey): Disclosure[] {
     { label: "No guarantee", text: "Coverage and rates depend on underwriting. Guarantees are based on the claims-paying ability of the issuing company.", applies: ["ad", "page"] },
     { label: "Medicare", text: "We do not offer every plan available in your area. Contact Medicare.gov or 1-800-MEDICARE for all of your options.", applies: ["ad", "page", "post"] },
   ];
+  if (firmType === "recruiter") return [
+    { label: "EEO", text: "[Agency name] is an equal opportunity employer and recruiter. All qualified applicants are considered without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability, veteran status or any other protected status.", applies: ["ad", "page", "post"] },
+    { label: "Pay range", text: "Pay range for this role: $[low]–$[high] [per year/hour], based on experience and location.", applies: ["ad", "post"] },
+    { label: "Agency license", text: "[Agency name] is licensed as an employment agency where required. License #[number] ([state]).", applies: ["page", "email"] },
+    { label: "No fee to candidates", text: "Candidates never pay a fee to [Agency name]. Our fees are paid by hiring companies.", applies: ["ad", "page", "post", "email"] },
+    { label: "Testimonials", text: "Quoted reviewers are real [candidates/clients] and [were/were not] compensated. Their experience may not represent others'.", applies: ["review"] },
+  ];
   const bd = firmType !== "ria";
   return [
     { label: "Registration", text: bd ? "Securities offered through [Broker-dealer], member FINRA/SIPC. Advisory services through [RIA]." : "Advisory services offered through [Firm], a registered investment adviser.", applies: ["ad", "page", "email", "post"] },

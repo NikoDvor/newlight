@@ -33,7 +33,15 @@ const INSURANCE: ProfileField[] = [
   { k: "How we're paid", label: "How you're paid, in plain words", hint: "e.g. the insurance company pays us; there's no extra fee to you", long: true },
   { k: "Licenses", label: "Licenses and states", hint: "e.g. Life & Health, licensed in FL, GA, TX" },
 ];
-export const profileFields = (t: FirmTypeKey | "" | null | undefined) => [...COMMON, ...(t === "insurance" ? INSURANCE : ADVISORY)];
+// Recruiting agencies (Dec 22 2026): salespeople call hiring managers to win job orders; candidates are the other side.
+const RECRUITER: ProfileField[] = [
+  { k: "Roles we fill", label: "Roles you fill", hint: "e.g. accounting and finance, IT, sales, nurses, financial advisors" },
+  { k: "Industries", label: "Industries you know best", hint: "e.g. wealth management, healthcare, manufacturing" },
+  { k: "Fee", label: "Your fee, in plain words", hint: "e.g. 20% of first-year base salary, paid when the hire starts" },
+  { k: "Guarantee", label: "Replacement guarantee", hint: "e.g. free replacement if the hire leaves within 90 days" },
+  { k: "Time to fill", label: "Typical time to a shortlist", hint: "e.g. qualified candidates within 10 business days" },
+];
+export const profileFields = (t: FirmTypeKey | "" | null | undefined) => [...COMMON, ...(t === "insurance" ? INSURANCE : t === "recruiter" ? RECRUITER : ADVISORY)];
 
 const ADVISORY_STEPS = (hybrid: boolean): ScriptStep[] => [
   { k: "opener", label: "Opener", text: "Hi [Prospect name], this is [Your name] with [Firm name]. Did I catch you at an okay time for a quick minute?" },
@@ -58,6 +66,18 @@ const INSURANCE_STEPS: ScriptStep[] = [
   { k: "text", label: "Follow-up text (only with consent)", text: "Hi [Prospect name], it's [Your name] from [Firm name]. Here's the link for your coverage review: [Booking link]. Reply STOP to opt out." },
 ];
 
+const RECRUITER_STEPS: ScriptStep[] = [
+  { k: "opener", label: "Opener", text: "Hi [Prospect name], this is [Your name] with [Firm name]. Did I catch you at an okay time for a quick minute?" },
+  { k: "reason", label: "Why you're calling", text: "We place [Roles we fill] for [Who we help]. I'm calling to see if you have any of those roles open, or coming up this quarter." },
+  { k: "gatekeeper", label: "Gatekeeper", text: "Hi, this is [Your name] with [Firm name]. Who handles hiring for [Roles we fill] there? I'd like to send them a short note." },
+  { k: "qualify", label: "Qualify", text: "Quick questions: what roles are you hiring for now, how long have they been open, and how are you finding people today?" },
+  { k: "value", label: "Why us", text: "What's different about us: [What makes us different]. [Time to fill], and [Guarantee]. [Proof]." },
+  { k: "paid", label: "How we're paid", text: "So you know up front: [Fee]. You only pay when someone starts." },
+  { k: "ask", label: "Ask for the meeting", text: "The next step is [First meeting] so we can take the job details. Would [day] at [time] or [day] at [time] work better?" },
+  { k: "voicemail", label: "Voicemail", text: "Hi [Prospect name], [Your name] with [Firm name]. We place [Roles we fill]. If you have a role that's been hard to fill, pick a time here: [Booking link]." },
+  { k: "text", label: "Follow-up text (only with consent)", text: "Hi [Prospect name], it's [Your name] from [Firm name]. Thanks for your time. Here's the link to go over the role: [Booking link]. Reply STOP to opt out." },
+];
+
 const MESSAGES = (ins: boolean): MessageTemplate[] => [
   { k: "confirm", label: "Meeting confirmation", channel: "email", when: "Right after booking", subject: "Our call on [day] at [time]",
     text: "Hi [Prospect name],\n\nThanks for your time today. You're set for [First meeting] on [day] at [time] with [Firm name].\n\nIf anything changes, you can pick a new time here: [Booking link].\n\n[Your name]\n[Firm name]" },
@@ -75,7 +95,15 @@ const MESSAGES = (ins: boolean): MessageTemplate[] => [
     text: "Hi [Prospect name], I work with [Who we help] at [Firm name]. Would be good to connect." },
 ];
 
-const OBJECTIONS_BASE: Record<"ria" | "advisor" | "hybrid" | "insurance", ObjectionPlay[]> = {
+const OBJECTIONS_BASE: Record<"ria" | "advisor" | "hybrid" | "insurance" | "recruiter", ObjectionPlay[]> = {
+  recruiter: [
+    { objection: "We're not hiring right now", response: "Understood. Most of our clients come to us before a role opens, so they have people ready.", followup: "When do you usually plan next quarter's hiring?" },
+    { objection: "Your fee is too high", response: "Fair. Compare it with the cost of the seat sitting empty and the time your managers spend screening. [Guarantee].", followup: "What does an open seat cost you each month?" },
+    { objection: "We use other agencies already", response: "Most companies do. We'd only ask for the role that's been hardest to fill.", followup: "Which role has been open the longest?" },
+    { objection: "We hire through job boards and LinkedIn", response: "That works for many roles. We focus on people who aren't applying: they're employed and not looking.", followup: "How many applicants for your last role were actually qualified?" },
+    { objection: "Send me some information", response: "Happy to. So it's useful and not generic, can I ask two questions about the role?", followup: "What's the role, and what's the salary range?" },
+    { objection: "HR handles that", response: "Makes sense. Hiring managers usually know first when a seat is hard to fill.", followup: "Would it be easier if I sent you and HR a short note together?" },
+  ],
   ria: [
     { objection: "I already have an advisor", response: "That's good, it means you take this seriously. Many people we meet just want a second opinion. We help [Who we help], and what's different about us is [What makes us different].", followup: "What do you like most about how things work with them today?" },
     { objection: "The fee seems high / I can do it myself", response: "Fair question. In dollars it's about [Fee example]. Clients use us for [Problem we solve], where mistakes cost far more than the fee.", followup: "What would it need to do for you to be worth it?" },
@@ -116,7 +144,7 @@ export function starterPlaybook(t: FirmTypeKey | "" | null | undefined, profile:
   return {
     profile: Object.fromEntries(profileFields(type).map((f) => [f.k, profile[f.k] || ""])),
     objections: OBJECTIONS[type].map((o) => ({ ...o })),
-    steps: (type === "insurance" ? INSURANCE_STEPS : ADVISORY_STEPS(type === "hybrid")).map((s) => ({ ...s })),
+    steps: (type === "insurance" ? INSURANCE_STEPS : type === "recruiter" ? RECRUITER_STEPS : ADVISORY_STEPS(type === "hybrid")).map((s) => ({ ...s })),
     messages: MESSAGES(type === "insurance").map((m) => ({ ...m })),
   };
 }

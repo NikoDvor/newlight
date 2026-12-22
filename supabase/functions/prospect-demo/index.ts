@@ -7,7 +7,7 @@
 // Callers: internal (service-role key or cron secret), an admin/operator, or the salesman who owns the lead.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { cronAuthorized, getCaller } from "../_shared/auth.ts";
-import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS } from "../_shared/firmDemoSeed.ts";
+import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER_DOCS } from "../_shared/firmDemoSeed.ts";
 import CONTENT from "../_shared/firmDemoContent.ts";
 
 const corsHeaders = {
@@ -16,8 +16,8 @@ const corsHeaders = {
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-type FirmType = "ria" | "advisor" | "hybrid" | "insurance";
-const NICHE: [string, FirmType][] = [["insurance", "insurance"], ["hybrid", "hybrid"], ["registered investment", "ria"], ["ria", "ria"], ["wealth", "ria"], ["broker", "advisor"], ["financial advisor", "advisor"], ["advisor", "advisor"]];
+type FirmType = "ria" | "advisor" | "hybrid" | "insurance" | "recruiter";
+const NICHE: [string, FirmType][] = [["recruit", "recruiter"], ["staffing", "recruiter"], ["search firm", "recruiter"], ["insurance", "insurance"], ["hybrid", "hybrid"], ["registered investment", "ria"], ["ria", "ria"], ["wealth", "ria"], ["broker", "advisor"], ["financial advisor", "advisor"], ["advisor", "advisor"]];
 /** Same rule as firmTypeFromNiche in src/lib/firmActivation.ts, defaulting to RIA. */
 export const firmTypeFor = (niche?: string | null): FirmType => {
   const n = (niche || "").toLowerCase();
@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
   }
 
   const { data: client, error: ce } = await sb.from("clients").insert({
-    business_name: name, workspace_slug: slug, timezone: "America/Los_Angeles", industry: "Financial services",
+    business_name: name, workspace_slug: slug, timezone: "America/Los_Angeles", industry: type === "recruiter" ? "Recruiting and staffing" : "Financial services",
     service_package: "enterprise", active_steps: [1, 2, 3], firm_type: type, is_demo: true, status: "provisioning",
     onboarding_stage: "prospect_demo", owner_name: lead.owner_name || null, owner_email: lead.email || null,
     owner_phone: lead.owner_direct_phone || lead.phone || null, website_url: lead.website || null,
@@ -106,7 +106,7 @@ Deno.serve(async (req) => {
     await step("members", sb.from("firm_household_members").insert(members));
     if (holdings.length) await step("holdings", sb.from("firm_holdings").insert(holdings));
     await step("monitor", sb.from("firm_monitor_items").insert(monitor.filter((m: any) => m.household_id)));
-    const docs = type === "insurance" ? DEMO_INSURANCE_DOCS : DEMO_DOCS;
+    const docs = type === "insurance" ? DEMO_INSURANCE_DOCS : type === "recruiter" ? DEMO_RECRUITER_DOCS : DEMO_DOCS;
     for (const [i, d] of docs.entries()) {
       const target = hh[i % 3];
       const path = `${id}/${target.id}/${Date.now()}-${i}.txt`;
@@ -119,7 +119,9 @@ Deno.serve(async (req) => {
       const pros = hh.filter((h: any) => h.status === "prospect").slice(0, 2);
       await step("form answers", sb.from("firm_form_submissions").insert(pros.map((h: any) => ({
         client_id: id, form_id: booking.id, household_id: h.id, contact_name: String(h.name).replace(/^The | Family$/g, ""), email: "sample@example.com",
-        answers: { a: { q: "What would you like help with?", a: ["Retirement planning"] }, b: { q: "Best days and times for you", a: "Weekday mornings" } },
+        answers: type === "recruiter"
+          ? { a: { q: "I am…", a: "Hiring for a role" }, b: { q: "Role or job title", a: "Senior Accountant" } }
+          : { a: { q: "What would you like help with?", a: ["Retirement planning"] }, b: { q: "Best days and times for you", a: "Weekday mornings" } },
       }))));
     }
   }

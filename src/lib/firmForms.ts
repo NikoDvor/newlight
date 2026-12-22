@@ -154,7 +154,53 @@ export const FORM_TEMPLATES_BASE: Record<"ria" | "advisor" | "hybrid" | "insuran
       ] },
   },
 };
-export const FORM_TEMPLATES: Record<FirmTypeKey, Record<FormKind, FormTemplate>> = { ...FORM_TEMPLATES_BASE, agency: FORM_TEMPLATES_BASE.ria };
+// Recruiting agencies (Dec 22 2026): the booking form serves hiring managers and candidates; discovery is the job
+// intake; onboarding sets up a new hiring-firm client (fee terms, billing, guarantee). No SSNs, no protected traits.
+const RECRUITER_FORMS: Record<FormKind, FormTemplate> = {
+  booking: { kind: "booking", title: "Talk with our team", intro: "Tell us whether you're hiring or looking for your next role, and we'll set up a short call.",
+    fields: [
+      f("I am…", "select", { required: true, options: ["Hiring for a role", "Looking for a new role"] }),
+      f("Company name (if hiring)", "text"),
+      f("Role or job title", "text", { required: true }),
+      f("Location or remote", "text"),
+      f("How soon?", "select", { options: ["As soon as possible", "Within 30 days", "1–3 months", "Just exploring"] }),
+      f("How would you like to meet?", "select", { options: FORMAT }),
+      f("Best days and times for you", "text", { help: "e.g. weekday mornings" }),
+      f("How did you hear about us?", "select", { options: ["Referral", "Google search", "LinkedIn", "Job board", "AI assistant (ChatGPT etc.)", "Other"] }),
+      CONTACT_CONSENT,
+    ] },
+  discovery: { kind: "discovery", title: "Job intake", intro: "A few details about the role so we can bring you the right people.",
+    fields: [
+      h("The role"),
+      f("Job title", "text", { required: true }), f("Number of openings", "number"),
+      f("Work setting", "select", { options: ["On-site", "Hybrid", "Remote"] }), f("Location", "text"),
+      f("Employment type", "select", { options: ["Full-time", "Part-time", "Contract", "Contract to hire", "Temporary"] }),
+      f("Must-have skills, licenses or experience", "textarea", { required: true, help: "Skills and qualifications only. Don't include age, gender, race, religion, disability or other protected traits." }),
+      f("Nice-to-haves", "textarea"),
+      h("Pay"),
+      f("Base pay range (low)", "currency", { required: true }), f("Base pay range (high)", "currency", { required: true, help: "Many states require the range in job posts." }),
+      f("Bonus, commission or other pay", "text"), f("Benefits highlights", "textarea"),
+      h("Hiring process"),
+      f("Who makes the final decision?", "text"), f("Interview steps", "textarea"),
+      f("When should the person start?", "date"), f("How long has the role been open?", "select", { options: ["Not open yet", "Under 30 days", "1–3 months", "Over 3 months"] }),
+      f("Are you working with other agencies on this role?", "yesno"),
+      f("Anything else we should know?", "textarea"),
+    ] },
+  onboarding: { kind: "onboarding", title: "New client setup", intro: "A few details to set up your account and billing.",
+    fields: [
+      h("Company"),
+      f("Legal company name", "text", { required: true }), f("Billing address", "textarea", { required: true }),
+      f("Hiring contact (name and email)", "text", { required: true }), f("Billing contact (name and email)", "text", { required: true }),
+      h("Terms"),
+      f("Fee agreed", "text", { required: true, help: "e.g. 20% of first-year base salary" }),
+      f("Replacement guarantee", "text", { help: "e.g. 90 days" }),
+      f("Payment terms", "select", { options: ["Due on start date", "Net 15", "Net 30", "Net 45"] }),
+      f("Purchase order or vendor number (if needed)", "text"),
+      f("Candidates' details are shared only with your hiring team, and only with each candidate's consent.", "heading"),
+      f("How do you prefer we reach you?", "select", { options: ["Email", "Phone", "Text", "Video call"] }),
+    ] },
+};
+export const FORM_TEMPLATES: Record<FirmTypeKey, Record<FormKind, FormTemplate>> = { ...FORM_TEMPLATES_BASE, recruiter: RECRUITER_FORMS, agency: FORM_TEMPLATES_BASE.ria };
 
 export const formTemplate = (firmType: string | null | undefined, kind: FormKind): FormTemplate => {
   const t = FORM_TEMPLATES[(firmType as FirmTypeKey) in FORM_TEMPLATES ? (firmType as FirmTypeKey) : "ria"][kind];

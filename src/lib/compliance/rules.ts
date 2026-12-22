@@ -18,7 +18,7 @@
 
 export type Severity = "block" | "fix" | "review";
 /** Regulatory regime. "bd" = broker-dealer affiliated advisor (firm_type "advisor"). */
-export type Regime = "ria" | "bd" | "hybrid" | "insurance";
+export type Regime = "ria" | "bd" | "hybrid" | "insurance" | "recruiter";
 export type Channel = "website" | "landing" | "seo" | "ads" | "social" | "linkedin" | "gbp" | "email" | "text" | "video" | "research" | "other";
 
 export const SEV_RANK: Record<Severity, number> = { block: 3, fix: 2, review: 1 };
@@ -40,18 +40,21 @@ export const REGIMES: { k: Regime; l: string }[] = [
   { k: "bd", l: "Broker-dealer rep (FINRA)" },
   { k: "hybrid", l: "Hybrid RIA + broker-dealer" },
   { k: "insurance", l: "Insurance agency" },
+  { k: "recruiter", l: "Recruiting / staffing agency" },
 ];
 /** clients.firm_type → regime. */
 export function regimeFor(firmType?: string | null): Regime {
   if (firmType === "advisor") return "bd";
   if (firmType === "hybrid") return "hybrid";
   if (firmType === "insurance") return "insurance";
+  if (firmType === "recruiter") return "recruiter";
   return "ria";
 }
 
 export type Category =
   | "superlatives" | "guarantees" | "performance" | "testimonials" | "ratings" | "credentials" | "regulators"
-  | "fees" | "conflicts" | "urgency" | "tax" | "insurance" | "retirement" | "ai-crypto-esg" | "comparisons" | "privacy" | "reviews";
+  | "fees" | "conflicts" | "urgency" | "tax" | "insurance" | "retirement" | "ai-crypto-esg" | "comparisons" | "privacy" | "reviews"
+  | "hiring" | "advisor-recruiting";
 
 export const CATEGORIES: { k: Category; l: string; blurb: string }[] = [
   { k: "superlatives", l: "Best / top / #1 claims", blurb: "\"Best advisor in Austin\", \"#1 wealth manager\", \"most trusted\": claims nobody can prove." },
@@ -71,6 +74,8 @@ export const CATEGORIES: { k: Category; l: string; blurb: string }[] = [
   { k: "ai-crypto-esg", l: "AI, crypto & ESG", blurb: "AI that \"predicts\", crypto that's \"safe\", green claims without a real mandate." },
   { k: "comparisons", l: "Comparisons & hype", blurb: "\"Better than other advisors\", \"revolutionary\", client success stories." },
   { k: "privacy", l: "Client privacy", blurb: "Naming clients or confirming someone is a client (Reg S-P)." },
+  { k: "hiring", l: "Job ads & hiring (recruiters)", blurb: "Age, sex and other protected-trait preferences, missing pay ranges, candidate fees, guaranteed jobs, earnings claims, AI screening." },
+  { k: "advisor-recruiting", l: "Recruiting financial advisors", blurb: "\"Bring your book\", transition deals and forgivable loans, protocol and license claims (FINRA rules)." },
 ];
 
 /** Citations used by the rules, with links for the guide. */
@@ -104,6 +109,24 @@ export const CITES: Record<string, { l: string; url: string }> = {
   "FDIC-328": { l: "FDIC Part 328 subpart B (misrepresenting deposit insurance)", url: "https://www.fdic.gov/news/inactive-financial-institution-letters/2024/compliance-date-extension-part-328-subpart-amendments-fdic" },
   "1320b-10": { l: "42 U.S.C. 1320b-10 (Social Security / Medicare names implying government affiliation)", url: "https://www.law.cornell.edu/uscode/text/42/1320b-10" },
   "RegSP": { l: "Regulation S-P (client privacy)", url: "https://www.sec.gov/rules-regulations/2024/05/s7-05-22" },
+  // Recruiting & hiring (Dec 22 2026)
+  "ADEA-623e": { l: "Age Discrimination in Employment Act, 29 U.S.C. 623(e) (ads showing an age preference)", url: "https://www.law.cornell.edu/uscode/text/29/623" },
+  "TitleVII-704b": { l: "Title VII, 42 U.S.C. 2000e-3(b) (ads showing a preference by race, color, religion, sex or national origin)", url: "https://www.law.cornell.edu/uscode/text/42/2000e-3" },
+  "ADA": { l: "Americans with Disabilities Act, 42 U.S.C. 12112", url: "https://www.law.cornell.edu/uscode/text/42/12112" },
+  "IRCA-1324b": { l: "8 U.S.C. 1324b (citizenship and national-origin discrimination)", url: "https://www.law.cornell.edu/uscode/text/8/1324b" },
+  "EEOC-ads": { l: "EEOC: prohibited practices in job advertisements", url: "https://www.eeoc.gov/prohibited-employment-policiespractices" },
+  "PayTransparency": { l: "State pay-transparency laws (CA, CO, CT, DC, HI, IL, ME, MD, MA, MN, NJ, NY, VT, VA, WA and more)", url: "https://www.brightmine.com/us/resources/u-s-pay-transparency-laws-by-state-and-locality/" },
+  "FairChance": { l: "Fair-chance / ban-the-box laws (e.g. California Gov. Code 12952, NYC Fair Chance Act)", url: "https://calcivilrights.ca.gov/fair-chance-act/" },
+  "FTC-5": { l: "FTC Act §5 (deceptive claims need substantiation)", url: "https://www.ftc.gov/legal-library/browse/statutes/federal-trade-commission-act" },
+  "FTC-jobs": { l: "FTC: job scams and deceptive job-placement claims", url: "https://consumer.ftc.gov/articles/job-scams" },
+  "FTC-earnings": { l: "FTC: earnings claims must be backed up (Labor Task Force, 2026)", url: "https://www.ftc.gov/business-guidance/blog/2026/06" },
+  "AgencyFees": { l: "State employment-agency laws limiting fees charged to job seekers (e.g. NY Gen. Bus. Law art. 11; Cal. Civ. Code 1812.500 et seq.)", url: "https://www.dos.ny.gov/licensing/employmentagency/employment_agency.html" },
+  "NYC-LL144": { l: "NYC Local Law 144 (bias audits and notice for automated hiring tools)", url: "https://www.nyc.gov/site/dca/about/automated-employment-decision-tools.page" },
+  "IL-HB3773": { l: "Illinois HB 3773 (notice when AI is used in hiring, effective Jan 1, 2026)", url: "https://law.washu.edu/ai-policy-and-regulation-resources/labor-employment/" },
+  "CO-AI": { l: "Colorado AI law (SB 24-205, replaced by SB 26-189: notice, disclosure and human review)", url: "https://www.proskauer.com/insights/get-pdf/29957" },
+  "TCPA": { l: "Telephone Consumer Protection Act, 47 U.S.C. 227 (consent and opt-out for texts and autodialed calls)", url: "https://www.law.cornell.edu/uscode/text/47/227" },
+  "FINRA-2273": { l: "FINRA Rule 2273 (educational communication when a recruited rep contacts former customers)", url: "https://www.finra.org/rules-guidance/rulebooks/finra-rules/2273" },
+  "FINRA-1210": { l: "FINRA Rule 1210 (registration before acting as a registered person)", url: "https://www.finra.org/rules-guidance/rulebooks/finra-rules/1210" },
   "NamesRule": { l: "Investment Company Act Names Rule (2023 amendments) and ESG observations", url: "https://www.sec.gov/files/exams-risk-alert-marketing-observation-2024.pdf" },
 };
 
@@ -619,6 +642,90 @@ export const RULES: Rule[] = [
     patterns: [R("\\b(?:our\\s+client|client)\\s+(?:[A-Z][a-z]+\\s+[A-Z][a-z]+|[A-Z][a-z]+\\s+[A-Z]\\.)"), W("account number", "account balance", "portfolio balance", "their portfolio", "his portfolio", "her portfolio", "their net worth", "net worth of")],
     cites: ["RegSP"], why: "Identifying a client or their finances needs written consent (Reg S-P), and may be a testimonial.",
     fix: "Remove identifying details, or get written consent and add testimonial disclosures.", example: "Our client John Smith…" },
+
+  // ───────────── 18. Job ads & hiring (recruiters, Dec 22 2026) ─────────────
+  { id: "HIRE-AGE", cat: "hiring", sev: "block", label: "Age preference in a job ad", regimes: ["recruiter"],
+    patterns: [W("young", "youthful", "digital native", "digital natives", "young and hungry", "energetic young", "no older than", "maximum age", "max age", "new grads only", "recent graduates only"), R("\\b(?:under|below|no\\s+more\\s+than)\\s+(?:the\\s+age\\s+of\\s+)?(?:2|3|4)\\d\\b(?!\\s*(?:%|hours|minutes|days|clients|accounts))"), R("\\b(?:1|2|3|4|5)\\d\\s*(?:-|to|–)\\s*(?:2|3|4|5|6)\\d\\s*(?:years?\\s*old|yrs?\\s*old)")],
+    cites: ["ADEA-623e", "EEOC-ads"],
+    why: "Job notices can't show a preference based on age for people 40 and older. Words like \"young\", \"digital native\" or an age range are the classic examples the EEOC cites.",
+    fix: "Describe the skills instead: \"comfortable with modern CRM tools\", \"early-career role\", \"2+ years of experience\".", example: "Looking for young, energetic sales reps under 30." },
+  { id: "HIRE-AGE-CODE", cat: "hiring", sev: "review", label: "Coded age language", regimes: ["recruiter"],
+    patterns: [W("recent grad", "recent graduate", "recent college graduate", "fresh graduate", "fresh grad", "new grad", "overqualified", "high energy", "high-energy", "culture fit")],
+    cites: ["ADEA-623e", "EEOC-ads"],
+    why: "These phrases can discourage older applicants and are often read as an age preference. They can be fine for a true entry-level program; a reviewer should check.",
+    fix: "Use the requirement itself: \"0–2 years of experience\", \"entry-level\", \"open to career changers\".", example: "Perfect for a recent college graduate." },
+  { id: "HIRE-SEX", cat: "hiring", sev: "block", label: "Sex or gender preference", regimes: ["recruiter"],
+    patterns: [R("\\b(?:males?|females?|men|women|man|woman|guys?|girls?|ladies|gentlemen)\\s+(?:only|preferred|wanted|needed|required)\\b"), R("\\bmust\\s+be\\s+(?:a\\s+)?(?:male|female|man|woman)\\b")],
+    cites: ["TitleVII-704b", "EEOC-ads"],
+    why: "Title VII bars job notices that show a preference based on sex (with a very narrow exception for a real occupational qualification).",
+    fix: "Remove it and use gender-neutral titles: \"salesperson\", \"server\", \"chair of the team\".", example: "Women preferred for front desk." },
+  { id: "HIRE-PROTECTED", cat: "hiring", sev: "block", label: "Religion, national origin, disability or family preference", regimes: ["recruiter"],
+    patterns: [R("\\b(?:christians?|muslims?|jews?|jewish|catholics?|hindus?)\\s+(?:only|preferred)\\b"), W("able-bodied", "able bodied", "no disabilities", "no accent", "no accents", "american-born", "american born", "u.s.-born", "us-born", "no kids", "no children", "single only", "must not be pregnant"), R("\\bnative\\s+(?:english\\s+)?speakers?\\s+(?:only|preferred|required)\\b")],
+    cites: ["TitleVII-704b", "ADA", "IRCA-1324b", "EEOC-ads"],
+    why: "Ads can't show a preference by religion, national origin, disability, pregnancy or family status. \"Native English speaker\" is treated as national-origin discrimination; ask for the language skill instead.",
+    fix: "State the job requirement: \"fluent written and spoken English\", \"able to lift 25 lbs with or without accommodation\".", example: "Native English speakers only, able-bodied." },
+  { id: "HIRE-CITIZEN", cat: "hiring", sev: "review", label: "Citizenship requirement", regimes: ["recruiter"],
+    patterns: [R("\\b(?:u\\.?s\\.?|us|american)\\s+citizens?\\s+only\\b"), R("\\bmust\\s+be\\s+(?:a\\s+)?(?:u\\.?s\\.?\\s+)?citizen\\b"), W("green card holders only", "no visas", "no h1b", "no h-1b")],
+    cites: ["IRCA-1324b"],
+    why: "Requiring citizenship is allowed only when a law, regulation or government contract requires it. Otherwise ask whether the person is authorized to work in the U.S.",
+    fix: "\"Must be authorized to work in the U.S.\" (and, only if true, \"this role does not offer visa sponsorship\").", example: "U.S. citizens only." },
+  { id: "HIRE-CRIM", cat: "hiring", sev: "review", label: "Blanket criminal-record ban", regimes: ["recruiter"],
+    patterns: [W("no felons", "no felonies", "no criminal record", "no criminal history", "clean criminal record", "clean background only", "no convictions")],
+    cites: ["FairChance"],
+    why: "Many states and cities bar asking about records in the ad or before an offer, and blanket bans can be discriminatory. Roles with a legal bar (e.g. FINRA statutory disqualification, licensed roles) should say so precisely.",
+    fix: "\"Offer contingent on a background check, as allowed by law.\" For advisor roles: \"must be eligible for FINRA registration\".", example: "No felons. Clean background only." },
+  { id: "HIRE-CANDFEE", cat: "hiring", sev: "block", label: "Fee charged to job seekers", regimes: ["recruiter"],
+    patterns: [W("registration fee", "application fee", "processing fee", "pay to apply", "fee to apply", "placement fee from candidates", "candidate fee", "job seeker fee"), R("\\b(?:candidates?|applicants?|job\\s+seekers?)\\b[^.!?\\n]{0,40}\\b(?:pay|pays|paying)\\b[^.!?\\n]{0,20}\\b(?:fee|deposit|\\$)")],
+    unlessText: /(?:never|don'?t|do not|won'?t|will not)\s+pay|no\s+(?:fee|cost)\s+(?:to|for)\s+(?:candidates|applicants|job seekers)|free\s+(?:to|for)\s+(?:candidates|applicants|job seekers)/i,
+    cites: ["AgencyFees", "FTC-jobs"],
+    why: "Many states limit or ban fees that employment agencies charge job seekers, and up-front fees to get a job are the FTC's top sign of a job scam.",
+    fix: "\"Candidates never pay a fee. Our fees are paid by hiring companies.\"", example: "Candidates pay a $99 registration fee." },
+  { id: "HIRE-GUARJOB", cat: "hiring", sev: "block", label: "Guaranteed job, interview or placement", regimes: ["recruiter"],
+    patterns: [W("guaranteed job", "guaranteed jobs", "guaranteed placement", "guaranteed interview", "guaranteed interviews", "guaranteed offer", "guaranteed employment", "guaranteed hire", "job guarantee", "100% placement", "100% placement rate", "we guarantee you a job")],
+    cites: ["FTC-5", "FTC-jobs"],
+    why: "Promising a job or interview is a deceptive claim unless it's literally true and backed up; the FTC has returned millions to people misled by job-placement promises.",
+    fix: "Describe what you do: \"We'll present you to hiring firms that match your experience.\" A client's replacement guarantee is fine if it's in the fee agreement.", example: "Guaranteed placement in 30 days!" },
+  { id: "HIRE-EARN", cat: "hiring", sev: "fix", label: "Earnings claim", regimes: ["recruiter"],
+    patterns: [R("\\b(?:earn|make|making|earning)\\s+(?:up\\s+to\\s+|over\\s+|more\\s+than\\s+)?\\$\\s?[\\d,.]+\\s*[kKmM]?\\b"), W("unlimited earning potential", "unlimited income", "unlimited income potential", "uncapped earnings", "six figure income", "six-figure income", "six figures your first year", "quit your 9 to 5")],
+    cites: ["FTC-earnings", "FTC-5"],
+    why: "Earnings claims need proof of what typical people in the role actually earn. A pay range in a job post is required in many states; \"earn up to\" or \"unlimited\" claims are not a range.",
+    fix: "Give the real range and what it's based on: \"Base $70,000–$85,000 plus commission; last year's median total pay in this role was $112,000.\"", example: "Earn up to $250K with unlimited earning potential." },
+  { id: "HIRE-AI", cat: "hiring", sev: "review", label: "AI screening or matching of candidates", regimes: ["recruiter"],
+    patterns: [R("\\b(?:ai|a\\.i\\.|artificial\\s+intelligence|algorithm|machine\\s+learning)[\\s-]+(?:powered\\s+)?(?:screen(?:s|ing)?|match(?:es|ing)?|rank(?:s|ing)?|scor(?:es|ing)|interview(?:s|ing)?|assess(?:es|ment|ing)?|select(?:s|ion)?)\\b"), W("automated screening", "automated interview", "automated interviews", "ai interviewer", "video interview analysis")],
+    cites: ["NYC-LL144", "IL-HB3773", "CO-AI", "SEC-2024-36"],
+    why: "Using AI to screen or rank candidates triggers notice and bias-audit rules (NYC Local Law 144, Illinois from Jan 1, 2026, Colorado, California's FEHA rules), and the claim itself must be true.",
+    fix: "Only say it if true, tell candidates how AI is used and that a person reviews decisions, and keep the bias-audit and notice records.", example: "Our AI screens and ranks every candidate." },
+  { id: "HIRE-SUP", cat: "superlatives", sev: "fix", label: "\"Best / #1 / top recruiter\" claim", regimes: ["recruiter"],
+    patterns: [R("(?<![\\w#])(?:best|#\\s?1|number\\s+one|no\\.?\\s?1|top|top[\\s-]rated|leading|premier|most\\s+trusted)\\b[^.!?\\n]{0,30}?\\b(?:recruit(?:er|ers|ing)|staffing|headhunt(?:er|ers|ing)|search\\s+firm|talent\\s+(?:agency|firm|partner)|placement\\s+(?:agency|firm))\\b")],
+    cites: ["FTC-5"],
+    why: "\"Best\" or \"#1\" is a factual claim; you need proof (a named, current ranking or data) on file before you publish it.",
+    fix: "Use a fact you can prove: \"Placed 140 finance professionals in Dallas since 2019\".", example: "The #1 recruiting agency in Dallas." },
+  { id: "HIRE-GHOST", cat: "hiring", sev: "review", label: "Evergreen or pipeline posting", regimes: ["recruiter"],
+    patterns: [W("always hiring", "evergreen", "multiple openings available", "positions always open", "talent pipeline posting")],
+    cites: ["FTC-5"],
+    why: "A post for a role that doesn't exist misleads applicants. If it's a general pool, say so.",
+    fix: "\"Join our talent network: we'll contact you when a matching role opens.\"", example: "Always hiring! Multiple openings available." },
+  // ───────────── 19. Recruiting financial advisors (FINRA) ─────────────
+  { id: "FIN-BOOK", cat: "advisor-recruiting", sev: "review", label: "\"Bring your book\" / moving clients", regimes: ["recruiter"],
+    patterns: [W("bring your book", "bring your clients", "take your clients", "take your book", "move your book", "portable book", "transition your clients", "transition your book", "move your clients", "bring your book of business")],
+    cites: ["FINRA-2273", "RegSP"],
+    why: "When a recruited rep contacts former customers, the hiring firm must deliver FINRA's educational communication (Rule 2273); non-solicit agreements and privacy rules limit what client information can move.",
+    fix: "\"We'll walk you through your agreements and the transition rules before you decide.\" Never promise that clients will follow.", example: "Bring your book: your clients will follow you." },
+  { id: "FIN-DEAL", cat: "advisor-recruiting", sev: "review", label: "Transition deal / forgivable loan", regimes: ["recruiter"],
+    patterns: [W("forgivable loan", "forgivable note", "transition package", "transition deal", "transition bonus", "signing bonus", "upfront check", "back-end bonus", "backend bonus", "retention bonus"), R("\\b\\d{2,3}\\s?%\\s+(?:of\\s+)?(?:your\\s+)?(?:t-?12|trailing\\s+(?:12|twelve))\\b")],
+    cites: ["FINRA-2273", "FTC-5"],
+    why: "Transition money is a material term: it has to be described accurately (loan, not bonus; conditions and clawbacks), and it's one of the things FINRA's 2273 notice tells customers to ask about.",
+    fix: "\"Transition packages vary by firm and production, and usually come as forgivable loans with conditions. We'll show you the terms in writing.\"", example: "Up to 300% of your T-12 in upfront money." },
+  { id: "FIN-PROTOCOL", cat: "advisor-recruiting", sev: "review", label: "Broker Protocol / non-compete claim", regimes: ["recruiter"],
+    patterns: [W("protocol firm", "broker protocol", "no non-compete", "no noncompete", "no non-solicit", "no restrictions on your clients")],
+    cites: ["FINRA-2273"],
+    why: "Whether a firm is in the Broker Protocol, and what an advisor's agreements allow, must be checked case by case; a wrong claim exposes the advisor to lawsuits.",
+    fix: "\"We'll check each firm's protocol status and your agreements with you.\"", example: "Join a protocol firm: no non-compete." },
+  { id: "FIN-LICENSE", cat: "advisor-recruiting", sev: "block", label: "Advising without registration", regimes: ["recruiter"],
+    patterns: [W("no license needed", "no licenses needed", "no license required", "no licensing required", "start advising day one", "advise clients immediately", "no series 7 needed", "no series 65 needed")],
+    cites: ["FINRA-1210"],
+    why: "People must be registered (and pass their exams) before acting as a registered representative or adviser. Advisor job ads can't suggest otherwise.",
+    fix: "\"Licensing sponsorship available: you'll be registered before working with clients.\"", example: "No license needed: start advising day one." },
 ];
 
 // ───────────── Required-disclosure checks (whole-text) ─────────────
@@ -634,6 +741,28 @@ export interface DisclosureCheck {
 }
 
 export const DISCLOSURES: DisclosureCheck[] = [
+  // Recruiters (Dec 22 2026)
+  { id: "DISC-PAY", sev: "fix", label: "Job post without a pay range", cites: ["PayTransparency"], regimes: ["recruiter"],
+    channels: ["website", "landing", "seo", "ads", "social", "linkedin", "email"],
+    when: /\b(?:hiring|we'?re hiring|job opening|now hiring|open role|apply (?:now|today|here)|position|job description)\b/i,
+    present: /\$\s?[\d,.]+\s*[kK]?\s*(?:-|–|to)\s*\$?\s?[\d,.]+|pay range|salary range|compensation range/i,
+    why: "Many states (including CA, CO, NY, WA, IL, MD, MN, NJ, MA and more) require a good-faith pay range in job posts, including posts made by recruiters for a client.",
+    fix: "Add the pay range.", insert: "Pay range: $[low]–$[high] per [year/hour], depending on experience and location." },
+  { id: "DISC-EEO", sev: "review", label: "No equal-opportunity statement", cites: ["EEOC-ads"], regimes: ["recruiter"],
+    channels: ["website", "landing", "ads", "linkedin"],
+    when: /\b(?:hiring|job opening|now hiring|open role|apply|position)\b/i,
+    present: /equal opportunity|EEO|without regard to/i,
+    why: "An EEO statement isn't required for every employer, but it's expected in job posts and required for federal contractors.",
+    fix: "Add the EEO statement.", insert: "{firm} is an equal opportunity recruiter. All qualified applicants are considered without regard to race, color, religion, sex, sexual orientation, gender identity, national origin, age, disability, veteran status or any other protected status." },
+  { id: "DISC-STOP", sev: "fix", label: "Text without opt-out", cites: ["TCPA"], regimes: ["recruiter"], channels: ["text"],
+    present: /\bstop\b/i,
+    why: "Recruiting texts need prior consent and an easy way to opt out.",
+    fix: "Add the opt-out line.", insert: "Reply STOP to opt out." },
+  { id: "DISC-REV-REC", sev: "fix", label: "Review or testimonial without disclosure", cites: ["FTC-465"], regimes: ["recruiter"],
+    when: /★{3,}|⭐{3,}|\btestimonial|\b(?:5|five)[\s-]stars\b|["“][^"”]{15,}["”]\s*[-–—]\s*[A-Z]/i,
+    present: /(?:was|were)\s+(?:not\s+)?(?:paid|compensated)|no compensation|real (?:candidate|client)/i,
+    why: "Reviews and testimonials must be real, and any payment or relationship must be disclosed (FTC Consumer Review Rule).",
+    fix: "Add the disclosure next to each quote.", insert: "Real [candidate/client]. No compensation was provided for this review." },
   { id: "DISC-PERF", sev: "fix", label: "Missing \"past performance\" disclosure", cites: ["206(4)-1(d)", "2210(d)(1)"],
     when: /\d\s?%|return(?:s|ed)?\b|performance|outperform|track record|grew|growth of/i,
     present: /past performance (?:is|does) not (?:a )?(?:guarantee|indicat)/i,

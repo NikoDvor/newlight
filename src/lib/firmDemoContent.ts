@@ -6,7 +6,7 @@ import { formsFor, templatesFor } from "@/lib/firmActivation";
 import { starterPlaybook } from "@/lib/firmPlaybook";
 import type { FirmTypeKey } from "@/lib/subAccountPlan";
 
-export const DEMO_CONTENT_TYPES: FirmTypeKey[] = ["ria", "advisor", "hybrid", "insurance"];
+export const DEMO_CONTENT_TYPES: FirmTypeKey[] = ["ria", "advisor", "hybrid", "insurance", "recruiter"];
 
 export function firmDemoContent() {
   return Object.fromEntries(DEMO_CONTENT_TYPES.map((t) => {

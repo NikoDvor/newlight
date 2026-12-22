@@ -62,7 +62,7 @@ export default function ClosePrep() {
   const [firmType, setFirmType] = useState<string>("");
   useEffect(() => { if (lead) setFirmType((t) => t || firmTypeFromNiche(lead.niche) || ""); }, [lead]);
   const commissionGate = useMemo(() => commissionEligibility(firmType), [firmType]);
-  const NICHE_LABEL: Record<string, string> = { ria: "RIA", hybrid: "Hybrid", advisor: "Broker-dealer advisor", insurance: "Insurance" };
+  const NICHE_LABEL: Record<string, string> = { ria: "RIA", hybrid: "Hybrid", advisor: "Broker-dealer advisor", insurance: "Insurance", recruiter: "Recruiting agency" };
   const saveFirmType = async (t: string) => {
     setFirmType(t);
     if (lead) await (supabase as any).from("nl_bdr_leads").update({ niche: NICHE_LABEL[t] || t }).eq("id", lead.id);
@@ -500,7 +500,7 @@ export default function ClosePrep() {
           <>
             <div className="flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-2.5">
               <span className="text-[11px] uppercase tracking-wider text-white/50">Firm type</span>
-              {(["ria", "hybrid", "advisor", "insurance"] as const).map((t) => (
+              {(["ria", "hybrid", "advisor", "insurance", "recruiter"] as const).map((t) => (
                 <button key={t} type="button" onClick={() => saveFirmType(t)}
                   className={`rounded-md border px-2 py-1 text-[11.5px] ${firmType === t ? "border-sky-400 bg-sky-400/10 text-white" : "border-white/10 text-white/60 hover:text-white"}`}>{FIRM_TYPE_LABEL[t]}</button>
               ))}

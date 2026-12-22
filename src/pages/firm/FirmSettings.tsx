@@ -19,7 +19,7 @@ import { useFirmPlan, useNow } from "@/components/firm/FirmPayment";
 import { calendarForInvitee } from "@/lib/firmGoLive";
 
 const db = supabase as any;
-const TYPE: Record<string, string> = { ria: "RIA", advisor: "Advisor (broker-dealer)", hybrid: "Hybrid", insurance: "Insurance", agency: "Marketing agency" };
+const TYPE: Record<string, string> = { ria: "RIA", advisor: "Advisor (broker-dealer)", hybrid: "Hybrid", insurance: "Insurance", recruiter: "Recruiter", agency: "Marketing agency" };
 const box = "rounded-2xl border border-white/10 p-5";
 const boxBg = { background: "hsla(218,42%,10%,.7)" };
 const H = ({ id, children }: { id?: string; children: React.ReactNode }) => <h2 id={id} className="scroll-mt-24 text-[10px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/80">{children}</h2>;

@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { useFirm } from "./firmCtx";
 import { useFirmData, PageHeader, card, money, NotReady, Empty, Stat } from "./firmUi";
 import FirmPolicies from "./FirmPolicies";
+import FirmPlacements from "./FirmPlacements";
 
 export default function FirmAccounts() {
   const { firm, words } = useFirm();
@@ -14,6 +15,7 @@ export default function FirmAccounts() {
   const name = (id: string) => d.households.find((h) => h.id === id)?.name || "";
   const rows = useMemo(() => d.holdings.filter((h) => h.kind === "account" && (!q || `${h.label} ${h.provider || ""} ${name(h.household_id)}`.toLowerCase().includes(q.toLowerCase()))), [d.holdings, d.households, q]); // eslint-disable-line react-hooks/exhaustive-deps
   if (firm.firm_type === "insurance") return <FirmPolicies />;
+  if (firm.firm_type === "recruiter") return <FirmPlacements />;
   if (d.missing) return <><PageHeader title="Accounts" /><NotReady /></>;
   const accounts = d.holdings.filter((h) => h.kind === "account");
   const total = accounts.reduce((s, a) => s + (a.value_amount || 0), 0);
