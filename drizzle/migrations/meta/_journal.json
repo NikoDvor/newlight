@@ -568,6 +568,13 @@
       "when": 1797649182373,
       "tag": "0080_published_site_client_rpc",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1797961768545,
+      "tag": "0081_drop_unused_empty_tables",
+      "breakpoints": true
     }
   ]
 }
