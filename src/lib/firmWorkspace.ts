@@ -176,7 +176,7 @@ export function monitorAlerts(households: MonitorHousehold[], members: MonitorMe
 }
 
 // ── CRM import: header matching for CSV exports (Redtail, Wealthbox, Salesforce, AgencyBloc, HubSpot, any CSV). ──
-export const IMPORT_FIELDS = ["name", "first_name", "last_name", "email", "phone", "city", "state", "status", "value_amount", "birth_date", "external_id"] as const;
+export const IMPORT_FIELDS = ["name", "first_name", "last_name", "email", "phone", "city", "state", "status", "value_amount", "birth_date", "external_id", "company", "title"] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 const SYNONYMS: Record<ImportField, string[]> = {
   name: ["household", "household name", "name", "full name", "contact name", "account name", "client name", "candidate", "candidate name"],
@@ -189,7 +189,10 @@ const SYNONYMS: Record<ImportField, string[]> = {
   status: ["status", "type", "contact type", "client type", "stage"],
   value_amount: ["aum", "assets", "total assets", "premium", "annual premium", "value", "net worth", "fee", "placement fee", "salary", "desired salary"],
   birth_date: ["birthday", "birth date", "date of birth", "dob", "birthdate"],
-  external_id: ["id", "contact id", "record id", "redtail id", "wealthbox id", "crm id", "candidate id", "bullhorn id"],
+  external_id: ["id", "contact id", "record id", "redtail id", "wealthbox id", "crm id", "candidate id", "bullhorn id", "crd", "crd number", "individual crd", "rep crd", "person crd"],
+  // Dec 22 2026: AdvizorPro exports (recruiters): the advisor's current firm and title go into the notes.
+  company: ["company", "company name", "firm", "firm name", "current firm", "current firm name", "employer", "current employer", "organization"],
+  title: ["title", "job title", "current title", "position"],
 };
 export function guessMapping(headers: string[]): Partial<Record<ImportField, string>> {
   const out: Partial<Record<ImportField, string>> = {};
@@ -232,8 +235,11 @@ export function toImportRow(cells: string[], headers: string[], map: Partial<Rec
   const raw = get("value_amount").replace(/[$,\s]/g, "");
   const dob = get("birth_date");
   const d = dob ? new Date(dob) : null;
+  const company = get("company"), title = get("title");
   return {
-    name, email: get("email") || null, phone: get("phone") || null, city: get("city") || null, state: get("state") || null,
+    name, company: company || null, title: title || null,
+    notes: [title && `Title: ${title}`, company && `Current firm: ${company}`, map.external_id && /crd/i.test(map.external_id) && get("external_id") && `CRD ${get("external_id")}`].filter(Boolean).join(" · ") || null,
+    email: get("email") || null, phone: get("phone") || null, city: get("city") || null, state: get("state") || null,
     status: importStatus(get("status")), value_amount: raw && !isNaN(Number(raw)) ? Number(raw) : null,
     birth_date: d && !isNaN(d.getTime()) ? d.toISOString().slice(0, 10) : null, external_id: get("external_id") || null,
   };
@@ -246,6 +252,7 @@ export const CRM_PROVIDERS: { k: string; l: string; for: string; how: string }[]
   { k: "agencybloc", l: "AgencyBloc", for: "Financial Insurance", how: "Reports → Individuals or Policies → export CSV." },
   { k: "bullhorn", l: "Bullhorn", for: "Recruiter", how: "Candidates or Contacts list → select all → Export (CSV). Admins can export everything." },
   { k: "loxo", l: "Loxo / Recruit CRM / JobAdder / Crelate", for: "Recruiter", how: "People or Candidates list → Export to CSV." },
+  { k: "advizorpro", l: "AdvizorPro", for: "Recruiter · any", how: "In AdvizorPro, run your search (advisors by state, assets or firm, or Advisor Moves for people who just changed firms) → select the rows → Export to CSV. CRD, current firm and title come across." },
   { k: "hubspot", l: "HubSpot", for: "Any", how: "Contacts → Export → CSV." },
   { k: "csv", l: "Spreadsheet / other CRM", for: "Any", how: "Any CSV with a name column. Excel: File → Save As → CSV." },
 ];

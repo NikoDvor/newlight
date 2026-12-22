@@ -125,3 +125,17 @@ describe("Recruiter data", () => {
     expect(t).toMatchObject({ count: 2, fees: 54000, feesYear: 24000, inGuarantee: 1, endingSoon: 1 });
   });
 });
+
+import { guessMapping as gm, toImportRow as tir } from "@/lib/firmWorkspace";
+describe("AdvizorPro CSV import", () => {
+  it("maps CRD, current firm and title into the candidate's notes", () => {
+    const headers = ["First Name", "Last Name", "Email", "City", "State", "CRD", "Firm Name", "Title"];
+    const map = gm(headers);
+    expect(map.external_id).toBe("CRD");
+    expect(map.company).toBe("Firm Name");
+    const r = tir(["Ana", "Ruiz", "ana@x.com", "Austin", "TX", "1234567", "Acme Wealth", "Advisor"], headers, map);
+    expect(r.name).toBe("Ana Ruiz");
+    expect(r.external_id).toBe("1234567");
+    expect(r.notes).toBe("Title: Advisor · Current firm: Acme Wealth · CRD 1234567");
+  });
+});
