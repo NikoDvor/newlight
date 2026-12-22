@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { getAccountScope } from "@/lib/accountScope";
 import { motion } from "framer-motion";
 import { ArrowLeft, Check, Clock, ChevronRight } from "lucide-react";
 import { useAcademy } from "@/hooks/useAcademy";
@@ -21,6 +22,8 @@ export default function AcademyModule() {
   const { data, loading, refresh, userId } = useAcademy();
   const base = useAcademyBase();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const salesmanView = pathname.startsWith("/employee") && !getAccountScope();
   const [filter, setFilter] = useState<"all" | Audience>("all");
 
   if (loading || !data) return <div className="py-20 text-center text-sm text-white/40">Loading…</div>;
@@ -97,7 +100,8 @@ export default function AcademyModule() {
         })}
       </div>
 
-      {m.module_number === WHY_MODULE && (
+      {/* Dec 22 2026 (Niko): goals are for salesmen only — not on the admin training center or in firm accounts. */}
+      {m.module_number === WHY_MODULE && salesmanView && (
         <AlivePanel className="mt-6 p-4 sm:p-6">
           <WhyBuilder onSaved={refresh} />
         </AlivePanel>

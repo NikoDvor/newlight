@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { useIsContractor } from "@/hooks/useIsContractor";
 import { memo, useEffect, useMemo, useState } from "react";
 import { NEWLIGHT_SCOPE_FILTER } from "@/lib/newlightInternal";
@@ -310,7 +311,8 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
 
       {section === "home" && <>
       {/* Goal countdown + daily quote (Training Module 9) */}
-      <WhyStrip />
+      {/* Dec 22 2026: goals are for NewLight salesmen only, not firm accounts. */}
+      {!getAccountScope() && <WhyStrip />}
 
       {/* The salesman's own live belt: every stop with today's number, late in red; tap a stop for the list (Dec 9 2026). */}
       {user?.id && <LiveBelt repUserId={user.id} mine />}

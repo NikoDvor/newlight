@@ -1,6 +1,7 @@
 import { leadCallStats, type LeadCallStats } from "@/lib/bdrOutcomes";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useIsContractor } from "@/hooks/useIsContractor";
+import { getAccountScope } from "@/lib/accountScope";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ptMidnight } from "@/lib/pacific";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -271,7 +272,7 @@ export default function LeadOrganization({ admin = false }: { admin?: boolean } 
       ) : (
         <>
           {tab === "overview" && admin && repParam === "all" && <SalesmenBoard data={raw} now={now} reps={reps} repIds={repIds} onPick={setRep} openLead={setProfile} />}
-          {tab === "overview" && <Overview data={data} facts={facts} now={now} go={go} openLead={setProfile} leadById={leadById} />}
+          {tab === "overview" && <Overview data={data} facts={facts} now={now} go={go} openLead={setProfile} leadById={leadById} admin={admin} />}
           {tab === "pipeline" && <Pipeline data={data} facts={facts} now={now} openLead={setProfile} initialStage={params.get("stage") as Stage | null} />}
           {tab === "table" && <LeadTable data={data} facts={facts} now={now} openLead={setProfile} preset={params.get("preset")} stageParam={params.get("stage")} admin={admin} />}
           {tab === "meetings" && <Meetings data={data} now={now} openLead={setProfile} leadById={leadById} />}
@@ -406,7 +407,7 @@ const TARGETS: { ch: "call" | "text" | "linkedin" | "email"; label: string; targ
   { ch: "call", label: "Calls", target: null }, { ch: "text", label: "Texts", target: 40 }, { ch: "linkedin", label: "LinkedIn", target: 40 }, { ch: "email", label: "Emails", target: 100 },
 ];
 const FIRST_CLIENT_BY = "2027-02-01T08:00:00Z";
-function Scoreboard({ data, counts, now }: { data: Data; counts: Record<Stage, number>; now: number }) {
+function Scoreboard({ data, counts, now, showGoal }: { data: Data; counts: Record<Stage, number>; now: number; showGoal: boolean }) {
   const contractor = useIsContractor();
   const d0 = ptMidnight(new Date(now)).getTime();
   const today = useMemo(() => {
@@ -422,7 +423,7 @@ function Scoreboard({ data, counts, now }: { data: Data; counts: Record<Stage, n
   const daysLeft = Math.max(0, Math.ceil((new Date(FIRST_CLIENT_BY).getTime() - now) / 86400_000));
   const won = counts.won;
   return (
-    <section className={`${box} grid gap-3 p-4 md:grid-cols-[1fr_auto]`}>
+    <section className={`${box} grid gap-3 p-4 ${showGoal ? "md:grid-cols-[1fr_auto]" : ""}`}>
       <div>
         <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">Today{contractor ? <span className="normal-case tracking-normal font-normal text-white/40"> · numbers after a slash are a suggested pace, not a requirement</span> : null}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -442,16 +443,17 @@ function Scoreboard({ data, counts, now }: { data: Data; counts: Record<Stage, n
           </div>
         </div>
       </div>
-      <div className="rounded-lg border border-[hsla(142,72%,50%,.35)] bg-[hsla(142,72%,40%,.08)] p-3 md:min-w-[210px]">
+      {/* Dec 22 2026 (Niko): goals are for salesmen only — admins and firm accounts never see them. */}
+      {showGoal && <div className="rounded-lg border border-[hsla(142,72%,50%,.35)] bg-[hsla(142,72%,40%,.08)] p-3 md:min-w-[210px]">
         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">First client by Feb 1</p>
         {won > 0 ? <p className="text-2xl font-black text-[hsl(142,72%,60%)]">Done — {won} won</p> : <p className="text-2xl font-black tabular-nums text-white">{daysLeft} days left</p>}
         <p className="mt-1 text-[11px] text-white/55">{counts.warm} warm · {counts.hot} hot in the pipeline</p>
-      </div>
+      </div>}
     </section>
   );
 }
 
-function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; facts: Facts; now: number; go: (t: Tab, x?: Record<string, string>) => void; openLead: (id: string) => void; leadById: Record<string, Lead> }) {
+function Overview({ data, facts, now, go, openLead, leadById, admin = false }: { data: Data; facts: Facts; now: number; go: (t: Tab, x?: Record<string, string>) => void; openLead: (id: string) => void; leadById: Record<string, Lead>; admin?: boolean }) {
   const counts = useMemo(() => {
     const c: Record<Stage, number> = { cold: 0, warm: 0, hot: 0, won: 0, expired: 0, dead: 0 };
     data.leads.forEach((l) => { c[stageOf(l)]++; });
@@ -518,7 +520,7 @@ function Overview({ data, facts, now, go, openLead, leadById }: { data: Data; fa
           <Countdown to={nextDl.due} now={now} size="md" overdueLabel={nextDl.overdueLabel} />
         </button>
       )}
-      <Scoreboard data={data} counts={counts} now={now} />
+      <Scoreboard data={data} counts={counts} now={now} showGoal={!admin && !getAccountScope()} />
       <GamePlan data={data} facts={facts} now={now} openLead={openLead} />
       <div className="grid gap-4 md:grid-cols-2">
         <Bucket title="Accounts at risk now" n={riskN} tone="hsl(0,85%,65%)" groups={atRisk} note="Act on these today or they slip" />
