@@ -9,7 +9,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { cronAuthorized, getCaller } from "../_shared/auth.ts";
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 import { e164 } from "../_shared/meetingMessageRules.ts";
-import { dueStep, fill, markFor, pickTemplate, textQuiet, type Step } from "../_shared/firmReminderRules.ts";
+import { dueStep, fill, markFor, meetingLink, pickTemplate, subjectFor, textQuiet, type Step } from "../_shared/firmReminderRules.ts";
 
 const json = (p: unknown, status = 200) => new Response(JSON.stringify(p), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const STATE_TZ: Record<string, string> = { AL: "America/Chicago", AK: "America/Anchorage", AZ: "America/Phoenix", AR: "America/Chicago", CA: "America/Los_Angeles", CO: "America/Denver", CT: "America/New_York", DE: "America/New_York", DC: "America/New_York", FL: "America/New_York", GA: "America/New_York", HI: "Pacific/Honolulu", ID: "America/Boise", IL: "America/Chicago", IN: "America/Indiana/Indianapolis", IA: "America/Chicago", KS: "America/Chicago", KY: "America/New_York", LA: "America/Chicago", ME: "America/New_York", MD: "America/New_York", MA: "America/New_York", MI: "America/Detroit", MN: "America/Chicago", MS: "America/Chicago", MO: "America/Chicago", MT: "America/Denver", NE: "America/Chicago", NV: "America/Los_Angeles", NH: "America/New_York", NJ: "America/New_York", NM: "America/Denver", NY: "America/New_York", NC: "America/New_York", ND: "America/Chicago", OH: "America/New_York", OK: "America/Chicago", OR: "America/Los_Angeles", PA: "America/New_York", RI: "America/New_York", SC: "America/New_York", SD: "America/Chicago", TN: "America/Chicago", TX: "America/Chicago", UT: "America/Denver", VT: "America/New_York", VA: "America/New_York", WA: "America/Los_Angeles", WV: "America/New_York", WI: "America/Chicago", WY: "America/Denver" };
@@ -48,9 +48,9 @@ Deno.serve(async (req) => {
     for (const firmId of firmIds) {
       const [{ data: firm }, { data: settings }, { data: lib }, { data: events }] = await Promise.all([
         sb.from("clients").select("business_name, is_demo").eq("id", firmId).maybeSingle(),
-        sb.from("firm_compliance_settings").select("a2p_status").eq("client_id", firmId).maybeSingle(),
+        sb.from("firm_compliance_settings").select("a2p_status, archive_email, reply_to_email, sender_name").eq("client_id", firmId).maybeSingle(),
         sb.from("firm_marketing_approvals").select("title, kind, content, status, in_library, expires_at").eq("client_id", firmId).eq("status", "approved").eq("in_library", true),
-        sb.from("firm_bdr_calendar_events").select("id, user_id, lead_id, starts_at, created_at, attendance, reminder_24h_sent_at, reminder_3h_sent_at, metadata")
+        sb.from("firm_bdr_calendar_events").select("id, user_id, lead_id, starts_at, created_at, attendance, reminder_24h_sent_at, reminder_3h_sent_at, reschedule_count, zoom_join_url, metadata")
           .eq("client_id", firmId).not("lead_id", "is", null).gte("starts_at", now.toISOString()).lte("starts_at", new Date(now.getTime() + 21 * 86400000).toISOString()).limit(2000),
       ]);
       const due = (events || []).map((e: any) => ({ e, step: dueStep(e, now) })).filter((x: any) => x.step);
@@ -59,11 +59,16 @@ Deno.serve(async (req) => {
       if (firm?.is_demo) { report.push({ firm: firmId, due: due.length, skipped: "demo firm" }); continue; }
       const leadIds = [...new Set(due.map((x: any) => x.e.lead_id))];
       const repIds = [...new Set(due.map((x: any) => x.e.user_id))];
-      const [{ data: leads }, { data: reps }, { data: dnc }] = await Promise.all([
+      const [{ data: leads }, { data: reps }, { data: dnc }, { data: forms }] = await Promise.all([
         sb.from("firm_nl_bdr_leads").select("id, owner_name, business_name, email, phone, phone_normalized, owner_direct_phone, state").in("id", leadIds),
-        sb.from("firm_team_members").select("user_id, full_name").eq("client_id", firmId).in("user_id", repIds),
+        sb.from("firm_team_members").select("user_id, full_name, email, meeting_room_url").eq("client_id", firmId).in("user_id", repIds),
         sb.from("firm_dnc").select("phone_normalized").eq("client_id", firmId),
+        sb.from("firm_forms").select("kind, slug, active").eq("client_id", firmId).eq("active", true),
       ]);
+      const APP = Deno.env.get("APP_URL") || "https://newlight-app.com";
+      // The pre-meeting form: Medicare Scope of Appointment when the firm has one, else its discovery questionnaire.
+      const pre = (forms || []).find((f: any) => f.kind === "soa") || (forms || []).find((f: any) => f.kind === "discovery");
+      const RM = new Map((reps || []).map((r: any) => [r.user_id, r]));
       const L = new Map((leads || []).map((l: any) => [l.id, l]));
       const R = new Map((reps || []).map((r: any) => [r.user_id, r.full_name]));
       const blocked = new Set((dnc || []).map((d: any) => d.phone_normalized));
@@ -73,12 +78,15 @@ Deno.serve(async (req) => {
         if (!l) continue;
         const tz = tzOf(l.state);
         const w = when(e.starts_at, tz);
-        const vars = { first_name: String(l.owner_name || "").split(/\s+/)[0] || "there", name: l.owner_name || l.business_name || "", firm: firm?.business_name || "", date: w.date, time: w.time, salesman: R.get(e.user_id) || "" };
+        const rep: any = RM.get(e.user_id) || {};
+        const vars = { first_name: String(l.owner_name || "").split(/\s+/)[0] || "there", name: l.owner_name || l.business_name || "", firm: firm?.business_name || "", date: w.date, time: w.time, salesman: R.get(e.user_id) || "",
+          meeting_link: meetingLink(e, rep.meeting_room_url), form_link: pre ? `${APP}/f/${pre.slug}` : "" };
         let any = false;
         const emailTpl = pickTemplate(lib || [], step, "email", now);
         if (emailTpl && l.email) {
           const text = fill(emailTpl.content!, vars);
-          const r = await deliverEmail({ to: l.email, subject: step === "confirm" ? `Your meeting with ${vars.firm} is confirmed` : `Reminder: your meeting with ${vars.firm}`, text, template: `firm-meeting-${step}`, meta: { client_id: firmId, event_id: e.id }, testContext: `${l.business_name} ${vars.firm}` });
+          const r = await deliverEmail({ to: l.email, subject: subjectFor(step, vars.firm), text, template: `firm-meeting-${step}`, meta: { client_id: firmId, event_id: e.id }, testContext: `${l.business_name} ${vars.firm}`,
+            fromName: settings?.sender_name || vars.firm, replyTo: settings?.reply_to_email || rep.email, archiveBcc: settings?.archive_email });
           any = any || r.ok;
         }
         const textTpl = pickTemplate(lib || [], step, "text", now);

@@ -4,7 +4,7 @@ import { useFirmData, PageHeader, card, money, db, NotReady, Empty } from "./fir
 
 const STAGES = [
   { k: "quote", l: "Quote" }, { k: "application", l: "Application" }, { k: "underwriting", l: "Underwriting" },
-  { k: "issued", l: "Issued" }, { k: "in_force", l: "In force" }, { k: "lapsed", l: "Lapsed" },
+  { k: "issued", l: "Issued" }, { k: "in_force", l: "In force" }, { k: "grace", l: "Grace period" }, { k: "lapsed", l: "Lapsed" },
 ];
 
 export default function FirmPolicies() {
@@ -13,10 +13,11 @@ export default function FirmPolicies() {
   if (d.missing) return <><PageHeader title="Policies" /><NotReady /></>;
   const policies = d.holdings.filter((h) => h.kind === "policy");
   const name = (id: string) => d.households.find((h) => h.id === id)?.name || "";
-  const setStatus = async (id: string, status: string) => {
-    const { error } = await db.from("firm_holdings").update({ status, updated_at: new Date().toISOString() }).eq("id", id);
+  const patch = async (id: string, p: Record<string, unknown>) => {
+    const { error } = await db.from("firm_holdings").update({ ...p, updated_at: new Date().toISOString() }).eq("id", id);
     if (error) toast.error(error.message); else d.reload();
   };
+  const setStatus = (id: string, status: string) => patch(id, { status });
   return (
     <div>
       <PageHeader title="Policies" sub="Every policy from quote to in force. Add policies from a client's profile." />
@@ -36,6 +37,13 @@ export default function FirmPolicies() {
                       <select value={p.status} onChange={(e) => setStatus(p.id, e.target.value)} className="mt-2 w-full rounded-md border border-white/10 bg-white/[0.06] px-2 py-1 text-[11px] text-white">
                         {STAGES.map((x) => <option key={x.k} value={x.k} className="bg-[hsl(220,35%,12%)]">{x.l}</option>)}
                       </select>
+                      {/* Dec 23 2026 (Phase 4): conversion deadline and yearly beneficiary check feed Monitoring. */}
+                      <label className="mt-2 block text-[10px] text-white/45">Conversion deadline
+                        <input type="date" defaultValue={(p as any).conversion_by || ""} onBlur={(e) => e.target.value !== ((p as any).conversion_by || "") && patch(p.id, { conversion_by: e.target.value || null })} className="mt-0.5 w-full rounded-md border border-white/10 bg-white/[0.06] px-2 py-1 text-[11px] text-white" />
+                      </label>
+                      <button onClick={() => patch(p.id, { beneficiary_checked_at: new Date().toISOString().slice(0, 10) })} className="mt-2 w-full rounded-md border border-white/10 px-2 py-1 text-[11px] text-white/70 hover:bg-white/5">
+                        {(p as any).beneficiary_checked_at ? `Beneficiaries checked ${(p as any).beneficiary_checked_at} · check again` : "Beneficiaries checked today"}
+                      </button>
                     </div>
                   ))}
                 </div>

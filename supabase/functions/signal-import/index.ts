@@ -18,7 +18,7 @@ Deno.serve(async (req) => {
   const key = (req.headers.get("x-import-key") || "").trim();
   if (!/^nlsig_[0-9a-f]{48}$/.test(key)) return json({ error: "Missing or invalid import key" }, 401);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const { data: s } = await sb.from("firm_recruiter_settings").select("client_id, dialing_days, daily_min, daily_max, firm_share, candidate_share, addons").eq("import_key_hash", await sha256(key)).maybeSingle();
+  const { data: s } = await sb.from("firm_recruiter_settings").select("client_id, dialing_days, daily_min, daily_max, firm_share, candidate_share, addons, pulls_per_night, leads_per_pull").eq("import_key_hash", await sha256(key)).maybeSingle();
   if (!s) return json({ error: "Unknown import key" }, 401);
   const { data: client } = await sb.from("clients").select("business_name, timezone, status").eq("id", s.client_id).maybeSingle();
   if (!client || client.status === "archived") return json({ error: "Account not active" }, 403);
@@ -39,6 +39,9 @@ Deno.serve(async (req) => {
     return json({ account: client.business_name, time_zone: tz, dialing_day: dialingDay, dialing_days_this_week: weekDays, default_dialing_days: s.dialing_days,
       daily_min: s.daily_min, daily_max: s.daily_max, firm_share: s.firm_share, candidate_share: s.candidate_share,
       signal_leads_on: s.addons?.signal_leads !== false, waiting: (sum as any) ?? null,
+      // Overnight plan: each pull takes up to leads_per_pull, fully enriched, strongest tier first; the 7:45 AM release
+      // moves the best into the dialer.
+      pulls_per_night: s.pulls_per_night ?? 4, leads_per_pull: s.leads_per_pull ?? 50,
       format: "POST { leads: [{ list: 'firm'|'candidate', name, contact_name, title, crd, email, phone, city, state, linkedin, fit_score, signals: [{ type, label, date: 'YYYY-MM-DD', source, url }], columns: {…} }], closures: [{ kind: 'position_filled'|'candidate_moved'|'firm_gone'|'job_removed', crd|email|phone, detail, date, source }] }" });
   }
 

@@ -4,6 +4,8 @@
 // Closing won → the deal is won, the lead is won, and the person becomes one of the firm's households/clients.
 // All writes go through the firm scope (firm_ tables, the firm's client_id). Pure helpers tested in src/test/firmClose.test.ts.
 import { supabase } from "@/integrations/supabase/client";
+import { getAccountScope } from "@/lib/accountScope";
+import { closeMissing, type Product } from "@/lib/firmCloseSteps";
 
 const db = supabase as any;
 
@@ -39,6 +41,11 @@ export async function firmMovedForward(lead: CloseLead, userId: string) {
 
 /** Closing won: deal won, lead won, and they're added to the firm's households/clients. */
 export async function firmWon(lead: CloseLead, userId: string) {
+  // Dec 23 2026 (Phase 3): a financial firm's sale needs its close records first (Form CRS, Reg BI, SOA…).
+  const scope = getAccountScope();
+  const { data: rec } = await db.from("nl_bdr_leads").select("close_record, close_product").eq("id", lead.id).maybeSingle();
+  const missing = closeMissing(scope?.firmType, rec?.close_record, (rec?.close_product || null) as Product);
+  if (missing.length && !scope?.readOnly) throw new Error(`Tick these in Step & records first: ${missing.map((m) => m.l).join(", ")}`);
   const now = new Date().toISOString();
   const dealId = await ensureDeal(lead, userId, "closed_won");
   const { error: de } = await db.from("crm_deals").update({ status: "won", close_date: now.slice(0, 10), closer_user_id: userId, updated_at: now }).eq("id", dealId);

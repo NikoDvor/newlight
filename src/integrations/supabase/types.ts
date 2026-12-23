@@ -2883,7 +2883,10 @@ export type Database = {
           app_display_name: string | null
           app_icon_url: string | null
           avatar_logo_url: string | null
+          calendar_bullets: string | null
           calendar_confirmation_message: string | null
+          calendar_credentials: string | null
+          calendar_headshot_url: string | null
           calendar_logo_url: string | null
           calendar_primary_color: string | null
           calendar_subtitle: string | null
@@ -2926,7 +2929,10 @@ export type Database = {
           app_display_name?: string | null
           app_icon_url?: string | null
           avatar_logo_url?: string | null
+          calendar_bullets?: string | null
           calendar_confirmation_message?: string | null
+          calendar_credentials?: string | null
+          calendar_headshot_url?: string | null
           calendar_logo_url?: string | null
           calendar_primary_color?: string | null
           calendar_subtitle?: string | null
@@ -2968,7 +2974,10 @@ export type Database = {
           app_display_name?: string | null
           app_icon_url?: string | null
           avatar_logo_url?: string | null
+          calendar_bullets?: string | null
           calendar_confirmation_message?: string | null
+          calendar_credentials?: string | null
+          calendar_headshot_url?: string | null
           calendar_logo_url?: string | null
           calendar_primary_color?: string | null
           calendar_subtitle?: string | null
@@ -6170,6 +6179,8 @@ export type Database = {
       }
       email_send_log: {
         Row: {
+          body: string | null
+          client_id: string | null
           created_at: string
           error_message: string | null
           id: string
@@ -6177,10 +6188,13 @@ export type Database = {
           metadata: Json | null
           recipient_email: string
           status: string
+          subject: string | null
           template_name: string
         }
         ComputedFields: never
         Insert: {
+          body?: string | null
+          client_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -6188,9 +6202,12 @@ export type Database = {
           metadata?: Json | null
           recipient_email: string
           status: string
+          subject?: string | null
           template_name: string
         }
         Update: {
+          body?: string | null
+          client_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -6198,6 +6215,7 @@ export type Database = {
           metadata?: Json | null
           recipient_email?: string
           status?: string
+          subject?: string | null
           template_name?: string
         }
         Relationships: []
@@ -6984,6 +7002,43 @@ export type Database = {
           },
         ]
       }
+      firm_change_log: {
+        Row: {
+          action: string
+          after: Json | null
+          before: Json | null
+          changed_at: string
+          changed_by: string | null
+          client_id: string
+          id: number
+          row_id: string | null
+          table_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          after?: Json | null
+          before?: Json | null
+          changed_at?: string
+          changed_by?: string | null
+          client_id: string
+          id?: never
+          row_id?: string | null
+          table_name: string
+        }
+        Update: {
+          action?: string
+          after?: Json | null
+          before?: Json | null
+          changed_at?: string
+          changed_by?: string | null
+          client_id?: string
+          id?: never
+          row_id?: string | null
+          table_name?: string
+        }
+        Relationships: []
+      }
       firm_channel_profiles: {
         Row: {
           channel: string
@@ -7102,6 +7157,7 @@ export type Database = {
       firm_compliance_settings: {
         Row: {
           a2p_status: string | null
+          archive_email: string | null
           calling_end: string
           calling_start: string
           calls_businesses_only: boolean
@@ -7109,8 +7165,10 @@ export type Database = {
           disclosures: NonNullable<Json>
           dnc_registry_checked_on: string | null
           dnc_registry_san: string | null
+          reply_to_email: string | null
           review_policy: string | null
           review_sites: string[]
+          sender_name: string | null
           two_step_approval: boolean
           updated_at: string
           updated_by: string | null
@@ -7118,6 +7176,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           a2p_status?: string | null
+          archive_email?: string | null
           calling_end?: string
           calling_start?: string
           calls_businesses_only?: boolean
@@ -7125,14 +7184,17 @@ export type Database = {
           disclosures?: NonNullable<Json>
           dnc_registry_checked_on?: string | null
           dnc_registry_san?: string | null
+          reply_to_email?: string | null
           review_policy?: string | null
           review_sites?: string[]
+          sender_name?: string | null
           two_step_approval?: boolean
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           a2p_status?: string | null
+          archive_email?: string | null
           calling_end?: string
           calling_start?: string
           calls_businesses_only?: boolean
@@ -7140,8 +7202,10 @@ export type Database = {
           disclosures?: NonNullable<Json>
           dnc_registry_checked_on?: string | null
           dnc_registry_san?: string | null
+          reply_to_email?: string | null
           review_policy?: string | null
           review_sites?: string[]
+          sender_name?: string | null
           two_step_approval?: boolean
           updated_at?: string
           updated_by?: string | null
@@ -8048,26 +8112,36 @@ export type Database = {
           callback_at: string | null
           city: string | null
           client_id: string
+          closed_at: string | null
+          closed_reason: string | null
           consent_source: string | null
           contact_name: string | null
+          crd: string | null
           created_at: string
           created_by: string | null
           data: NonNullable<Json>
           dnc_checked_at: string | null
           email: string | null
           external_id: string | null
+          fit_score: number | null
           household_id: string | null
           id: string
           is_business: boolean
           last_called_at: string | null
+          last_signal_at: string | null
+          list_kind: string | null
           medicare_flag: boolean
           phone: string | null
           phone_normalized: string | null
+          signals: NonNullable<Json>
           source: string
           state: string | null
           status: string
+          tier: string | null
+          tier_rank: number | null
           title: string | null
           updated_at: string
+          why_now: string | null
           zip: string | null
         }
         ComputedFields: never
@@ -8079,26 +8153,36 @@ export type Database = {
           callback_at?: string | null
           city?: string | null
           client_id: string
+          closed_at?: string | null
+          closed_reason?: string | null
           consent_source?: string | null
           contact_name?: string | null
+          crd?: string | null
           created_at?: string
           created_by?: string | null
           data?: NonNullable<Json>
           dnc_checked_at?: string | null
           email?: string | null
           external_id?: string | null
+          fit_score?: number | null
           household_id?: string | null
           id?: string
           is_business?: boolean
           last_called_at?: string | null
+          last_signal_at?: string | null
+          list_kind?: string | null
           medicare_flag?: boolean
           phone?: string | null
           phone_normalized?: string | null
+          signals?: NonNullable<Json>
           source: string
           state?: string | null
           status?: string
+          tier?: string | null
+          tier_rank?: number | null
           title?: string | null
           updated_at?: string
+          why_now?: string | null
           zip?: string | null
         }
         Update: {
@@ -8109,26 +8193,36 @@ export type Database = {
           callback_at?: string | null
           city?: string | null
           client_id?: string
+          closed_at?: string | null
+          closed_reason?: string | null
           consent_source?: string | null
           contact_name?: string | null
+          crd?: string | null
           created_at?: string
           created_by?: string | null
           data?: NonNullable<Json>
           dnc_checked_at?: string | null
           email?: string | null
           external_id?: string | null
+          fit_score?: number | null
           household_id?: string | null
           id?: string
           is_business?: boolean
           last_called_at?: string | null
+          last_signal_at?: string | null
+          list_kind?: string | null
           medicare_flag?: boolean
           phone?: string | null
           phone_normalized?: string | null
+          signals?: NonNullable<Json>
           source?: string
           state?: string | null
           status?: string
+          tier?: string | null
+          tier_rank?: number | null
           title?: string | null
           updated_at?: string
+          why_now?: string | null
           zip?: string | null
         }
         Relationships: [
@@ -8219,6 +8313,34 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      firm_login_log: {
+        Row: {
+          aal: string | null
+          client_id: string
+          id: number
+          signed_in_at: string
+          user_agent: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          aal?: string | null
+          client_id: string
+          id?: never
+          signed_in_at?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          aal?: string | null
+          client_id?: string
+          id?: never
+          signed_in_at?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
       }
       firm_marketing_approvals: {
         Row: {
@@ -8507,6 +8629,8 @@ export type Database = {
           city: string | null
           city_normalized: string | null
           client_id: string
+          close_product: string | null
+          close_record: NonNullable<Json>
           closed_out_at: string | null
           closed_out_reason: string | null
           crd: string | null
@@ -8514,10 +8638,15 @@ export type Database = {
           crm_contact_id: string | null
           crm_deal_id: string | null
           customer_notes: string | null
+          dead_at: string | null
+          dead_meetings: number | null
+          dead_reason: string | null
+          dead_stage: string | null
           dialed_at: string | null
           dialer_bookable: boolean | null
           email: string | null
           estimated_annual_value: number | null
+          firm_step: string | null
           front_desk_phone: string | null
           front_desk_phone_normalized: string | null
           has_booking_system: boolean | null
@@ -8550,6 +8679,11 @@ export type Database = {
           released_at: string | null
           sales_team_size: string | null
           self_booking_widget_non_owner: boolean | null
+          signal_closed_at: string | null
+          signal_closed_reason: string | null
+          signal_list: string | null
+          signal_pool_id: string | null
+          signal_tier: string | null
           skipped_discovery: boolean
           source_type: string | null
           state: string | null
@@ -8562,6 +8696,7 @@ export type Database = {
           user_id: string
           website: string | null
           website_host: string | null
+          why_now: string | null
         }
         ComputedFields: never
         Insert: {
@@ -8579,6 +8714,8 @@ export type Database = {
           city?: string | null
           city_normalized?: never
           client_id: string
+          close_product?: string | null
+          close_record?: NonNullable<Json>
           closed_out_at?: string | null
           closed_out_reason?: string | null
           crd?: string | null
@@ -8586,10 +8723,15 @@ export type Database = {
           crm_contact_id?: string | null
           crm_deal_id?: string | null
           customer_notes?: string | null
+          dead_at?: string | null
+          dead_meetings?: number | null
+          dead_reason?: string | null
+          dead_stage?: string | null
           dialed_at?: string | null
           dialer_bookable?: boolean | null
           email?: string | null
           estimated_annual_value?: number | null
+          firm_step?: string | null
           front_desk_phone?: string | null
           front_desk_phone_normalized?: string | null
           has_booking_system?: boolean | null
@@ -8622,6 +8764,11 @@ export type Database = {
           released_at?: string | null
           sales_team_size?: string | null
           self_booking_widget_non_owner?: boolean | null
+          signal_closed_at?: string | null
+          signal_closed_reason?: string | null
+          signal_list?: string | null
+          signal_pool_id?: string | null
+          signal_tier?: string | null
           skipped_discovery?: boolean
           source_type?: string | null
           state?: string | null
@@ -8634,6 +8781,7 @@ export type Database = {
           user_id: string
           website?: string | null
           website_host?: string | null
+          why_now?: string | null
         }
         Update: {
           booking_link?: string | null
@@ -8650,6 +8798,8 @@ export type Database = {
           city?: string | null
           city_normalized?: never
           client_id?: string
+          close_product?: string | null
+          close_record?: NonNullable<Json>
           closed_out_at?: string | null
           closed_out_reason?: string | null
           crd?: string | null
@@ -8657,10 +8807,15 @@ export type Database = {
           crm_contact_id?: string | null
           crm_deal_id?: string | null
           customer_notes?: string | null
+          dead_at?: string | null
+          dead_meetings?: number | null
+          dead_reason?: string | null
+          dead_stage?: string | null
           dialed_at?: string | null
           dialer_bookable?: boolean | null
           email?: string | null
           estimated_annual_value?: number | null
+          firm_step?: string | null
           front_desk_phone?: string | null
           front_desk_phone_normalized?: string | null
           has_booking_system?: boolean | null
@@ -8693,6 +8848,11 @@ export type Database = {
           released_at?: string | null
           sales_team_size?: string | null
           self_booking_widget_non_owner?: boolean | null
+          signal_closed_at?: string | null
+          signal_closed_reason?: string | null
+          signal_list?: string | null
+          signal_pool_id?: string | null
+          signal_tier?: string | null
           skipped_discovery?: boolean
           source_type?: string | null
           state?: string | null
@@ -8705,6 +8865,7 @@ export type Database = {
           user_id?: string
           website?: string | null
           website_host?: string | null
+          why_now?: string | null
         }
         Relationships: [
           {
@@ -8899,6 +9060,87 @@ export type Database = {
             columns: ["lead_id"]
             isOneToOne: true
             referencedRelation: "firm_nl_bdr_leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_recruiter_settings: {
+        Row: {
+          addons: NonNullable<Json>
+          ats: string | null
+          ats_history_import: boolean
+          candidate_share: number
+          claude_pull_enabled: boolean
+          client_id: string
+          daily_max: number
+          daily_min: number
+          data_provider_ack_at: string | null
+          dialing_days: number[]
+          firm_share: number
+          import_key_hash: string | null
+          import_key_set_at: string | null
+          last_cleanup_on: string | null
+          lead_owner: string | null
+          lead_source: string
+          linkedin_url: string | null
+          push_calls_to_ats: boolean
+          recording_announcement_ok: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          addons?: NonNullable<Json>
+          ats?: string | null
+          ats_history_import?: boolean
+          candidate_share?: number
+          claude_pull_enabled?: boolean
+          client_id: string
+          daily_max?: number
+          daily_min?: number
+          data_provider_ack_at?: string | null
+          dialing_days?: number[]
+          firm_share?: number
+          import_key_hash?: string | null
+          import_key_set_at?: string | null
+          last_cleanup_on?: string | null
+          lead_owner?: string | null
+          lead_source?: string
+          linkedin_url?: string | null
+          push_calls_to_ats?: boolean
+          recording_announcement_ok?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          addons?: NonNullable<Json>
+          ats?: string | null
+          ats_history_import?: boolean
+          candidate_share?: number
+          claude_pull_enabled?: boolean
+          client_id?: string
+          daily_max?: number
+          daily_min?: number
+          data_provider_ack_at?: string | null
+          dialing_days?: number[]
+          firm_share?: number
+          import_key_hash?: string | null
+          import_key_set_at?: string | null
+          last_cleanup_on?: string | null
+          lead_owner?: string | null
+          lead_source?: string
+          linkedin_url?: string | null
+          push_calls_to_ats?: boolean
+          recording_announcement_ok?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_recruiter_settings_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: true
+            referencedRelation: "clients"
             referencedColumns: ["id"]
           },
         ]
@@ -9122,6 +9364,111 @@ export type Database = {
           },
         ]
       }
+      firm_signal_closures: {
+        Row: {
+          applied_at: string | null
+          client_id: string
+          crd: string | null
+          created_at: string
+          detail: string | null
+          email: string | null
+          event_date: string | null
+          id: string
+          kind: string
+          phone: string | null
+          result: string | null
+          source: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          applied_at?: string | null
+          client_id: string
+          crd?: string | null
+          created_at?: string
+          detail?: string | null
+          email?: string | null
+          event_date?: string | null
+          id?: string
+          kind: string
+          phone?: string | null
+          result?: string | null
+          source?: string | null
+        }
+        Update: {
+          applied_at?: string | null
+          client_id?: string
+          crd?: string | null
+          created_at?: string
+          detail?: string | null
+          email?: string | null
+          event_date?: string | null
+          id?: string
+          kind?: string
+          phone?: string | null
+          result?: string | null
+          source?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_signal_closures_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_signal_pulls: {
+        Row: {
+          added: number
+          client_id: string
+          closures: number
+          created_at: string
+          id: string
+          moved_to_dialer: number
+          received: number
+          shortfall_reason: string | null
+          skipped: NonNullable<Json>
+          source: string
+          stacked: number
+        }
+        ComputedFields: never
+        Insert: {
+          added?: number
+          client_id: string
+          closures?: number
+          created_at?: string
+          id?: string
+          moved_to_dialer?: number
+          received?: number
+          shortfall_reason?: string | null
+          skipped?: NonNullable<Json>
+          source?: string
+          stacked?: number
+        }
+        Update: {
+          added?: number
+          client_id?: string
+          closures?: number
+          created_at?: string
+          id?: string
+          moved_to_dialer?: number
+          received?: number
+          shortfall_reason?: string | null
+          skipped?: NonNullable<Json>
+          source?: string
+          stacked?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_signal_pulls_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_team_members: {
         Row: {
           client_id: string
@@ -9132,6 +9479,7 @@ export type Database = {
           invited_at: string | null
           invited_by: string | null
           license: string | null
+          meeting_room_url: string | null
           phone: string | null
           position: string
           sells: boolean
@@ -9151,6 +9499,7 @@ export type Database = {
           invited_at?: string | null
           invited_by?: string | null
           license?: string | null
+          meeting_room_url?: string | null
           phone?: string | null
           position: string
           sells?: boolean
@@ -9169,6 +9518,7 @@ export type Database = {
           invited_at?: string | null
           invited_by?: string | null
           license?: string | null
+          meeting_room_url?: string | null
           phone?: string | null
           position?: string
           sells?: boolean
@@ -10906,6 +11256,73 @@ export type Database = {
           },
         ]
       }
+      lead_notes: {
+        Row: {
+          author: string | null
+          author_name: string | null
+          body: string
+          category: string
+          client_id: string | null
+          corrects: string | null
+          created_at: string
+          external_id: string | null
+          household_id: string | null
+          id: string
+          lead_id: string | null
+          occurred_at: string
+          pinned: boolean
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          author?: string | null
+          author_name?: string | null
+          body: string
+          category?: string
+          client_id?: string | null
+          corrects?: string | null
+          created_at?: string
+          external_id?: string | null
+          household_id?: string | null
+          id?: string
+          lead_id?: string | null
+          occurred_at?: string
+          pinned?: boolean
+          source?: string
+        }
+        Update: {
+          author?: string | null
+          author_name?: string | null
+          body?: string
+          category?: string
+          client_id?: string | null
+          corrects?: string | null
+          created_at?: string
+          external_id?: string | null
+          household_id?: string | null
+          id?: string
+          lead_id?: string | null
+          occurred_at?: string
+          pinned?: boolean
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_notes_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_notes_corrects_fkey"
+            columns: ["corrects"]
+            isOneToOne: false
+            referencedRelation: "lead_notes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lifecycle_send_logs: {
         Row: {
           action: string
@@ -11495,6 +11912,7 @@ export type Database = {
       message_send_log: {
         Row: {
           channel: string
+          client_id: string | null
           created_at: string
           error_message: string | null
           id: string
@@ -11508,6 +11926,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           channel: string
+          client_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -11520,6 +11939,7 @@ export type Database = {
         }
         Update: {
           channel?: string
+          client_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -11724,6 +12144,10 @@ export type Database = {
           crm_contact_id: string | null
           crm_deal_id: string | null
           customer_notes: string | null
+          dead_at: string | null
+          dead_meetings: number | null
+          dead_reason: string | null
+          dead_stage: string | null
           dialed_at: string | null
           dialer_bookable: boolean | null
           email: string | null
@@ -11760,6 +12184,11 @@ export type Database = {
           released_at: string | null
           sales_team_size: string | null
           self_booking_widget_non_owner: boolean | null
+          signal_closed_at: string | null
+          signal_closed_reason: string | null
+          signal_list: string | null
+          signal_pool_id: string | null
+          signal_tier: string | null
           skipped_discovery: boolean
           source_type: string | null
           state: string | null
@@ -11772,6 +12201,7 @@ export type Database = {
           user_id: string
           website: string | null
           website_host: string | null
+          why_now: string | null
         }
         ComputedFields: never
         Insert: {
@@ -11796,6 +12226,10 @@ export type Database = {
           crm_contact_id?: string | null
           crm_deal_id?: string | null
           customer_notes?: string | null
+          dead_at?: string | null
+          dead_meetings?: number | null
+          dead_reason?: string | null
+          dead_stage?: string | null
           dialed_at?: string | null
           dialer_bookable?: boolean | null
           email?: string | null
@@ -11832,6 +12266,11 @@ export type Database = {
           released_at?: string | null
           sales_team_size?: string | null
           self_booking_widget_non_owner?: boolean | null
+          signal_closed_at?: string | null
+          signal_closed_reason?: string | null
+          signal_list?: string | null
+          signal_pool_id?: string | null
+          signal_tier?: string | null
           skipped_discovery?: boolean
           source_type?: string | null
           state?: string | null
@@ -11844,6 +12283,7 @@ export type Database = {
           user_id: string
           website?: string | null
           website_host?: string | null
+          why_now?: string | null
         }
         Update: {
           booking_link?: string | null
@@ -11867,6 +12307,10 @@ export type Database = {
           crm_contact_id?: string | null
           crm_deal_id?: string | null
           customer_notes?: string | null
+          dead_at?: string | null
+          dead_meetings?: number | null
+          dead_reason?: string | null
+          dead_stage?: string | null
           dialed_at?: string | null
           dialer_bookable?: boolean | null
           email?: string | null
@@ -11903,6 +12347,11 @@ export type Database = {
           released_at?: string | null
           sales_team_size?: string | null
           self_booking_widget_non_owner?: boolean | null
+          signal_closed_at?: string | null
+          signal_closed_reason?: string | null
+          signal_list?: string | null
+          signal_pool_id?: string | null
+          signal_tier?: string | null
           skipped_discovery?: boolean
           source_type?: string | null
           state?: string | null
@@ -11915,6 +12364,7 @@ export type Database = {
           user_id?: string
           website?: string | null
           website_host?: string | null
+          why_now?: string | null
         }
         Relationships: [
           {
@@ -13073,142 +13523,6 @@ export type Database = {
         }
         Relationships: []
       }
-      nl_email_leads: {
-        Row: {
-          city: string | null
-          contact_id: string | null
-          created_at: string
-          firm_name: string
-          followup_count: number
-          id: string
-          last_followup_at: string | null
-          lead_id: string | null
-          media_kind: string | null
-          media_notes: string | null
-          media_title: string | null
-          media_url: string | null
-          outcome_at: string | null
-          owner_email: string
-          owner_first: string | null
-          owner_name: string | null
-          podcast_name: string | null
-          podcast_url: string | null
-          pool_firm_id: string | null
-          rep_user_id: string
-          research_status: string
-          researched_at: string | null
-          sent_at: string | null
-          sent_from: string | null
-          state: string | null
-          status: string
-          verified_at: string | null
-          verify_request_id: number | null
-          verify_result: string | null
-          verify_status: string
-          website: string | null
-          youtube_checked_at: string | null
-          youtube_source: string | null
-          youtube_status: string
-          youtube_url: string | null
-          yt_request_id: number | null
-          yt_stage: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          city?: string | null
-          contact_id?: string | null
-          created_at?: string
-          firm_name: string
-          followup_count?: number
-          id?: string
-          last_followup_at?: string | null
-          lead_id?: string | null
-          media_kind?: string | null
-          media_notes?: string | null
-          media_title?: string | null
-          media_url?: string | null
-          outcome_at?: string | null
-          owner_email: string
-          owner_first?: string | null
-          owner_name?: string | null
-          podcast_name?: string | null
-          podcast_url?: string | null
-          pool_firm_id?: string | null
-          rep_user_id: string
-          research_status?: string
-          researched_at?: string | null
-          sent_at?: string | null
-          sent_from?: string | null
-          state?: string | null
-          status?: string
-          verified_at?: string | null
-          verify_request_id?: number | null
-          verify_result?: string | null
-          verify_status?: string
-          website?: string | null
-          youtube_checked_at?: string | null
-          youtube_source?: string | null
-          youtube_status?: string
-          youtube_url?: string | null
-          yt_request_id?: number | null
-          yt_stage?: string | null
-        }
-        Update: {
-          city?: string | null
-          contact_id?: string | null
-          created_at?: string
-          firm_name?: string
-          followup_count?: number
-          id?: string
-          last_followup_at?: string | null
-          lead_id?: string | null
-          media_kind?: string | null
-          media_notes?: string | null
-          media_title?: string | null
-          media_url?: string | null
-          outcome_at?: string | null
-          owner_email?: string
-          owner_first?: string | null
-          owner_name?: string | null
-          podcast_name?: string | null
-          podcast_url?: string | null
-          pool_firm_id?: string | null
-          rep_user_id?: string
-          research_status?: string
-          researched_at?: string | null
-          sent_at?: string | null
-          sent_from?: string | null
-          state?: string | null
-          status?: string
-          verified_at?: string | null
-          verify_request_id?: number | null
-          verify_result?: string | null
-          verify_status?: string
-          website?: string | null
-          youtube_checked_at?: string | null
-          youtube_source?: string | null
-          youtube_status?: string
-          youtube_url?: string | null
-          yt_request_id?: number | null
-          yt_stage?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "nl_email_leads_lead_id_fkey"
-            columns: ["lead_id"]
-            isOneToOne: false
-            referencedRelation: "nl_bdr_leads"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "nl_email_leads_pool_firm_id_fkey"
-            columns: ["pool_firm_id"]
-            isOneToOne: false
-            referencedRelation: "nl_lead_pool_firms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       nl_email_optouts: {
         Row: {
           created_at: string
@@ -13329,8 +13643,6 @@ export type Database = {
       }
       nl_lead_auto_pull_settings: {
         Row: {
-          email_enabled: boolean
-          email_per_day: number
           enabled: boolean
           id: number
           leads_per_day: number
@@ -13338,16 +13650,12 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          email_enabled?: boolean
-          email_per_day?: number
           enabled?: boolean
           id?: number
           leads_per_day?: number
           updated_at?: string
         }
         Update: {
-          email_enabled?: boolean
-          email_per_day?: number
           enabled?: boolean
           id?: number
           leads_per_day?: number
@@ -21436,6 +21744,10 @@ export type Database = {
         }
         Returns: number
       }
+      firm_claim_signal_leads: {
+        Args: { p_client_id: string; p_count?: number }
+        Returns: number
+      }
       firm_dialer_find_by_phone: {
         Args: { _digits: string; p_client_id: string }
         Returns: {
@@ -21462,6 +21774,10 @@ export type Database = {
           p_slug: string
         }
         Returns: string
+      }
+      firm_log_login: {
+        Args: { p_client_id: string; p_user_agent?: string }
+        Returns: undefined
       }
       firm_mark_dnc: {
         Args: {
@@ -21552,10 +21868,46 @@ export type Database = {
           user_id: string
         }[]
       }
+      firm_reset_mfa: {
+        Args: { p_client_id: string; p_user_id: string }
+        Returns: number
+      }
+      firm_sent_messages: {
+        Args: { p_client_id: string; p_from: string; p_to: string }
+        Returns: {
+          body: string
+          channel: string
+          recipient: string
+          sent_at: string
+          status: string
+          subject: string
+          template: string
+        }[]
+      }
       firm_set_my_avatar: {
         Args: { _url: string; p_client_id: string }
         Returns: undefined
       }
+      firm_set_my_room: {
+        Args: { p_client_id: string; p_url: string }
+        Returns: undefined
+      }
+      firm_signal_cleanup: { Args: { p_client_id: string }; Returns: number }
+      firm_signal_cleanup_due: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      firm_signal_ingest: {
+        Args: {
+          p_client_id: string
+          p_closures: Json
+          p_leads: Json
+          p_source?: string
+        }
+        Returns: Json
+      }
+      firm_signal_new_key: { Args: { p_client_id: string }; Returns: string }
+      firm_signal_summary: { Args: { p_client_id: string }; Returns: Json }
       firm_team_logins: {
         Args: { p_client_id: string }
         Returns: {
@@ -21611,6 +21963,7 @@ export type Database = {
           _starts_at: string
         }[]
       }
+      get_public_firm_branding: { Args: { _slug_or_id: string }; Returns: Json }
       get_public_firm_calendar: {
         Args: { _slug_or_id: string }
         Returns: {
@@ -21898,28 +22251,6 @@ export type Database = {
       nl_dialer_lead_details: { Args: { _lead_ids: string[] }; Returns: Json }
       nl_digits: { Args: { _t: string }; Returns: string }
       nl_dnc_flags: { Args: { _phones: string[] }; Returns: string[] }
-      nl_email_followup_done: {
-        Args: { _id: string; _undo?: boolean }
-        Returns: undefined
-      }
-      nl_email_pull_daily: { Args: Record<PropertyKey, never>; Returns: number }
-      nl_email_pull_for: {
-        Args: { _count?: number; _rep: string }
-        Returns: number
-      }
-      nl_email_pull_now: {
-        Args: { _count?: number; _rep: string }
-        Returns: number
-      }
-      nl_email_set_status: {
-        Args: { _id: string; _sent_from?: string; _status: string }
-        Returns: undefined
-      }
-      nl_email_verify_tick: {
-        Args: Record<PropertyKey, never>
-        Returns: number
-      }
-      nl_email_youtube_tick: { Args: Record<PropertyKey, never>; Returns: Json }
       nl_first_name: { Args: { _full: string }; Returns: string }
       nl_inbox_effective_limit: {
         Args: {
@@ -21934,6 +22265,7 @@ export type Database = {
         Args: { _already_warm?: boolean; _warm_start: string }
         Returns: number
       }
+      nl_is_dead_label: { Args: { _label: string }; Returns: boolean }
       nl_is_form1: {
         Args: { _att: string; _resched: number; _src: string }
         Returns: boolean
@@ -22085,10 +22417,6 @@ export type Database = {
           lat: number
           lng: number
         }[]
-      }
-      nl_pool_claim_email_for: {
-        Args: { _city: string; _count: number; _rep: string; _state: string }
-        Returns: number
       }
       nl_pool_claim_for: {
         Args: {

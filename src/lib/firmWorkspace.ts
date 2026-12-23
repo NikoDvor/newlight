@@ -147,7 +147,7 @@ export interface MonitorHousehold {
   review_every_months?: number | null; created_at?: string | null;
 }
 export interface MonitorMember { household_id: string; full_name: string; birth_date?: string | null }
-export interface MonitorHolding { household_id: string; label: string; kind: string; status: string; renewal_at?: string | null }
+export interface MonitorHolding { household_id: string; label: string; kind: string; status: string; renewal_at?: string | null; conversion_by?: string | null; beneficiary_checked_at?: string | null }
 export interface MonitorAlert { key: string; household_id: string; household: string; kind: string; title: string; due: string; tone: "red" | "amber" | "blue" }
 
 const DAY = 86400000;
@@ -183,7 +183,21 @@ export function monitorAlerts(households: MonitorHousehold[], members: MonitorMe
     if (age === 65 && days <= 120) out.push({ key: `medicare:${m.household_id}:${m.full_name}`, household_id: m.household_id, household: name.get(m.household_id) || "", kind: "medicare", title: `${m.full_name} turns 65 (Medicare)`, due: iso(next), tone: "amber" });
   }
   for (const p of holdings) {
-    if (!p.renewal_at || p.status === "lapsed") continue;
+    const hn = name.get(p.household_id) || "";
+    // Insurance (Dec 23 2026, Phase 4): lapses, term conversion deadlines and yearly beneficiary checks.
+    if (p.status === "lapsed" || p.status === "grace") {
+      out.push({ key: `lapse:${p.household_id}:${p.label}`, household_id: p.household_id, household: hn, kind: "lapse", title: `${p.label} ${p.status === "grace" ? "is in its grace period" : "lapsed: check reinstatement"}`, due: iso(now), tone: "red" });
+      continue;
+    }
+    if (p.conversion_by) {
+      const cd = Math.floor((new Date(p.conversion_by + "T00:00:00Z").getTime() - now.getTime()) / DAY);
+      if (cd >= -1 && cd <= 90) out.push({ key: `convert:${p.household_id}:${p.label}`, household_id: p.household_id, household: hn, kind: "conversion", title: `${p.label}: conversion deadline ${cd <= 30 ? "close" : "coming"}`, due: p.conversion_by, tone: cd <= 30 ? "red" : "amber" });
+    }
+    if (/policy|annuity|life|insurance/i.test(p.kind) && p.status !== "closed") {
+      const last = p.beneficiary_checked_at ? new Date(p.beneficiary_checked_at + "T00:00:00Z") : null;
+      if (!last || now.getTime() - last.getTime() > 365 * DAY) out.push({ key: `bene:${p.household_id}:${p.label}`, household_id: p.household_id, household: hn, kind: "beneficiary", title: `${p.label}: ${last ? "beneficiary check due (yearly)" : "beneficiaries never checked"}`, due: iso(now), tone: "amber" });
+    }
+    if (!p.renewal_at) continue;
     const days = Math.floor((new Date(p.renewal_at + "T00:00:00Z").getTime() - now.getTime()) / DAY);
     // Recruiters (Dec 22 2026): a placement's renewal date is the end of its replacement guarantee.
     if (p.kind === "placement") {

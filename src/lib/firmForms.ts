@@ -240,3 +240,27 @@ export function missingRequired(fields: FormField[], answers: Record<string, unk
     return v == null || v === "" || v === false || (Array.isArray(v) && v.length === 0);
   }).map((x) => x.label);
 }
+
+// Medicare Scope of Appointment (Dec 23 2026, Phase 3): insurance firms selling Medicare send this before the sales
+// meeting ({form_link} in the approved confirmation). CMS: the beneficiary chooses the product types to discuss;
+// signed SOAs are kept 10 years. No 48-hour wait for 2027 plan years. Kept apart from FormKind so activation's
+// three standard forms stay as they are.
+export type AnyFormKind = FormKind | "soa";
+export const SOA_KIND = { k: "soa" as const, l: "Medicare Scope of Appointment", hint: "Signed before a Medicare sales meeting: the plan types the person agrees to discuss." };
+const soaField = (id: string, label: string, type: FieldType, extra: Partial<FormField> = {}): FormField => ({ id, label, type, ...extra });
+export const SOA_TEMPLATE: { kind: "soa"; title: string; intro: string; fields: FormField[] } = {
+  kind: "soa",
+  title: "Scope of Sales Appointment Confirmation",
+  intro: "Medicare requires us to record the types of products you want to discuss before our meeting. Choosing a product here doesn't commit you to enroll, and it won't affect your current coverage.",
+  fields: [
+    soaField("products", "Products you'd like to discuss", "multiselect", { required: true, options: ["Medicare Advantage plans (Part C) and cost plans", "Stand-alone Medicare prescription drug plans (Part D)", "Medicare Supplement (Medigap) products", "Dental, vision, hearing products", "Hospital indemnity products"] }),
+    soaField("name", "Beneficiary name", "text", { required: true }),
+    soaField("phone", "Phone", "phone", { required: true }),
+    soaField("email", "Email", "email"),
+    soaField("rep", "Name of the agent you're meeting", "text"),
+    soaField("meeting_date", "Meeting date", "date", { required: true }),
+    soaField("method", "How we'll meet", "select", { required: true, options: ["In person", "Phone", "Video call"] }),
+    soaField("signed_by_representative", "Signing as an authorized representative?", "yesno"),
+    soaField("consent", "I agree to discuss the products checked above. I understand this is not an enrollment.", "consent", { required: true }),
+  ],
+};

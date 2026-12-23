@@ -24,6 +24,14 @@ describe("firm monitoring", () => {
     expect(keys).toContain("rmd_age:a");
     expect(keys).toContain("renewal:b");
     expect(keys.some((k) => k.endsWith(":c"))).toBe(false);
+    expect(keys).toContain("beneficiary:b");
+  });
+  it("flags insurance lapses, conversion deadlines and yearly beneficiary checks", () => {
+    const hh = [{ id: "b", name: "Lee", status: "client", last_review_at: "2026-11-01", last_contact_at: "2026-12-01" }];
+    const k = (holdings: any[]) => monitorAlerts(hh, [], holdings, now).map((a) => a.kind);
+    expect(k([{ household_id: "b", label: "Whole life", kind: "policy", status: "lapsed" }])).toEqual(["lapse"]);
+    expect(k([{ household_id: "b", label: "Term", kind: "policy", status: "in_force", conversion_by: "2027-01-20", beneficiary_checked_at: "2026-06-01" }])).toEqual(["conversion"]);
+    expect(k([{ household_id: "b", label: "Brokerage", kind: "account", status: "open" }])).toEqual([]);
   });
 });
 

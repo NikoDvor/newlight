@@ -26,14 +26,19 @@ import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@
 
 import { DAY_NAMES, RECRUITER_ADDONS, pullTimes, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
 
+import { BILLING_MODES, helpFor, type BillingMode } from "@/lib/form4Help";
+import { InfoTip } from "@/components/ui/InfoTip";
+
 const db = supabase as any;
 const DRAFT = "firm-form-4";
 const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
 const BG = "transparent";
 const box = "rounded-2xl border border-white/10 bg-[hsla(218,42%,10%,.75)] backdrop-blur-xl p-5";
 
-function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
-  return <label className={`block ${wide ? "sm:col-span-2" : ""}`}><span className="mb-1 block text-[11px] text-white/50">{label}</span>{children}</label>;
+// Dec 23 2026 (Niko): every Form 4 question has a "?" that explains what it is (src/lib/form4Help.ts).
+function Field({ label, children, wide, help }: { label: string; children: ReactNode; wide?: boolean; help?: string }) {
+  const h = help ?? helpFor(label);
+  return <label className={`block ${wide ? "sm:col-span-2" : ""}`}><span className="mb-1 flex items-center text-[11px] text-white/50">{label}{h && <InfoTip text={h} />}</span>{children}</label>;
 }
 function Choice<T extends string>({ value, options, onChange }: { value: T | ""; options: { k: T; l: string; d?: string }[]; onChange: (v: T) => void }) {
   return (
@@ -57,7 +62,7 @@ function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChan
   const tick = (label: string, on: boolean, set: (b: boolean) => void, note?: string) => (
     <label className="flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-sm text-white">
       <input type="checkbox" className="mt-1" checked={on} onChange={(e) => set(e.target.checked)} />
-      <span>{label}{note && <span className="block text-[11px] text-white/45">{note}</span>}</span>
+      <span>{label}{note && <InfoTip text={note} />}{note && <span className="block text-[11px] text-white/45">{note}</span>}</span>
     </label>
   );
   const problems = recruiterSetupProblems(v);
@@ -97,6 +102,21 @@ function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChan
           {tick("AdvizorPro is connected to their Claude account — turn on the daily pull", v.claude_pull_enabled, (b) => up({ claude_pull_enabled: b }))}
         </div>
       </>}
+      {v.addons.signing_billing && <div className="mt-4">
+        <p className="mb-2 flex items-center text-[11px] font-semibold uppercase tracking-wider text-white/50">Who runs signing & billing<InfoTip text="Pick who sends fee agreements, bills retainers and invoices placements. Either way the app keeps every engagement, fee, placement and guarantee date so reports and check-ins work." /></p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {BILLING_MODES.map((m) => {
+            const on = (v.billing_mode || "newlight") === m.k;
+            return (
+              <button key={m.k} type="button" onClick={() => up({ billing_mode: m.k as BillingMode })}
+                className={`rounded-xl border p-3 text-left ${on ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
+                <p className="text-sm font-semibold text-white">{on ? "✓ " : ""}{m.l}</p>
+                <ul className="mt-1.5 space-y-1 text-[11px] text-white/60">{m.steps.map((st) => <li key={st}>• {st}</li>)}</ul>
+              </button>
+            );
+          })}
+        </div>
+      </div>}
       {v.addons.in_app_calling && <div className="mt-3">{tick("Call-recording announcement plays at the start of every call", v.recording_announcement_ok, (b) => up({ recording_announcement_ok: b }), "Required before in-app calling goes live (attorney review still open).")}</div>}
       {problems.length > 0 && <ul className="mt-3 space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-3 py-2 text-[11px] text-amber-200">{problems.map((p) => <li key={p}>• {p}</li>)}</ul>}
     </div>

@@ -23,7 +23,7 @@ CREATE INDEX IF NOT EXISTS firm_change_log_client_at ON public.firm_change_log (
 CREATE INDEX IF NOT EXISTS firm_change_log_row ON public.firm_change_log (table_name, row_id);
 ALTER TABLE public.firm_change_log ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "firm managers read" ON public.firm_change_log;
-CREATE POLICY "firm managers read" ON public.firm_change_log FOR SELECT
+CREATE POLICY "firm managers read" ON public.firm_change_log FOR SELECT TO authenticated
   USING ((SELECT private.firm_all_access()) OR (client_id = ANY ((SELECT private.firm_access_ids())::uuid[]) AND private.firm_manager((SELECT auth.uid()), client_id)));
 GRANT SELECT ON public.firm_change_log TO authenticated;
 
@@ -133,7 +133,7 @@ CREATE TABLE IF NOT EXISTS public.firm_login_log (
 CREATE INDEX IF NOT EXISTS firm_login_log_client_at ON public.firm_login_log (client_id, signed_in_at DESC);
 ALTER TABLE public.firm_login_log ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "firm managers read" ON public.firm_login_log;
-CREATE POLICY "firm managers read" ON public.firm_login_log FOR SELECT
+CREATE POLICY "firm managers read" ON public.firm_login_log FOR SELECT TO authenticated
   USING ((SELECT private.firm_all_access()) OR user_id = (SELECT auth.uid())
     OR (client_id = ANY ((SELECT private.firm_access_ids())::uuid[]) AND private.firm_manager((SELECT auth.uid()), client_id)));
 GRANT SELECT ON public.firm_login_log TO authenticated;

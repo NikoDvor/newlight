@@ -7,15 +7,15 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useFirm } from "./firmCtx";
 import { PageHeader, card, db, inputCls, NotReady } from "./firmUi";
 import { FormFieldsEditor } from "@/components/firm/FormFieldsEditor";
-import { FORM_KINDS, formTemplate, formSlug, type FormKind, type FormField } from "@/lib/firmForms";
+import { FORM_KINDS, formTemplate, formSlug, SOA_KIND, SOA_TEMPLATE, type AnyFormKind, type FormKind, type FormField } from "@/lib/firmForms";
 
-interface FormRow { id: string; kind: FormKind; title: string; intro: string | null; slug: string; fields: FormField[]; active: boolean }
+interface FormRow { id: string; kind: AnyFormKind; title: string; intro: string | null; slug: string; fields: FormField[]; active: boolean }
 interface Sub { id: string; form_id: string; contact_name: string | null; email: string | null; phone: string | null; answers: Record<string, { q: string; a: any }>; created_at: string }
 
 export default function FirmForms() {
   const { firm } = useFirm();
   const { user } = useWorkspace();
-  const [kind, setKind] = useState<FormKind>("booking");
+  const [kind, setKind] = useState<AnyFormKind>("booking");
   const [rows, setRows] = useState<FormRow[] | null>(null);
   const [missing, setMissing] = useState(false);
   const [draft, setDraft] = useState<{ title: string; intro: string; fields: FormField[] } | null>(null);
@@ -34,7 +34,7 @@ export default function FirmForms() {
   const row = rows?.find((r) => r.kind === kind);
   useEffect(() => {
     if (rows === null) return;
-    const t = row || formTemplate(firm.firm_type, kind);
+    const t = row || (kind === "soa" ? SOA_TEMPLATE : formTemplate(firm.firm_type, kind as FormKind));
     setDraft({ title: t.title, intro: t.intro || "", fields: t.fields });
   }, [rows, row, kind, firm.firm_type]);
 
@@ -46,7 +46,7 @@ export default function FirmForms() {
     const payload = { client_id: firm.id, kind, title: draft.title, intro: draft.intro || null, fields: draft.fields, updated_by: user?.id, updated_at: new Date().toISOString() };
     const { error } = row
       ? await db.from("firm_forms").update(payload).eq("id", row.id)
-      : await db.from("firm_forms").insert({ ...payload, slug: formSlug(firm.business_name, kind) });
+      : await db.from("firm_forms").insert({ ...payload, slug: formSlug(firm.business_name, kind as FormKind) });
     setSaving(false);
     if (error) return toast.error(error.message);
     toast.success(row ? "Saved" : "Saved and published"); load();
@@ -58,7 +58,7 @@ export default function FirmForms() {
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Forms" sub="Your booking, discovery and onboarding forms. Each has its own link to share." />
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
-        {FORM_KINDS.map((k) => {
+        {[...FORM_KINDS, ...(firm.firm_type === "insurance" || firm.firm_type === "hybrid" ? [SOA_KIND] : [])].map((k) => {
           const live = rows?.find((r) => r.kind === k.k);
           return (
             <button key={k.k} onClick={() => setKind(k.k)} className={`text-left rounded-xl border p-3 ${kind === k.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
@@ -84,7 +84,7 @@ export default function FirmForms() {
           <FormFieldsEditor fields={draft.fields} onChange={(fields) => setDraft({ ...draft, fields })} />
           <div className="mt-4 flex flex-wrap gap-2">
             <Button onClick={save} disabled={saving} className="bg-[hsl(211,96%,55%)]">{saving ? "Saving…" : row ? "Save" : "Save and publish"}</Button>
-            <Button variant="ghost" className="text-white/50" onClick={() => { const t = formTemplate(firm.firm_type, kind); setDraft({ title: t.title, intro: t.intro, fields: t.fields }); }}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset to template</Button>
+            <Button variant="ghost" className="text-white/50" onClick={() => { const t = kind === "soa" ? SOA_TEMPLATE : formTemplate(firm.firm_type, kind); setDraft({ title: t.title, intro: t.intro, fields: t.fields }); }}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset to template</Button>
           </div>
         </div>
       )}
