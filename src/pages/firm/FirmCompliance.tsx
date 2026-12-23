@@ -2,6 +2,7 @@
 // and exam export. Nothing a firm publishes or sends should skip the queue; every decision is kept.
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { zipFiles } from "@/lib/zip";
+import { consentCsv } from "@/lib/firmDialerExtras";
 import { endorsementItems, endorsementMissing, reReviewDue, secLinks } from "@/lib/endorsementRules";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ClipboardCheck, Copy, Download, Plus, Trash2, X } from "lucide-react";
@@ -581,6 +582,7 @@ const EXAM_ITEMS: [string, string, string][] = [
   ["logins", "Sign-ins", "Every sign-in with whether the authenticator step was passed."],
   ["ai", "AI & compliance checks", "Every draft checked by the rules and AI review, with the verdict."],
   ["documents", "Document index", "Every stored document with its category, hold and keep-until date."],
+  ["intake", "Lead arrivals & consent", "Every lead that came in (webhook, CSV, vendors) with its consent wording, certificate and what happened to it."],
   ["dnc", "Do-not-call list", "Every number on the firm's list and when it was added."],
   ["team", "Team & access", "Everyone with access, their position and licensed states."],
 ];
@@ -635,6 +637,10 @@ export function ExamExport() {
     if (k === "documents") {
       const { data } = await db.from("firm_vault_items").select("created_at, title, category, household_id, mime_type, size_bytes, legal_hold, retain_until, uploaded_by, storage_path").order("created_at").limit(20000);
       return ["document-index", toCsv(data || [], ["created_at", "title", "category", "household_id", "mime_type", "size_bytes", "legal_hold", "retain_until", "uploaded_by", "storage_path"])];
+    }
+    if (k === "intake") {
+      const { data } = await db.from("firm_lead_intake").select("received_at, pipe, vendor, vendor_lead_id, status, note, is_test, normalized").eq("client_id", scope.clientId).gte("received_at", from).lte("received_at", end).order("received_at").limit(50000);
+      return ["lead-arrivals-and-consent", consentCsv(data || [])];
     }
     if (k === "dnc") {
       const { data } = await db.from("firm_dnc").select("phone_normalized, reason, created_at").order("created_at");

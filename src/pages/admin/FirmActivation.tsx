@@ -299,7 +299,10 @@ export default function FirmActivation() {
       if (s.firm_type && s.firm_type !== "recruiter") {
         const dl = s.dialer || defaultDialer(s.firm_type, s.team.length);
         const base = { client_id: id, calling_start: dl.calling_start, calling_end: dl.calling_end };
-        const { error: de } = await db.from("firm_compliance_settings").upsert({ ...base, dialer_settings: dl }, { onConflict: "client_id" });
+        // Keep what was set after activation (pool autopilot and its last run) when Form 4 is saved again.
+        const { data: had } = await db.from("firm_compliance_settings").select("dialer_settings").eq("client_id", id).maybeSingle();
+        const keep = had?.dialer_settings?.autopilot ? { autopilot: had.dialer_settings.autopilot } : {};
+        const { error: de } = await db.from("firm_compliance_settings").upsert({ ...base, dialer_settings: { ...dl, ...keep } }, { onConflict: "client_id" });
         if (de) await db.from("firm_compliance_settings").upsert(base, { onConflict: "client_id" });
       }
       let cleared = "";

@@ -1,14 +1,18 @@
 // Dec 23 2026 (Niko): the firm Dialer's selling point — lanes, Today's 10 and the one-page briefing.
 // Shown only in financial firm accounts (RIA, BD advisor, hybrid, insurance). Rules: src/lib/leadScore.ts,
 // src/lib/voiceRules.ts, src/lib/firmLeadColumns.ts (tested in src/test/firmDialer.test.ts).
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useContext, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { canContact } from "@/lib/voiceRules";
 import { scoreLead, laneOf, todaysTen, whyToday, LANE_LABEL, type Lane, type ScoreResult } from "@/lib/leadScore";
 import { buildBriefing } from "@/lib/firmLeadColumns";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Phone, Sparkles, ShieldCheck, FileText } from "lucide-react";
+import { Phone, Sparkles, ShieldCheck, FileText, Map as MapIcon, Gauge } from "lucide-react";
+import { FirmSessionContext } from "@/lib/firmTeam";
+import { FirmLeadExtras, useFirmExtrasData } from "./FirmLeadExtras";
+import { FirmSpeedBoard } from "./FirmSpeedBoard";
+import { STATE_TILES, stateCounts } from "@/lib/firmDialerExtras";
 
 const db = supabase as any;
 type AnyLead = Record<string, any> & { id: string };
@@ -24,6 +28,10 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
   const [brief, setBrief] = useState<AnyLead | null>(null);
   const [speed, setSpeed] = useState(5);
   const [now, setNow] = useState(() => new Date());
+  const session = useContext(FirmSessionContext);
+  const extras = useFirmExtrasData();
+  const [view, setView] = useState<"list" | "map" | "team">("list");
+  const [stateF, setStateF] = useState<string | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
 
   useEffect(() => {
@@ -49,12 +57,15 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
       const score: ScoreResult = scoreLead(l as any, firmType, { now, attempts: os.length, lastOutcome: os[0]?.outcome, lastOutcomeAt: os[0]?.logged_at, dnc: isDnc, medicareCold, mailOnly });
       const inbound = /form|inbound|webhook|vendor|website|referral|campaign/i.test(`${l.lead_source || ""} ${l.source_type || ""}`) || l.contact_basis === "inquiry" || l.contact_basis === "consented";
       const lane: Lane = laneOf({ score, createdAt: l.created_at, callbackAt: l.callback_at, callable: contact.level !== "block" && !mailOnly, inbound, touched: os.length > 0 }, now, speed);
-      return { lead: l, contact, score, lane, attempts: os.length, createdAt: l.created_at, callbackAt: l.callback_at };
+      return { lead: l, contact, score, lane, attempts: os.length, createdAt: l.created_at, callbackAt: l.callback_at, lastOutcome: os[0]?.outcome as string | undefined };
     });
   }, [leads, outcomes, dnc, win, now, firmType, speed]);
 
   const counts = useMemo(() => { const c: Record<Lane, number> = { now: 0, callback: 0, ready: 0, later: 0, blocked: 0 }; for (const r of rows) c[r.lane]++; return c; }, [rows]);
-  const top = useMemo(() => todaysTen(rows), [rows]);
+  const shown = useMemo(() => (stateF ? rows.filter((r) => String(r.lead.state || "").toUpperCase() === stateF) : rows), [rows, stateF]);
+  const top = useMemo(() => todaysTen(shown), [shown]);
+  const byState = useMemo(() => stateCounts(rows.filter((r) => r.lane !== "blocked").map((r) => r.lead as { state?: string | null })), [rows]);
+  const maxState = Math.max(1, ...Object.values(byState));
   const b = brief ? rows.find((r) => r.lead.id === brief.id) : null;
   const briefing = b ? buildBriefing(b.lead, firmType, { score: b.score, localTime: b.contact.localLabel, contact: b.contact.reasons }) : null;
 
@@ -68,8 +79,32 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
             <span key={k} className={`rounded-full border px-2 py-0.5 ${k === "now" && counts.now ? "border-[hsla(0,85%,60%,.5)] text-[hsl(0,85%,72%)]" : "border-white/10 text-white/55"}`}>{LANE_LABEL[k]} · <b className="text-white/85">{counts[k]}</b></span>
           ))}
         </div>
+        <div className="flex gap-1">
+          <button type="button" onClick={() => setView(view === "map" ? "list" : "map")} className={`rounded-md border px-2 py-0.5 text-[11px] ${view === "map" ? "border-white/30 text-white" : "border-white/10 text-white/55"}`}><MapIcon className="mr-1 inline h-3 w-3" />Map</button>
+          {session.canManageTeam && <button type="button" onClick={() => setView(view === "team" ? "list" : "team")} className={`rounded-md border px-2 py-0.5 text-[11px] ${view === "team" ? "border-white/30 text-white" : "border-white/10 text-white/55"}`}><Gauge className="mr-1 inline h-3 w-3" />Team speed</button>}
+        </div>
       </div>
-      {top.length === 0 ? (
+      {view === "map" && (
+        <div className="mb-3">
+          <div className="grid gap-[3px]" style={{ gridTemplateColumns: "repeat(11, minmax(0, 1fr))" }}>
+            {Array.from({ length: 8 * 11 }, (_, i) => {
+              const t = STATE_TILES.find(([, r, c]) => r * 11 + c === i);
+              if (!t) return <span key={i} />;
+              const n = byState[t[0]] || 0;
+              const on = stateF === t[0];
+              return (
+                <button key={i} type="button" disabled={!n} onClick={() => setStateF(on ? null : t[0])} title={`${t[0]}: ${n} leads`}
+                  className={`aspect-square rounded-[4px] text-[9px] font-semibold leading-tight ${on ? "ring-2 ring-white" : ""} ${n ? "text-white" : "text-white/25"}`}
+                  style={{ background: n ? `hsla(197,100%,55%,${0.18 + 0.7 * (n / maxState)})` : "rgba(255,255,255,.03)" }}>
+                  {t[0]}{n ? <span className="block text-[8px] font-normal opacity-80">{n}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1 text-[10.5px] text-white/40">{stateF ? <>Showing {stateF} only · <button type="button" className="underline" onClick={() => setStateF(null)}>show all</button></> : "Tap a state to see only its leads."}</p>
+        </div>
+      )}
+      {view === "team" && scope?.clientId ? <FirmSpeedBoard clientId={scope.clientId} goalMinutes={speed} /> : top.length === 0 ? (
         <p className="py-3 text-center text-xs text-white/45">Nothing to call right now. New leads, due callbacks and your best leads show here first.</p>
       ) : (
         <ol className="divide-y divide-white/[0.06]">
@@ -111,6 +146,7 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
                 <p className="mt-1">{b.contact.level === "ok" ? `OK to call · ${b.contact.localLabel} their time` : b.contact.reasons.join(" · ")}</p>
                 <p className="mt-1">Attempts so far: {b.attempts}. Calls are capped at 3 per 24 hours.</p>
               </div>
+              <FirmLeadExtras lead={b.lead} lastOutcome={b.lastOutcome} data={extras} />
               <div className="mt-4 flex gap-2">
                 <button type="button" onClick={() => { onOpen(b.lead); setBrief(null); }} className="flex-1 rounded-md border border-white/15 py-2 text-sm text-white/85">Full history</button>
                 {onCall && b.contact.level !== "block" && <button type="button" onClick={() => { onCall(b.lead); }} className="flex-1 rounded-md bg-[hsl(142,72%,40%)] py-2 text-sm font-semibold text-white">Call</button>}

@@ -1,0 +1,29 @@
+# Dec 23 2026 (Niko): monthly load of public DOL Form 5500 plan sponsors for the firm pool autopilot.
+# Needs two repository secrets (GitHub → Settings → Secrets and variables → Actions):
+#   DOL_INGEST_URL = https://<project>.supabase.co/functions/v1/dol5500-ingest
+#   DOL_LOADER_KEY = the nlld_… key made in the app (Get Leads → Pool autopilot → NewLight feed, admins only)
+# Does nothing until both are set. Run it by hand from the Actions tab the first time.
+name: Load DOL 5500 sponsors
+on:
+  schedule: [{ cron: "40 9 3 * *" }]   # 3rd of each month (DOL updates around the 1st)
+  workflow_dispatch:
+    inputs:
+      years: { description: "Form years, e.g. 2024,2025 (blank = last two)", required: false }
+concurrency: { group: load-dol-5500, cancel-in-progress: false }
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      INGEST_URL: ${{ secrets.DOL_INGEST_URL }}
+      LOADER_KEY: ${{ secrets.DOL_LOADER_KEY }}
+      YEARS: ${{ github.event.inputs.years }}
+    steps:
+      - uses: actions/checkout@v4
+        if: env.INGEST_URL != '' && env.LOADER_KEY != ''
+      - uses: actions/setup-node@v4
+        if: env.INGEST_URL != '' && env.LOADER_KEY != ''
+        with: { node-version: 22 }
+      - name: Load
+        if: env.INGEST_URL != '' && env.LOADER_KEY != ''
+        run: npx --yes tsx scripts/load-dol-5500.ts
