@@ -3,6 +3,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { getAccountScope } from "@/lib/accountScope";
 import { FirmSessionContext } from "@/lib/firmTeam";
 import { SignalLeadsPanel } from "@/components/firm/SignalLeadsPanel";
+import { LeadSourcesPanel } from "@/components/firm/LeadSourcesPanel";
 import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -41,6 +42,7 @@ export default function FirmGetLeads() {
     <div className="space-y-6">
       <NewLightHero title="Get Leads" subtitle="Claim leads from your firm's pool. They move into My Leads and the Dialer." />
       {scope?.firmType === "recruiter" && <SignalLeadsPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
+      {scope && scope.firmType !== "recruiter" && <LeadSourcesPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-white/10 p-4 sm:p-5 lg:col-span-2" style={card}>
           <div className="grid gap-2 sm:grid-cols-3">
