@@ -18,6 +18,7 @@ const NO_CONTACT = [
 export const isConversation = (label: string) => !NO_CONTACT.includes(label.trim().toLowerCase());
 
 /** Outcomes that make a lead "dead" (lost / closed / unreachable). */
+// Keep in step with nl_is_dead_label() in the database (drizzle/migrations/0085_dead_lead_stage.sql).
 export const DEAD_LABELS = [
   "lost", "not interested", "wasn't interested — firm no", "didn't see the value", "don't see the value",
   "already has a marketing company", "already have someone", "in-house team", "business closed",

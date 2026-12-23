@@ -1,3 +1,4 @@
+import { LIVE_STAGES, deadByStage, diedAtLabel, diedAtStage, type LiveStage } from "@/lib/deadStage";
 import { leadCallStats, type LeadCallStats } from "@/lib/bdrOutcomes";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useIsContractor } from "@/hooks/useIsContractor";
@@ -30,6 +31,7 @@ interface Lead {
   pipeline_stage: string | null; status: string | null; called: boolean | null; callback_at: string | null;
   crm_deal_id: string | null; created_at: string; updated_at: string; outcome_history: { label: string; timestamp: string }[] | null;
   unattended_since: string | null; estimated_annual_value: number | null; closed_out_at: string | null;
+  dead_at?: string | null; dead_stage?: string | null; dead_reason?: string | null; dead_meetings?: number | null;
 }
 interface Ev {
   id: string; user_id?: string; lead_id: string | null; title: string | null; starts_at: string; ends_at: string | null; meeting_kind: string | null;
@@ -54,6 +56,7 @@ const lastOutcomeOf = (l: Lead) => (l.outcome_history || [])[(l.outcome_history 
 /** Why a lead is dead, or null if it isn't. Expired leads are shown in their own column, not as dead. */
 const deadReason = (l: Lead): string | null => {
   const lo = lastOutcomeOf(l)?.label || "";
+  if (l.dead_at) return l.dead_reason || l.closed_out_reason || lo || "Lost";
   if (l.closed_out_at) return l.closed_out_reason || lo || "Closed out";
   if (l.status === "closed_lost") return lo || "Lost";
   if (DEAD_LABELS.includes(lo.toLowerCase()) || /^lost at /i.test(lo)) return lo;
@@ -62,6 +65,7 @@ const deadReason = (l: Lead): string | null => {
 const stageOf = (l: Lead): Stage => {
   const s = (l.pipeline_stage || "").toLowerCase();
   if (s === "won" || l.status === "closed_won") return "won";
+  if (l.dead_at) return "dead"; // dead overrides Warm/Hot; the stage it died at is kept in dead_stage (src/lib/deadStage.ts)
   if (s === "hot") return "hot";
   if (s === "warm" || l.status === "appointment_booked") return "warm";
   if (s === "expired_no_close_prep") return "expired";
@@ -120,7 +124,7 @@ function useOrgData(admin = false) {
     if (!user?.id) return;
     const db = supabase as any;
     const mine = (q: any, col: string) => (admin ? q : q.eq(col, user.id));
-    const leadCols = "id,user_id,client_id,front_desk_phone,website,notes,objection_category,closed_out_reason,business_name,owner_name,phone,owner_direct_phone,email,city,state,niche,list_name,pipeline_stage,status,called,callback_at,crm_deal_id,created_at,updated_at,outcome_history,unattended_since,estimated_annual_value,closed_out_at";
+    const leadCols = "id,user_id,client_id,front_desk_phone,website,notes,objection_category,closed_out_reason,business_name,owner_name,phone,owner_direct_phone,email,city,state,niche,list_name,pipeline_stage,status,called,callback_at,crm_deal_id,created_at,updated_at,outcome_history,unattended_since,estimated_annual_value,closed_out_at,dead_at,dead_stage,dead_reason,dead_meetings";
     const pageLeads = async () => {
       const out: Lead[] = [];
       for (let from = 0; from < 50000; from += 1000) {
@@ -370,7 +374,7 @@ function useRiskBuckets(data: Data, facts: Facts, now: number) {
       }) },
       { k: "Warm/Hot with no next step", items: L.filter((l) => ["warm", "hot"].includes(stageOf(l)) && !facts[l.id]?.next && !l.callback_at && !facts[l.id]?.open.length).map((l) => ({ lead: l, why: "Nothing scheduled" })) },
     ];
-    const diedAt = (l: Lead) => lastOutcomeOf(l)?.timestamp || l.closed_out_at || l.updated_at;
+    const diedAt = (l: Lead) => l.dead_at || lastOutcomeOf(l)?.timestamp || l.closed_out_at || l.updated_at;
     const lost: { k: string; items: Acct[] }[] = [
       { k: "Expired (no Onboarding Prep (2))", items: L.filter((l) => stageOf(l) === "expired" && new Date(l.updated_at).getTime() >= weekAgo).map((l) => ({ lead: l, why: "Discovery held, Onboarding Prep (2) never filled" })) },
       { k: "Went dead", items: L.filter((l) => stageOf(l) === "dead" && new Date(diedAt(l)).getTime() >= weekAgo).map((l) => ({ lead: l, why: deadReason(l) || "Lost" })) },
@@ -604,7 +608,7 @@ function Insights({ data, facts, now }: { data: Data; facts: Facts; now: number 
     const held = data.events.filter((e) => isMeeting(e) && e.attendance === "attended" && inWk(e.starts_at)).length;
     const noShows = data.events.filter((e) => isMeeting(e) && e.attendance === "no_show" && inWk(e.starts_at)).length;
     const won = data.leads.filter((l) => stageOf(l) === "won" && inWk(l.updated_at)).length;
-    const died = data.leads.filter((l) => stageOf(l) === "dead" && inWk(l.closed_out_at || l.updated_at)).length;
+    const died = data.leads.filter((l) => stageOf(l) === "dead" && inWk(l.dead_at || l.closed_out_at || l.updated_at)).length;
     const expired = data.leads.filter((l) => stageOf(l) === "expired" && inWk(l.updated_at)).length;
     return [
       { k: "Meetings booked", v: booked, c: "hsl(197,100%,68%)" }, { k: "Meetings held", v: held, c: "hsl(142,72%,60%)" },
@@ -1203,10 +1207,11 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
 function DeadLeads({ data, now, openLead }: { data: Data; now: number; openLead: (id: string) => void }) {
   const [view, setView] = useState<"all" | "early" | "due" | "repair" | "reached" | "never">("all");
   const [q, setQ] = useState("");
+  const [diedFilter, setDiedFilter] = useState<LiveStage | "any">("any");
   const [busy, setBusy] = useState<string | null>(null);
   const rows = useMemo(() => data.leads.filter((l) => stageOf(l) === "dead").map((l) => {
     const reason = deadReason(l) || "Lost";
-    const diedAt = lastOutcomeOf(l)?.timestamp || l.closed_out_at || l.updated_at;
+    const diedAt = l.dead_at || lastOutcomeOf(l)?.timestamp || l.closed_out_at || l.updated_at;
     const rv = reviveAfterDays(reason);
     const reviveAt = rv.days == null ? null : new Date(new Date(diedAt).getTime() + rv.days * 86400_000).toISOString();
     return { l, reason, diedAt, rv, reviveAt, repair: REPAIR_LABELS.includes(reason.toLowerCase()), sm: data.sums[l.id] };
@@ -1217,8 +1222,10 @@ function DeadLeads({ data, now, openLead }: { data: Data; now: number; openLead:
     due: rows.filter((r) => r.reviveAt && new Date(r.reviveAt).getTime() <= now).length, repair: rows.filter((r) => r.repair).length,
     reached: rows.filter((r) => r.sm?.reached).length, never: rows.filter((r) => !r.sm?.reached).length,
   };
+  const byStage = deadByStage(rows.map((r) => r.l));
   const qq = q.trim().toLowerCase();
   const shown = rows.filter((r) => {
+    if (diedFilter !== "any" && diedAtStage(r.l) !== diedFilter) return false;
     if (qq && ![r.l.business_name, r.l.owner_name, r.l.email, r.l.phone].some((v) => (v || "").toLowerCase().includes(qq))) return false;
     if (view === "early") return !!r.sm?.killedEarly && !r.repair;
     if (view === "due") return !!r.reviveAt && new Date(r.reviveAt).getTime() <= now;
@@ -1249,6 +1256,11 @@ function DeadLeads({ data, now, openLead }: { data: Data; now: number; openLead:
           <SearchBox value={q} onChange={setQ} />
           {tabsDef.map(([k, label]) => <button key={k} className={chip(view === k)} onClick={() => setView(k)}>{label} <b className="tabular-nums">{counts[k]}</b></button>)}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-white/45">Died at</span>
+          <button className={chip(diedFilter === "any")} onClick={() => setDiedFilter("any")}>Any stage <b className="tabular-nums">{rows.length}</b></button>
+          {LIVE_STAGES.map((s) => <button key={s} className={chip(diedFilter === s)} onClick={() => setDiedFilter(s)}>{STAGE[s].label} <b className="tabular-nums">{byStage[s]}</b></button>)}
+        </div>
         <p className="text-[11px] text-white/45"><b className="text-white/70">Killed early</b> = fewer than 6 calls and fewer than 8 total touches before it died — most of these were never really worked. <b className="text-white/70">Revive due</b> = the right time to try again for why it died.</p>
       </div>
       <div className={`${box} overflow-x-auto`}>
@@ -1263,7 +1275,7 @@ function DeadLeads({ data, now, openLead }: { data: Data; now: number; openLead:
                 <tr key={r.l.id} className="border-b border-white/[0.06] align-top hover:bg-white/[0.03]">
                   <td className="px-3 py-2.5"><button onClick={() => openLead(r.l.id)} className="text-left"><p className="font-semibold text-white hover:underline">{r.l.business_name || "Unnamed"}</p><p className="text-[11px] text-white/45">{[r.l.owner_name, r.l.city].filter(Boolean).join(" · ")}</p></button>
                     {r.sm?.killedEarly && !r.repair && <span className="mt-1 inline-block rounded-full bg-[hsla(38,95%,55%,.16)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[hsl(38,95%,68%)]">Killed early</span>}</td>
-                  <td className="px-3 py-2.5 text-[12px] text-white/75">{r.reason}<p className="text-[10.5px] text-white/40">{fmtDay(r.diedAt)}{r.l.objection_category ? ` · ${r.l.objection_category}` : ""}</p></td>
+                  <td className="px-3 py-2.5 text-[12px] text-white/75">{r.reason}<p className="text-[10.5px] font-semibold" style={{ color: STAGE[diedAtStage(r.l)].c }}>{diedAtLabel(r.l)}</p><p className="text-[10.5px] text-white/40">{fmtDay(r.diedAt)}{r.l.objection_category ? ` · ${r.l.objection_category}` : ""}</p></td>
                   <td className="px-3 py-2.5 text-[12px]">{r.sm?.reached ? <span className="text-[hsl(142,72%,60%)]">Yes</span> : <span className="text-white/50">Never</span>}</td>
                   <td className="px-3 py-2.5 text-[11.5px] tabular-nums text-white/70"><b className="text-white">{r.sm?.total || 0}</b> touches<p className="text-[10.5px] text-white/40">{r.sm?.calls || 0} calls · {r.sm?.texts || 0} texts · {r.sm?.linkedin || 0} LinkedIn · {r.sm?.emails || 0} emails · {r.sm?.meetings || 0} mtgs</p></td>
                   <td className="px-3 py-2.5 text-[11px] text-white/60">{t.length ? <ul className="space-y-0.5">{t.slice(0, 4).map((x, i) => <li key={i}>{fmtDay(x.at)} · {x.channel} · <span className="text-white/45">{x.label}</span></li>)}{t.length > 4 && <li className="text-white/40">+{t.length - 4} more (open profile)</li>}</ul> : <span className="text-white/35">No touches logged</span>}</td>

@@ -1,3 +1,4 @@
+import { diedAtLabel } from "@/lib/deadStage";
 import { fetchRows } from "@/lib/salesBoard";
 import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
@@ -31,7 +32,7 @@ const PAGE = 100;
 
 type Row = {
   id: string; user_id: string | null; business_name: string | null; city: string | null; state: string | null;
-  list_name: string | null; called: boolean | null; closed_out_at: string | null; stage: CanonStage; next?: string | null;
+  list_name: string | null; called: boolean | null; closed_out_at: string | null; dead_at?: string | null; dead_stage?: string | null; dead_meetings?: number | null; stage: CanonStage; next?: string | null;
   [k: string]: any;
 };
 
@@ -80,7 +81,7 @@ function Organize() {
     const leads: any[] = [];
     for (let from = 0; ; from += 1000) {
       const { data } = await db.from("nl_bdr_leads")
-        .select("id,user_id,business_name,city,state,list_name,called,closed_out_at,pipeline_stage,status,meeting_booked,crm_deal_id,created_at,updated_at,objection_category,estimated_annual_value")
+        .select("id,user_id,business_name,city,state,list_name,called,closed_out_at,pipeline_stage,status,meeting_booked,crm_deal_id,created_at,updated_at,objection_category,estimated_annual_value,dead_at,dead_stage,dead_meetings")
         .is("released_at", null).order("created_at", { ascending: false }).range(from, from + 999);
       if (!data) break;
       leads.push(...data);
@@ -110,7 +111,9 @@ function Organize() {
     setRows(leads.map(l => {
       const evs = byLead.get(l.id) || [];
       const upcoming = evs.map(e => e.starts_at).filter((s: string) => s && new Date(s).getTime() >= now).sort()[0] ?? null;
-      return { ...l, stage: bdrLeadStage(l, l.crm_deal_id ? dealMap.get(l.crm_deal_id) : undefined, evs), next: upcoming };
+      const st = bdrLeadStage(l, l.crm_deal_id ? dealMap.get(l.crm_deal_id) : undefined, evs);
+      // Dead overrides Warm/Hot (Dec 23 2026); the stage it died at stays in dead_stage.
+      return { ...l, stage: l.dead_at && st !== "won" ? "lost" : st, next: upcoming };
     }));
     const salesIds = new Set(((roles as any[]) || []).filter(r => ["marketing_staff", "admin", "operator"].includes(r.role)).map(r => r.user_id));
     setReps(((prof as any[]) || []).filter(p => p.user_id && (salesIds.has(p.user_id) || leads.some(l => l.user_id === p.user_id)))
@@ -170,6 +173,7 @@ function Organize() {
         <div className="min-w-0 flex-1">
           <div className="font-medium truncate">{r.business_name || "Unnamed"}</div>
           <div className="text-[11px] text-muted-foreground truncate">{[r.city, r.state].filter(Boolean).join(", ") || "—"}{r.next && ` · 📅 ${new Date(r.next).toLocaleDateString([], { month: "short", day: "numeric" })}`}</div>
+          {r.stage === "lost" && r.dead_at && <div className="text-[11px] text-muted-foreground">{diedAtLabel(r)}</div>}
         </div>
       </div>
       <Select value={r.user_id || ""} onValueChange={v => moveOne(r.id, v)}>
@@ -299,7 +303,7 @@ function Organize() {
                   <td className="p-2 font-medium max-w-[260px] truncate">{r.business_name || "Unnamed"}</td>
                   <td className="p-2 text-muted-foreground">{[r.city, r.state].filter(Boolean).join(", ") || "—"}</td>
                   <td className="p-2">{r.user_id ? repName[r.user_id] || "Unknown" : "Unassigned"}</td>
-                  <td className="p-2">{STAGE_NAME[r.stage]}</td>
+                  <td className="p-2">{STAGE_NAME[r.stage]}{r.stage === "lost" && r.dead_at && <span className="block text-[11px] text-muted-foreground">{diedAtLabel(r)}</span>}</td>
                   <td className="p-2 text-muted-foreground">{r.next ? new Date(r.next).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—"}</td>
                   <td className="p-2 text-muted-foreground truncate max-w-[160px]">{r.list_name || "—"}</td>
                 </tr>

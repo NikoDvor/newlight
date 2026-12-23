@@ -596,6 +596,13 @@
       "when": 1797978147865,
       "tag": "0084_remove_cold_email_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1797981747865,
+      "tag": "0085_dead_lead_stage",
+      "breakpoints": true
     }
   ]
 }
