@@ -1,5 +1,7 @@
 // Firm growth modules (Dec 16 2026): Google Business Profile, LinkedIn, Results, Referrals and Training.
 // Posts and replies never go out from here: they are sent to the Compliance approval queue.
+import { annualSignOffs } from "@/lib/endorsementRules";
+import { monthReport, monthReportHtml } from "@/lib/firmMonthReport";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { ModuleCompliancePanel } from "@/components/compliance/ModuleCompliancePanel";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -130,7 +132,22 @@ export function Results() {
   const [days, setDays] = useState(90);
   const [leads, setLeads] = useState<any[]>([]);
   const spend = useRows<{ id: string; month: string; channel: string; amount: number }>("firm_channel_spend", "month");
-  useEffect(() => { db.from("firm_nl_bdr_leads").select("lead_source, source_type, outreach_channel, meeting_booked, pipeline_stage, created_at").limit(10000).then(({ data }: any) => setLeads(data || [])); }, []);
+  useEffect(() => { db.from("firm_nl_bdr_leads").select("lead_source, source_type, outreach_channel, meeting_booked, pipeline_stage, created_at, updated_at").limit(10000).then(({ data }: any) => setLeads(data || [])); }, []);
+  // Dec 23 2026 (Phase 6): one month as a downloadable report, measured per win (funded account / issued policy).
+  const [repMonth, setRepMonth] = useState(today().slice(0, 7));
+  const scopeR = getAccountScope()!;
+  const winWord = scopeR.firmType === "insurance" ? "Policies issued" : scopeR.firmType === "recruiter" ? "Placements" : "Accounts funded";
+  const costLabel = scopeR.firmType === "insurance" ? "Cost per issued policy" : scopeR.firmType === "recruiter" ? "Cost per placement" : "Cost per funded account";
+  const downloadMonth = async () => {
+    const [y, m] = repMonth.split("-").map(Number);
+    const end = new Date(Date.UTC(y, m, 1)).toISOString();
+    const { data: ev } = await db.from("firm_bdr_calendar_events").select("starts_at, attendance, lead_id").gte("starts_at", `${repMonth}-01`).lt("starts_at", end).not("lead_id", "is", null).limit(20000);
+    const r = monthReport(repMonth, ev || [], leads, spend.rows);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([monthReportHtml(scopeR.name, r, winWord, costLabel)], { type: "text/html" }));
+    a.download = `${scopeR.name.replace(/[^\w]+/g, "-")}-results-${repMonth}.html`;
+    a.click();
+  };
   const since = useMemo(() => new Date(Date.now() - days * 86400000), [days]);
   const rows = useMemo(() => results(leads, spend.rows, since), [leads, spend.rows, since]);
   const tot = rows.reduce((a, r) => ({ leads: a.leads + r.leads, booked: a.booked + r.booked, won: a.won + r.won, spend: a.spend + r.spend }), { leads: 0, booked: 0, won: 0, spend: 0 });
@@ -143,8 +160,16 @@ export function Results() {
           {[30, 90, 180, 365].map((n) => <option key={n} value={n} className="bg-slate-900">Last {n} days</option>)}
         </select>
       </NewLightHero>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {[["Leads", tot.leads], ["Meetings booked", tot.booked], ["Won", tot.won], ["Cost per booked meeting", tot.spend && tot.booked ? money(tot.spend / tot.booked) : "—"]].map(([l, v]) => (
+      <Box>
+        <div className="flex flex-wrap items-center gap-2">
+          <H>Monthly report</H>
+          <input type="month" className="rounded-lg border border-white/15 bg-transparent px-2 py-1 text-xs text-white" value={repMonth} onChange={(e) => setRepMonth(e.target.value)} />
+          <Btn onClick={downloadMonth}>Download</Btn>
+          <span className="text-[11px] text-white/40">Meetings, show rate, {winWord.toLowerCase()} and cost per win, from your own records.</span>
+        </div>
+      </Box>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        {[["Leads", tot.leads], ["Meetings booked", tot.booked], [winWord, tot.won], ["Cost per booked meeting", tot.spend && tot.booked ? money(tot.spend / tot.booked) : "—"], [costLabel, tot.spend && tot.won ? money(tot.spend / tot.won) : "—"]].map(([l, v]) => (
           <Box key={String(l)} className="!p-4"><p className="text-xs text-white/50">{l}</p><p className="mt-1 text-2xl font-bold text-white">{v}</p></Box>
         ))}
       </div>
@@ -181,6 +206,7 @@ export function Results() {
 }
 
 export function Referrals() {
+  const scope = getAccountScope()!;
   const sources = useRows<any>("firm_referral_sources");
   const refs = useRows<any>("firm_referrals");
   const [s, setS] = useState({ name: "", kind: "cpa", company: "", email: "", phone: "" });
@@ -190,6 +216,20 @@ export function Referrals() {
   return (
     <div className="space-y-6">
       <NewLightHero title="Referrals" subtitle="Ask after every win, and keep the CPAs and attorneys who send you people close." />
+      {/* Dec 23 2026 (Phase 5): referral rewards are where firms most often trip a rule. */}
+      <Box>
+        <p className="text-xs font-semibold text-amber-200">Before you thank anyone with a gift or payment</p>
+        <ul className="mt-1 list-disc pl-4 text-[11px] text-white/60 space-y-0.5">
+          {scope.firmType === "insurance" ? <>
+            <li>Rewards for referrals must be a small fixed amount, not tied to whether a policy is sold (many states follow NAIC model rules); never pay an unlicensed person a share of commission.</li>
+            <li>Medicare: referral gifts to beneficiaries are capped (nominal value) and can't be cash.</li>
+          </> : <>
+            <li>Paying someone for referrals makes them a promoter: a written agreement and clear disclosure of the payment and any conflicts (SEC Marketing Rule).</li>
+            <li>Broker-dealer reps can't share commissions with anyone unregistered (FINRA 2040); ask your BD before any reward.</li>
+          </>}
+          <li>Log every reward in the referral source's notes. Not legal advice: your compliance officer decides.</li>
+        </ul>
+      </Box>
       <div className="grid gap-4 lg:grid-cols-2">
         <Box>
           <H>Referral partners</H>
@@ -265,6 +305,21 @@ export function Training() {
     <div className="space-y-6">
       <NewLightHero title="Training" subtitle="Your process, scripts and rules, finished before the first call." />
       {position && <Box><p className="text-sm text-white/80">{prog.ready ? "All required training done." : `${prog.done} of ${prog.total} required items done.`}</p></Box>}
+      {manage && (() => {
+        // Dec 23 2026 (Phase 5): yearly attestations, one set per calendar year (annualSignOffs in endorsementRules.ts).
+        const year = new Date().getFullYear();
+        const want = annualSignOffs(scope.firmType).map((t) => `${year} annual sign-off: ${t}`);
+        const missing = want.filter((t) => !items.rows.some((i: any) => i.title === t));
+        return missing.length > 0 && (
+          <Box>
+            <p className="text-sm text-white/80">{missing.length} of this year's annual sign-offs aren't set up yet.</p>
+            <div className="mt-2"><Btn onClick={async () => {
+              const { error } = await db.from("firm_training_items").insert(missing.map((t, i) => ({ title: t, kind: "rule", content: "Read the firm's policy on this topic, then mark it done to sign off for the year.", required: true, positions: [], sort: items.rows.length + i })));
+              if (error) toast.error(error.message); else items.load();
+            }}><Plus className="h-3.5 w-3.5" /> Add {year} sign-offs</Btn></div>
+          </Box>
+        );
+      })()}
       {manage && (
         <Box>
           <H>Add training</H>

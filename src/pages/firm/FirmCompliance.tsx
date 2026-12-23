@@ -2,6 +2,7 @@
 // and exam export. Nothing a firm publishes or sends should skip the queue; every decision is kept.
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { zipFiles } from "@/lib/zip";
+import { endorsementItems, endorsementMissing, reReviewDue, secLinks } from "@/lib/endorsementRules";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ClipboardCheck, Copy, Download, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -111,8 +112,19 @@ export function ApprovalQueue() {
     setOpenScan(a.id);
     return o;
   };
+  // Dec 23 2026 (Phase 5): testimonials, endorsements and third-party ratings need their checklist before approval.
+  const tickEndorsement = async (a: Approval, k: string, on: boolean) => {
+    const next = { ...(((a as any).endorsement_check || {}) as Record<string, boolean>), [k]: on };
+    const { error } = await db.from("firm_marketing_approvals").update({ endorsement_check: next }).eq("id", a.id);
+    if (error) { toast.error(error.message); return; }
+    setRows((rs) => (rs || []).map((x) => (x.id === a.id ? ({ ...x, endorsement_check: next } as any) : x)));
+  };
   const decide = async (a: Approval, action: "approve" | "changes" | "reject", library = true) => {
     const n = (note[a.id] || "").trim();
+    if (action === "approve") {
+      const miss = endorsementMissing(a.kind, a.content, (a as any).endorsement_check);
+      if (miss.length) { toast.error(`Tick the testimonial / rating checklist first (${miss.length} left)`); return; }
+    }
     if (action !== "approve" && !n) { toast.error("Add a note saying why"); return; }
     let scan: Record<string, unknown> = {};
     if (action === "approve") {
@@ -194,6 +206,16 @@ export function ApprovalQueue() {
                 </div>
                 {openScan === a.id && savedOutcome(a) && <div className="mt-2"><ScanResultView out={savedOutcome(a)!} /></div>}
                 {a.link && <a href={a.link} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs text-[hsl(197,92%,68%)] underline">Open the draft</a>}
+                {endorsementItems(a.kind, a.content).length > 0 && (
+                  <div className="mt-3 rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-3">
+                    <p className="text-[11px] font-semibold text-amber-200">Testimonial / endorsement / rating checklist (SEC Marketing Rule)</p>
+                    {endorsementItems(a.kind, a.content).map((it) => (
+                      <label key={it.k} className="mt-1 flex items-start gap-2 text-[11px] text-white/70">
+                        <input type="checkbox" disabled={!me.decide || !["in_review", "changes_requested"].includes(a.status)} checked={!!(a as any).endorsement_check?.[it.k]} onChange={(e) => tickEndorsement(a, it.k, e.target.checked)} className="mt-0.5" />{it.l}
+                      </label>
+                    ))}
+                  </div>
+                )}
                 <p className="mt-2 text-[11px] text-white/40">
                   {a.approved_at && `Firm approval: ${a.reviewer} · ${new Date(a.approved_at).toLocaleString()}`}
                   {a.bd_approved_at && ` · Broker-dealer: ${a.bd_reviewer} · ${new Date(a.bd_approved_at).toLocaleString()}`}
@@ -247,6 +269,12 @@ export function ApprovedLibrary() {
                 <button onClick={() => { navigator.clipboard?.writeText(a.content || ""); toast.success("Copied"); }} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] text-white/75"><Copy className="h-3.5 w-3.5" /> Copy</button>
               </div>
               <pre className="mt-3 whitespace-pre-wrap font-sans text-sm text-white/80">{a.content}</pre>
+              {/* Dec 23 2026 (Phase 5): first and last use for books and records, and a yearly re-review. */}
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] text-white/50">
+                <span>First used {(a as any).first_used_at || "—"} · last used {(a as any).last_used_at || "—"}</span>
+                <button onClick={async () => { const d = new Date().toISOString().slice(0, 10); const { error } = await db.from("firm_marketing_approvals").update({ last_used_at: d, first_used_at: (a as any).first_used_at || d }).eq("id", a.id); if (error) toast.error(error.message); else { toast.success("Use logged"); setRows((rs) => (rs || []).map((x) => (x.id === a.id ? ({ ...x, last_used_at: d, first_used_at: (x as any).first_used_at || d } as any) : x))); } }} className="rounded border border-white/15 px-2 py-0.5 text-white/70">Used today</button>
+                {reReviewDue(a as any) && <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-amber-200">Re-review due: send it through the queue again</span>}
+              </div>
             </div>
           ))}
         </div>
@@ -266,6 +294,7 @@ export function Disclosures() {
   return (
     <div className="space-y-6">
       <NewLightHero title="Disclosures" subtitle="The disclaimers that go on approved content, by type. Fill in the brackets with your firm's details." />
+      <SecLinksCard canEdit={me.decide} />
       <div className="space-y-3">
         {list.map((d, i) => (
           <div key={i} className="rounded-2xl border border-white/10 p-4" style={card}>
@@ -289,6 +318,28 @@ export function Disclosures() {
           <button onClick={() => save({ disclosures: list })} className="rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>
         </div>
       )}
+    </div>
+  );
+}
+
+// Dec 23 2026 (Phase 5): the firm's live Form ADV and Form CRS on the SEC's adviser search, from its CRD number.
+function SecLinksCard({ canEdit }: { canEdit: boolean }) {
+  const [crd, setCrd] = useState("");
+  useEffect(() => { db.from("firm_compliance_settings").select("firm_crd").maybeSingle().then(({ data }: any) => setCrd(data?.firm_crd || ""), () => {}); }, []);
+  const links = secLinks(crd);
+  const saveCrd = async () => {
+    const { error } = await db.from("firm_compliance_settings").upsert({ firm_crd: crd.replace(/\D/g, "") || null, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
+    if (error) toast.error(error.message); else toast.success("Saved");
+  };
+  return (
+    <div className="rounded-2xl border border-white/10 p-4" style={card}>
+      <p className="text-sm font-semibold text-white">Form ADV and Form CRS</p>
+      <p className="mt-1 text-xs text-white/45">Your SEC CRD number links your current filings, so delivered copies always match what's on file. Broker-dealers: use your firm's BrokerCheck CRS.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <input className={`${input} max-w-[180px]`} placeholder="Firm CRD number" disabled={!canEdit} value={crd} onChange={(e) => setCrd(e.target.value)} />
+        {canEdit && <button onClick={saveCrd} className="rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>}
+        {links && <><a href={links.adv} target="_blank" rel="noreferrer" className="text-xs text-[hsl(197,92%,68%)] underline">Form ADV (SEC)</a><a href={links.crs} target="_blank" rel="noreferrer" className="text-xs text-[hsl(197,92%,68%)] underline">Form CRS (PDF)</a></>}
+      </div>
     </div>
   );
 }
