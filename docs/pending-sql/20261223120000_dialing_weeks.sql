@@ -272,6 +272,10 @@ END $$;
 -- phone and makes them callable. Order everywhere: tier, then AdvizorPro-confirmed, then more platforms, then newest
 -- (compareSignalLeads in src/lib/signalSources.ts).
 ALTER TABLE public.firm_lead_pool ADD COLUMN IF NOT EXISTS origins text[] NOT NULL DEFAULT '{}';
+-- pasted posts waiting for a phone ('needs_enrichment') and ones merged into an AdvizorPro lead ('merged')
+ALTER TABLE public.firm_lead_pool DROP CONSTRAINT IF EXISTS firm_lead_pool_status_check;
+ALTER TABLE public.firm_lead_pool ADD CONSTRAINT firm_lead_pool_status_check
+  CHECK (status IN ('new', 'working', 'callback', 'booked', 'not_interested', 'dnc', 'dead', 'needs_enrichment', 'merged'));
 ALTER TABLE public.nl_bdr_leads ADD COLUMN IF NOT EXISTS signal_origins text[];
 ALTER TABLE public.firm_nl_bdr_leads ADD COLUMN IF NOT EXISTS signal_origins text[];
 UPDATE public.firm_lead_pool SET origins = '{advizorpro}' WHERE source = 'signal' AND origins = '{}';
