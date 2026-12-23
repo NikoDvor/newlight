@@ -57,8 +57,9 @@ describe("Recruiter firm type", () => {
   it("is in the edge functions' snapshot (prospect demos)", () => {
     expect(Object.keys(firmDemoContent())).toContain("recruiter");
   });
-  it("is flat-fee for now", () => {
-    expect(commissionEligibility("recruiter").ok).toBe(true);
+  it("is flat-fee (Dec 23 2026: no commission for recruiters)", () => {
+    expect(commissionEligibility("recruiter").ok).toBe(false);
+    expect(commissionEligibility("recruiter").reason).toMatch(/retainer/);
     expect(needsPromoterDocs("recruiter")).toBe(false);
     expect(needsPromoterDocs("Recruiting agency")).toBe(false);
     expect(needsPromoterDocs("ria")).toBe(true);

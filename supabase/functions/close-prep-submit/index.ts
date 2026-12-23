@@ -167,9 +167,9 @@ Deno.serve(async (req) => {
     if (leadErr || !lead) {
       return new Response(JSON.stringify({ error: "Lead not found" }), { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
-    // Dec 18 2026: commission is for RIAs and hybrid firms (Dec 22: and recruiters) only (broker-dealer advisors: FINRA 2040; insurance: producer licensing).
-    if (isCommission && /insurance|broker/i.test(String((lead as any).niche || ""))) {
-      return new Response(JSON.stringify({ error: "Commission is for RIAs, hybrid firms and recruiters only — this firm goes on the retainer." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    // Dec 18 2026: commission is for RIAs and hybrid firms only (broker-dealer advisors: FINRA 2040; insurance: producer licensing). Dec 23 2026: recruiters are flat-fee too.
+    if (isCommission && /insurance|broker|recruit|staffing|search firm/i.test(String((lead as any).niche || ""))) {
+      return new Response(JSON.stringify({ error: "Commission is for RIAs and hybrid firms only — this firm goes on the retainer." }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     if (lead.user_id !== userId) {
       const { data: roles } = await supabase.from("user_roles").select("role").eq("user_id", actorId).in("role", ["admin", "operator"]).limit(1);

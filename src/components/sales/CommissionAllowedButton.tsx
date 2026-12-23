@@ -56,7 +56,7 @@ export function CommissionAllowedButton({ compact = false }: { compact?: boolean
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[88vh] max-w-2xl space-y-3 overflow-y-auto border-white/10 bg-[hsl(222,47%,8%)] text-white">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><Scale className="h-5 w-5 text-violet-300" />Is commission allowed?</DialogTitle></DialogHeader>
-          <div className="flex items-start gap-2 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /><span><b>Yes — for RIAs, hybrid firms and recruiters</b> (hybrid: advisory fees only; recruiters: a share of placement fees). Advisors at broker-dealers and insurance firms get the retainer.</span></div>
+          <div className="flex items-start gap-2 rounded-lg border border-emerald-400/40 bg-emerald-400/10 px-3 py-2 text-sm"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" /><span><b>Yes — for RIAs and hybrid firms</b> (hybrid: advisory fees only). Advisors at broker-dealers, insurance firms and recruiters get the retainer.</span></div>
           {/* Dec 18 2026 (Niko): the rules and their dates first, so a salesman can name them on the call. */}
           <div className="space-y-2">
             {RULES.map((r) => (
