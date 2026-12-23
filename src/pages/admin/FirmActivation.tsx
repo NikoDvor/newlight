@@ -24,7 +24,7 @@ import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER
 import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
 import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@/lib/firmGoLive";
 
-import { DAY_NAMES, RECRUITER_ADDONS, pullTimes, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
+import { ALERT_SOURCES, emptyAlertInbox, DAY_NAMES, RECRUITER_ADDONS, pullTimes, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
 
 import { BILLING_MODES, helpFor, type BillingMode } from "@/lib/form4Help";
 import { InfoTip } from "@/components/ui/InfoTip";
@@ -101,6 +101,23 @@ function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChan
           {tick("Their data-provider terms allow the daily pull", v.data_provider_ack, (b) => up({ data_provider_ack: b }), "They confirm it; NewLight doesn't log in to AdvizorPro as them.")}
           {tick("AdvizorPro is connected to their Claude account — turn on the daily pull", v.claude_pull_enabled, (b) => up({ claude_pull_enabled: b }))}
         </div>
+        {(() => {
+          const a = v.alert_inbox || emptyAlertInbox();
+          const upA = (p: Partial<typeof a>) => up({ alert_inbox: { ...a, ...p } });
+          return <>
+            <p className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">Job-alert emails (LinkedIn, Indeed, CFP Board)</p>
+            <p className="mb-2 text-[11px] text-white/45">Their saved-search alerts go to one email. Their own Claude reads new alerts there during the nightly pull (read-only, through their email connector) and adds them to the platform lists. No email password is ever entered here.</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Email provider for job alerts"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={a.provider} onChange={(e) => upA({ provider: e.target.value as typeof a.provider })}>
+                {[["unsure", "Not sure yet"], ["gmail", "Gmail / Google Workspace"], ["outlook", "Outlook / Microsoft 365"]].map(([k, l]) => <option key={k} value={k} className="bg-[hsl(220,35%,12%)]">{l}</option>)}</select></Field>
+              <Field label="Email that gets the job alerts"><Input className={inputCls} placeholder="e.g. mike@squarelyfinancial.com" value={a.address} onChange={(e) => upA({ address: e.target.value })} /></Field>
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-3">
+              {ALERT_SOURCES.map((x) => tick(`Alerts set up on ${x.l}`, a.platforms.includes(x.k), (b) => upA({ platforms: b ? [...a.platforms, x.k] : a.platforms.filter((p) => p !== x.k) }), x.how))}
+            </div>
+            <div className="mt-2">{tick("That email is connected to their Claude (read-only) — read job alerts each night", a.connector_on, (b) => upA({ connector_on: b }), "In their Claude: Settings → Connectors → Gmail or Outlook. The nightly pull reads only new job-alert emails.")}</div>
+          </>;
+        })()}
       </>}
       {v.addons.signing_billing && <div className="mt-4">
         <p className="mb-2 flex items-center text-[11px] font-semibold uppercase tracking-wider text-white/50">Who runs signing & billing<InfoTip text="Pick who sends fee agreements, bills retainers and invoices placements. Either way the app keeps every engagement, fee, placement and guarantee date so reports and check-ins work." /></p>

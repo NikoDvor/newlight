@@ -24,7 +24,17 @@ export interface RecruiterSetup {
   addons: Record<RecruiterAddon, boolean>;
   /** Who runs signing & billing when that add-on is on (src/lib/form4Help.ts BILLING_MODES). */
   billing_mode?: "newlight" | "firm";
+  /** Job-alert emails (LinkedIn, Indeed, CFP Board) read nightly by the firm's own Claude through its email connector. */
+  alert_inbox?: AlertInbox;
 }
+export type AlertPlatformKey = "linkedin" | "indeed" | "cfp_board";
+export const ALERT_SOURCES: { k: AlertPlatformKey; l: string; how: string }[] = [
+  { k: "linkedin", l: "LinkedIn", how: "Saved job searches and Recruiter saved searches → alerts on, sent to this email." },
+  { k: "indeed", l: "Indeed", how: "Job alerts for his searches (titles, places), sent daily to this email." },
+  { k: "cfp_board", l: "CFP Board", how: "CFP Board Career Center job alerts, sent to this email." },
+];
+export interface AlertInbox { provider: "gmail" | "outlook" | "unsure"; address: string; platforms: AlertPlatformKey[]; connector_on: boolean; read_through?: string | null }
+export const emptyAlertInbox = (): AlertInbox => ({ provider: "unsure", address: "", platforms: [], connector_on: false });
 
 export function emptyRecruiterSetup(): RecruiterSetup {
   return {
@@ -45,6 +55,8 @@ export function recruiterSetupProblems(s: RecruiterSetup): string[] {
   if (s.addons.in_app_calling && !s.recording_announcement_ok) out.push("In-app calling needs the recording announcement confirmed.");
   if (s.dialing_days.some((d) => d < 0 || d > 6)) out.push("Dialing days must be Sunday–Saturday.");
   if ((s.pulls_per_night ?? 4) < 1 || (s.pulls_per_night ?? 4) > 6) out.push("Pulls per night must be 1 to 6.");
+  if (s.alert_inbox?.address && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.alert_inbox.address.trim())) out.push("The job-alert email doesn't look like an email address.");
+  if (s.alert_inbox?.connector_on && !s.alert_inbox.address.trim()) out.push("Add the email that gets the job alerts before turning on alert reading.");
   if ((s.leads_per_pull ?? 50) < 10 || (s.leads_per_pull ?? 50) > 200) out.push("Leads per pull must be 10 to 200.");
   return out;
 }
@@ -56,6 +68,13 @@ export function recruiterWaiting(s: RecruiterSetup): string[] {
   if (s.addons.signal_leads && !s.claude_pull_enabled) out.push("Connect AdvizorPro to their Claude account and turn on the daily pull");
   if (s.addons.signal_leads && !s.data_provider_ack) out.push("Confirm their AdvizorPro terms allow the daily pull");
   if (s.addons.in_app_calling && !s.recording_announcement_ok) out.push("Confirm the call-recording announcement");
+  if (s.addons.signal_leads) {
+    const a = s.alert_inbox || emptyAlertInbox();
+    if (a.provider === "unsure" || !a.address.trim()) out.push("Find out which email (Gmail or Outlook) gets their LinkedIn, Indeed and CFP Board job alerts");
+    const missing = ALERT_SOURCES.filter((x) => !a.platforms.includes(x.k)).map((x) => x.l);
+    if (missing.length) out.push(`Set up saved-search job alerts on ${missing.join(", ")}, sent to that email`);
+    if (!a.connector_on) out.push("Connect that email to their Claude (read-only) so the nightly pull reads the job alerts");
+  }
   return out;
 }
 
@@ -67,7 +86,8 @@ export function recruiterRow(clientId: string, s: RecruiterSetup, userId: string
     daily_min: s.daily_min, daily_max: s.daily_max, firm_share: s.firm_share, candidate_share: s.candidate_share,
     pulls_per_night: s.pulls_per_night ?? 4, leads_per_pull: s.leads_per_pull ?? 50,
     linkedin_url: s.linkedin_url.trim() || null, data_provider_ack_at: s.data_provider_ack ? nowIso : null,
-    recording_announcement_ok: s.recording_announcement_ok, addons: { ...s.addons, billing_mode: s.addons.signing_billing ? (s.billing_mode || "newlight") : null }, updated_by: userId, updated_at: nowIso,
+    recording_announcement_ok: s.recording_announcement_ok, addons: { ...s.addons, billing_mode: s.addons.signing_billing ? (s.billing_mode || "newlight") : null,
+      alert_inbox: s.addons.signal_leads && s.alert_inbox ? { ...s.alert_inbox, address: s.alert_inbox.address.trim().toLowerCase() } : null }, updated_by: userId, updated_at: nowIso,
   };
 }
 

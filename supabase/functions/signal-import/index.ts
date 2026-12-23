@@ -6,6 +6,7 @@
 //                              stacked) and the strongest move into the dialer up to the cap; closures are applied at 9 PM.
 // Only the key's hash is stored (firm_recruiter_settings.import_key_hash). Rules: _shared/signalRules.ts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { MAX_ALERTS_PER_CALL, normalizeAlertRow } from "../_shared/alertRows.ts";
 import { MAX_CLOSURES_PER_CALL, MAX_LEADS_PER_CALL, normalizeClosure, normalizeSignalLead } from "../_shared/signalRules.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-import-key" };
@@ -45,6 +46,10 @@ Deno.serve(async (req) => {
       // Pasted CFP Board / Indeed / LinkedIn posts that have no phone yet: look these firms up in AdvizorPro first and
       // send them back as leads with the same name and state; they merge and become callable.
       to_enrich: (await sb.rpc("firm_signal_to_enrich", { p_client_id: s.client_id, p_limit: 100 })).data ?? [],
+      // Job-alert emails: read new LinkedIn / Indeed / CFP Board saved-search alerts in this inbox (the firm's own
+      // email connector, read-only) received after alerts_read_through, then POST { action: "alerts", alerts: [...] }.
+      alert_inbox: s.addons?.alert_inbox?.connector_on ? { address: s.addons.alert_inbox.address || null, platforms: s.addons.alert_inbox.platforms || [], read_through: s.addons.alert_inbox.read_through || null,
+        format: "POST { action: 'alerts', alerts: [{ platform: 'linkedin'|'indeed'|'cfp_board', kind: 'jobs'|'people', name (firm, or person for people), title, firm (people only), city, state, pay, posted, url, received_at }] }" } : null,
       format: "POST { leads: [{ list: 'firm'|'candidate', name, contact_name, title, crd, email, phone, city, state, linkedin, fit_score, signals: [{ type, label, date: 'YYYY-MM-DD', source, url }], columns: {…} }], closures: [{ kind: 'position_filled'|'candidate_moved'|'firm_gone'|'job_removed', crd|email|phone, detail, date, source }] }" });
   }
 
@@ -53,6 +58,23 @@ Deno.serve(async (req) => {
   if (rawLeads.length > MAX_LEADS_PER_CALL || rawClosures.length > MAX_CLOSURES_PER_CALL) return json({ error: `Send at most ${MAX_LEADS_PER_CALL} leads and ${MAX_CLOSURES_PER_CALL} closures per call` }, 413);
   const leads = rawLeads.map(normalizeSignalLead).filter(Boolean);
   const closures = rawClosures.map(normalizeClosure).filter(Boolean);
+  if (body.action === "alerts") {
+    const raw = Array.isArray(body.alerts) ? body.alerts : [];
+    if (raw.length > MAX_ALERTS_PER_CALL) return json({ error: `Send at most ${MAX_ALERTS_PER_CALL} alert rows per call` }, 413);
+    const rows = raw.map((a: unknown) => normalizeAlertRow(a)).filter(Boolean) as NonNullable<ReturnType<typeof normalizeAlertRow>>[];
+    const out: Record<string, number> = {};
+    for (const p of ["linkedin", "indeed", "cfp_board"]) {
+      const part = rows.filter((x) => x.platform === p);
+      if (!part.length) continue;
+      const { data: res, error: e } = await sb.rpc("firm_signal_paste", { p_client_id: s.client_id, p_origin: p, p_rows: part });
+      if (e) { console.error("[signal-import alerts]", e.message); return json({ error: "Couldn't save the alerts. Try again." }, 500); }
+      for (const [k, v] of Object.entries(res || {})) out[k] = (out[k] || 0) + Number(v || 0);
+    }
+    const newest = raw.map((a: any) => Date.parse(a?.received_at)).filter((n: number) => !isNaN(n)).sort().pop();
+    if (newest) await sb.from("firm_recruiter_settings").update({ addons: { ...s.addons, alert_inbox: { ...(s.addons?.alert_inbox || {}), read_through: new Date(newest).toISOString() } } }).eq("client_id", s.client_id);
+    return json({ ok: true, received: raw.length, rejected: raw.length - rows.length, ...out });
+  }
+
   const source = ["claude_task", "claude_api", "csv", "manual"].includes(body.source) ? body.source : "claude_task";
   const { data, error } = await sb.rpc("firm_signal_ingest", { p_client_id: s.client_id, p_leads: leads, p_closures: closures, p_source: source });
   if (error) { console.error("[signal-import]", error.message); return json({ error: "Couldn't save the pull. Try again." }, 500); }

@@ -64,6 +64,8 @@ export const FORM4_HELP: Record<string, string> = {
   "Do-not-contact list": "People and numbers that must never be contacted. Honored on every channel at once.",
   // Recruiter card
   "Daily floor": "The fewest signal leads expected in the dialer by 8 AM on a dialing day (usually pulls per night × leads per pull, e.g. 4 × 50 = 200). If the morning list comes in under it, Jordan is notified and the account shows \"NewLight is currently handling this\".",
+  "Email provider for job alerts": "Which email service gets their LinkedIn, Indeed and CFP Board job alerts. Their Claude connects to it (Gmail or Outlook connector) to read new alerts each night. Not sure? Leave it and ask in the meeting.",
+  "Email that gets the job alerts": "The one inbox their saved-search alerts go to. Only new job-alert emails there are read, read-only, by their own Claude. Never enter an email password anywhere in the app.",
   "Pulls per night": "How many times the firm's own Claude pulls leads overnight. Each pull runs in its own Claude usage window (5 hours apart) so they don't use each other up; the last one finishes before the 7:45 AM release.",
   "Leads per pull (fully enriched)": "How many leads each pull finds and fully enriches: why-now with dates and sources, firm intel, recent news, careers pages, already-in-ATS check, top candidates to pitch. Full enrichment uses the most Claude usage per lead.",
   "Daily cap": "The most signal leads moved into the dialer on a dialing day. Extra leads from a good night wait for \"Pull more now\" (more is better when usage allows).",

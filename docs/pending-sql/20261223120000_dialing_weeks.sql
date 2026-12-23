@@ -351,7 +351,8 @@ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $
 DECLARE _uid uuid := auth.uid(); r jsonb; nm text; st text; key text; bid uuid; pid uuid; sig jsonb; v_tier text; v_rank int; v_kind text;
   added int := 0; waiting int := 0; on_dialer int := 0; on_list int := 0; bad int := 0; ph text;
 BEGIN
-  IF _uid IS NULL OR NOT (private.is_admin_or_operator(_uid) OR private.user_has_client_access(_uid, p_client_id)) THEN RAISE EXCEPTION 'Not allowed'; END IF;
+  -- signed-in users with access, or the service role (signal-import's job-alert emails, read by the firm's own Claude)
+  IF NOT (coalesce(auth.role(), '') = 'service_role' OR (_uid IS NOT NULL AND (private.is_admin_or_operator(_uid) OR private.user_has_client_access(_uid, p_client_id)))) THEN RAISE EXCEPTION 'Not allowed'; END IF;
   IF p_origin NOT IN ('cfp_board', 'indeed', 'linkedin') THEN RAISE EXCEPTION 'Pick CFP Board, Indeed or LinkedIn'; END IF;
   IF jsonb_array_length(coalesce(p_rows, '[]')) > 1000 THEN RAISE EXCEPTION 'Paste at most 1,000 rows at a time'; END IF;
   FOR r IN SELECT * FROM jsonb_array_elements(coalesce(p_rows, '[]')) LOOP
