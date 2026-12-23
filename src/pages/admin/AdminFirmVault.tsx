@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES } from "@/lib/subAccountPlan";
 import { firmSteps } from "@/lib/firmAdminNav";
 import ProspectDemos from "@/components/ProspectDemos";
+import { RecruiterAccountsCard } from "@/components/admin/RecruiterAccountsCard";
 import { FLAG_ORDER, firmHealth, trend, type Flag, type FirmOverview } from "@/lib/firmHealth";
 
 const db = supabase as any;
@@ -118,6 +119,7 @@ export default function AdminFirmVault() {
         <label className="ml-1 inline-flex items-center gap-1.5 text-xs text-white/50"><input type="checkbox" checked={demos} onChange={(e) => setDemos(e.target.checked)} />Show demos</label>
       </div>
 
+      <RecruiterAccountsCard />
       <ProspectDemos mode="admin" />
 
       {error && <p className="text-sm text-red-300">{error}</p>}
