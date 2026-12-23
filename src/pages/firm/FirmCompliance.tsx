@@ -1,6 +1,7 @@
 // Compliance Center (Dec 16 2026): approval queue, pre-approved library, disclosures, contact rules, reviews policy
 // and exam export. Nothing a firm publishes or sends should skip the queue; every decision is kept.
 import { ExampleRows } from "@/components/ui/ExampleRows";
+import { zipFiles } from "@/lib/zip";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ClipboardCheck, Copy, Download, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -460,62 +461,112 @@ export function ReviewsPolicy() {
 }
 
 // ── Exam Export ──
+// Dec 23 2026 (Phase 1): every record type an examiner asks for, one CSV each or all of them in one zip per date range.
+const EXAM_ITEMS: [string, string, string][] = [
+  ["approvals", "Approvals log", "Every submission with its wording, who approved it and when."],
+  ["messages", "Emails & texts sent", "Every email and text the app sent for the firm, with the full wording."],
+  ["calls", "Call log", "Every call outcome by salesperson."],
+  ["meetings", "Meetings", "Every meeting with attendance and outcome."],
+  ["forms", "Form answers", "Every form a prospect or client filled in, with their answers."],
+  ["changes", "Record changes", "Who changed or deleted which record, when, before and after."],
+  ["logins", "Sign-ins", "Every sign-in with whether the authenticator step was passed."],
+  ["ai", "AI & compliance checks", "Every draft checked by the rules and AI review, with the verdict."],
+  ["documents", "Document index", "Every stored document with its category, hold and keep-until date."],
+  ["dnc", "Do-not-call list", "Every number on the firm's list and when it was added."],
+  ["team", "Team & access", "Everyone with access, their position and licensed states."],
+];
+
 export function ExamExport() {
   const scope = getAccountScope()!;
   const [from, setFrom] = useState(() => new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10));
   const [to, setTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [busy, setBusy] = useState<string | null>(null);
-  const download = (name: string, csv: string) => {
+  const base = `${scope.name.replace(/[^\w]+/g, "-")}`;
+  const save = (name: string, blob: Blob) => {
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    a.download = `${scope.name.replace(/[^\w]+/g, "-")}-${name}-${from}-to-${to}.csv`;
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
   const end = `${to}T23:59:59`;
+  const build = async (k: string): Promise<[string, string]> => {
+    if (k === "approvals") {
+      const { data } = await db.from("firm_marketing_approvals").select("*").gte("submitted_at", from).lte("submitted_at", end).order("submitted_at");
+      return ["approvals", toCsv(data || [], ["submitted_at", "title", "kind", "channel", "status", "submitted_by", "reviewer", "approved_at", "bd_reviewer", "bd_approved_at", "decision_note", "content", "link"])];
+    }
+    if (k === "messages") {
+      const { data } = await db.rpc("firm_sent_messages", { p_client_id: scope.clientId, p_from: from, p_to: end });
+      return ["emails-and-texts", toCsv(data || [], ["sent_at", "channel", "template", "recipient", "status", "subject", "body"])];
+    }
+    if (k === "calls") {
+      const { data } = await db.from("bdr_call_outcomes").select("logged_at, bdr_user_id, lead_id, outcome, objection_type").gte("logged_at", from).lte("logged_at", end).order("logged_at").limit(50000);
+      return ["call-log", toCsv(data || [], ["logged_at", "bdr_user_id", "lead_id", "outcome", "objection_type"])];
+    }
+    if (k === "meetings") {
+      const { data } = await db.from("bdr_calendar_events").select("starts_at, ends_at, user_id, lead_id, title, meeting_kind, attendance, outcome").gte("starts_at", from).lte("starts_at", end).order("starts_at").limit(20000);
+      return ["meetings", toCsv(data || [], ["starts_at", "ends_at", "user_id", "lead_id", "title", "meeting_kind", "attendance", "outcome"])];
+    }
+    if (k === "forms") {
+      const { data } = await db.from("firm_form_submissions").select("created_at, form_id, household_id, contact_name, email, phone, answers").gte("created_at", from).lte("created_at", end).order("created_at").limit(20000);
+      return ["form-answers", toCsv((data || []).map((r: any) => ({ ...r, answers: JSON.stringify(r.answers ?? {}) })), ["created_at", "form_id", "household_id", "contact_name", "email", "phone", "answers"])];
+    }
+    if (k === "changes") {
+      const { data } = await db.from("firm_change_log").select("changed_at, table_name, row_id, action, changed_by, before, after").gte("changed_at", from).lte("changed_at", end).order("changed_at").limit(50000);
+      return ["record-changes", toCsv((data || []).map((r: any) => ({ ...r, before: r.before ? JSON.stringify(r.before) : "", after: r.after ? JSON.stringify(r.after) : "" })), ["changed_at", "table_name", "row_id", "action", "changed_by", "before", "after"])];
+    }
+    if (k === "logins") {
+      const { data } = await db.from("firm_login_log").select("signed_in_at, user_id, aal, user_agent").gte("signed_in_at", from).lte("signed_in_at", end).order("signed_in_at").limit(50000);
+      return ["sign-ins", toCsv((data || []).map((r: any) => ({ ...r, two_step: r.aal === "aal2" ? "yes" : "no" })), ["signed_in_at", "user_id", "two_step", "user_agent"])];
+    }
+    if (k === "ai") {
+      const { data } = await db.from("compliance_scan_log").select("created_at, user_id, module, channel, regime, title, verdict, rules_version, content").gte("created_at", from).lte("created_at", end).order("created_at").limit(20000);
+      return ["ai-and-compliance-checks", toCsv(data || [], ["created_at", "user_id", "module", "channel", "regime", "title", "verdict", "rules_version", "content"])];
+    }
+    if (k === "documents") {
+      const { data } = await db.from("firm_vault_items").select("created_at, title, category, household_id, mime_type, size_bytes, legal_hold, retain_until, uploaded_by, storage_path").order("created_at").limit(20000);
+      return ["document-index", toCsv(data || [], ["created_at", "title", "category", "household_id", "mime_type", "size_bytes", "legal_hold", "retain_until", "uploaded_by", "storage_path"])];
+    }
+    if (k === "dnc") {
+      const { data } = await db.from("firm_dnc").select("phone_normalized, reason, created_at").order("created_at");
+      return ["do-not-call", toCsv(data || [], ["phone_normalized", "reason", "created_at"])];
+    }
+    const { data } = await db.from("firm_team_members").select("full_name, email, position, license, states, status, invited_at, created_at");
+    return ["team-and-access", toCsv(data || [], ["full_name", "email", "position", "license", "states", "status", "invited_at", "created_at"])];
+  };
   const pull = async (k: string) => {
     setBusy(k);
     try {
-      if (k === "approvals") {
-        const { data } = await db.from("firm_marketing_approvals").select("*").gte("submitted_at", from).lte("submitted_at", end).order("submitted_at");
-        download("approvals", toCsv(data || [], ["submitted_at", "title", "kind", "channel", "status", "submitted_by", "reviewer", "approved_at", "bd_reviewer", "bd_approved_at", "decision_note", "content", "link"]));
-      } else if (k === "calls") {
-        const { data } = await db.from("bdr_call_outcomes").select("logged_at, bdr_user_id, lead_id, outcome, objection_type").gte("logged_at", from).lte("logged_at", end).order("logged_at").limit(50000);
-        download("call-log", toCsv(data || [], ["logged_at", "bdr_user_id", "lead_id", "outcome", "objection_type"]));
-      } else if (k === "meetings") {
-        const { data } = await db.from("bdr_calendar_events").select("starts_at, ends_at, user_id, lead_id, title, meeting_kind, attendance, outcome").gte("starts_at", from).lte("starts_at", end).order("starts_at").limit(20000);
-        download("meetings", toCsv(data || [], ["starts_at", "ends_at", "user_id", "lead_id", "title", "meeting_kind", "attendance", "outcome"]));
-      } else if (k === "dnc") {
-        const { data } = await db.from("firm_dnc").select("phone_normalized, reason, created_at").order("created_at");
-        download("do-not-call", toCsv(data || [], ["phone_normalized", "reason", "created_at"]));
-      } else if (k === "team") {
-        const { data } = await db.from("firm_team_members").select("full_name, email, position, license, states, status, invited_at, created_at");
-        download("team-and-access", toCsv(data || [], ["full_name", "email", "position", "license", "states", "status", "invited_at", "created_at"]));
-      }
-    } finally { setBusy(null); }
+      const [name, csv] = await build(k);
+      save(`${base}-${name}-${from}-to-${to}.csv`, new Blob([csv], { type: "text/csv" }));
+    } catch (e) { toast.error("Export failed", { description: (e as Error).message }); } finally { setBusy(null); }
   };
-  const items: [string, string, string][] = [
-    ["approvals", "Approvals log", "Every submission with its wording, who approved it and when."],
-    ["calls", "Call log", "Every call outcome by salesman."],
-    ["meetings", "Meetings", "Every meeting with attendance and outcome."],
-    ["dnc", "Do-not-call list", "Every number on the firm's list and when it was added."],
-    ["team", "Team & access", "Everyone with access, their position and licensed states."],
-  ];
+  const pullAll = async () => {
+    setBusy("all");
+    try {
+      const files = [];
+      for (const [k] of EXAM_ITEMS) { const [name, csv] = await build(k); files.push({ name: `${name}.csv`, data: csv }); }
+      files.push({ name: "README.txt", data: `${scope.name} records, ${from} to ${to}.\nExported ${new Date().toISOString()} from NewLight.\nEach CSV is one record type; times are UTC.\n` });
+      save(`${base}-exam-records-${from}-to-${to}.zip`, new Blob([zipFiles(files)], { type: "application/zip" }));
+    } catch (e) { toast.error("Export failed", { description: (e as Error).message }); } finally { setBusy(null); }
+  };
   return (
     <div className="space-y-6">
       <NewLightHero title="Exam Export" subtitle="Download your records for an exam or audit." />
       <div className="flex flex-wrap items-end gap-2">
         <label className="text-[11px] text-white/50">From<input type="date" className={input} value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-[11px] text-white/50">To<input type="date" className={input} value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        <button disabled={!!busy} onClick={pullAll} className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" style={primary}><Download className="h-3.5 w-3.5" /> {busy === "all" ? "Building…" : "Everything (.zip)"}</button>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
-        {items.map(([k, l, d]) => (
+        {EXAM_ITEMS.map(([k, l, d]) => (
           <div key={k} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 p-4" style={card}>
             <div className="min-w-0"><p className="text-sm font-semibold text-white">{l}</p><p className="text-xs text-white/45">{d}</p></div>
-            <button disabled={busy === k} onClick={() => pull(k)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 px-3 py-2 text-xs text-white/80 disabled:opacity-50"><Download className="h-3.5 w-3.5" /> {busy === k ? "…" : "CSV"}</button>
+            <button disabled={!!busy} onClick={() => pull(k)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-white/15 px-3 py-2 text-xs text-white/80 disabled:opacity-50"><Download className="h-3.5 w-3.5" /> {busy === k ? "…" : "CSV"}</button>
           </div>
         ))}
       </div>
-      <p className="text-[11px] text-white/40"><ClipboardCheck className="mr-1 inline h-3 w-3" />Texts and emails sent by the app are added here once firm messaging is live.</p>
+      <p className="text-[11px] text-white/40"><ClipboardCheck className="mr-1 inline h-3 w-3" />Regulated records (approvals, form answers, calls, meetings, documents) can't be deleted for 6 years; every other change keeps its before-and-after in Record changes.</p>
     </div>
   );
 }

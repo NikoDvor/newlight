@@ -78,9 +78,12 @@ function TeamLogins() {
   const [members, setMembers] = useState<Member[] | null>(null);
   const [logins, setLogins] = useState<Record<string, Login>>({});
   const [busy, setBusy] = useState<string | null>(null);
+  const [recent, setRecent] = useState<{ signed_in_at: string; user_id: string; aal: string | null }[]>([]);
   const load = useCallback(async () => {
     const { data } = await db.from("firm_team_members").select("id, full_name, email, phone, position, status, user_id, invited_at").neq("status", "removed").order("full_name");
     setMembers(data || []);
+    // Dec 23 2026 (Phase 1): sign-in history with the two-step result, for managers.
+    db.from("firm_login_log").select("signed_in_at, user_id, aal").order("signed_in_at", { ascending: false }).limit(20).then(({ data: r }: any) => setRecent(r || []), () => {});
     const { data: l } = await db.rpc("firm_team_logins", {});
     setLogins(Object.fromEntries(((l || []) as Login[]).map((x) => [x.member_id, x])));
   }, []);
@@ -100,6 +103,14 @@ function TeamLogins() {
     const { error } = await supabase.auth.resetPasswordForEmail(m.email, { redirectTo: `${window.location.origin}/reset-password` });
     setBusy(null);
     if (error) toast.error(error.message); else toast.success(`Password reset email sent to ${m.email}`);
+  };
+  // A lost phone: clears the person's authenticator so they set up a new one at their next sign-in (firm_reset_mfa).
+  const resetTwoStep = async (m: Member) => {
+    if (!m.user_id) return;
+    setBusy(m.id);
+    const { error } = await db.rpc("firm_reset_mfa", { p_client_id: getAccountScope()!.clientId, p_user_id: m.user_id });
+    setBusy(null);
+    if (error) toast.error(error.message); else toast.success(`${m.full_name || m.email} will set up a new authenticator at their next sign-in`);
   };
   const state = (m: Member) => {
     const l = logins[m.id];
@@ -132,6 +143,7 @@ function TeamLogins() {
                       <div className="flex justify-end gap-1.5">
                         {canManageTeam && !l?.confirmed && <button disabled={busy === m.id} onClick={() => invite(m)} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/5"><Mail className="h-3 w-3" />{m.status === "invited" ? "Resend invite" : "Send invite"}</button>}
                         {canManageTeam && l?.confirmed && <button disabled={busy === m.id} onClick={() => reset(m)} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/5"><KeyRound className="h-3 w-3" />Send password reset</button>}
+                        {(canManageTeam || isAdmin) && l?.confirmed && m.user_id && <button disabled={busy === m.id} onClick={() => resetTwoStep(m)} title="For a lost or replaced phone" className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/5"><KeyRound className="h-3 w-3" />Reset two-step</button>}
                       </div>
                     </td>
                   </tr>
@@ -139,6 +151,17 @@ function TeamLogins() {
               })}
             </tbody>
           </table>
+        </div>
+      )}
+      {canManageTeam && recent.length > 0 && (
+        <div className="mt-4">
+          <p className="text-xs font-semibold text-white/70">Recent sign-ins</p>
+          <ul className="mt-1 space-y-0.5 text-[11px] text-white/55">
+            {recent.map((r, i) => {
+              const who = members?.find((m) => m.user_id === r.user_id);
+              return <li key={i}>{new Date(r.signed_in_at).toLocaleString()} · {who?.full_name || who?.email || "NewLight staff"} · {r.aal === "aal2" ? "two-step passed" : "password only"}</li>;
+            })}
+          </ul>
         </div>
       )}
       {!canManageTeam && <p className="mt-3 text-[11px] text-white/40">Need someone added? Ask your firm's owner or operations lead.</p>}

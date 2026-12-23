@@ -67,13 +67,13 @@ export function firmSelect(columns: unknown): unknown {
 }
 
 /** Firm tables added after the generated list was last rebuilt (Dec 23 2026); same client_id rules. */
-export const EXTRA_TENANT_TABLES: ReadonlySet<string> = new Set<string>(["firm_recruiter_settings", "firm_signal_pulls", "firm_signal_closures", "lead_notes"]);
+export const EXTRA_TENANT_TABLES: ReadonlySet<string> = new Set<string>(["firm_recruiter_settings", "firm_signal_pulls", "firm_signal_closures", "lead_notes", "firm_change_log", "firm_login_log"]);
 /** Tables with no customer data that firm accounts may read unfiltered. Empty on purpose: add only after review. */
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** NewLight's service work for the firm (Dec 17 2026): read inside the firm account, filtered to the firm, never written. */
 export const SERVICE_TABLES: ReadonlySet<string> = new Set<string>(["svc_client_services", "svc_work_items", "svc_metrics", "svc_client_plan"]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
-export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_claim_signal_leads", "firm_signal_summary", "firm_signal_new_key", "firm_team_logins", "log_app_error", "svc_client_decide", "svc_client_review", "firm_mark_me_active"]);
+export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_claim_signal_leads", "firm_signal_summary", "firm_signal_new_key", "firm_team_logins", "firm_log_login", "firm_sent_messages", "firm_reset_mfa", "log_app_error", "svc_client_decide", "svc_client_review", "firm_mark_me_active"]);
 /** NewLight functions the admin pages call → the firm versions on the firm's own tables (each takes p_client_id). */
 export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   nl_rep_scorecard: "firm_rep_scorecard",

@@ -29,6 +29,11 @@ async function writeLog(table: "email_send_log" | "message_send_log", row: Recor
 }
 
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
+/** A firm's sends carry its id (meta.client_id) so its Exam Export and archive copy can find them (migration 0091). */
+const firmIdOf = (meta?: Record<string, unknown>) => {
+  const v = String(meta?.client_id ?? "");
+  return /^[0-9a-f-]{36}$/i.test(v) ? v : null;
+};
 
 export async function deliverEmail(a: {
   to: string; subject: string; html?: string; text?: string; attachments?: MailAttachment[];
@@ -63,6 +68,7 @@ export async function deliverEmail(a: {
   await writeLog("email_send_log", {
     template_name: a.template, recipient_email: to, status: r.status, message_id: r.id ?? null,
     error_message: r.ok ? null : r.detail,
+    client_id: firmIdOf(a.meta), subject: clip(a.subject, 500), body: clip(a.text || a.html || "", 50000),
     metadata: { subject: clip(a.subject, 200), attachments: (a.attachments || []).map((x) => x.filename), ...(a.meta || {}) },
   });
   return r;
@@ -126,7 +132,7 @@ export async function deliverSms(a: {
     } catch (e) { console.error(`[${a.template}] SMS send error`, e); r = { ok: false, status: "failed", detail: clip(String((e as Error).message), 500) }; }
   }
   await writeLog("message_send_log", {
-    channel: "sms", template_name: a.template, recipient: to, status: r.status, message_body: clip(a.body, 1000),
+    channel: "sms", template_name: a.template, recipient: to, status: r.status, message_body: clip(a.body, 1000), client_id: firmIdOf(a.meta),
     error_message: r.ok ? null : r.detail, metadata: { provider_id: r.id ?? null, ...(a.meta || {}) },
   });
   return r;

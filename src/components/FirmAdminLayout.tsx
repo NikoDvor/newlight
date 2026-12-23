@@ -82,9 +82,19 @@ export default function FirmAdminLayout() {
   // "View as" preview. The scope is set above, so this read is limited to the firm.
   const viewAs = useViewAs();
   const positions = useMemo(() => firmPositions(firmType), [firmType]);
+  // Dec 23 2026: two-step sign-in and idle sign-out for the firm's own people (src/lib/mfa.ts).
+  const mfaNeeded = !!firm && mfaRequired({ isAdmin, role: userRole, firmIsDemo: firm?.is_demo });
+  const mfa = useMfaGate(mfaNeeded, user?.id);
+  useIdleSignOut(mfaNeeded, signOut);
+  // Firm data needs an aal2 session for real-firm users (migration 0091), so nothing loads until the gate passes.
+  const mfaOk = mfa.state === "ok";
+  useEffect(() => {
+    if (!mfaOk || !scope || !user || isAdmin) return;
+    (supabase as any).rpc("firm_log_login", { p_client_id: scope.clientId, p_user_agent: navigator.userAgent }).then(() => {}, () => {});
+  }, [mfaOk, scope, user, isAdmin]);
   const [me, setMe] = useState<{ firm: string; position: string | null; title: string | null; sells: boolean } | null>(null);
   useEffect(() => {
-    if (!scope || !user?.email) return;
+    if (!scope || !user?.email || !mfaOk) return;
     let live = true;
     (supabase as any).from("firm_team_members").select("position, status, title, sells").ilike("email", user.email).neq("status", "removed").limit(1).maybeSingle()
       .then(({ data }: any) => {
@@ -94,14 +104,14 @@ export default function FirmAdminLayout() {
         if (data?.status === "invited") (supabase as any).rpc("firm_mark_me_active", { p_client_id: scope.clientId }).then(() => {}, () => {});
       });
     return () => { live = false; };
-  }, [scope, user?.email]);
+  }, [scope, user?.email, mfaOk]);
   const myPosition = me && me.firm === firm?.id ? me.position : null;
   // A NewLight admin previewing a position sees it without the "works own leads" extra.
   const mySells = !!(me && me.firm === firm?.id && me.sells) && !(isAdmin && !!viewAs);
 
   // Calling rules for every call link in the firm account: do-not-call, calling hours, licensed states.
   useEffect(() => {
-    if (!scope || !user) return;
+    if (!scope || !user || !mfaOk) return;
     const load = async (): Promise<GuardData> => {
       const db = supabase as any;
       const [{ data: d }, { data: leads }, { data: mine }, { data: cs }] = await Promise.all([
@@ -126,7 +136,7 @@ export default function FirmAdminLayout() {
     const stop = startDialGuard(load, (reasons) => toast.error("Call blocked", { description: reasons.join(" · ") }));
     const off = onFirmDnc(guardAddDnc);
     return () => { off(); stop(); };
-  }, [scope, user]);
+  }, [scope, user, mfaOk]);
   const position = effectivePosition({ isAdmin, preview: viewAs && positions.includes(viewAs) ? viewAs : null, myPosition, isOwnerRole: userRole === "client_owner" });
   const session = useMemo<FirmSession>(() => ({ position, myPosition, previewing: isAdmin && !!position, canManageTeam: isAdmin || managesTeam(myPosition) || userRole === "client_owner", sells: mySells, title: me?.title || null }), [position, myPosition, isAdmin, userRole, mySells, me?.title]);
   // Dec 18 2026 (Niko): an Enterprise demo always shows the Enterprise UI; picking Growth or Command Center (here, in the
@@ -136,10 +146,6 @@ export default function FirmAdminLayout() {
   const fullDemo = !!firm?.is_demo && [1, 2, 3].every((s) => steps.includes(s));
   const lockPkg: PackageKey | null = fullDemo && demoPkg !== "enterprise" ? demoPkg : null;
   const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg, mySells) : []), [firm, steps, firmType, position, lockPkg, mySells]);
-  // Dec 23 2026: two-step sign-in and idle sign-out for the firm's own people (src/lib/mfa.ts).
-  const mfaNeeded = !!firm && mfaRequired({ isAdmin, role: userRole, firmIsDemo: firm?.is_demo });
-  const mfa = useMfaGate(mfaNeeded, user?.id);
-  useIdleSignOut(mfaNeeded, signOut);
 
   if (isSessionLoading) return null;
   if (!user || !user.email_confirmed_at) return <Navigate to="/auth" replace />;
