@@ -42,6 +42,9 @@ Deno.serve(async (req) => {
       // Overnight plan: each pull takes up to leads_per_pull, fully enriched, strongest tier first; the 7:45 AM release
       // moves the best into the dialer.
       pulls_per_night: s.pulls_per_night ?? 4, leads_per_pull: s.leads_per_pull ?? 50,
+      // Pasted CFP Board / Indeed / LinkedIn posts that have no phone yet: look these firms up in AdvizorPro first and
+      // send them back as leads with the same name and state; they merge and become callable.
+      to_enrich: (await sb.rpc("firm_signal_to_enrich", { p_client_id: s.client_id, p_limit: 100 })).data ?? [],
       format: "POST { leads: [{ list: 'firm'|'candidate', name, contact_name, title, crd, email, phone, city, state, linkedin, fit_score, signals: [{ type, label, date: 'YYYY-MM-DD', source, url }], columns: {…} }], closures: [{ kind: 'position_filled'|'candidate_moved'|'firm_gone'|'job_removed', crd|email|phone, detail, date, source }] }" });
   }
 

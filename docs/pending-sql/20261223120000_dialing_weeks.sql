@@ -97,7 +97,9 @@ BEGIN
       AND ((crd_ IS NOT NULL AND b.crd = crd_) OR (ph IS NOT NULL AND b.phone_normalized = ph) OR (em IS NOT NULL AND lower(b.email) = em)) LIMIT 1;
     IF bid IS NOT NULL THEN
       UPDATE firm_nl_bdr_leads SET why_now = concat_ws(E'\n', l->>'why_now', why_now), signal_tier = coalesce(signal_tier, l->>'tier'),
-        signal_closed_at = NULL, signal_closed_reason = NULL, updated_at = now() WHERE id = bid AND (why_now IS NULL OR position(l->>'why_now' in why_now) = 0);
+        signal_closed_at = NULL, signal_closed_reason = NULL,
+        signal_origins = (SELECT array_agg(DISTINCT x) FROM unnest(coalesce(signal_origins, '{}') || '{advizorpro}'::text[]) x), updated_at = now()
+        WHERE id = bid AND (why_now IS NULL OR position(l->>'why_now' in why_now) = 0);
       working := working + 1; CONTINUE;
     END IF;
     SELECT id INTO pid FROM firm_lead_pool p WHERE p.client_id = p_client_id AND p.source = 'signal' AND p.status IN ('new', 'working')
@@ -109,16 +111,16 @@ BEGIN
         tier = CASE WHEN (l->>'tier_rank')::int < coalesce(p.tier_rank, 99) THEN l->>'tier' ELSE p.tier END,
         tier_rank = least(coalesce(p.tier_rank, 99), (l->>'tier_rank')::int),
         last_signal_at = greatest(p.last_signal_at, nullif(l->>'last_signal_at', '')::date),
-        data = p.data || coalesce(l->'columns', '{}'::jsonb), updated_at = now()
+        data = p.data || coalesce(l->'columns', '{}'::jsonb), origins = (SELECT array_agg(DISTINCT x) FROM unnest(p.origins || '{advizorpro}'::text[]) x), updated_at = now()
       WHERE p.id = pid;
       UPDATE firm_lead_pool p SET why_now = (SELECT string_agg(x->>'line', E'\n' ORDER BY (x->>'rank')::int, x->>'date' DESC) FROM jsonb_array_elements(p.signals) x) WHERE p.id = pid;
       stacked := stacked + 1; CONTINUE;
     END IF;
     INSERT INTO firm_lead_pool (client_id, source, external_id, business_name, contact_name, title, phone, phone_normalized, email, city, state,
-      is_business, data, status, list_kind, crd, tier, tier_rank, signals, why_now, fit_score, last_signal_at)
+      is_business, data, status, list_kind, crd, tier, tier_rank, signals, why_now, fit_score, last_signal_at, origins)
     VALUES (p_client_id, 'signal', coalesce(crd_, em, ph, l->>'name'), l->>'name', nullif(l->>'contact_name', ''), nullif(l->>'title', ''), nullif(l->>'phone', ''), ph, em,
       nullif(l->>'city', ''), nullif(upper(l->>'state'), ''), l->>'list' = 'firm', coalesce(l->'columns', '{}'::jsonb), 'new', l->>'list', crd_, l->>'tier', (l->>'tier_rank')::int,
-      coalesce(l->'signals', '[]'::jsonb), l->>'why_now', nullif(l->>'fit_score', '')::numeric, nullif(l->>'last_signal_at', '')::date);
+      coalesce(l->'signals', '[]'::jsonb), l->>'why_now', nullif(l->>'fit_score', '')::numeric, nullif(l->>'last_signal_at', '')::date, '{advizorpro}');
     added := added + 1;
   END LOOP;
 
@@ -263,3 +265,140 @@ DO $$ BEGIN
   PERFORM cron.unschedule('firm-signal-morning-release') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'firm-signal-morning-release');
   PERFORM cron.schedule('firm-signal-morning-release', '*/15 * * * *', 'select public.firm_signal_morning_release();');
 END $$;
+
+-- ── Lead platforms: AdvizorPro (core) + CFP Board, Indeed, LinkedIn pasted lists (Dec 23 2026, Niko) ──
+-- Every signal lead keeps every platform that found it. Pasted job posts that aren't already a lead wait as
+-- 'needs_enrichment' (no phone yet) and are looked up first by that night's AdvizorPro pull, which fills in the CRD and
+-- phone and makes them callable. Order everywhere: tier, then AdvizorPro-confirmed, then more platforms, then newest
+-- (compareSignalLeads in src/lib/signalSources.ts).
+ALTER TABLE public.firm_lead_pool ADD COLUMN IF NOT EXISTS origins text[] NOT NULL DEFAULT '{}';
+ALTER TABLE public.nl_bdr_leads ADD COLUMN IF NOT EXISTS signal_origins text[];
+ALTER TABLE public.firm_nl_bdr_leads ADD COLUMN IF NOT EXISTS signal_origins text[];
+UPDATE public.firm_lead_pool SET origins = '{advizorpro}' WHERE source = 'signal' AND origins = '{}';
+UPDATE public.firm_nl_bdr_leads SET signal_origins = '{advizorpro}' WHERE lead_source = 'signal' AND signal_origins IS NULL;
+
+-- claims carry the platforms onto the dialer lead and use the platform-aware order
+CREATE OR REPLACE FUNCTION private.firm_signal_claim(p_client_id uuid, p_count integer, p_rep uuid) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE r record; n int := 0;
+BEGIN
+  IF p_rep IS NULL THEN RETURN 0; END IF;
+  FOR r IN SELECT p.* FROM firm_lead_pool p
+    WHERE p.client_id = p_client_id AND p.source = 'signal' AND p.status = 'new' AND p.assigned_to IS NULL
+      AND (p.phone_normalized IS NULL OR NOT EXISTS (SELECT 1 FROM firm_dnc d WHERE d.client_id = p_client_id AND d.phone_normalized = right(p.phone_normalized, 10)))
+    ORDER BY p.tier_rank NULLS LAST, ('advizorpro' = ANY (p.origins)) DESC, cardinality(p.origins) DESC, p.last_signal_at DESC NULLS LAST, p.fit_score DESC NULLS LAST, p.created_at
+    LIMIT greatest(0, least(coalesce(p_count, 25), 500)) FOR UPDATE SKIP LOCKED LOOP
+    INSERT INTO firm_nl_bdr_leads (client_id, user_id, business_name, owner_name, phone, phone_normalized, email, city, state, crd,
+      lead_source, source_type, list_name, status, pipeline_stage, notes, signal_tier, signal_list, why_now, signal_pool_id, signal_origins)
+    VALUES (p_client_id, p_rep, coalesce(nullif(r.business_name, ''), nullif(r.contact_name, ''), 'Lead'), r.contact_name, r.phone,
+      CASE WHEN length(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g')) >= 10 THEN right(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g'), 10) END,
+      r.email, r.city, r.state, r.crd, 'signal', 'signal', CASE WHEN r.list_kind = 'candidate' THEN 'Candidate signals' ELSE 'Hiring signals' END,
+      'new_lead', 'cold', r.why_now, r.tier, r.list_kind, r.why_now, r.id, CASE WHEN cardinality(r.origins) > 0 THEN r.origins ELSE '{advizorpro}' END);
+    UPDATE firm_lead_pool SET assigned_to = p_rep, status = 'working', updated_at = now() WHERE id = r.id;
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+CREATE OR REPLACE FUNCTION private.firm_signal_claim_list(p_client_id uuid, p_count integer, p_rep uuid, p_list text) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE r record; n int := 0;
+BEGIN
+  IF p_rep IS NULL OR coalesce(p_count, 0) <= 0 THEN RETURN 0; END IF;
+  FOR r IN SELECT p.* FROM firm_lead_pool p
+    WHERE p.client_id = p_client_id AND p.source = 'signal' AND p.status = 'new' AND p.assigned_to IS NULL AND p.list_kind = p_list
+      AND (p.phone_normalized IS NULL OR NOT EXISTS (SELECT 1 FROM firm_dnc d WHERE d.client_id = p_client_id AND d.phone_normalized = right(p.phone_normalized, 10)))
+    ORDER BY p.tier_rank NULLS LAST, ('advizorpro' = ANY (p.origins)) DESC, cardinality(p.origins) DESC, p.last_signal_at DESC NULLS LAST, p.fit_score DESC NULLS LAST, p.created_at
+    LIMIT least(p_count, 500) FOR UPDATE SKIP LOCKED LOOP
+    INSERT INTO firm_nl_bdr_leads (client_id, user_id, business_name, owner_name, phone, phone_normalized, email, city, state, crd,
+      lead_source, source_type, list_name, status, pipeline_stage, notes, signal_tier, signal_list, why_now, signal_pool_id, signal_origins)
+    VALUES (p_client_id, p_rep, coalesce(nullif(r.business_name, ''), nullif(r.contact_name, ''), 'Lead'), r.contact_name, r.phone,
+      CASE WHEN length(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g')) >= 10 THEN right(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g'), 10) END,
+      r.email, r.city, r.state, r.crd, 'signal', 'signal', CASE WHEN r.list_kind = 'candidate' THEN 'Candidate signals' ELSE 'Hiring signals' END,
+      'new_lead', 'cold', r.why_now, r.tier, r.list_kind, r.why_now, r.id, CASE WHEN cardinality(r.origins) > 0 THEN r.origins ELSE '{advizorpro}' END);
+    UPDATE firm_lead_pool SET assigned_to = p_rep, status = 'working', updated_at = now() WHERE id = r.id;
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+
+-- AdvizorPro pull results fill in pasted job posts that were waiting for a phone (same firm name + state)
+CREATE OR REPLACE FUNCTION public.firm_signal_enrich_match() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE w record;
+BEGIN
+  IF NEW.source <> 'signal' OR NEW.status <> 'new' OR NOT ('advizorpro' = ANY (NEW.origins) OR cardinality(NEW.origins) = 0) THEN RETURN NEW; END IF;
+  FOR w IN SELECT * FROM firm_lead_pool p WHERE p.client_id = NEW.client_id AND p.status = 'needs_enrichment' AND p.id <> NEW.id
+      AND lower(regexp_replace(p.business_name, '[^a-z0-9]', '', 'gi')) = lower(regexp_replace(NEW.business_name, '[^a-z0-9]', '', 'gi'))
+      AND (p.state IS NULL OR NEW.state IS NULL OR upper(p.state) = upper(NEW.state)) LOOP
+    NEW.signals := NEW.signals || w.signals;
+    NEW.origins := (SELECT array_agg(DISTINCT x) FROM unnest(NEW.origins || w.origins || '{advizorpro}'::text[]) x);
+    NEW.why_now := concat_ws(E'\n', NEW.why_now, w.why_now);
+    NEW.tier_rank := least(coalesce(NEW.tier_rank, 99), coalesce(w.tier_rank, 99));
+    NEW.tier := CASE WHEN coalesce(w.tier_rank, 99) < coalesce(NEW.tier_rank, 99) THEN w.tier ELSE NEW.tier END;
+    NEW.data := w.data || NEW.data;
+    UPDATE firm_lead_pool SET status = 'merged', closed_at = now(), closed_reason = 'Matched by the AdvizorPro pull' WHERE id = w.id;
+  END LOOP;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS firm_signal_enrich_match ON public.firm_lead_pool;
+CREATE TRIGGER firm_signal_enrich_match BEFORE INSERT ON public.firm_lead_pool FOR EACH ROW EXECUTE FUNCTION public.firm_signal_enrich_match();
+-- the AdvizorPro pull's new rows are AdvizorPro rows
+ALTER TABLE public.firm_lead_pool ALTER COLUMN origins SET DEFAULT '{}';
+
+-- pasted lists (rows already read in the browser by parsePaste; nothing is scraped)
+CREATE OR REPLACE FUNCTION public.firm_signal_paste(p_client_id uuid, p_origin text, p_rows jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE _uid uuid := auth.uid(); r jsonb; nm text; st text; key text; bid uuid; pid uuid; sig jsonb; v_tier text; v_rank int; v_kind text;
+  added int := 0; waiting int := 0; on_dialer int := 0; on_list int := 0; bad int := 0; ph text;
+BEGIN
+  IF _uid IS NULL OR NOT (private.is_admin_or_operator(_uid) OR private.user_has_client_access(_uid, p_client_id)) THEN RAISE EXCEPTION 'Not allowed'; END IF;
+  IF p_origin NOT IN ('cfp_board', 'indeed', 'linkedin') THEN RAISE EXCEPTION 'Pick CFP Board, Indeed or LinkedIn'; END IF;
+  IF jsonb_array_length(coalesce(p_rows, '[]')) > 1000 THEN RAISE EXCEPTION 'Paste at most 1,000 rows at a time'; END IF;
+  FOR r IN SELECT * FROM jsonb_array_elements(coalesce(p_rows, '[]')) LOOP
+    nm := nullif(trim(r->>'name'), ''); st := nullif(upper(trim(r->>'state')), '');
+    IF nm IS NULL THEN bad := bad + 1; CONTINUE; END IF;
+    v_kind := CASE WHEN r->>'kind' = 'people' THEN 'candidate' ELSE 'firm' END;
+    v_tier := CASE WHEN v_kind = 'firm' THEN 'A' ELSE 'B' END; v_rank := CASE WHEN v_kind = 'firm' THEN 1 ELSE 2 END;
+    sig := jsonb_build_object('type', CASE WHEN v_kind = 'firm' THEN 'job_post' ELSE 'linkedin_match' END, 'label', r->>'why_now', 'date', to_char(now(), 'YYYY-MM-DD'),
+      'source', p_origin, 'url', r->>'url', 'tier', v_tier, 'rank', v_rank, 'line', r->>'why_now');
+    key := lower(regexp_replace(nm, '[^a-z0-9]', '', 'gi'));
+    ph := CASE WHEN length(regexp_replace(coalesce(r->>'phone', ''), '\D', '', 'g')) >= 10 THEN right(regexp_replace(r->>'phone', '\D', '', 'g'), 10) END;
+    -- already a lead in his dialer: stack it there and flag the extra platform
+    SELECT id INTO bid FROM firm_nl_bdr_leads b WHERE b.client_id = p_client_id AND b.released_at IS NULL
+      AND lower(regexp_replace(b.business_name, '[^a-z0-9]', '', 'gi')) = key AND (st IS NULL OR b.state IS NULL OR upper(b.state) = st) LIMIT 1;
+    IF bid IS NOT NULL THEN
+      UPDATE firm_nl_bdr_leads SET why_now = concat_ws(E'\n', r->>'why_now', why_now),
+        signal_origins = (SELECT array_agg(DISTINCT x) FROM unnest(coalesce(signal_origins, '{}') || ARRAY[p_origin]) x), updated_at = now()
+      WHERE id = bid AND (why_now IS NULL OR position(r->>'why_now' in why_now) = 0);
+      on_dialer := on_dialer + 1; CONTINUE;
+    END IF;
+    -- already on a list (waiting or needs a phone): stack
+    SELECT id INTO pid FROM firm_lead_pool p WHERE p.client_id = p_client_id AND p.source = 'signal' AND p.status IN ('new', 'working', 'needs_enrichment')
+      AND lower(regexp_replace(p.business_name, '[^a-z0-9]', '', 'gi')) = key AND (st IS NULL OR p.state IS NULL OR upper(p.state) = st) LIMIT 1;
+    IF pid IS NOT NULL THEN
+      UPDATE firm_lead_pool SET signals = signals || jsonb_build_array(sig), origins = (SELECT array_agg(DISTINCT x) FROM unnest(origins || ARRAY[p_origin]) x),
+        why_now = concat_ws(E'\n', r->>'why_now', why_now), tier = CASE WHEN v_rank < coalesce(tier_rank, 99) THEN v_tier ELSE tier END, tier_rank = least(coalesce(tier_rank, 99), v_rank), last_signal_at = current_date, updated_at = now()
+      WHERE id = pid;
+      on_list := on_list + 1; CONTINUE;
+    END IF;
+    INSERT INTO firm_lead_pool (client_id, source, external_id, business_name, contact_name, title, phone, phone_normalized, email, city, state,
+      is_business, data, status, list_kind, tier, tier_rank, signals, why_now, last_signal_at, origins)
+    VALUES (p_client_id, 'signal', p_origin || ':' || key || ':' || coalesce(st, ''), nm, nullif(r->>'contact_name', ''), nullif(r->>'title', ''), nullif(r->>'phone', ''), ph,
+      nullif(lower(r->>'email'), ''), nullif(r->>'city', ''), st, v_kind = 'firm',
+      jsonb_strip_nulls(jsonb_build_object('job_title', r->>'title', 'pay', r->>'pay', 'posted', r->>'posted', 'link', r->>'url', 'remote', (r->>'remote')::boolean)),
+      CASE WHEN ph IS NULL THEN 'needs_enrichment' ELSE 'new' END, v_kind, v_tier, v_rank, jsonb_build_array(sig), r->>'why_now', current_date, ARRAY[p_origin])
+    ON CONFLICT (client_id, source, external_id) WHERE external_id IS NOT NULL DO NOTHING;
+    IF NOT FOUND THEN on_list := on_list + 1; CONTINUE; END IF;  -- pasted before and already handled
+    IF ph IS NULL THEN waiting := waiting + 1; ELSE added := added + 1; END IF;
+  END LOOP;
+  RETURN jsonb_build_object('added', added, 'needs_phone', waiting, 'stacked_on_dialer_leads', on_dialer, 'stacked_on_waiting', on_list, 'skipped', bad);
+END $$;
+GRANT EXECUTE ON FUNCTION public.firm_signal_paste(uuid, text, jsonb) TO authenticated;
+
+-- what tonight's pull should look up first (pasted posts without a phone)
+CREATE OR REPLACE FUNCTION public.firm_signal_to_enrich(p_client_id uuid, p_limit integer DEFAULT 100)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT coalesce(jsonb_agg(jsonb_build_object('name', business_name, 'city', city, 'state', state, 'title', title, 'platforms', origins, 'list', list_kind) ORDER BY created_at), '[]'::jsonb)
+  FROM (SELECT * FROM firm_lead_pool WHERE client_id = p_client_id AND status = 'needs_enrichment' ORDER BY created_at LIMIT least(coalesce(p_limit, 100), 500)) x
+$$;
+REVOKE ALL ON FUNCTION public.firm_signal_to_enrich(uuid, integer) FROM PUBLIC, anon, authenticated;

@@ -21,7 +21,8 @@ import CallScript from "@/components/employee/CallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
 import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, leadCallStats } from "@/lib/bdrOutcomes";
 import { getAccountScope } from "@/lib/accountScope";
-import { TIER_LABEL } from "@/lib/signalLeads";
+import { TIER_LABEL } from "@/lib/signalLeads"
+import { PLATFORMS, platformLabel, platformsOf, filterByPlatforms, compareSignalLeads, type Platform } from "@/lib/signalSources";
 import { LeadQuickSheet, type QuickLead } from "@/components/leadorg/LeadQuickSheet";
 import { ShortfallBanner } from "@/components/firm/ShortfallBanner";
 import { afterOutcome, callBlockedBy, parsePending, pendingKey, type PendingCall } from "@/lib/callOutcomeGate";
@@ -67,6 +68,7 @@ interface Lead {
   signal_tier?: string | null;
   why_now?: string | null;
   signal_closed_reason?: string | null;
+  signal_origins?: string[] | null;
   crm_deal_id: string | null;
   pool_firm_id?: string | null;
   _claimConflict?: boolean;
@@ -187,6 +189,9 @@ export default function BDRDialer() {
     try { setPendingCallState(parsePending(localStorage.getItem(pendingKey(userId)))); } catch { /* storage off */ }
   }, [userId]);
   const [activeList, setActiveList] = useState<string>(ALL_LIST);
+  // Recruiter accounts: one list per platform (AdvizorPro core + CFP Board, Indeed, LinkedIn), any combination at once.
+  const isRecruiterAcct = getAccountScope()?.firmType === "recruiter";
+  const [platforms, setPlatforms] = useState<Platform[]>([]);
   // Area/town order = the salesman's city queue (Territories). Lists show in the order they're worked,
   // and leads inside an area list are sorted town by town.
   const [listOrder, setListOrder] = useState<Record<string, number>>({});
@@ -285,7 +290,7 @@ export default function BDRDialer() {
       const db = supabase as any;
       const [{ data: leadRows }, { data: outcomeRows }, { data: dialRows }, { data: meetRows }] = await Promise.all([
         fetchAllRows((from, to) => db.from("nl_bdr_leads")
-          .select("id, business_name, owner_name, phone, front_desk_phone, owner_direct_phone, city, state, niche, list_name, called, dialed_at, notes, callback_at, website, has_booking_system, booking_system_exists, booking_platform, booking_system_platform, booking_system_methods, booking_system_checked_at, phone_type, booking_link, booking_link_is_owner, owner_calendar_confirmed, owner_booking_link, owner_booking_link_send_ready, self_booking_widget_non_owner, dialer_bookable, pipeline_stage, crm_deal_id, pool_firm_id, closed_out_at, signal_tier, why_now, signal_closed_reason")
+          .select("id, business_name, owner_name, phone, front_desk_phone, owner_direct_phone, city, state, niche, list_name, called, dialed_at, notes, callback_at, website, has_booking_system, booking_system_exists, booking_platform, booking_system_platform, booking_system_methods, booking_system_checked_at, phone_type, booking_link, booking_link_is_owner, owner_calendar_confirmed, owner_booking_link, owner_booking_link_send_ready, self_booking_widget_non_owner, dialer_bookable, pipeline_stage, crm_deal_id, pool_firm_id, closed_out_at, signal_tier, why_now, signal_closed_reason, signal_origins")
           .eq("user_id", user.id).is("released_at", null)
           .order("created_at", { ascending: false }).order("id").range(from, to)),
         fetchAllRows((from, to) => db.from("bdr_call_outcomes")
@@ -410,10 +415,18 @@ export default function BDRDialer() {
 
   // Each filter's counts respect the OTHER filters, so a number always equals what tapping it shows.
   const listLeads = useMemo(() => {
-    const rows = activeList === ALL_LIST ? modeLeads : modeLeads.filter(l => (l.list_name || "Uncategorized") === activeList);
-    // Town by town (queue order); stable, so the existing order is kept within a town.
-    return rows.map((l, i) => [l, i] as const).sort((a, b) => townRank(a[0]) - townRank(b[0]) || a[1] - b[1]).map(([l]) => l);
-  }, [modeLeads, activeList, townRank]);
+    const base = activeList === ALL_LIST ? modeLeads : modeLeads.filter(l => (l.list_name || "Uncategorized") === activeList);
+    const rows = isRecruiterAcct ? filterByPlatforms(base, platforms) : base;
+    // Recruiters: strongest signal first (tier, AdvizorPro-confirmed, more platforms, newest), then town by town.
+    // Everyone else: town by town (queue order); stable, so the existing order is kept within a town.
+    return rows.map((l, i) => [l, i] as const)
+      .sort((a, b) => (isRecruiterAcct ? compareSignalLeads(a[0], b[0]) : 0) || townRank(a[0]) - townRank(b[0]) || a[1] - b[1]).map(([l]) => l);
+  }, [modeLeads, activeList, townRank, isRecruiterAcct, platforms]);
+  const platformCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    if (isRecruiterAcct) for (const l of modeLeads) for (const p of platformsOf(l)) c[p] = (c[p] || 0) + 1;
+    return c;
+  }, [modeLeads, isRecruiterAcct]);
   const okNiche = useCallback((l: Lead) => activeNiche === ALL_NICHES || nicheOf(l) === activeNiche, [activeNiche]);
   const okState = useCallback((l: Lead) => activeState === ALL_STATES || stateOf(l) === activeState, [activeState]);
   const okCity = useCallback((l: Lead) => activeCity === ALL_CITIES || cityOf(l) === activeCity, [activeCity]);
@@ -1070,6 +1083,26 @@ export default function BDRDialer() {
         </span>
       </div>
 
+      {/* Platform lists (recruiters): tap one or more to dial them together */}
+      {isRecruiterAcct && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10.5px] uppercase tracking-wider text-white/40 mr-1">Platforms</span>
+          <button onClick={() => setPlatforms([])}
+            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${platforms.length === 0 ? "border-[hsla(211,96%,56%,.4)] bg-[hsla(211,96%,56%,.15)] text-[hsl(211,96%,72%)]" : "border-white/10 text-white/60"}`}>Every lead</button>
+          {PLATFORMS.map((p) => {
+            const on = platforms.includes(p.k);
+            return (
+              <button key={p.k} title={p.how}
+                onClick={() => setPlatforms((cur) => on ? cur.filter((x) => x !== p.k) : [...cur, p.k])}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${on ? "border-[hsla(211,96%,56%,.4)] bg-[hsla(211,96%,56%,.15)] text-[hsl(211,96%,72%)]" : "border-white/10 text-white/60"}`}>
+                {p.l}{p.core ? " ★" : ""} <span className="opacity-60 ml-0.5">{platformCounts[p.k] || 0}</span>
+              </button>
+            );
+          })}
+          {platforms.length > 1 && <span className="text-[11px] text-white/45">Combined · a lead on more than one shows once</span>}
+        </div>
+      )}
+
       {/* List tabs */}
       <div
         className="flex items-center gap-1.5 flex-nowrap overflow-x-auto -mx-1 px-1 pb-1"
@@ -1247,6 +1280,8 @@ export default function BDRDialer() {
                       {lead.signal_tier && (
                         <div className="mt-1 space-y-0.5">
                           <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(0,85%,60%,.16)", color: "hsl(0,85%,75%)" }}>Signal · {TIER_LABEL[lead.signal_tier as keyof typeof TIER_LABEL] || lead.signal_tier}</span>
+                          {platformsOf(lead).map((p) => <span key={p} className="ml-1 rounded px-1.5 py-0.5 text-[9px] font-semibold text-white/70" style={{ background: "hsla(0,0%,100%,.07)" }}>{platformLabel(p)}</span>)}
+                          {platformsOf(lead).length > 1 && <span className="ml-1 rounded px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(152,60%,45%,.16)", color: "hsl(152,60%,70%)" }}>Duplicate · on {platformsOf(lead).length} platforms</span>}
                           {lead.why_now && <p className="text-[11px] font-normal text-white/60" title={lead.why_now}>{lead.why_now.split("\n")[0]}</p>}
                         </div>
                       )}

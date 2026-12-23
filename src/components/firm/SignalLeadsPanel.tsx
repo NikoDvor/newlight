@@ -6,6 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { SIGNAL_IMPORT_URL, TIER_LABEL, type SignalTier } from "@/lib/signalLeads";
 import { DialingWeekToggles } from "./DialingWeekToggles";
 import { ShortfallBanner } from "./ShortfallBanner";
+import { PasteListPanel } from "./PasteListPanel";
+import { PLATFORMS, platformLabel, type Platform } from "@/lib/signalSources";
 
 /**
  * Signal leads (Dec 23 2026, Niko): the morning list from the account's own Claude + AdvizorPro, shown on Get Leads.
@@ -17,7 +19,7 @@ const card = "rounded-2xl border border-white/10 bg-white/[0.03] p-4";
 const TIERS: SignalTier[] = ["A", "B", "C", "best_fit", "match", "rested"];
 const TIER_TONE: Record<string, string> = { A: "bg-red-500/20 text-red-200", B: "bg-amber-500/20 text-amber-200", C: "bg-sky-500/20 text-sky-200", best_fit: "bg-emerald-500/20 text-emerald-200", match: "bg-violet-500/20 text-violet-200", rested: "bg-white/10 text-white/70" };
 
-interface PoolRow { id: string; list_kind: string | null; business_name: string | null; contact_name: string | null; title: string | null; city: string | null; state: string | null; tier: string | null; why_now: string | null; last_signal_at: string | null; fit_score: number | null; data: Record<string, any> | null; crd: string | null }
+interface PoolRow { id: string; origins?: string[] | null; list_kind: string | null; business_name: string | null; contact_name: string | null; title: string | null; city: string | null; state: string | null; tier: string | null; why_now: string | null; last_signal_at: string | null; fit_score: number | null; data: Record<string, any> | null; crd: string | null }
 interface Summary { waiting: Record<string, number>; waiting_firms: number; waiting_candidates: number; in_dialer_today: number; closed_flags: number; key_set_at: string | null;
   last_pull: { created_at: string; received: number; added: number; stacked: number; moved_to_dialer: number; shortfall_reason: string | null; skipped: Record<string, number> } | null }
 
@@ -40,6 +42,7 @@ export function SignalLeadsPanel({ clientId, canManage }: { clientId: string; ca
   const [list, setList] = useState<"all" | "firm" | "candidate">("all");
   const [tier, setTier] = useState<string>("all");
   const [st, setSt] = useState("");
+  const [plat, setPlat] = useState<Platform | "all">("all");
   const [q, setQ] = useState("");
   const [newKey, setNewKey] = useState<string | null>(null);
   const [tz, setTz] = useState("America/Los_Angeles");
@@ -48,7 +51,7 @@ export function SignalLeadsPanel({ clientId, canManage }: { clientId: string; ca
   const load = useCallback(async () => {
     const [s, p, c, r] = await Promise.all([
       db.rpc("firm_signal_summary", { p_client_id: clientId }),
-      db.from("firm_lead_pool").select("id, list_kind, business_name, contact_name, title, city, state, tier, why_now, last_signal_at, fit_score, data, crd")
+      db.from("firm_lead_pool").select("id, origins, list_kind, business_name, contact_name, title, city, state, tier, why_now, last_signal_at, fit_score, data, crd")
         .eq("client_id", clientId).eq("source", "signal").eq("status", "new").is("assigned_to", null)
         .order("tier_rank", { ascending: true, nullsFirst: false }).order("last_signal_at", { ascending: false, nullsFirst: false }).limit(500),
       db.from("clients").select("timezone").eq("id", clientId).maybeSingle(),
@@ -77,7 +80,7 @@ export function SignalLeadsPanel({ clientId, canManage }: { clientId: string; ca
   };
 
   const states = useMemo(() => [...new Set(rows.map((r) => r.state).filter(Boolean))].sort() as string[], [rows]);
-  const shown = rows.filter((r) => (list === "all" || r.list_kind === list) && (tier === "all" || r.tier === tier) && (!st || r.state === st)
+  const shown = rows.filter((r) => (plat === "all" || (r.origins?.length ? r.origins : ["advizorpro"]).includes(plat)) && (list === "all" || r.list_kind === list) && (tier === "all" || r.tier === tier) && (!st || r.state === st)
     && (!q.trim() || [r.business_name, r.contact_name, r.title, r.city, r.why_now].some((v) => (v || "").toLowerCase().includes(q.trim().toLowerCase()))));
   const waitingTotal = Object.values(sum?.waiting || {}).reduce((a, b) => a + b, 0);
   const missed = sum ? missedMorning(sum.last_pull?.created_at, new Date(), tz, days) : false;
@@ -121,6 +124,8 @@ export function SignalLeadsPanel({ clientId, canManage }: { clientId: string; ca
         </div>
       </div>
 
+      <PasteListPanel clientId={clientId} onImported={load} />
+
       {canManage && (
         <div className={card}>
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-white"><KeyRound className="h-4 w-4" />Connect the Claude pull</p>
@@ -140,6 +145,7 @@ export function SignalLeadsPanel({ clientId, canManage }: { clientId: string; ca
         <div className="flex flex-wrap items-center gap-2">
           <p className="mr-auto text-sm font-semibold text-white">Waiting list <span className="text-white/45">· {shown.length}</span></p>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className={`${sel} w-40`} />
+          <select className={sel} value={plat} onChange={(e) => setPlat(e.target.value as any)}><option value="all">Every platform</option>{PLATFORMS.map((p) => <option key={p.k} value={p.k}>{p.l}</option>)}</select>
           <select className={sel} value={list} onChange={(e) => setList(e.target.value as any)}><option value="all">Firms and candidates</option><option value="firm">Hiring signals (firms)</option><option value="candidate">Candidate signals</option></select>
           <select className={sel} value={tier} onChange={(e) => setTier(e.target.value)}><option value="all">Any tier</option>{TIERS.map((t) => <option key={t} value={t}>{TIER_LABEL[t]}</option>)}</select>
           <select className={sel} value={st} onChange={(e) => setSt(e.target.value)}><option value="">Any state</option>{states.map((s) => <option key={s}>{s}</option>)}</select>
@@ -151,7 +157,8 @@ export function SignalLeadsPanel({ clientId, canManage }: { clientId: string; ca
               {shown.slice(0, 300).map((r) => (
                 <tr key={r.id} className="border-t border-white/[0.06] align-top">
                   <td className="py-2 pr-2"><span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${TIER_TONE[r.tier || ""] || "bg-white/10 text-white/70"}`}>{TIER_LABEL[(r.tier || "") as SignalTier] || "—"}</span></td>
-                  <td className="py-2 pr-2"><p className="font-semibold text-white">{r.business_name}</p><p className="text-[11px] text-white/45">{[r.list_kind === "candidate" ? "Candidate" : "Firm", r.contact_name, r.title, r.crd ? `CRD ${r.crd}` : null].filter(Boolean).join(" · ")}</p></td>
+                  <td className="py-2 pr-2"><p className="font-semibold text-white">{r.business_name}</p><p className="text-[11px] text-white/45">{[r.list_kind === "candidate" ? "Candidate" : "Firm", r.contact_name, r.title, r.crd ? `CRD ${r.crd}` : null].filter(Boolean).join(" · ")}</p>
+                    <p className="mt-0.5 flex flex-wrap gap-1">{(r.origins?.length ? r.origins : ["advizorpro"]).map((o) => <span key={o} className="rounded bg-white/[0.07] px-1.5 py-0.5 text-[10px] text-white/65">{platformLabel(o)}</span>)}{(r.origins?.length || 0) > 1 && <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">on {r.origins!.length} platforms</span>}</p></td>
                   <td className="py-2 pr-2 text-white/70">{[r.city, r.state].filter(Boolean).join(", ") || "—"}</td>
                   <td className="py-2 pr-2 text-white/80">{(r.why_now || "").split("\n").map((l, i) => <p key={i} className={i ? "text-white/50" : ""}>{l}</p>)}</td>
                   <td className="py-2 pr-2 text-[11px] text-white/55">{Object.entries(r.data || {}).slice(0, 6).map(([k, v]) => <p key={k}><span className="text-white/35">{k.replace(/_/g, " ")}:</span> {String(v)}</p>)}</td>
