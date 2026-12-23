@@ -11,6 +11,7 @@ import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ComplianceGuide } from "@/components/compliance/ComplianceGuide";
 import { MonthlyReport } from "@/components/service/MonthlyReport";
+import { WeeklyReviews } from "@/components/service/WeeklyReviews";
 import { ContentVault } from "@/components/service/ContentVault";
 import { ClientExtras } from "@/components/service/ClientExtras";
 import { Link, Navigate, useNavigate } from "react-router-dom";
@@ -219,6 +220,7 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
 
       {/* Compliance (Dec 17 2026): the guide, the checker, banned terms, disclosures and the compliance log. */}
       {/* Monthly client reports (Dec 17 2026): real data, print/PDF, copy as email. */}
+      {view === "reports" && <WeeklyReviews clients={(clients || []).map((c) => ({ id: c.id, name: c.name }))} />}
       {view === "reports" && <MonthlyReport clients={(clients || []).filter((c) => c.services.length > 0).map((c) => ({ id: c.id, name: c.name, services: c.services, guaranteeStart: c.guaranteeStart, initialFee: c.initialFee }))} />}
       {/* Content Vault (Dec 17 2026): every client's content through compliance → firm → final approval. */}
       {view === "compliance" && <ComplianceGuide defaultTab={slug || "approvals"} key={slug || "approvals"} approvals={<ContentVault />} />}

@@ -7,6 +7,7 @@ import { NewLightHero } from "@/components/admin/NewLightHero";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { ContentVault } from "@/components/service/ContentVault";
 import { MonthlyReport } from "@/components/service/MonthlyReport";
+import { WeeklyReviews } from "@/components/service/WeeklyReviews";
 import { ContributionSection } from "@/components/insights/ContributionSection";
 import { ComplianceGuide } from "@/components/compliance/ComplianceGuide";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
@@ -177,6 +178,7 @@ export default function FirmGrowthAdvisor() {
         </div>
       )}
 
+      {view === "reports" && <WeeklyReviews fixedClientId={clientId} clients={[{ id: clientId, name: scope.name }]} />}
       {view === "reports" && <MonthlyReport fixedClientId={clientId} clients={[{ id: clientId, name: scope.name, services: mods, guaranteeStart: deal?.guarantee_started_at || deal?.fully_activated_at || null, initialFee: deal?.initial_fee != null ? Number(deal.initial_fee) : null }]} />}
       {view === "compliance" && <ComplianceGuide clientId={clientId} firmType={scope.firmType} defaultTab="approvals" approvals={<ContentVault clientId={clientId} />} />}
       {view === "overview" && <p className="flex items-center gap-1.5 text-[11px] text-white/35"><Sparkles className="h-3 w-3" />Do the work and see the details in each service under Outreach in the sidebar.</p>}
