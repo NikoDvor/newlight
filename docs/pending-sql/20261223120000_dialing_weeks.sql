@@ -128,8 +128,11 @@ BEGIN
     nclos := nclos + 1;
   END LOOP;
 
-  -- on a dialing day, fill the dialer up to the daily cap (signals first by tier)
-  IF s.client_id IS NOT NULL AND private.firm_is_dialing_day(p_client_id, (now() AT TIME ZONE tz)::date) THEN
+  -- Dec 23 2026 (Niko): overnight pulls only fill the waiting list; the 7:45 AM release (firm_signal_morning_release)
+  -- moves the best of all of them into the dialer together. A pull after that morning's release on a dialing day
+  -- (Find more leads, a late pull) goes straight into the dialer up to the cap.
+  IF s.client_id IS NOT NULL AND s.released_on = (now() AT TIME ZONE tz)::date AND extract(hour FROM now() AT TIME ZONE tz) < 21
+     AND private.firm_is_dialing_day(p_client_id, (now() AT TIME ZONE tz)::date) THEN
     SELECT count(*) INTO today_n FROM firm_nl_bdr_leads WHERE client_id = p_client_id AND lead_source = 'signal'
       AND (created_at AT TIME ZONE tz)::date = (now() AT TIME ZONE tz)::date;
     room := greatest(0, s.daily_max - today_n);
@@ -138,9 +141,7 @@ BEGIN
 
   INSERT INTO firm_signal_pulls (client_id, source, received, added, stacked, skipped, moved_to_dialer, closures, shortfall_reason)
   VALUES (p_client_id, coalesce(p_source, 'claude_task'), jsonb_array_length(coalesce(p_leads, '[]'::jsonb)), added, stacked,
-    jsonb_build_object('do_not_contact', dnc, 'already_working', working, 'invalid', bad), moved, nclos,
-    CASE WHEN s.client_id IS NOT NULL AND (today_n + moved) < s.daily_min AND private.firm_is_dialing_day(p_client_id, (now() AT TIME ZONE tz)::date)
-         THEN format('Only %s of the %s-lead floor today; the next pull makes up the gap.', today_n + moved, s.daily_min) END);
+    jsonb_build_object('do_not_contact', dnc, 'already_working', working, 'invalid', bad), moved, nclos, NULL);
   RETURN jsonb_build_object('added', added, 'stacked', stacked, 'already_working', working, 'do_not_contact', dnc, 'invalid', bad, 'moved_to_dialer', moved, 'closures', nclos);
 END $$;
 REVOKE ALL ON FUNCTION public.firm_signal_ingest(uuid, jsonb, jsonb, text) FROM PUBLIC, anon, authenticated;
@@ -201,3 +202,64 @@ BEGIN
 END $$;
 DROP TRIGGER IF EXISTS firm_signal_shortfall_clear ON public.firm_signal_pulls;
 CREATE TRIGGER firm_signal_shortfall_clear AFTER INSERT ON public.firm_signal_pulls FOR EACH ROW EXECUTE FUNCTION public.firm_signal_shortfall_clear();
+
+
+-- ── Overnight pull plan + 7:45 AM release (Dec 23 2026, Niko) ──
+-- Four full-enrichment pulls of 50 overnight, each in its own 5-hour usage window (about 2:30 PM, 7:30 PM, 12:30 AM,
+-- 5:30 AM account time), then at 7:45 AM on a dialing day the best leads move into the dialer: the firms/candidates
+-- split first, then the rest by tier up to the cap. Floor 200 (4 × 50), cap 350: more is better when usage allows.
+ALTER TABLE public.firm_recruiter_settings ADD COLUMN IF NOT EXISTS released_on date;
+ALTER TABLE public.firm_recruiter_settings ADD COLUMN IF NOT EXISTS pulls_per_night smallint NOT NULL DEFAULT 4;
+ALTER TABLE public.firm_recruiter_settings ADD COLUMN IF NOT EXISTS leads_per_pull smallint NOT NULL DEFAULT 50;
+ALTER TABLE public.firm_recruiter_settings ALTER COLUMN daily_min SET DEFAULT 200;
+ALTER TABLE public.firm_recruiter_settings ALTER COLUMN firm_share SET DEFAULT 120;
+ALTER TABLE public.firm_recruiter_settings ALTER COLUMN candidate_share SET DEFAULT 80;
+
+-- same as private.firm_signal_claim, limited to one list (firm or candidate)
+CREATE OR REPLACE FUNCTION private.firm_signal_claim_list(p_client_id uuid, p_count integer, p_rep uuid, p_list text) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE r record; n int := 0;
+BEGIN
+  IF p_rep IS NULL OR coalesce(p_count, 0) <= 0 THEN RETURN 0; END IF;
+  FOR r IN SELECT p.* FROM firm_lead_pool p
+    WHERE p.client_id = p_client_id AND p.source = 'signal' AND p.status = 'new' AND p.assigned_to IS NULL AND p.list_kind = p_list
+      AND (p.phone_normalized IS NULL OR NOT EXISTS (SELECT 1 FROM firm_dnc d WHERE d.client_id = p_client_id AND d.phone_normalized = right(p.phone_normalized, 10)))
+    ORDER BY p.tier_rank NULLS LAST, p.last_signal_at DESC NULLS LAST, p.fit_score DESC NULLS LAST, p.created_at
+    LIMIT least(p_count, 500) FOR UPDATE SKIP LOCKED LOOP
+    INSERT INTO firm_nl_bdr_leads (client_id, user_id, business_name, owner_name, phone, phone_normalized, email, city, state, crd,
+      lead_source, source_type, list_name, status, pipeline_stage, notes, signal_tier, signal_list, why_now, signal_pool_id)
+    VALUES (p_client_id, p_rep, coalesce(nullif(r.business_name, ''), nullif(r.contact_name, ''), 'Lead'), r.contact_name, r.phone,
+      CASE WHEN length(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g')) >= 10 THEN right(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g'), 10) END,
+      r.email, r.city, r.state, r.crd, 'signal', 'signal', CASE WHEN r.list_kind = 'candidate' THEN 'Candidate signals' ELSE 'Hiring signals' END,
+      'new_lead', 'cold', r.why_now, r.tier, r.list_kind, r.why_now, r.id);
+    UPDATE firm_lead_pool SET assigned_to = p_rep, status = 'working', updated_at = now() WHERE id = r.id;
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.firm_signal_morning_release() RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE r record; today date; rep uuid; have int; f int; c int; rest int; n int := 0;
+BEGIN
+  FOR r IN SELECT s.*, coalesce(k.timezone, 'America/Los_Angeles') tz FROM firm_recruiter_settings s JOIN clients k ON k.id = s.client_id
+           WHERE k.firm_type = 'recruiter' AND coalesce(k.status, '') <> 'archived' LOOP
+    today := (now() AT TIME ZONE r.tz)::date;
+    IF r.released_on = today OR (extract(hour FROM now() AT TIME ZONE r.tz) * 60 + extract(minute FROM now() AT TIME ZONE r.tz)) < 7 * 60 + 45
+       OR NOT private.firm_is_dialing_day(r.client_id, today) THEN CONTINUE; END IF;
+    rep := private.firm_signal_owner(r.client_id);
+    SELECT count(*) INTO have FROM firm_nl_bdr_leads WHERE client_id = r.client_id AND lead_source = 'signal' AND (created_at AT TIME ZONE r.tz)::date = today;
+    f := private.firm_signal_claim_list(r.client_id, greatest(0, least(r.firm_share, r.daily_max - have)), rep, 'firm');
+    c := private.firm_signal_claim_list(r.client_id, greatest(0, least(r.candidate_share, r.daily_max - have - f)), rep, 'candidate');
+    rest := greatest(0, r.daily_max - have - f - c);
+    IF rest > 0 THEN rest := private.firm_signal_claim(r.client_id, rest, rep); END IF;
+    UPDATE firm_recruiter_settings SET released_on = today WHERE client_id = r.client_id;
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+REVOKE ALL ON FUNCTION public.firm_signal_morning_release() FROM PUBLIC, anon, authenticated;
+DO $$ BEGIN
+  PERFORM cron.unschedule('firm-signal-morning-release') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'firm-signal-morning-release');
+  PERFORM cron.schedule('firm-signal-morning-release', '*/15 * * * *', 'select public.firm_signal_morning_release();');
+END $$;

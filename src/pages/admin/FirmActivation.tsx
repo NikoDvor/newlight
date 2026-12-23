@@ -24,7 +24,7 @@ import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER
 import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
 import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@/lib/firmGoLive";
 
-import { DAY_NAMES, RECRUITER_ADDONS, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
+import { DAY_NAMES, RECRUITER_ADDONS, pullTimes, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
 
 const db = supabase as any;
 const DRAFT = "firm-form-4";
@@ -51,8 +51,8 @@ function Choice<T extends string>({ value, options, onChange }: { value: T | "";
 function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChange: (v: RecruiterSetup) => void }) {
   const v = value;
   const up = (p: Partial<RecruiterSetup>) => onChange({ ...v, ...p });
-  const num = (k: "daily_min" | "daily_max" | "firm_share" | "candidate_share") => (
-    <Input type="number" min={0} className={inputCls} value={v[k]} onChange={(e) => up({ [k]: Math.max(0, Number(e.target.value) || 0) } as Partial<RecruiterSetup>)} />
+  const num = (k: "daily_min" | "daily_max" | "firm_share" | "candidate_share" | "pulls_per_night" | "leads_per_pull") => (
+    <Input type="number" min={0} className={inputCls} value={v[k] ?? (k === "pulls_per_night" ? 4 : k === "leads_per_pull" ? 50 : 0)} onChange={(e) => up({ [k]: Math.max(0, Number(e.target.value) || 0) } as Partial<RecruiterSetup>)} />
   );
   const tick = (label: string, on: boolean, set: (b: boolean) => void, note?: string) => (
     <label className="flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-sm text-white">
@@ -82,7 +82,9 @@ function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChan
         <div className="grid gap-3 sm:grid-cols-4">
           <Field label="Daily floor">{num("daily_min")}</Field><Field label="Daily cap">{num("daily_max")}</Field>
           <Field label="Firms per day">{num("firm_share")}</Field><Field label="Candidates per day">{num("candidate_share")}</Field>
+          <Field label="Pulls per night">{num("pulls_per_night")}</Field><Field label="Leads per pull (fully enriched)">{num("leads_per_pull")}</Field>
         </div>
+        <p className="mt-1 text-[11px] text-white/45">Pull times: {pullTimes(v.pulls_per_night ?? 4).join(", ")} (account time), one Claude usage window apart. The best leads move into the dialer at 7:45 AM, ready at 8.</p>
         <p className="mb-1 mt-3 text-[11px] text-white/50">Dialing days (the pull runs only on these, in their time zone; they can change them on their calendar)</p>
         <div className="flex flex-wrap gap-1.5">
           {DAY_NAMES.map((d, i) => { const on = v.dialing_days.includes(i); return (

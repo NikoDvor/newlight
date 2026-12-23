@@ -18,6 +18,8 @@ export interface RecruiterSetup {
   ats: string; ats_history_import: boolean; push_calls_to_ats: boolean;
   claude_pull_enabled: boolean; dialing_days: number[];
   daily_min: number; daily_max: number; firm_share: number; candidate_share: number;
+  /** Overnight plan (Dec 23 2026): pulls per night × fully enriched leads per pull; the floor is usually their product. */
+  pulls_per_night?: number; leads_per_pull?: number;
   linkedin_url: string; data_provider_ack: boolean; recording_announcement_ok: boolean;
   addons: Record<RecruiterAddon, boolean>;
 }
@@ -26,7 +28,7 @@ export function emptyRecruiterSetup(): RecruiterSetup {
   return {
     ats: "Loxo", ats_history_import: true, push_calls_to_ats: true,
     claude_pull_enabled: false, dialing_days: [1, 2, 3, 4, 5],
-    daily_min: 250, daily_max: 350, firm_share: 150, candidate_share: 100,
+    daily_min: 200, daily_max: 350, firm_share: 120, candidate_share: 80, pulls_per_night: 4, leads_per_pull: 50,
     linkedin_url: "", data_provider_ack: false, recording_announcement_ok: false,
     addons: Object.fromEntries(RECRUITER_ADDONS.map((a) => [a.k, a.on])) as Record<RecruiterAddon, boolean>,
   };
@@ -40,6 +42,8 @@ export function recruiterSetupProblems(s: RecruiterSetup): string[] {
   if (s.addons.signal_leads && s.claude_pull_enabled && !s.data_provider_ack) out.push("Confirm their data-provider terms allow the daily pull before turning it on.");
   if (s.addons.in_app_calling && !s.recording_announcement_ok) out.push("In-app calling needs the recording announcement confirmed.");
   if (s.dialing_days.some((d) => d < 0 || d > 6)) out.push("Dialing days must be Sunday–Saturday.");
+  if ((s.pulls_per_night ?? 4) < 1 || (s.pulls_per_night ?? 4) > 6) out.push("Pulls per night must be 1 to 6.");
+  if ((s.leads_per_pull ?? 50) < 10 || (s.leads_per_pull ?? 50) > 200) out.push("Leads per pull must be 10 to 200.");
   return out;
 }
 
@@ -59,6 +63,7 @@ export function recruiterRow(clientId: string, s: RecruiterSetup, userId: string
     client_id: clientId, ats: s.ats || null, ats_history_import: s.ats_history_import, push_calls_to_ats: s.push_calls_to_ats,
     claude_pull_enabled: s.claude_pull_enabled, dialing_days: [...new Set(s.dialing_days)].sort(),
     daily_min: s.daily_min, daily_max: s.daily_max, firm_share: s.firm_share, candidate_share: s.candidate_share,
+    pulls_per_night: s.pulls_per_night ?? 4, leads_per_pull: s.leads_per_pull ?? 50,
     linkedin_url: s.linkedin_url.trim() || null, data_provider_ack_at: s.data_provider_ack ? nowIso : null,
     recording_announcement_ok: s.recording_announcement_ok, addons: s.addons, updated_by: userId, updated_at: nowIso,
   };
@@ -68,4 +73,20 @@ export function recruiterRow(clientId: string, s: RecruiterSetup, userId: string
 export function isDialingDay(days: number[], tz: string | null | undefined, at = new Date()): boolean {
   const wd = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz || "America/Los_Angeles" }).format(at);
   return days.includes(DAY_NAMES.indexOf(wd));
+}
+
+/**
+ * Overnight pull times (Dec 23 2026, Niko): spaced one Claude usage window (5 hours) apart and finished before the
+ * 7:45 AM release, so the list is ready at 8. Four pulls → about 2:30 PM, 7:30 PM, 12:30 AM, 5:30 AM account time.
+ */
+export const USAGE_WINDOW_HOURS = 5;
+export const RELEASE_AT = "07:45";
+export function pullTimes(pulls = 4, lastStart = "05:30"): string[] {
+  const [h, m] = lastStart.split(":").map(Number);
+  const out: string[] = [];
+  for (let i = pulls - 1; i >= 0; i--) {
+    const mins = (((h * 60 + m - i * USAGE_WINDOW_HOURS * 60) % 1440) + 1440) % 1440;
+    out.push(`${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`);
+  }
+  return out;
 }

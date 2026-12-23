@@ -2,10 +2,10 @@ import { describe, it, expect } from "vitest";
 import { emptyRecruiterSetup, recruiterSetupProblems, recruiterWaiting, recruiterRow, isDialingDay } from "@/lib/recruiterSettings";
 
 describe("recruiter connections and add-ons (Dec 23 2026)", () => {
-  it("defaults: weekdays on, 250–350 a day, 150 firms / 100 candidates, Loxo history in", () => {
+  it("defaults: weekdays on, 200–350 a day (4 pulls of 50), 120 firms / 80 candidates, Loxo history in", () => {
     const s = emptyRecruiterSetup();
     expect(s.dialing_days).toEqual([1, 2, 3, 4, 5]);
-    expect([s.daily_min, s.daily_max, s.firm_share, s.candidate_share]).toEqual([250, 350, 150, 100]);
+    expect([s.daily_min, s.daily_max, s.firm_share, s.candidate_share, s.pulls_per_night, s.leads_per_pull]).toEqual([200, 350, 120, 80, 4, 50]);
     expect(s.ats_history_import && s.push_calls_to_ats).toBe(true);
     expect(recruiterSetupProblems(s)).toEqual([]);
   });
@@ -29,5 +29,13 @@ describe("recruiter connections and add-ons (Dec 23 2026)", () => {
     const sunNightLA = new Date("2026-12-28T06:30:00Z"); // Sun 10:30 PM in LA, Mon in New York
     expect(isDialingDay([1, 2, 3, 4, 5], "America/Los_Angeles", sunNightLA)).toBe(false);
     expect(isDialingDay([1, 2, 3, 4, 5], "America/New_York", sunNightLA)).toBe(true);
+  });
+});
+
+import { pullTimes } from "@/lib/recruiterSettings";
+describe("overnight pull times (Dec 23 2026)", () => {
+  it("four pulls one usage window apart, the last done before the 7:45 release", () => {
+    expect(pullTimes(4)).toEqual(["14:30", "19:30", "00:30", "05:30"]);
+    expect(pullTimes(3)).toEqual(["19:30", "00:30", "05:30"]);
   });
 });
