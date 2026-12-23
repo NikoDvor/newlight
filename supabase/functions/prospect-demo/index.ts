@@ -120,7 +120,7 @@ Deno.serve(async (req) => {
       await step("form answers", sb.from("firm_form_submissions").insert(pros.map((h: any) => ({
         client_id: id, form_id: booking.id, household_id: h.id, contact_name: String(h.name).replace(/^The | Family$/g, ""), email: "sample@example.com",
         answers: type === "recruiter"
-          ? { a: { q: "I am…", a: "Hiring for a role" }, b: { q: "Role or job title", a: "Senior Accountant" } }
+          ? { a: { q: "I am…", a: "A firm hiring advisors" }, b: { q: "Role you're hiring for, or the role you want", a: "Lead advisor with a book" } }
           : { a: { q: "What would you like help with?", a: ["Retirement planning"] }, b: { q: "Best days and times for you", a: "Weekday mornings" } },
       }))));
     }

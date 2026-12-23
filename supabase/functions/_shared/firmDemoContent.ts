@@ -2453,7 +2453,7 @@ const CONTENT: Record<string, any> = {
   "forms": {
    "booking": {
     "title": "Talk with our team",
-    "intro": "Tell us whether you're hiring or looking for your next role, and we'll set up a short call.",
+    "intro": "Tell us whether your firm is hiring or you're an advisor thinking about your next move, and we'll set up a short, confidential call.",
     "fields": [
      {
       "id": "f188",
@@ -2461,20 +2461,30 @@ const CONTENT: Record<string, any> = {
       "type": "select",
       "required": true,
       "options": [
-       "Hiring for a role",
-       "Looking for a new role"
+       "A firm hiring advisors",
+       "An advisor or planner exploring a move"
       ]
      },
      {
       "id": "f189",
-      "label": "Company name (if hiring)",
+      "label": "Firm name (if hiring)",
       "type": "text"
      },
      {
       "id": "f190",
-      "label": "Role or job title",
-      "type": "text",
-      "required": true
+      "label": "Role you're hiring for, or the role you want",
+      "type": "select",
+      "required": true,
+      "options": [
+       "Lead advisor with a book",
+       "Breakaway team",
+       "Associate / service advisor",
+       "CFP® planner",
+       "Paraplanner",
+       "Portfolio manager / CIO",
+       "Operations or compliance",
+       "Other"
+      ]
      },
      {
       "id": "f191",
@@ -2483,17 +2493,33 @@ const CONTENT: Record<string, any> = {
      },
      {
       "id": "f192",
+      "label": "Book size (assets you manage or are hiring for)",
+      "type": "select",
+      "options": [
+       "No book yet",
+       "Under $50M",
+       "$50M–$100M",
+       "$100M–$250M",
+       "$250M–$500M",
+       "$500M–$1B",
+       "Over $1B"
+      ],
+      "help": "A range is fine. No client names."
+     },
+     {
+      "id": "f193",
       "label": "How soon?",
       "type": "select",
       "options": [
        "As soon as possible",
-       "Within 30 days",
-       "1–3 months",
+       "Within 3 months",
+       "3–6 months",
+       "6–12 months",
        "Just exploring"
       ]
      },
      {
-      "id": "f193",
+      "id": "f194",
       "label": "How would you like to meet?",
       "type": "select",
       "options": [
@@ -2503,23 +2529,28 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f194",
+      "id": "f195",
       "label": "Best days and times for you",
       "type": "text",
       "help": "e.g. weekday mornings"
      },
      {
-      "id": "f195",
+      "id": "f196",
       "label": "How did you hear about us?",
       "type": "select",
       "options": [
        "Referral",
-       "Google search",
        "LinkedIn",
-       "Job board",
+       "Google search",
+       "Industry event",
        "AI assistant (ChatGPT etc.)",
        "Other"
       ]
+     },
+     {
+      "id": "f197",
+      "label": "Your details are kept confidential and never shared with a firm without your OK.",
+      "type": "heading"
      },
      {
       "id": "f1",
@@ -2531,114 +2562,233 @@ const CONTENT: Record<string, any> = {
    },
    "discovery": {
     "title": "Job intake",
-    "intro": "A few details about the role so we can bring you the right people.",
+    "intro": "A few details about the seat so we bring you advisors who fit — and who can bring their clients.",
     "fields": [
      {
-      "id": "f196",
-      "label": "The role",
+      "id": "f198",
+      "label": "The firm",
       "type": "heading"
      },
      {
-      "id": "f197",
-      "label": "Job title",
-      "type": "text",
-      "required": true
+      "id": "f199",
+      "label": "Firm type",
+      "type": "select",
+      "required": true,
+      "options": [
+       "RIA",
+       "Hybrid RIA",
+       "Multi-family office",
+       "Broker-dealer / IBD",
+       "Wirehouse",
+       "Bank or trust",
+       "Other"
+      ]
      },
      {
-      "id": "f198",
+      "id": "f200",
+      "label": "Firm AUM",
+      "type": "select",
+      "options": [
+       "Under $250M",
+       "$250M–$1B",
+       "$1B–$5B",
+       "$5B–$25B",
+       "Over $25B"
+      ]
+     },
+     {
+      "id": "f201",
+      "label": "Custodian(s)",
+      "type": "multiselect",
+      "options": [
+       "Schwab",
+       "Fidelity",
+       "Pershing",
+       "LPL",
+       "Raymond James",
+       "Altruist",
+       "Other"
+      ]
+     },
+     {
+      "id": "f202",
+      "label": "Broker Protocol member?",
+      "type": "select",
+      "options": [
+       "Yes",
+       "No",
+       "Not sure"
+      ]
+     },
+     {
+      "id": "f203",
+      "label": "The seat",
+      "type": "heading"
+     },
+     {
+      "id": "f204",
+      "label": "Role",
+      "type": "select",
+      "required": true,
+      "options": [
+       "Lead advisor with a book",
+       "Breakaway team",
+       "Associate / service advisor",
+       "CFP® planner",
+       "Paraplanner",
+       "Portfolio manager / CIO",
+       "Operations or compliance",
+       "Other"
+      ]
+     },
+     {
+      "id": "f205",
       "label": "Number of openings",
       "type": "number"
      },
      {
-      "id": "f199",
+      "id": "f206",
+      "label": "Office location(s)",
+      "type": "text"
+     },
+     {
+      "id": "f207",
       "label": "Work setting",
       "type": "select",
       "options": [
-       "On-site",
+       "In office",
        "Hybrid",
        "Remote"
       ]
      },
      {
-      "id": "f200",
-      "label": "Location",
-      "type": "text"
-     },
-     {
-      "id": "f201",
-      "label": "Employment type",
-      "type": "select",
+      "id": "f208",
+      "label": "Must-have licenses and designations",
+      "type": "multiselect",
       "options": [
-       "Full-time",
-       "Part-time",
-       "Contract",
-       "Contract to hire",
-       "Temporary"
+       "Series 65",
+       "Series 66",
+       "Series 7",
+       "Series 63",
+       "Life & health insurance",
+       "CFP®",
+       "CFA",
+       "ChFC",
+       "None yet"
       ]
      },
      {
-      "id": "f202",
-      "label": "Must-have skills, licenses or experience",
+      "id": "f209",
+      "label": "Must-have experience",
       "type": "textarea",
       "required": true,
-      "help": "Skills and qualifications only. Don't include age, gender, race, religion, disability or other protected traits."
+      "help": "Skills and track record only. Don't include age, gender, race, religion, disability or other protected traits."
      },
      {
-      "id": "f203",
+      "id": "f210",
       "label": "Nice-to-haves",
       "type": "textarea"
      },
      {
-      "id": "f204",
-      "label": "Pay",
+      "id": "f211",
+      "label": "Book and clients",
       "type": "heading"
      },
      {
-      "id": "f205",
-      "label": "Base pay range (low)",
+      "id": "f212",
+      "label": "Minimum book the advisor should bring",
+      "type": "select",
+      "options": [
+       "No book yet",
+       "Under $50M",
+       "$50M–$100M",
+       "$100M–$250M",
+       "$250M–$500M",
+       "$500M–$1B",
+       "Over $1B"
+      ]
+     },
+     {
+      "id": "f213",
+      "label": "Typical client households and minimums",
+      "type": "text",
+      "help": "e.g. 80–150 households, $1M minimum"
+     },
+     {
+      "id": "f214",
+      "label": "Will you hand over existing clients to this person?",
+      "type": "yesno"
+     },
+     {
+      "id": "f215",
+      "label": "Non-solicit or non-compete limits you can live with",
+      "type": "textarea",
+      "help": "e.g. Protocol moves only, no garden-leave hires"
+     },
+     {
+      "id": "f216",
+      "label": "Pay and transition",
+      "type": "heading"
+     },
+     {
+      "id": "f217",
+      "label": "Base salary range (low)",
       "type": "currency",
       "required": true
      },
      {
-      "id": "f206",
-      "label": "Base pay range (high)",
+      "id": "f218",
+      "label": "Base salary range (high)",
       "type": "currency",
       "required": true,
       "help": "Many states require the range in job posts."
      },
      {
-      "id": "f207",
-      "label": "Bonus, commission or other pay",
+      "id": "f219",
+      "label": "Pay model",
+      "type": "multiselect",
+      "options": [
+       "Salary + bonus",
+       "Revenue share / payout %",
+       "Equity or partnership track",
+       "Transition package / forgivable note",
+       "Other"
+      ]
+     },
+     {
+      "id": "f220",
+      "label": "Payout % or bonus details",
       "type": "text"
      },
      {
-      "id": "f208",
-      "label": "Benefits highlights",
-      "type": "textarea"
+      "id": "f221",
+      "label": "Transition support you offer",
+      "type": "textarea",
+      "help": "e.g. paperwork team, licensing costs, marketing budget"
      },
      {
-      "id": "f209",
+      "id": "f222",
       "label": "Hiring process",
       "type": "heading"
      },
      {
-      "id": "f210",
+      "id": "f223",
       "label": "Who makes the final decision?",
       "type": "text"
      },
      {
-      "id": "f211",
+      "id": "f224",
       "label": "Interview steps",
       "type": "textarea"
      },
      {
-      "id": "f212",
-      "label": "When should the person start?",
+      "id": "f225",
+      "label": "Ideal start date",
       "type": "date"
      },
      {
-      "id": "f213",
-      "label": "How long has the role been open?",
+      "id": "f226",
+      "label": "How long has the seat been open?",
       "type": "select",
       "options": [
        "Not open yet",
@@ -2648,12 +2798,12 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f214",
-      "label": "Are you working with other agencies on this role?",
+      "id": "f227",
+      "label": "Are you working with other recruiters on this seat?",
       "type": "yesno"
      },
      {
-      "id": "f215",
+      "id": "f228",
       "label": "Anything else we should know?",
       "type": "textarea"
      }
@@ -2661,57 +2811,79 @@ const CONTENT: Record<string, any> = {
    },
    "onboarding": {
     "title": "New client setup",
-    "intro": "A few details to set up your account and billing.",
+    "intro": "A few details to set up your search and billing.",
     "fields": [
      {
-      "id": "f216",
-      "label": "Company",
+      "id": "f229",
+      "label": "Firm",
       "type": "heading"
      },
      {
-      "id": "f217",
-      "label": "Legal company name",
+      "id": "f230",
+      "label": "Legal firm name",
       "type": "text",
       "required": true
      },
      {
-      "id": "f218",
+      "id": "f231",
+      "label": "Firm CRD (if registered)",
+      "type": "text"
+     },
+     {
+      "id": "f232",
       "label": "Billing address",
       "type": "textarea",
       "required": true
      },
      {
-      "id": "f219",
+      "id": "f233",
       "label": "Hiring contact (name and email)",
       "type": "text",
       "required": true
      },
      {
-      "id": "f220",
+      "id": "f234",
       "label": "Billing contact (name and email)",
       "type": "text",
       "required": true
      },
      {
-      "id": "f221",
-      "label": "Terms",
+      "id": "f235",
+      "label": "Compliance contact (name and email)",
+      "type": "text",
+      "help": "Who approves recruiting messages and transition terms"
+     },
+     {
+      "id": "f236",
+      "label": "Search terms",
       "type": "heading"
      },
      {
-      "id": "f222",
+      "id": "f237",
+      "label": "Search type",
+      "type": "select",
+      "required": true,
+      "options": [
+       "Retained",
+       "Contingent",
+       "Retained + success fee"
+      ]
+     },
+     {
+      "id": "f238",
       "label": "Fee agreed",
       "type": "text",
       "required": true,
-      "help": "e.g. 20% of first-year base salary"
+      "help": "e.g. retainer + 25% of first-year compensation"
      },
      {
-      "id": "f223",
+      "id": "f239",
       "label": "Replacement guarantee",
       "type": "text",
       "help": "e.g. 90 days"
      },
      {
-      "id": "f224",
+      "id": "f240",
       "label": "Payment terms",
       "type": "select",
       "options": [
@@ -2722,17 +2894,17 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f225",
+      "id": "f241",
       "label": "Purchase order or vendor number (if needed)",
       "type": "text"
      },
      {
-      "id": "f226",
-      "label": "Candidates' details are shared only with your hiring team, and only with each candidate's consent.",
+      "id": "f242",
+      "label": "Advisor profiles are shared only with your hiring team, only with each advisor's consent, and never include their clients' names.",
       "type": "heading"
      },
      {
-      "id": "f227",
+      "id": "f243",
       "label": "How do you prefer we reach you?",
       "type": "select",
       "options": [
