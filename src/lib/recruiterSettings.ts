@@ -1,0 +1,71 @@
+/**
+ * Recruiter connections and add-ons (Dec 23 2026, Niko). Set in Activation Meeting (4) → Business & compliance,
+ * saved to firm_recruiter_settings (one row per recruiter account). The dialer, the calendar's dialing-day toggles,
+ * the weekly report and the Claude lead pull read it. Never holds passwords or API keys: an ATS key goes into
+ * Supabase secrets, and nobody signs in to the firm's data provider or LinkedIn as them.
+ */
+export type RecruiterAddon = "signal_leads" | "in_app_calling" | "ats_sync" | "signing_billing" | "weekly_report";
+export const RECRUITER_ADDONS: { k: RecruiterAddon; l: string; d: string; on: boolean }[] = [
+  { k: "signal_leads", l: "Daily signal leads", d: "Hiring firms and advisors who just moved, pulled through their own Claude + AdvizorPro on dialing days.", on: true },
+  { k: "in_app_calling", l: "In-app calling", d: "Click-to-call from the dialer with recording announcement, calling hours 8 AM–9 PM and a repeat-dial limit.", on: false },
+  { k: "ats_sync", l: "ATS sync", d: "All ATS history brought over once; new calls and notes pushed back to the ATS.", on: true },
+  { k: "signing_billing", l: "We handle signing & billing", d: "NewLight sends their fee agreements for e-sign and bills their hiring clients.", on: false },
+  { k: "weekly_report", l: "Weekly report", d: "10-section report built before each weekly check-in.", on: true },
+];
+export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export interface RecruiterSetup {
+  ats: string; ats_history_import: boolean; push_calls_to_ats: boolean;
+  claude_pull_enabled: boolean; dialing_days: number[];
+  daily_min: number; daily_max: number; firm_share: number; candidate_share: number;
+  linkedin_url: string; data_provider_ack: boolean; recording_announcement_ok: boolean;
+  addons: Record<RecruiterAddon, boolean>;
+}
+
+export function emptyRecruiterSetup(): RecruiterSetup {
+  return {
+    ats: "Loxo", ats_history_import: true, push_calls_to_ats: true,
+    claude_pull_enabled: false, dialing_days: [1, 2, 3, 4, 5],
+    daily_min: 250, daily_max: 350, firm_share: 150, candidate_share: 100,
+    linkedin_url: "", data_provider_ack: false, recording_announcement_ok: false,
+    addons: Object.fromEntries(RECRUITER_ADDONS.map((a) => [a.k, a.on])) as Record<RecruiterAddon, boolean>,
+  };
+}
+
+/** Problems that block saving, in plain words. */
+export function recruiterSetupProblems(s: RecruiterSetup): string[] {
+  const out: string[] = [];
+  if (s.daily_max < s.daily_min) out.push("The daily cap can't be below the daily floor.");
+  if (s.firm_share + s.candidate_share > s.daily_max) out.push("Firms + candidates is more than the daily cap.");
+  if (s.addons.signal_leads && s.claude_pull_enabled && !s.data_provider_ack) out.push("Confirm their data-provider terms allow the daily pull before turning it on.");
+  if (s.addons.in_app_calling && !s.recording_announcement_ok) out.push("In-app calling needs the recording announcement confirmed.");
+  if (s.dialing_days.some((d) => d < 0 || d > 6)) out.push("Dialing days must be Sunday–Saturday.");
+  return out;
+}
+
+/** Setup items still owed (added to the firm's waiting list). */
+export function recruiterWaiting(s: RecruiterSetup): string[] {
+  const out: string[] = [];
+  if (s.addons.ats_sync && s.ats && s.ats !== "None") out.push(`Give NewLight admin access to ${s.ats} (API key goes into our secure settings, never chat)`);
+  if (s.addons.signal_leads && !s.claude_pull_enabled) out.push("Connect AdvizorPro to their Claude account and turn on the daily pull");
+  if (s.addons.signal_leads && !s.data_provider_ack) out.push("Confirm their AdvizorPro terms allow the daily pull");
+  if (s.addons.in_app_calling && !s.recording_announcement_ok) out.push("Confirm the call-recording announcement");
+  return out;
+}
+
+/** Row for firm_recruiter_settings. */
+export function recruiterRow(clientId: string, s: RecruiterSetup, userId: string | null, nowIso = new Date().toISOString()) {
+  return {
+    client_id: clientId, ats: s.ats || null, ats_history_import: s.ats_history_import, push_calls_to_ats: s.push_calls_to_ats,
+    claude_pull_enabled: s.claude_pull_enabled, dialing_days: [...new Set(s.dialing_days)].sort(),
+    daily_min: s.daily_min, daily_max: s.daily_max, firm_share: s.firm_share, candidate_share: s.candidate_share,
+    linkedin_url: s.linkedin_url.trim() || null, data_provider_ack_at: s.data_provider_ack ? nowIso : null,
+    recording_announcement_ok: s.recording_announcement_ok, addons: s.addons, updated_by: userId, updated_at: nowIso,
+  };
+}
+
+/** Is this a dialing day in the account's time zone? The Claude pull checks this before pulling. */
+export function isDialingDay(days: number[], tz: string | null | undefined, at = new Date()): boolean {
+  const wd = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz || "America/Los_Angeles" }).format(at);
+  return days.includes(DAY_NAMES.indexOf(wd));
+}

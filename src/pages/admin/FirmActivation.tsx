@@ -24,6 +24,8 @@ import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER
 import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
 import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@/lib/firmGoLive";
 
+import { DAY_NAMES, RECRUITER_ADDONS, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
+
 const db = supabase as any;
 const DRAFT = "firm-form-4";
 const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
@@ -42,6 +44,59 @@ function Choice<T extends string>({ value, options, onChange }: { value: T | "";
           <p className="text-sm font-semibold text-white">{value === o.k ? "✓ " : ""}{o.l}</p>{o.d && <p className="text-[11px] text-white/45 mt-0.5">{o.d}</p>}
         </button>
       ))}
+    </div>
+  );
+}
+/** Recruiter accounts (Dec 23 2026): connections, daily signal-lead load, dialing days and add-ons. Saved to firm_recruiter_settings. */
+function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChange: (v: RecruiterSetup) => void }) {
+  const v = value;
+  const up = (p: Partial<RecruiterSetup>) => onChange({ ...v, ...p });
+  const num = (k: "daily_min" | "daily_max" | "firm_share" | "candidate_share") => (
+    <Input type="number" min={0} className={inputCls} value={v[k]} onChange={(e) => up({ [k]: Math.max(0, Number(e.target.value) || 0) } as Partial<RecruiterSetup>)} />
+  );
+  const tick = (label: string, on: boolean, set: (b: boolean) => void, note?: string) => (
+    <label className="flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-sm text-white">
+      <input type="checkbox" className="mt-1" checked={on} onChange={(e) => set(e.target.checked)} />
+      <span>{label}{note && <span className="block text-[11px] text-white/45">{note}</span>}</span>
+    </label>
+  );
+  const problems = recruiterSetupProblems(v);
+  return (
+    <div className={box}>
+      <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/60">Recruiter connections & add-ons</p>
+      <p className="mb-3 text-[11px] text-white/45">No passwords or API keys here. An ATS key goes into NewLight's secure settings. Nobody signs in to their AdvizorPro or LinkedIn as them.</p>
+      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">Add-ons</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {RECRUITER_ADDONS.map((a) => tick(a.l, !!v.addons[a.k], (b) => up({ addons: { ...v.addons, [a.k]: b } }), a.d))}
+      </div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Field label="ATS"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={v.ats} onChange={(e) => up({ ats: e.target.value })}>{["", ...crmOptions("recruiter")].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
+        <Field label="LinkedIn profile"><Input className={inputCls} placeholder="https://www.linkedin.com/in/…" value={v.linkedin_url} onChange={(e) => up({ linkedin_url: e.target.value })} /></Field>
+      </div>
+      {v.addons.ats_sync && <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        {tick("Bring over all ATS history once", v.ats_history_import, (b) => up({ ats_history_import: b }))}
+        {tick("Push new calls and notes back to the ATS", v.push_calls_to_ats, (b) => up({ push_calls_to_ats: b }))}
+      </div>}
+      {v.addons.signal_leads && <>
+        <p className="mb-2 mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">Daily signal leads</p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Daily floor">{num("daily_min")}</Field><Field label="Daily cap">{num("daily_max")}</Field>
+          <Field label="Firms per day">{num("firm_share")}</Field><Field label="Candidates per day">{num("candidate_share")}</Field>
+        </div>
+        <p className="mb-1 mt-3 text-[11px] text-white/50">Dialing days (the pull runs only on these, in their time zone; they can change them on their calendar)</p>
+        <div className="flex flex-wrap gap-1.5">
+          {DAY_NAMES.map((d, i) => { const on = v.dialing_days.includes(i); return (
+            <button key={d} type="button" onClick={() => up({ dialing_days: on ? v.dialing_days.filter((x) => x !== i) : [...v.dialing_days, i].sort() })}
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold ${on ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.15)] text-white" : "border-white/10 text-white/50"}`}>{d}</button>
+          ); })}
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          {tick("Their data-provider terms allow the daily pull", v.data_provider_ack, (b) => up({ data_provider_ack: b }), "They confirm it; NewLight doesn't log in to AdvizorPro as them.")}
+          {tick("AdvizorPro is connected to their Claude account — turn on the daily pull", v.claude_pull_enabled, (b) => up({ claude_pull_enabled: b }))}
+        </div>
+      </>}
+      {v.addons.in_app_calling && <div className="mt-3">{tick("Call-recording announcement plays at the start of every call", v.recording_announcement_ok, (b) => up({ recording_announcement_ok: b }), "Required before in-app calling goes live (attorney review still open).")}</div>}
+      {problems.length > 0 && <ul className="mt-3 space-y-1 rounded-lg border border-amber-500/30 bg-amber-500/[0.06] px-3 py-2 text-[11px] text-amber-200">{problems.map((p) => <li key={p}>• {p}</li>)}</ul>}
     </div>
   );
 }
@@ -217,6 +272,17 @@ export default function FirmActivation() {
       if (Object.keys(ma).length) {
         await db.from("svc_client_plan").upsert({ client_id: id, module_access: ma, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
         for (const [mod, lvl] of Object.entries(ma)) await db.from("svc_client_services").update({ client_access: lvl }).eq("client_id", id).eq("module", mod);
+      }
+      // Dec 23 2026: recruiter connections, daily load, dialing days and add-ons (src/lib/recruiterSettings.ts).
+      if (s.firm_type === "recruiter") {
+        const { data: { user } } = await supabase.auth.getUser();
+        const rec = s.recruiter || emptyRecruiterSetup();
+        const bad = recruiterSetupProblems(rec);
+        if (bad.length) toast.error(`Recruiter settings not saved: ${bad[0]}`);
+        else {
+          const { error: re } = await db.from("firm_recruiter_settings").upsert(recruiterRow(id, rec, user?.id ?? null), { onConflict: "client_id" });
+          if (re) toast.error(`Recruiter settings not saved: ${re.message}`);
+        }
       }
       let cleared = "";
       if (res?.cleared) {
@@ -436,6 +502,7 @@ export default function FirmActivation() {
                 <b>{crmSync(s.current_crm).level === "native" ? "Direct sync" : crmSync(s.current_crm).level === "zapier" ? "Zapier" : "CSV"}:</b> {crmSync(s.current_crm).note}
               </p>}
             </div>
+            {s.firm_type === "recruiter" && <RecruiterSetupCard value={s.recruiter || emptyRecruiterSetup()} onChange={(v) => set("recruiter", v)} />}
             <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Brand</p>
               <div className="grid gap-3 sm:grid-cols-2">

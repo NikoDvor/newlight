@@ -3,6 +3,7 @@
 import { DEFAULT_TEMPLATES, TEMPLATE_KINDS, type TemplateKind } from "@/lib/firmWorkspace";
 import { formTemplate, type FormField, type FormKind } from "@/lib/firmForms";
 import { PACKAGES, type FirmTypeKey, type PackageKey } from "@/lib/subAccountPlan";
+import { emptyRecruiterSetup, recruiterWaiting, type RecruiterSetup } from "@/lib/recruiterSettings";
 import { starterPlaybook, type Playbook } from "@/lib/firmPlaybook";
 
 export type AccessStatus = "" | "requested" | "granted" | "na";
@@ -67,6 +68,8 @@ export interface Firm4State {
   // Their software (Business & compliance stage)
   custodians: string; portfolio_tool: string; planning_tool: string; notetaker: string; esign_tool: string; calendar_tool: string;
   fmo_upline: string; carriers: string;
+  /** Recruiter accounts only (Dec 23 2026): connections, daily load, dialing days, add-ons → firm_recruiter_settings. */
+  recruiter?: RecruiterSetup;
   notes: string;
 }
 
@@ -121,6 +124,7 @@ export function waitingItems(s: Firm4State): string[] {
   if (s.firm_type === "hybrid" && !s.broker_dealer) out.push("Name the broker-dealer that approves marketing");
   if (s.firm_type === "insurance" && !s.fmo_upline) out.push("Name the FMO / IMO upline");
   if (s.firm_type === "recruiter" && !s.registration) out.push("Confirm agency licenses or registrations by state (where required)");
+  if (s.firm_type === "recruiter") out.push(...recruiterWaiting(s.recruiter || emptyRecruiterSetup()));
   if (steps.includes(3)) {
     if (!s.team.length) out.push("Add your team");
     if (!s.a2p_owner) out.push("Register business texting (carrier A2P 10DLC)");

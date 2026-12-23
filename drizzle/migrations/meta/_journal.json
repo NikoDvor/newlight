@@ -603,6 +603,13 @@
       "when": 1797981747865,
       "tag": "0085_dead_lead_stage",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1797985347865,
+      "tag": "0086_firm_recruiter_settings",
+      "breakpoints": true
     }
   ]
 }
