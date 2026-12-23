@@ -9134,8 +9134,10 @@ export type Database = {
           license: string | null
           phone: string | null
           position: string
+          sells: boolean
           states: string | null
           status: string
+          title: string | null
           updated_at: string
           user_id: string | null
         }
@@ -9151,8 +9153,10 @@ export type Database = {
           license?: string | null
           phone?: string | null
           position: string
+          sells?: boolean
           states?: string | null
           status?: string
+          title?: string | null
           updated_at?: string
           user_id?: string | null
         }
@@ -9167,8 +9171,10 @@ export type Database = {
           license?: string | null
           phone?: string | null
           position?: string
+          sells?: boolean
           states?: string | null
           status?: string
+          title?: string | null
           updated_at?: string
           user_id?: string | null
         }
@@ -21412,6 +21418,14 @@ export type Database = {
         Returns: number
       }
       firm_activation_status: { Args: { p_client_id: string }; Returns: Json }
+      firm_check_lead_claimed: {
+        Args: { _phone: string; _website: string; p_client_id: string }
+        Returns: {
+          claimed: boolean
+          claimed_by_name: string
+          claimed_by_self: boolean
+        }[]
+      }
       firm_claim_leads: {
         Args: {
           p_city?: string
@@ -21421,6 +21435,22 @@ export type Database = {
           p_state?: string
         }
         Returns: number
+      }
+      firm_dialer_find_by_phone: {
+        Args: { _digits: string; p_client_id: string }
+        Returns: {
+          lead_id: string
+          matched_name: string
+          matched_phone: string
+        }[]
+      }
+      firm_dialer_lead_details: {
+        Args: { _lead_ids: string[]; p_client_id: string }
+        Returns: Json
+      }
+      firm_dnc_flags: {
+        Args: { _phones: string[]; p_client_id: string }
+        Returns: string[]
       }
       firm_form_public: { Args: { p_slug: string }; Returns: Json }
       firm_form_submit: {
@@ -21433,6 +21463,16 @@ export type Database = {
         }
         Returns: string
       }
+      firm_mark_dnc: {
+        Args: {
+          _contact_id?: string
+          _phone: string
+          _reason?: string
+          p_client_id: string
+        }
+        Returns: undefined
+      }
+      firm_mark_me_active: { Args: { p_client_id: string }; Returns: undefined }
       firm_meeting_effort: {
         Args: { _rep: string; _since: string; p_client_id: string }
         Returns: {
@@ -21456,6 +21496,16 @@ export type Database = {
           reschedule_token: string
           starts_at: string
           zoom_join_url: string
+        }[]
+      }
+      firm_noshows_to_rebook: {
+        Args: { p_client_id: string; p_user?: string }
+        Returns: {
+          event_id: string
+          lead_id: string
+          link_sent: boolean
+          starts_at: string
+          title: string
         }[]
       }
       firm_pool_stats: {
@@ -21501,6 +21551,10 @@ export type Database = {
           no_shows: number
           user_id: string
         }[]
+      }
+      firm_set_my_avatar: {
+        Args: { _url: string; p_client_id: string }
+        Returns: undefined
       }
       firm_team_logins: {
         Args: { p_client_id: string }
