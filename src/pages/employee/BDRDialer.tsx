@@ -22,6 +22,7 @@ import RenameListButton from "@/components/employee/RenameListButton";
 import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, leadCallStats } from "@/lib/bdrOutcomes";
 import { getAccountScope } from "@/lib/accountScope";
 import { TIER_LABEL } from "@/lib/signalLeads";
+import { LeadQuickSheet, type QuickLead } from "@/components/leadorg/LeadQuickSheet";
 import { afterOutcome, callBlockedBy, parsePending, pendingKey, type PendingCall } from "@/lib/callOutcomeGate";
 import { BookingSystemBadge } from "@/components/employee/LeadFields";
 import FormsMenu from "@/components/employee/FormsMenu";
@@ -161,6 +162,7 @@ const DIALER_TABLE_WIDTH = DIALER_COLS.reduce((a, b) => a + b, 0);
 export default function BDRDialer() {
   // Dec 23 2026: a recruiter account logs recruiting outcomes (bdrOutcomes.ts outcomesFor).
   const OUTCOMES = useMemo(() => outcomesFor(getAccountScope()?.firmType), []);
+  const [quickLead, setQuickLead] = useState<QuickLead | null>(null);
   const navigate = useNavigate();
   const { activeClientId } = useWorkspace();
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -911,6 +913,7 @@ export default function BDRDialer() {
   return (
     // Spans the full screen width and clips sideways overflow, so a sideways swipe only ever moves the table (never the page).
     <div className="space-y-4 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10" style={{ overflowX: "clip" }}>
+      <LeadQuickSheet lead={quickLead} onClose={() => setQuickLead(null)} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">Dialer</h1>
@@ -1236,7 +1239,7 @@ export default function BDRDialer() {
                       </div>
                     </td>
                     <td className="px-3 py-3 border-b border-white/5 text-white font-medium break-words leading-snug min-w-[200px]" style={{ background: "hsl(215,35%,8%)" }}>
-                      {lead.business_name}
+                      <button type="button" onClick={() => setQuickLead(lead)} className="text-left hover:underline" title="Notes and full history">{lead.business_name}</button>
                       <div><MetBeforeLine leadId={lead.id} className="mt-1" /></div>
                       {/* Dec 23 2026: signal leads say why they're here (tier + why-now with date and source) */}
                       {lead.signal_tier && (

@@ -9,6 +9,7 @@ import { SiteScanner } from "@/components/compliance/SiteScanner";
 import FormsMenu from "@/components/employee/FormsMenu";
 import LeadFormProgress from "@/components/employee/LeadFormProgress";
 import { CHANNEL_LABEL, ago, type Touch, type TouchSummary } from "./touches";
+import { NotesTimeline } from "./NotesTimeline";
 
 export interface ProfileLead {
   id: string; client_id: string | null; business_name: string | null; owner_name: string | null; email: string | null;
@@ -212,6 +213,12 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
                 className="h-8 flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 text-[12.5px] text-white outline-none placeholder:text-white/30 focus:border-[hsla(197,100%,60%,.6)]" />
               <button disabled={busy || !note.trim()} className={action} onClick={() => { log("note", note.trim()); setNote(""); }}><StickyNote className="h-3.5 w-3.5" /> Save</button>
             </div>
+          </section>
+
+          {/* Dec 23 2026: AI and manual notes, dated, with source badge and category */}
+          <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Notes</h3>
+            <NotesTimeline leadId={lead.id} />
           </section>
 
           {/* Timeline */}

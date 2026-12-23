@@ -624,6 +624,13 @@
       "when": 1797992547865,
       "tag": "0088_signal_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1797996147865,
+      "tag": "0089_lead_notes",
+      "breakpoints": true
     }
   ]
 }
