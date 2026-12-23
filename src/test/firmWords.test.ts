@@ -15,5 +15,8 @@ describe("firm words", () => {
     expect(firmWords("Onboarding Prep (2) about to expire")).toBe("Second meeting about to expire");
     expect(firmWords("they get the Zoom link and reminders.")).toBe("they get reminders.");
     expect(firmWords("Nothing to change")).toBe("Nothing to change");
+    expect(firmWords("Form 1s this week")).toBe("First meetings this week");
+    expect(firmWords("Onboarding Preps (2) this week")).toBe("Second meetings this week");
+    expect(firmWords("Pay & Signs waiting")).toBe("Agreements waiting");
   });
 });

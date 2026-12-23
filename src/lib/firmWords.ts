@@ -5,6 +5,11 @@ import { withRepWords, type RepWords } from "@/lib/firmWorkspace";
 // Dec 17 2026: NewLight's forms are Discovery Meeting (1), Onboarding Prep (2), Pay & Sign (3), Activation Meeting (4);
 // the old "Form N" names are still understood.
 const RULES: [RegExp, string][] = [
+  // Dec 22 2026: plurals ("Form 1s this week", "Onboarding Preps (2)", "Pay & Signs waiting").
+  [/\bForm 1s\b/g, "First meetings"],
+  [/\bForm 2s\b/g, "Second meetings"],
+  [/\bOnboarding Preps \(2\)/g, "Second meetings"],
+  [/\bPay & Signs\b/g, "Agreements"],
   [/\s*\((Form [1-4])\)/g, ""],
   [/\s*·\s*(Discovery Meeting \(1\)|Onboarding Prep \(2\)|Pay & Sign \(3\)|Activation Meeting \(4\))/g, ""],
   [/\bno Discovery Meeting \(1\)/g, "no first meeting"],
@@ -27,7 +32,7 @@ const RULES: [RegExp, string][] = [
 
 export function firmWords(text: string): string { return baseWords(text); }
 function baseWords(text: string): string {
-  if (!/Form [1-4]|Discovery Meeting \(1\)|Onboarding Prep \(2\)|Activation Meeting \(4\)|Pay & Sign|pay & sign|Zoom link and/.test(text)) return text;
+  if (!/Form [1-4]|Discovery Meeting \(1\)|Onboarding Preps? \(2\)|Activation Meeting \(4\)|Pay & Sign|pay & sign|Zoom link and/.test(text)) return text;
   let t = text;
   for (const [re, to] of RULES) t = t.replace(re, to);
   // Lower-case the step name after a word ("waiting on First meeting" → "waiting on first meeting").
