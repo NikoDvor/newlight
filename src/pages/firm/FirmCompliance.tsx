@@ -347,6 +347,7 @@ export function ContactRules() {
         </div>
       </div>
       <DncRegistryCard canEdit={me.decide} />
+      <MessagesCard canEdit={me.decide} uid={me.uid} />
       <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
         <p className="text-sm font-semibold text-white">Do-not-call list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -358,6 +359,63 @@ export function ContactRules() {
             <div key={d.id} className="flex justify-between border-t border-white/5 py-1.5 text-xs text-white/65"><span>({d.phone_normalized.slice(0, 3)}) {d.phone_normalized.slice(3, 6)}-{d.phone_normalized.slice(6)}</span><span className="text-white/40">{d.reason || ""} · {new Date(d.created_at).toLocaleDateString()}</span></div>
           ))}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Meeting messages: sender, replies, archive copy and video rooms (Dec 23 2026, Phase 2) ──
+// Every confirmation, moved, cancelled and reminder email goes out under the firm's name from NewLight's verified
+// address, replies go to the salesperson (or the firm's address), and a copy goes to the firm's archive vendor.
+export const validEmail = (x: string) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(x.trim());
+export const validRoom = (x: string) => /^https:\/\/([\w-]+\.)*(zoom\.us|teams\.microsoft\.com|teams\.live\.com|meet\.google\.com|webex\.com)\//i.test(x.trim());
+function MessagesCard({ canEdit, uid }: { canEdit: boolean; uid: string | null }) {
+  const [f, setF] = useState({ sender_name: "", reply_to_email: "", archive_email: "" });
+  const [team, setTeam] = useState<{ id: string; user_id: string | null; full_name: string | null; email: string; meeting_room_url: string | null }[]>([]);
+  const [rooms, setRooms] = useState<Record<string, string>>({});
+  const load = useCallback(async () => {
+    const [{ data: c }, { data: t }] = await Promise.all([
+      db.from("firm_compliance_settings").select("sender_name, reply_to_email, archive_email").maybeSingle(),
+      db.from("firm_team_members").select("id, user_id, full_name, email, meeting_room_url").neq("status", "removed").order("full_name"),
+    ]);
+    setF({ sender_name: c?.sender_name || "", reply_to_email: c?.reply_to_email || "", archive_email: c?.archive_email || "" });
+    setTeam(t || []); setRooms(Object.fromEntries((t || []).map((x: any) => [x.id, x.meeting_room_url || ""])));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const saveFirm = async () => {
+    for (const k of ["reply_to_email", "archive_email"] as const) if (f[k] && !validEmail(f[k])) { toast.error("Check the email addresses"); return; }
+    const { error } = await db.from("firm_compliance_settings").upsert({ sender_name: f.sender_name.trim() || null, reply_to_email: f.reply_to_email.trim() || null, archive_email: f.archive_email.trim() || null, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
+    if (error) toast.error(error.message); else toast.success("Saved");
+  };
+  const saveRoom = async (id: string) => {
+    const v = (rooms[id] || "").trim();
+    if (v && !validRoom(v)) { toast.error("Use a Zoom, Teams, Google Meet or Webex link starting with https://"); return; }
+    const mine = team.find((t) => t.id === id)?.user_id === uid;
+    const { error } = canEdit
+      ? await db.from("firm_team_members").update({ meeting_room_url: v || null }).eq("id", id)
+      : mine ? await db.rpc("firm_set_my_room", { p_client_id: getAccountScope()!.clientId, p_url: v || null }) : { error: { message: "Managers only" } };
+    if (error) toast.error(error.message); else toast.success("Meeting link saved");
+  };
+  return (
+    <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
+      <p className="text-sm font-semibold text-white">Meeting messages</p>
+      <p className="mt-1 text-xs text-white/45">Confirmations, moved and cancelled notices and reminders use only wording approved in your library. Approved wording can use {"{meeting_link}"} and {"{form_link}"} (your Scope of Appointment or discovery form).</p>
+      <div className="mt-3 grid gap-2 sm:grid-cols-3">
+        <label className="text-[11px] text-white/50">Sender name<input className={input} disabled={!canEdit} placeholder="Your firm's name" value={f.sender_name} onChange={(e) => setF({ ...f, sender_name: e.target.value })} /></label>
+        <label className="text-[11px] text-white/50">Replies go to<input className={input} disabled={!canEdit} placeholder="Each salesperson's own email" value={f.reply_to_email} onChange={(e) => setF({ ...f, reply_to_email: e.target.value })} /></label>
+        <label className="text-[11px] text-white/50">Archive copy (Smarsh, Global Relay…)<input className={input} disabled={!canEdit} placeholder="journal address from your archive vendor" value={f.archive_email} onChange={(e) => setF({ ...f, archive_email: e.target.value })} /></label>
+      </div>
+      {canEdit && <button onClick={saveFirm} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>}
+      <p className="mt-4 text-xs font-semibold text-white/70">Video link for each person's meetings</p>
+      <p className="text-[11px] text-white/40">Their fixed Zoom, Teams or Google Meet room. A meeting with its own Zoom link uses that one instead.</p>
+      <div className="mt-2 divide-y divide-white/5">
+        {team.map((t) => (canEdit || t.user_id === uid) && (
+          <div key={t.id} className="flex flex-wrap items-center gap-2 py-2">
+            <span className="w-40 truncate text-sm text-white/80">{t.full_name || t.email}</span>
+            <input className={`${input} min-w-[240px] flex-1`} placeholder="https://zoom.us/j/… or https://meet.google.com/…" value={rooms[t.id] || ""} onChange={(e) => setRooms({ ...rooms, [t.id]: e.target.value })} />
+            <button onClick={() => saveRoom(t.id)} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/80">Save</button>
+          </div>
+        ))}
       </div>
     </div>
   );

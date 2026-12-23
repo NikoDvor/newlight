@@ -41,10 +41,17 @@ export async function deliverEmail(a: {
   template: string; meta?: Record<string, unknown>;
   /** Names that mark the send as test data even when the message itself doesn't carry them (firm, person). */
   testContext?: string;
+  /** Firm sends (Dec 23 2026, Phase 2): shown sender name (still NewLight's verified address), where replies go,
+   *  and the firm's archive address (Smarsh, Global Relay…) copied on every message. */
+  fromName?: string | null; replyTo?: string | null; archiveBcc?: string | null;
 }): Promise<SendResult> {
   const to = String(a.to || "").trim();
   if (!to) return { ok: false, status: "failed", detail: "no recipient" };
   let r: SendResult;
+  const okAddr = (x?: string | null) => (x && /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(x.trim()) ? x.trim() : null);
+  const fromName = String(a.fromName || "").replace(/[<>"\r\n,;]/g, "").trim().slice(0, 80);
+  const from = fromName ? `${fromName} <team@newlightgen.com>` : FROM_EMAIL;
+  const replyTo = okAddr(a.replyTo), bcc = okAddr(a.archiveBcc);
   const why = suppressReason("email", to, `${a.subject}\n${a.text || ""}\n${a.html || ""}\n${a.testContext || ""}`);
   const key = Deno.env.get("RESEND_API_KEY");
   if (why) r = { ok: false, status: "suppressed", detail: why };
@@ -55,7 +62,8 @@ export async function deliverEmail(a: {
         method: "POST",
         headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          from: FROM_EMAIL, to: [to], subject: a.subject,
+          from, to: [to], subject: a.subject,
+          ...(replyTo ? { reply_to: replyTo } : {}), ...(bcc ? { bcc: [bcc] } : {}),
           ...(a.html ? { html: a.html } : {}), ...(a.text ? { text: a.text } : {}),
           ...(a.attachments && a.attachments.length ? { attachments: a.attachments } : {}),
         }),
@@ -69,7 +77,7 @@ export async function deliverEmail(a: {
     template_name: a.template, recipient_email: to, status: r.status, message_id: r.id ?? null,
     error_message: r.ok ? null : r.detail,
     client_id: firmIdOf(a.meta), subject: clip(a.subject, 500), body: clip(a.text || a.html || "", 50000),
-    metadata: { subject: clip(a.subject, 200), attachments: (a.attachments || []).map((x) => x.filename), ...(a.meta || {}) },
+    metadata: { subject: clip(a.subject, 200), attachments: (a.attachments || []).map((x) => x.filename), ...(bcc ? { archive_copy: bcc } : {}), ...(replyTo ? { reply_to: replyTo } : {}), ...(a.meta || {}) },
   });
   return r;
 }

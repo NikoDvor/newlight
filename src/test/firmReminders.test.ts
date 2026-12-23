@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dueStep, fill, markFor, pickTemplate, textQuiet } from "../../supabase/functions/_shared/firmReminderRules";
+import { dueStep, fill, markFor, meetingLink, pickTemplate, subjectFor, textQuiet } from "../../supabase/functions/_shared/firmReminderRules";
 
 const now = new Date("2026-12-16T18:00:00Z");
 const ev = (hoursAway: number, p: Record<string, unknown> = {}) => ({ id: "e", starts_at: new Date(now.getTime() + hoursAway * 3600_000).toISOString(), created_at: now.toISOString(), ...p });
@@ -16,6 +16,9 @@ describe("firm meeting messages", () => {
   it("never messages past, cancelled or moved meetings", () => {
     expect(dueStep(ev(-1), now)).toBeNull();
     expect(dueStep(ev(5, { attendance: "cancelled" }), now)).toBeNull();
+    // A confirmed prospect hears about a cancellation once.
+    expect(dueStep(ev(5, { attendance: "cancelled", metadata: { confirm_sent_at: "x" } }), now)).toBe("cancelled");
+    expect(dueStep(ev(5, { attendance: "cancelled", metadata: { confirm_sent_at: "x", cancel_sent_at: "y" } }), now)).toBeNull();
     expect(dueStep(ev(5, { attendance: "rescheduled" }), now)).toBeNull();
   });
   it("uses only approved, unexpired library wording for the step and channel", () => {
@@ -43,5 +46,18 @@ describe("firm meeting messages", () => {
   it("marks what went out", () => {
     expect(markFor("24h", "t", null)).toEqual({ reminder_24h_sent_at: "t" });
     expect(markFor("confirm", "t", { a: 1 })).toEqual({ metadata: { a: 1, confirm_sent_at: "t" } });
+  });
+  it("uses the moved wording for a rescheduled meeting, falling back to the confirmation", () => {
+    expect(dueStep(ev(72, { reschedule_count: 1 }), now)).toBe("moved");
+    const lib = [{ title: "Meeting confirmation email", kind: "email", content: "C", status: "approved", in_library: true }];
+    expect(pickTemplate(lib, "moved", "email", now)?.content).toBe("C");
+    expect(pickTemplate([...lib, { title: "Meeting moved email", kind: "email", content: "M", status: "approved", in_library: true }], "moved", "email", now)?.content).toBe("M");
+    expect(subjectFor("moved", "Cedar")).toContain("new time");
+    expect(markFor("cancelled", "t", null)).toEqual({ metadata: { cancel_sent_at: "t" } });
+  });
+  it("puts a video link on every meeting message", () => {
+    expect(meetingLink({ zoom_join_url: "https://zoom.us/j/1" }, "https://meet.google.com/x")).toBe("https://zoom.us/j/1");
+    expect(meetingLink({}, "https://teams.microsoft.com/l/x")).toBe("https://teams.microsoft.com/l/x");
+    expect(meetingLink({})).toBe("");
   });
 });
