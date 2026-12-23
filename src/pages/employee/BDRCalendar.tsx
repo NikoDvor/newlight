@@ -10,6 +10,8 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { ensureBdrCalendar, BdrCalendar } from "@/lib/bdrCalendar";
+import { DAYS_OFF_KEY, daysOffOf } from "@/lib/availabilitySlots";
+import { DaysOffPanel } from "@/components/calendar/DaysOffPanel";
 import CustomerProfilePanel from "@/components/CustomerProfilePanel";
 import MeetingOutcomeSheet, { OUTCOME_KINDS, type OutcomeLead } from "@/components/employee/MeetingOutcomeSheet";
 import ClientInviteCheckbox from "@/components/employee/ClientInviteCheckbox";
@@ -914,6 +916,7 @@ function SettingsDialog({ open, onOpenChange, calendar, bookingUrl, onSaved, adm
   const [bookingFormId, setBookingFormId] = useState<string>((calendar as any).booking_form_id ?? "");
   const [availableForms, setAvailableForms] = useState<Array<{ id: string; form_name: string }>>([]);
   const [availability, setAvailability] = useState(calendar.availability);
+  const [daysOff, setDaysOff] = useState<string[]>(daysOffOf(calendar.availability));
   const [saving, setSaving] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -928,6 +931,7 @@ function SettingsDialog({ open, onOpenChange, calendar, bookingUrl, onSaved, adm
       setRoundRobin((calendar as any).round_robin_pool ?? false);
       setBookingFormId((calendar as any).booking_form_id ?? "");
       setAvailability(calendar.availability);
+      setDaysOff(daysOffOf(calendar.availability));
       (async () => {
         let q = (supabase as any)
           .from("client_forms")
@@ -963,6 +967,7 @@ function SettingsDialog({ open, onOpenChange, calendar, bookingUrl, onSaved, adm
     DAYS.forEach((d) => {
       if ((availability as any)[d.key] !== undefined) mergedAvailability[d.key] = (availability as any)[d.key];
     });
+    mergedAvailability[DAYS_OFF_KEY] = daysOff.filter((d) => d >= new Date().toISOString().slice(0, 10));
     const patch = {
       name: name.trim(),
       timezone: tz,
@@ -1036,6 +1041,8 @@ function SettingsDialog({ open, onOpenChange, calendar, bookingUrl, onSaved, adm
               })}
             </div>
           </section>
+
+          <DaysOffPanel value={daysOff} onChange={setDaysOff} />
 
           {/* Booking form settings */}
           <section className="space-y-3">

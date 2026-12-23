@@ -15,6 +15,25 @@ export interface DowAvailabilityRow {
   enabled?: boolean;
   is_active?: boolean;
   slot_interval_minutes?: number | null;
+  /** Dec 23 2026: whole days the calendar owner turned off ("YYYY-MM-DD" in the calendar's time zone). */
+  days_off?: string[];
+}
+
+/**
+ * Days off (Dec 23 2026, Niko): stored on the calendar's availability JSON under "_days_off" (unknown keys survive
+ * an hours edit). weeklyMapToRows carries them onto every row, so every slot picker built from availability skips
+ * them without extra wiring; firm_public_book and bdr-book refuse them server-side.
+ */
+export const DAYS_OFF_KEY = "_days_off";
+export function daysOffOf(availability: unknown): string[] {
+  const v = (availability as any)?.[DAYS_OFF_KEY];
+  return Array.isArray(v) ? v.filter((d) => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)) : [];
+}
+/** Add or remove one day off; returns the new availability object (sorted, no past days kept). */
+export function toggleDayOff(availability: unknown, day: string, today = new Date().toISOString().slice(0, 10)): Record<string, any> {
+  const cur = new Set(daysOffOf(availability));
+  if (cur.has(day)) cur.delete(day); else cur.add(day);
+  return { ...((availability as any) || {}), [DAYS_OFF_KEY]: [...cur].filter((d) => d >= today).sort() };
 }
 
 export interface BookedRange {
@@ -34,6 +53,8 @@ export interface ComputeSlotOptions {
   bufferAfterMinutes?: number;
   minNoticeMinutes: number; // must be >= (now + this) to be bookable
   daysAhead: number; // scan this many days starting today
+  /** Whole days off ("YYYY-MM-DD", calendar time zone). Also read from rows' days_off. */
+  daysOff?: string[];
   timeZone: string; // IANA timezone the availability windows are expressed in
   booked?: BookedRange[];
   blackouts?: BlackoutRange[];
@@ -84,6 +105,7 @@ function parseHM(s: string | undefined | null, fallback: [number, number]): [num
 /** Normalize a weekly-map (mon/tue/...) into per-DOW rows. */
 export function weeklyMapToRows(availability: WeeklyAvailabilityMap | null | undefined): DowAvailabilityRow[] {
   if (!availability) return [];
+  const off = daysOffOf(availability);
   const rows: DowAvailabilityRow[] = [];
   WEEKDAY_KEYS.forEach((key, dow) => {
     const cfg = availability[key];
@@ -93,6 +115,7 @@ export function weeklyMapToRows(availability: WeeklyAvailabilityMap | null | und
       start_time: cfg.start || "09:00",
       end_time: cfg.end || "17:00",
       enabled: true,
+      ...(off.length ? { days_off: off } : {}),
     });
   });
   return rows;
@@ -131,6 +154,7 @@ export function computeAvailableSlots(
   const blackouts = opts.blackouts || [];
   const daysAhead = Math.max(1, opts.daysAhead);
   const timeZone = opts.timeZone;
+  const daysOff = new Set<string>([...(opts.daysOff || []), ...rows.flatMap((r) => r.days_off || [])]);
 
   const enabledRows = rows.filter(r => r.enabled !== false && (r.is_active !== false));
   const byDow = new Map<number, DowAvailabilityRow>();
@@ -151,6 +175,7 @@ export function computeAvailableSlots(
     const row = byDow.get(dow);
     if (!row) continue;
     if (opts.skipUsHolidays && usHolidayKeys(day.getFullYear()).has(dayKey(day))) continue;
+    if (daysOff.has(dayKey(day))) continue;
     if (isInBlackout(
       fromZonedTime(new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12), timeZone),
       blackouts,

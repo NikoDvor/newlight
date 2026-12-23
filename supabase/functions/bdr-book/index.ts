@@ -126,6 +126,14 @@ Deno.serve(async (req) => {
     const start = new Date(starts_at);
     const end = new Date(start.getTime() + (Number(duration_minutes) || 60) * 60_000);
 
+    // Dec 23 2026 (Niko): a day the calendar owner turned off (availability._days_off, their time zone) can't be booked.
+    {
+      const { data: offCal } = await supabase.from("bdr_calendars").select("availability, timezone").eq("id", assignedCal.id).maybeSingle();
+      const off: string[] = Array.isArray((offCal as any)?.availability?._days_off) ? (offCal as any).availability._days_off : [];
+      const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: (offCal as any)?.timezone || "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" }).format(start);
+      if (off.includes(localDay)) return bad("That day is no longer available. Please pick another day.");
+    }
+
     // Enforce per-calendar minimum notice server-side (defense in depth; the
     // DB trigger also enforces this on insert).
     const minNoticeMinutes = Number((originCal as any).min_notice_minutes ?? 60);

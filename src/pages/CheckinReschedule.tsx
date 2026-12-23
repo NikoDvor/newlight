@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { CalendarClock, CheckCircle2, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { computeAvailableSlots, weeklyMapToRows } from "@/lib/availabilitySlots";
+import { computeAvailableSlots, weeklyMapToRows, daysOffOf } from "@/lib/availabilitySlots";
 import newlightLogo from "@/assets/newlight-logo.jpg";
 
 /**
@@ -35,7 +35,7 @@ export default function CheckinReschedule() {
     const rows = weeklyMapToRows(m.availability || {});
     return computeAvailableSlots(rows.length ? rows : weeklyMapToRows({ monday: {}, tuesday: {}, wednesday: {}, thursday: {}, friday: {} } as any), {
       durationMinutes: m.minutes, slotIntervalMinutes: 30, minNoticeMinutes: m.min_notice_minutes, daysAhead: 21, timeZone: m.timezone, skipUsHolidays: true,
-      booked: m.busy.map((b) => ({ start: new Date(b.start), end: new Date(b.end) })),
+      booked: m.busy.map((b) => ({ start: new Date(b.start), end: new Date(b.end) })), daysOff: daysOffOf(m.availability),
     }).filter((d) => d.toISOString() !== new Date(m.starts_at).toISOString());
   }, [m]);
   const days = useMemo(() => {

@@ -33,6 +33,11 @@ BEGIN
     NEW.dead_at := NULL; NEW.dead_stage := NULL; NEW.dead_reason := NULL; NEW.dead_meetings := NULL;
     RETURN NEW;
   END IF;
+  -- A move up to Warm/Hot (a meeting booked, Form 2 done) revives a lead whose last outcome was a dead one.
+  IF TG_OP = 'UPDATE' AND NEW.pipeline_stage IN ('warm', 'hot') AND OLD.pipeline_stage IS DISTINCT FROM NEW.pipeline_stage
+     AND NEW.closed_out_at IS NULL AND (public.nl_is_dead_label(NEW.status) OR NEW.status = 'closed_lost') THEN
+    NEW.status := CASE WHEN TG_TABLE_NAME = 'firm_nl_bdr_leads' THEN 'Booked' ELSE 'appointment_booked' END;
+  END IF;
   is_dead := NEW.closed_out_at IS NOT NULL OR NEW.status = 'closed_lost'
              OR coalesce(NEW.pipeline_stage, '') = 'lost' OR public.nl_is_dead_label(NEW.status);
   IF NOT is_dead THEN

@@ -60,7 +60,11 @@ Deno.serve(async (req) => {
       const av = (cal?.availability || {}) as Record<string, { enabled?: boolean; start?: string; end?: string }>;
       const a = local(start, tz), z = local(new Date(end.getTime() - 60000), tz);
       const day = av[KEYS[a.dow]];
-      if (Object.keys(av).length && (!day || day.enabled === false || a.dow !== z.dow || a.mins < hm(day.start, "09:00") || z.mins + 1 > hm(day.end, "17:00")))
+      // Dec 23 2026: the host's days off (availability._days_off) can't be booked.
+      const off: string[] = Array.isArray((av as any)._days_off) ? (av as any)._days_off : [];
+      if (off.includes(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(start)))
+        return json({ error: "That day is off. Please pick another." }, 409);
+      if (Object.keys(av).some((k) => !k.startsWith("_")) && (!day || day.enabled === false || a.dow !== z.dow || a.mins < hm(day.start, "09:00") || z.mins + 1 > hm(day.end, "17:00")))
         return json({ error: "That time is outside our hours. Please pick another." }, 409);
       if ((await busy()).some((x) => new Date(x.start) < end && new Date(x.end) > start)) return json({ error: "That time was just taken. Please pick another." }, 409);
       const meta = { ...(evt.metadata || {}), reschedule_by_client_at: new Date().toISOString(), moved_from: evt.starts_at };

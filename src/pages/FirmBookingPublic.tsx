@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookingSlotPicker } from "@/components/BookingSlotPicker";
-import { computeAvailableSlots, weeklyMapToRows, DEFAULT_MIN_NOTICE_MINUTES } from "@/lib/availabilitySlots";
+import { computeAvailableSlots, daysOffOf, weeklyMapToRows, DEFAULT_MIN_NOTICE_MINUTES } from "@/lib/availabilitySlots";
 
 const db = supabase as any;
 interface Cal { id: string; name: string; timezone: string; availability: any; min_notice_minutes: number | null; booking_title: string | null; booking_description: string | null; firm_name: string; client_id: string }
@@ -44,7 +44,7 @@ export default function FirmBookingPublic() {
     const rows = untouched ? [] : weeklyMapToRows(a);
     return computeAvailableSlots(rows.length ? rows : weeklyMapToRows({ mon: { start: "09:00", end: "17:00" }, tue: { start: "09:00", end: "17:00" }, wed: { start: "09:00", end: "17:00" }, thu: { start: "09:00", end: "17:00" }, fri: { start: "09:00", end: "17:00" } } as any), {
       durationMinutes: 60, slotIntervalMinutes: 30, minNoticeMinutes: cal.min_notice_minutes ?? DEFAULT_MIN_NOTICE_MINUTES,
-      daysAhead: 14, timeZone: cal.timezone || "America/Los_Angeles", skipUsHolidays: true, booked,
+      daysAhead: 14, timeZone: cal.timezone || "America/Los_Angeles", skipUsHolidays: true, booked, daysOff: daysOffOf(a),
     }).map((d) => ({ date: d, label: d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }));
   }, [cal, booked]);
 
