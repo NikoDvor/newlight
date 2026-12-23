@@ -7,9 +7,9 @@
 export type RecruiterAddon = "signal_leads" | "in_app_calling" | "ats_sync" | "signing_billing" | "weekly_report";
 export const RECRUITER_ADDONS: { k: RecruiterAddon; l: string; d: string; on: boolean }[] = [
   { k: "signal_leads", l: "Daily signal leads", d: "Hiring firms and advisors who just moved, pulled through their own Claude + AdvizorPro on dialing days.", on: true },
-  { k: "in_app_calling", l: "In-app calling", d: "Click-to-call from the dialer with recording announcement, calling hours 8 AM–9 PM and a repeat-dial limit.", on: false },
+  { k: "in_app_calling", l: "In-app calling", d: "Click-to-call from the dialer, recorded with an announcement at the start, within calling hours (8 AM–9 PM their time). No auto-dialing.", on: false },
   { k: "ats_sync", l: "ATS sync", d: "All ATS history brought over once; new calls and notes pushed back to the ATS.", on: true },
-  { k: "signing_billing", l: "We handle signing & billing", d: "NewLight sends their fee agreements for e-sign and bills their hiring clients.", on: false },
+  { k: "signing_billing", l: "Signing & billing", d: "Fee agreements, retainer billing and placement invoices. Turn on, then pick who runs it: NewLight runs it from the app, or the firm runs it in its own tools and the app tracks it.", on: false },
   { k: "weekly_report", l: "Weekly report", d: "10-section report built before each weekly check-in.", on: true },
 ];
 export const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -20,6 +20,8 @@ export interface RecruiterSetup {
   daily_min: number; daily_max: number; firm_share: number; candidate_share: number;
   linkedin_url: string; data_provider_ack: boolean; recording_announcement_ok: boolean;
   addons: Record<RecruiterAddon, boolean>;
+  /** Who runs signing & billing when that add-on is on (src/lib/form4Help.ts BILLING_MODES). */
+  billing_mode?: "newlight" | "firm";
 }
 
 export function emptyRecruiterSetup(): RecruiterSetup {
@@ -60,7 +62,7 @@ export function recruiterRow(clientId: string, s: RecruiterSetup, userId: string
     claude_pull_enabled: s.claude_pull_enabled, dialing_days: [...new Set(s.dialing_days)].sort(),
     daily_min: s.daily_min, daily_max: s.daily_max, firm_share: s.firm_share, candidate_share: s.candidate_share,
     linkedin_url: s.linkedin_url.trim() || null, data_provider_ack_at: s.data_provider_ack ? nowIso : null,
-    recording_announcement_ok: s.recording_announcement_ok, addons: s.addons, updated_by: userId, updated_at: nowIso,
+    recording_announcement_ok: s.recording_announcement_ok, addons: { ...s.addons, billing_mode: s.addons.signing_billing ? (s.billing_mode || "newlight") : null }, updated_by: userId, updated_at: nowIso,
   };
 }
 
