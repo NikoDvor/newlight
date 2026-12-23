@@ -589,6 +589,13 @@
       "when": 1797978147864,
       "tag": "0083_firm_sales_seats",
       "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1797978147865,
+      "tag": "0084_remove_cold_email_leads",
+      "breakpoints": true
     }
   ]
 }

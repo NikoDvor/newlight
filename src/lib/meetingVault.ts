@@ -267,7 +267,7 @@ async function loadLeadFile(leadId: string | null, names: Map<string, string>): 
     q(db.from("nl_discovery_numbers").select("*").eq("lead_id", leadId).order("updated_at", { ascending: false }).limit(1)),
     q(db.from("bdr_meeting_outcomes").select("*").eq("lead_id", leadId).order("logged_at")),
     q(db.from("nl_text_leads").select("id,rep_user_id,text_sent_at,li_sent_at,li_accepted_at,outcome,outcome_channel,outcome_at").eq("lead_id", leadId)),
-    q(db.from("nl_email_leads").select("rep_user_id,status,sent_at,outcome_at,followup_count,last_followup_at,media_title,owner_email").eq("lead_id", leadId)),
+    Promise.resolve([] as any[]), // cold email leads removed Dec 23 2026 (table dropped)
   ]);
   const lead = leadRows[0] || null;
   const deal = lead?.crm_deal_id ? (await q(db.from("crm_deals").select("*").eq("id", lead.crm_deal_id)))[0] || null : null;
@@ -354,7 +354,7 @@ export async function loadArchive(): Promise<{ rows: ArchiveRow[]; reps: { id: s
   const [calls, callOut, dialTexts, textLeads, emailLeads, events, deals, names] = await Promise.all([
     byIds("nl_lead_call_log", "lead_id", "lead_id", ids), byIds("bdr_call_outcomes", "lead_id", "lead_id", ids),
     byIds("nl_lead_texts", "lead_id", "lead_id", ids), byIds("nl_text_leads", "lead_id,text_sent_at,li_sent_at", "lead_id", ids),
-    byIds("nl_email_leads", "lead_id,sent_at", "lead_id", ids),
+    Promise.resolve([] as any[]), // cold email leads removed Dec 23 2026
     byIds("bdr_calendar_events", "id,lead_id,starts_at,attendance,source,meeting_kind,metadata", "lead_id", ids),
     byIds("crm_deals", "id,status,initial_fee,deal_value", "id", leads.map((l) => l.crm_deal_id)),
     loadRepNames(),

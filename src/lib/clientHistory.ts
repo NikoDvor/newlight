@@ -7,7 +7,7 @@ import type { ClientFile } from "@/lib/clientFile";
  *
  * Sources: nl_bdr_leads (+ outcome_history, notes), crm_deals (Onboarding Prep / Pay & Sign fields), form_submissions
  * (Discovery Meeting (1) answers, matched by the client's email/phone), bdr_calendar_events (+ metadata, attendees, outcomes,
- * recordings), bdr_call_outcomes, nl_text_sends (message text), nl_email_leads (cold email), notification_send_log
+ * recordings), bdr_call_outcomes, nl_text_sends (message text), notification_send_log
  * (emails/texts the app sent), crm_activities (notes, confirm texts), nl_bdr_objections, proposals,
  * document_envelopes, onboarding_progress, nl_billing_schedule (payments).
  */
@@ -92,7 +92,7 @@ export async function loadClientHistory(f: ClientFile, clientId: string): Promis
     leadId ? db.from("nl_meeting_recordings").select("event_id, id, transcript, video_path, audio_path, zoom_share_url").eq("lead_id", leadId).then((r: any) => r.data || []) : Promise.resolve([]),
     leadId ? db.from("bdr_call_outcomes").select("logged_at, outcome, objection_type, bdr_user_id").eq("lead_id", leadId).order("logged_at") : Promise.resolve({ data: [] }),
     leadId ? db.from("nl_text_leads").select("id, li_sent_at, li_accepted_at, outcome, outcome_channel, outcome_at, result").eq("lead_id", leadId) : Promise.resolve({ data: [] }),
-    leadId ? db.from("nl_email_leads").select("status, sent_at, outcome_at, followup_count, last_followup_at, media_title, sent_from, owner_email").eq("lead_id", leadId) : Promise.resolve({ data: [] }),
+    Promise.resolve({ data: [] as any[] }), // cold email leads removed Dec 23 2026 (table dropped)
     db.from("crm_activities").select("activity_type, activity_note, created_at, created_by").in("related_id", [leadId, dealId, clientId].filter(Boolean)).order("created_at"),
     leadId ? db.from("nl_bdr_objections").select("objection_category, created_at, meeting_kind").eq("lead_id", leadId).order("created_at") : Promise.resolve({ data: [] }),
     dealId ? db.from("proposals").select("proposal_title, proposal_status, setup_fee, monthly_fee, contract_term, offer_summary, sent_at, viewed_at, accepted_at, declined_at, created_at").eq("deal_id", dealId).order("created_at") : Promise.resolve({ data: [] }),
