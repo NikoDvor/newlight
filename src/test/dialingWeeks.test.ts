@@ -30,3 +30,13 @@ describe("week-by-week dialing days (Dec 23 2026)", () => {
     expect(needsDialingTodo({ ...base, signalLeadsOn: false, today: "2026-12-25" })).toBeNull(); // add-on off
   });
 });
+
+import { shortfallStatus } from "@/lib/dialingWeeks";
+describe("short morning list (Dec 23 2026)", () => {
+  it("flags only on dialing days, after 8 AM, under the floor", () => {
+    expect(shortfallStatus({ dialingDay: true, localHour: 9, loadedToday: 180, floor: 250 })).toEqual({ loaded: 180, floor: 250, gap: 70 });
+    expect(shortfallStatus({ dialingDay: true, localHour: 7, loadedToday: 0, floor: 250 })).toBeNull();   // overnight pulls still running
+    expect(shortfallStatus({ dialingDay: false, localHour: 9, loadedToday: 0, floor: 250 })).toBeNull();  // not dialing today
+    expect(shortfallStatus({ dialingDay: true, localHour: 9, loadedToday: 260, floor: 250 })).toBeNull();
+  });
+});

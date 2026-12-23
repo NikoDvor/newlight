@@ -144,3 +144,60 @@ BEGIN
   RETURN jsonb_build_object('added', added, 'stacked', stacked, 'already_working', working, 'do_not_contact', dnc, 'invalid', bad, 'moved_to_dialer', moved, 'closures', nclos);
 END $$;
 REVOKE ALL ON FUNCTION public.firm_signal_ingest(uuid, jsonb, jsonb, text) FROM PUBLIC, anon, authenticated;
+
+-- ── Short morning list (Dec 23 2026, Niko) ──
+-- After the overnight pulls, at 8 AM account time on a dialing day, a list under the daily floor notifies Jordan
+-- (the weekly check-in host, else every NewLight admin) in the admin app, and the sub-account shows
+-- "NewLight is currently handling this" until later pulls fill it. Same rule as shortfallStatus in src/lib/dialingWeeks.ts.
+ALTER TABLE public.firm_recruiter_settings ADD COLUMN IF NOT EXISTS shortfall_on date;
+ALTER TABLE public.firm_recruiter_settings ADD COLUMN IF NOT EXISTS shortfall_loaded integer;
+ALTER TABLE public.firm_recruiter_settings ADD COLUMN IF NOT EXISTS shortfall_resolved_at timestamptz;
+
+CREATE OR REPLACE FUNCTION public.firm_signal_shortfall_check() RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE r record; today date; n_today int; host uuid; n int := 0; msg text;
+BEGIN
+  FOR r IN SELECT c.id, c.business_name, coalesce(c.timezone, 'America/Los_Angeles') tz, s.daily_min, s.shortfall_on, s.addons, s.import_key_hash
+           FROM clients c JOIN firm_recruiter_settings s ON s.client_id = c.id
+           WHERE c.firm_type = 'recruiter' AND NOT coalesce(c.is_demo, false) LOOP
+    IF coalesce((r.addons->>'signal_leads')::boolean, true) = false OR r.import_key_hash IS NULL THEN CONTINUE; END IF;
+    today := (now() AT TIME ZONE r.tz)::date;
+    IF r.shortfall_on = today OR extract(hour FROM now() AT TIME ZONE r.tz) < 8 OR NOT private.firm_is_dialing_day(r.id, today) THEN CONTINUE; END IF;
+    SELECT count(*) INTO n_today FROM firm_nl_bdr_leads WHERE client_id = r.id AND lead_source = 'signal' AND (created_at AT TIME ZONE r.tz)::date = today;
+    IF n_today >= r.daily_min THEN CONTINUE; END IF;
+    UPDATE firm_recruiter_settings SET shortfall_on = today, shortfall_loaded = n_today, shortfall_resolved_at = NULL WHERE client_id = r.id;
+    msg := format('%s got %s of %s signal leads this morning (%s). %s', r.business_name, n_today, r.daily_min, to_char(today, 'Dy Mon FMDD'),
+      coalesce((SELECT 'Last pull: ' || coalesce(shortfall_reason, format('%s received, %s new', received, added)) FROM firm_signal_pulls WHERE client_id = r.id ORDER BY created_at DESC LIMIT 1), 'No pull arrived overnight.'));
+    SELECT ev.user_id INTO host FROM bdr_calendar_events ev WHERE ev.client_id = r.id AND ev.meeting_kind = 'service' AND ev.user_id IS NOT NULL ORDER BY ev.starts_at DESC LIMIT 1;
+    IF host IS NOT NULL THEN
+      INSERT INTO notifications (client_id, recipient_user_id, type, title, message, linked_type, linked_id)
+      VALUES (NULL, host, 'signal_shortfall', format('Short lead list · %s', r.business_name), msg, 'client', r.id);
+    ELSE
+      INSERT INTO notifications (client_id, recipient_user_id, type, title, message, linked_type, linked_id)
+      SELECT NULL, ur.user_id, 'signal_shortfall', format('Short lead list · %s', r.business_name), msg, 'client', r.id FROM user_roles ur WHERE ur.role = 'admin';
+    END IF;
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+REVOKE ALL ON FUNCTION public.firm_signal_shortfall_check() FROM PUBLIC, anon, authenticated;
+DO $$ BEGIN
+  PERFORM cron.unschedule('firm-signal-shortfall-hourly') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'firm-signal-shortfall-hourly');
+  PERFORM cron.schedule('firm-signal-shortfall-hourly', '9 * * * *', 'select public.firm_signal_shortfall_check();');
+END $$;
+
+-- a later pull that fills the list clears the sub-account banner
+CREATE OR REPLACE FUNCTION public.firm_signal_shortfall_clear() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE s record; tz text; n_today int;
+BEGIN
+  SELECT * INTO s FROM firm_recruiter_settings WHERE client_id = NEW.client_id;
+  IF s.client_id IS NULL OR s.shortfall_on IS NULL OR s.shortfall_resolved_at IS NOT NULL THEN RETURN NEW; END IF;
+  SELECT coalesce(timezone, 'America/Los_Angeles') INTO tz FROM clients WHERE id = NEW.client_id;
+  IF s.shortfall_on <> (now() AT TIME ZONE tz)::date THEN RETURN NEW; END IF;
+  SELECT count(*) INTO n_today FROM firm_nl_bdr_leads WHERE client_id = NEW.client_id AND lead_source = 'signal' AND (created_at AT TIME ZONE tz)::date = s.shortfall_on;
+  IF n_today >= s.daily_min THEN UPDATE firm_recruiter_settings SET shortfall_resolved_at = now() WHERE client_id = NEW.client_id; END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS firm_signal_shortfall_clear ON public.firm_signal_pulls;
+CREATE TRIGGER firm_signal_shortfall_clear AFTER INSERT ON public.firm_signal_pulls FOR EACH ROW EXECUTE FUNCTION public.firm_signal_shortfall_clear();

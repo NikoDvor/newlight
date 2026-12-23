@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SIGNAL_IMPORT_URL, TIER_LABEL, type SignalTier } from "@/lib/signalLeads";
 import { DialingWeekToggles } from "./DialingWeekToggles";
+import { ShortfallBanner } from "./ShortfallBanner";
 
 /**
  * Signal leads (Dec 23 2026, Niko): the morning list from the account's own Claude + AdvizorPro, shown on Get Leads.
@@ -84,6 +85,7 @@ export function SignalLeadsPanel({ clientId, canManage }: { clientId: string; ca
 
   return (
     <div className="space-y-4">
+      <ShortfallBanner clientId={clientId} />
       <div className={card}>
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">

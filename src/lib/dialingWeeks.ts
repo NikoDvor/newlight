@@ -53,3 +53,15 @@ export function needsDialingTodo(o: { live: boolean; signalLeadsOn: boolean; tod
   return { due: o.checkinDay && o.checkinDay >= o.today && o.checkinDay < weekStart ? o.checkinDay : addDays(weekStart, -1), weekStart };
 }
 export const dialingTodoKey = (clientId: string, weekStart: string) => `dialing-week:${clientId}:${weekStart}`;
+
+/**
+ * Short morning list (Dec 23 2026, Niko): on a dialing day, once the morning list should be ready (8 AM account
+ * time, after the overnight pulls), a list under the daily floor (250) is flagged: Jordan is notified in the admin app
+ * and the sub-account shows "NewLight is currently handling this" until later pulls fill it. Mirrors
+ * public.firm_signal_shortfall_check in the pending SQL.
+ */
+export const SHORTFALL_CHECK_HOUR = 8;
+export function shortfallStatus(o: { dialingDay: boolean; localHour: number; loadedToday: number; floor: number }): { loaded: number; floor: number; gap: number } | null {
+  if (!o.dialingDay || o.localHour < SHORTFALL_CHECK_HOUR || o.loadedToday >= o.floor) return null;
+  return { loaded: o.loadedToday, floor: o.floor, gap: o.floor - o.loadedToday };
+}

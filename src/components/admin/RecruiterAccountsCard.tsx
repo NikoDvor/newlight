@@ -9,7 +9,7 @@ import { DialingWeekToggles } from "@/components/firm/DialingWeekToggles";
  * arrived, what's in the dialer and waiting, open placements, guarantees ending soon and "signal closed" flags.
  * Reads firm_signal_summary (admin allowed) and firm_holdings.
  */
-interface Row { id: string; name: string; tz: string; days: number[]; sum: any; placements: number; guarantees: number }
+interface Row { id: string; name: string; tz: string; days: number[]; sum: any; placements: number; guarantees: number; short: number | null }
 export function RecruiterAccountsCard() {
   const [rows, setRows] = useState<Row[] | null>(null);
   useEffect(() => {
@@ -22,10 +22,11 @@ export function RecruiterAccountsCard() {
         const [s, h, r] = await Promise.all([
           db.rpc("firm_signal_summary", { p_client_id: c.id }),
           db.from("firm_holdings").select("status, renewal_at").eq("client_id", c.id).eq("kind", "placement"),
-          db.from("firm_recruiter_settings").select("dialing_days").eq("client_id", c.id).maybeSingle(),
+          db.from("firm_recruiter_settings").select("dialing_days, daily_min, shortfall_on, shortfall_resolved_at").eq("client_id", c.id).maybeSingle(),
         ]);
         const pl = h.data || [];
         out.push({ id: c.id, name: `${c.business_name}${c.is_demo ? " (demo)" : ""}`, tz: c.timezone || "America/Los_Angeles", days: r.data?.dialing_days || [1, 2, 3, 4, 5], sum: s.data || null,
+          short: r.data?.shortfall_on === new Date().toLocaleDateString("en-CA", { timeZone: c.timezone || "America/Los_Angeles" }) && !r.data?.shortfall_resolved_at && Number(s.data?.in_dialer_today ?? 0) < Number(r.data?.daily_min ?? 250) ? Number(r.data?.daily_min ?? 250) : null,
           placements: pl.filter((p: any) => p.status !== "complete").length, guarantees: pl.filter((p: any) => p.renewal_at && p.renewal_at >= today && p.renewal_at < in30).length });
       }
       setRows(out);
@@ -47,7 +48,7 @@ export function RecruiterAccountsCard() {
                   <td className="py-2 pr-2 font-semibold text-white">{r.name}</td>
                   <td className="pr-2">{!r.sum?.key_set_at ? <span className="text-white/45">Not connected</span> : missed ? <span className="inline-flex items-center gap-1 text-amber-200"><AlertTriangle className="h-3.5 w-3.5" />Missed today</span>
                     : r.sum?.last_pull ? <span className="text-white/70">{new Date(r.sum.last_pull.created_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: r.tz })}</span> : <span className="text-white/45">None yet</span>}</td>
-                  <td className="pr-2 tabular-nums text-white/80">{r.sum?.in_dialer_today ?? "—"}</td>
+                  <td className="pr-2 tabular-nums text-white/80">{r.sum?.in_dialer_today ?? "—"}{r.short && <span className="ml-1.5 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-200">short · under {r.short}</span>}</td>
                   <td className="pr-2 tabular-nums text-white/80">{waiting}</td>
                   <td className="pr-2 tabular-nums text-white/80">{r.placements}</td>
                   <td className="pr-2 tabular-nums text-white/80">{r.guarantees}</td>

@@ -23,6 +23,7 @@ import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, leadCallStats } from "@/li
 import { getAccountScope } from "@/lib/accountScope";
 import { TIER_LABEL } from "@/lib/signalLeads";
 import { LeadQuickSheet, type QuickLead } from "@/components/leadorg/LeadQuickSheet";
+import { ShortfallBanner } from "@/components/firm/ShortfallBanner";
 import { afterOutcome, callBlockedBy, parsePending, pendingKey, type PendingCall } from "@/lib/callOutcomeGate";
 import { BookingSystemBadge } from "@/components/employee/LeadFields";
 import FormsMenu from "@/components/employee/FormsMenu";
@@ -914,6 +915,7 @@ export default function BDRDialer() {
     // Spans the full screen width and clips sideways overflow, so a sideways swipe only ever moves the table (never the page).
     <div className="space-y-4 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10" style={{ overflowX: "clip" }}>
       <LeadQuickSheet lead={quickLead} onClose={() => setQuickLead(null)} />
+      {getAccountScope()?.firmType === "recruiter" && <ShortfallBanner />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">Dialer</h1>
