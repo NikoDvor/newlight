@@ -7165,6 +7165,7 @@ export type Database = {
           disclosures: NonNullable<Json>
           dnc_registry_checked_on: string | null
           dnc_registry_san: string | null
+          firm_crd: string | null
           reply_to_email: string | null
           review_policy: string | null
           review_sites: string[]
@@ -7184,6 +7185,7 @@ export type Database = {
           disclosures?: NonNullable<Json>
           dnc_registry_checked_on?: string | null
           dnc_registry_san?: string | null
+          firm_crd?: string | null
           reply_to_email?: string | null
           review_policy?: string | null
           review_sites?: string[]
@@ -7202,6 +7204,7 @@ export type Database = {
           disclosures?: NonNullable<Json>
           dnc_registry_checked_on?: string | null
           dnc_registry_san?: string | null
+          firm_crd?: string | null
           reply_to_email?: string | null
           review_policy?: string | null
           review_sites?: string[]
@@ -7896,7 +7899,9 @@ export type Database = {
       }
       firm_holdings: {
         Row: {
+          beneficiary_checked_at: string | null
           client_id: string
+          conversion_by: string | null
           created_at: string
           household_id: string
           id: string
@@ -7914,7 +7919,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          beneficiary_checked_at?: string | null
           client_id: string
+          conversion_by?: string | null
           created_at?: string
           household_id: string
           id?: string
@@ -7931,7 +7938,9 @@ export type Database = {
           value_amount?: number | null
         }
         Update: {
+          beneficiary_checked_at?: string | null
           client_id?: string
+          conversion_by?: string | null
           created_at?: string
           household_id?: string
           id?: string
@@ -8357,11 +8366,15 @@ export type Database = {
           content: string | null
           created_by: string | null
           decision_note: string | null
+          endorsement_check: NonNullable<Json>
           expires_at: string | null
+          first_used_at: string | null
           id: string
           in_library: boolean
           kind: string
+          last_used_at: string | null
           link: string | null
+          next_review_at: string | null
           notes: string | null
           published_at: string | null
           reviewer: string | null
@@ -8386,11 +8399,15 @@ export type Database = {
           content?: string | null
           created_by?: string | null
           decision_note?: string | null
+          endorsement_check?: NonNullable<Json>
           expires_at?: string | null
+          first_used_at?: string | null
           id?: string
           in_library?: boolean
           kind?: string
+          last_used_at?: string | null
           link?: string | null
+          next_review_at?: string | null
           notes?: string | null
           published_at?: string | null
           reviewer?: string | null
@@ -8414,11 +8431,15 @@ export type Database = {
           content?: string | null
           created_by?: string | null
           decision_note?: string | null
+          endorsement_check?: NonNullable<Json>
           expires_at?: string | null
+          first_used_at?: string | null
           id?: string
           in_library?: boolean
           kind?: string
+          last_used_at?: string | null
           link?: string | null
+          next_review_at?: string | null
           notes?: string | null
           published_at?: string | null
           reviewer?: string | null
@@ -8511,6 +8532,7 @@ export type Database = {
       }
       firm_monitor_items: {
         Row: {
+          assigned_to: string | null
           client_id: string
           created_at: string
           done_at: string | null
@@ -8526,6 +8548,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          assigned_to?: string | null
           client_id: string
           created_at?: string
           done_at?: string | null
@@ -8540,6 +8563,7 @@ export type Database = {
           title: string
         }
         Update: {
+          assigned_to?: string | null
           client_id?: string
           created_at?: string
           done_at?: string | null
