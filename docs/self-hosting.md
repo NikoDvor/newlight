@@ -36,6 +36,10 @@ When none of those secrets are set, every function behaves exactly as it does on
 7. **Login emails**: Authentication → Hooks → Send Email → HTTP → `https://<ref>.supabase.co/functions/v1/auth-email-hook` → copy its secret into the function secret `SEND_EMAIL_HOOK_SECRET`. Authentication → URL configuration → Site URL `https://newlight-app.com`.
 8. **Resend**: verify the `notify.newlightgen.com` domain (DNS records Resend shows).
 
+## On hold (Dec 22 2026, Niko): staying on Lovable for now
+
+Nothing below is live. The app keeps running on Lovable Cloud. Done so far on the new project: Site URL newlight-app.com + redirect, GitHub variable SUPABASE_ANON_KEY. Not done: access token, hosting (Cloudflare Pages free vs Vercel Pro), function secrets. Resend: newlightgen.com is verified in a different Resend team (the one the live app uses); reuse that team's key, never claim the domain in a new team. A stale pending claim sits in the "nikolasdvortcsak" Resend team; leave it unverified. If resumed, re-copy all data first (the copy is from Dec 22).
+
 ## Status (Dec 22 2026)
 
 New project: `vpxmcmapkqdcoweulfcq` (Supabase org NikoDvor, Pro). Done:
