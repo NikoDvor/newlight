@@ -6179,6 +6179,8 @@ export type Database = {
       }
       email_send_log: {
         Row: {
+          body: string | null
+          client_id: string | null
           created_at: string
           error_message: string | null
           id: string
@@ -6186,10 +6188,13 @@ export type Database = {
           metadata: Json | null
           recipient_email: string
           status: string
+          subject: string | null
           template_name: string
         }
         ComputedFields: never
         Insert: {
+          body?: string | null
+          client_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -6197,9 +6202,12 @@ export type Database = {
           metadata?: Json | null
           recipient_email: string
           status: string
+          subject?: string | null
           template_name: string
         }
         Update: {
+          body?: string | null
+          client_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -6207,6 +6215,7 @@ export type Database = {
           metadata?: Json | null
           recipient_email?: string
           status?: string
+          subject?: string | null
           template_name?: string
         }
         Relationships: []
@@ -6993,6 +7002,43 @@ export type Database = {
           },
         ]
       }
+      firm_change_log: {
+        Row: {
+          action: string
+          after: Json | null
+          before: Json | null
+          changed_at: string
+          changed_by: string | null
+          client_id: string
+          id: number
+          row_id: string | null
+          table_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          after?: Json | null
+          before?: Json | null
+          changed_at?: string
+          changed_by?: string | null
+          client_id: string
+          id?: never
+          row_id?: string | null
+          table_name: string
+        }
+        Update: {
+          action?: string
+          after?: Json | null
+          before?: Json | null
+          changed_at?: string
+          changed_by?: string | null
+          client_id?: string
+          id?: never
+          row_id?: string | null
+          table_name?: string
+        }
+        Relationships: []
+      }
       firm_channel_profiles: {
         Row: {
           channel: string
@@ -7111,6 +7157,7 @@ export type Database = {
       firm_compliance_settings: {
         Row: {
           a2p_status: string | null
+          archive_email: string | null
           calling_end: string
           calling_start: string
           calls_businesses_only: boolean
@@ -7118,8 +7165,10 @@ export type Database = {
           disclosures: NonNullable<Json>
           dnc_registry_checked_on: string | null
           dnc_registry_san: string | null
+          reply_to_email: string | null
           review_policy: string | null
           review_sites: string[]
+          sender_name: string | null
           two_step_approval: boolean
           updated_at: string
           updated_by: string | null
@@ -7127,6 +7176,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           a2p_status?: string | null
+          archive_email?: string | null
           calling_end?: string
           calling_start?: string
           calls_businesses_only?: boolean
@@ -7134,14 +7184,17 @@ export type Database = {
           disclosures?: NonNullable<Json>
           dnc_registry_checked_on?: string | null
           dnc_registry_san?: string | null
+          reply_to_email?: string | null
           review_policy?: string | null
           review_sites?: string[]
+          sender_name?: string | null
           two_step_approval?: boolean
           updated_at?: string
           updated_by?: string | null
         }
         Update: {
           a2p_status?: string | null
+          archive_email?: string | null
           calling_end?: string
           calling_start?: string
           calls_businesses_only?: boolean
@@ -7149,8 +7202,10 @@ export type Database = {
           disclosures?: NonNullable<Json>
           dnc_registry_checked_on?: string | null
           dnc_registry_san?: string | null
+          reply_to_email?: string | null
           review_policy?: string | null
           review_sites?: string[]
+          sender_name?: string | null
           two_step_approval?: boolean
           updated_at?: string
           updated_by?: string | null
@@ -8259,6 +8314,34 @@ export type Database = {
           },
         ]
       }
+      firm_login_log: {
+        Row: {
+          aal: string | null
+          client_id: string
+          id: number
+          signed_in_at: string
+          user_agent: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          aal?: string | null
+          client_id: string
+          id?: never
+          signed_in_at?: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          aal?: string | null
+          client_id?: string
+          id?: never
+          signed_in_at?: string
+          user_agent?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       firm_marketing_approvals: {
         Row: {
           approved_at: string | null
@@ -8546,6 +8629,8 @@ export type Database = {
           city: string | null
           city_normalized: string | null
           client_id: string
+          close_product: string | null
+          close_record: NonNullable<Json>
           closed_out_at: string | null
           closed_out_reason: string | null
           crd: string | null
@@ -8561,6 +8646,7 @@ export type Database = {
           dialer_bookable: boolean | null
           email: string | null
           estimated_annual_value: number | null
+          firm_step: string | null
           front_desk_phone: string | null
           front_desk_phone_normalized: string | null
           has_booking_system: boolean | null
@@ -8628,6 +8714,8 @@ export type Database = {
           city?: string | null
           city_normalized?: never
           client_id: string
+          close_product?: string | null
+          close_record?: NonNullable<Json>
           closed_out_at?: string | null
           closed_out_reason?: string | null
           crd?: string | null
@@ -8643,6 +8731,7 @@ export type Database = {
           dialer_bookable?: boolean | null
           email?: string | null
           estimated_annual_value?: number | null
+          firm_step?: string | null
           front_desk_phone?: string | null
           front_desk_phone_normalized?: string | null
           has_booking_system?: boolean | null
@@ -8709,6 +8798,8 @@ export type Database = {
           city?: string | null
           city_normalized?: never
           client_id?: string
+          close_product?: string | null
+          close_record?: NonNullable<Json>
           closed_out_at?: string | null
           closed_out_reason?: string | null
           crd?: string | null
@@ -8724,6 +8815,7 @@ export type Database = {
           dialer_bookable?: boolean | null
           email?: string | null
           estimated_annual_value?: number | null
+          firm_step?: string | null
           front_desk_phone?: string | null
           front_desk_phone_normalized?: string | null
           has_booking_system?: boolean | null
@@ -9387,6 +9479,7 @@ export type Database = {
           invited_at: string | null
           invited_by: string | null
           license: string | null
+          meeting_room_url: string | null
           phone: string | null
           position: string
           sells: boolean
@@ -9406,6 +9499,7 @@ export type Database = {
           invited_at?: string | null
           invited_by?: string | null
           license?: string | null
+          meeting_room_url?: string | null
           phone?: string | null
           position: string
           sells?: boolean
@@ -9424,6 +9518,7 @@ export type Database = {
           invited_at?: string | null
           invited_by?: string | null
           license?: string | null
+          meeting_room_url?: string | null
           phone?: string | null
           position?: string
           sells?: boolean
@@ -11817,6 +11912,7 @@ export type Database = {
       message_send_log: {
         Row: {
           channel: string
+          client_id: string | null
           created_at: string
           error_message: string | null
           id: string
@@ -11830,6 +11926,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           channel: string
+          client_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -11842,6 +11939,7 @@ export type Database = {
         }
         Update: {
           channel?: string
+          client_id?: string | null
           created_at?: string
           error_message?: string | null
           id?: string
@@ -21677,6 +21775,10 @@ export type Database = {
         }
         Returns: string
       }
+      firm_log_login: {
+        Args: { p_client_id: string; p_user_agent?: string }
+        Returns: undefined
+      }
       firm_mark_dnc: {
         Args: {
           _contact_id?: string
@@ -21766,8 +21868,28 @@ export type Database = {
           user_id: string
         }[]
       }
+      firm_reset_mfa: {
+        Args: { p_client_id: string; p_user_id: string }
+        Returns: number
+      }
+      firm_sent_messages: {
+        Args: { p_client_id: string; p_from: string; p_to: string }
+        Returns: {
+          body: string
+          channel: string
+          recipient: string
+          sent_at: string
+          status: string
+          subject: string
+          template: string
+        }[]
+      }
       firm_set_my_avatar: {
         Args: { _url: string; p_client_id: string }
+        Returns: undefined
+      }
+      firm_set_my_room: {
+        Args: { p_client_id: string; p_url: string }
         Returns: undefined
       }
       firm_signal_cleanup: { Args: { p_client_id: string }; Returns: number }
