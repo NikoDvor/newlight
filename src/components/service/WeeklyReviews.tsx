@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CalendarClock, ChevronDown, ChevronRight, Download, Loader2, RefreshCw } from "lucide-react";
 import { downloadDoc } from "@/lib/periodReport";
 import { loadReview, reviewDoc, type Review } from "@/lib/weeklyReview";
+import { DialingWeekToggles } from "@/components/firm/DialingWeekToggles";
 
 /**
  * "This week's reviews" (Dec 23 2026, Niko): the 10-section weekly review for every live sub-account, built from live
@@ -76,6 +77,7 @@ export function WeeklyReviews({ clients, fixedClientId }: { clients: { id: strin
                         ))}
                       </div>}
                       {s.lines.length > 0 && <ul className="mt-2 space-y-0.5 text-[12px] text-white/75">{s.lines.map((l) => <li key={l}>• {l}</li>)}</ul>}
+                      {s.key === "agenda" && <div className="mt-2"><DialingWeekToggles clientId={c.id} which="next" /></div>}
                     </section>
                   ))}
                 </div>

@@ -24,14 +24,19 @@ Deno.serve(async (req) => {
   if (!client || client.status === "archived") return json({ error: "Account not active" }, 403);
   const tz = client.timezone || "America/Los_Angeles";
   const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz }).format(new Date()));
-  const dialingDay = (s.dialing_days || []).includes(dow);
+  // Week-by-week days (set in the weekly check-in) win over the default pattern; same rule as src/lib/dialingWeeks.ts.
+  const localDay = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  const ld = new Date(`${localDay}T12:00:00Z`); ld.setUTCDate(ld.getUTCDate() - ((ld.getUTCDay() + 6) % 7));
+  const { data: wk } = await sb.from("firm_dialing_weeks").select("days").eq("client_id", s.client_id).eq("week_start", ld.toISOString().slice(0, 10)).maybeSingle();
+  const weekDays: number[] = wk?.days || s.dialing_days || [1, 2, 3, 4, 5];
+  const dialingDay = weekDays.includes(dow);
 
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return json({ error: "Send JSON" }, 400);
 
   if (body.action === "status") {
     const { data: sum } = await sb.from("firm_lead_pool").select("id", { count: "exact", head: true }).eq("client_id", s.client_id).eq("source", "signal").eq("status", "new");
-    return json({ account: client.business_name, time_zone: tz, dialing_day: dialingDay, dialing_days: s.dialing_days,
+    return json({ account: client.business_name, time_zone: tz, dialing_day: dialingDay, dialing_days_this_week: weekDays, default_dialing_days: s.dialing_days,
       daily_min: s.daily_min, daily_max: s.daily_max, firm_share: s.firm_share, candidate_share: s.candidate_share,
       signal_leads_on: s.addons?.signal_leads !== false, waiting: (sum as any) ?? null,
       format: "POST { leads: [{ list: 'firm'|'candidate', name, contact_name, title, crd, email, phone, city, state, linkedin, fit_score, signals: [{ type, label, date: 'YYYY-MM-DD', source, url }], columns: {…} }], closures: [{ kind: 'position_filled'|'candidate_moved'|'firm_gone'|'job_removed', crd|email|phone, detail, date, source }] }" });

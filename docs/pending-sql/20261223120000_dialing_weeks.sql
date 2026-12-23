@@ -1,0 +1,146 @@
+-- PENDING (Dec 23 2026, Niko): week-by-week dialing days + Jordan's weekly to-do. Not applied yet: waiting for the
+-- other account's build to finish. Apply with the dialing-weeks branch, then move into drizzle/migrations with the next
+-- free number. Rules mirror src/lib/dialingWeeks.ts (tested). Idempotent.
+
+-- one row per account per week that someone set; weeks start Monday in the account's time zone
+CREATE TABLE IF NOT EXISTS public.firm_dialing_weeks (
+  client_id uuid NOT NULL REFERENCES public.clients(id) ON DELETE CASCADE,
+  week_start date NOT NULL CHECK (extract(isodow FROM week_start) = 1),
+  days smallint[] NOT NULL DEFAULT '{}',
+  set_by uuid DEFAULT auth.uid(), set_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (client_id, week_start)
+);
+ALTER TABLE public.firm_dialing_weeks ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "firm read" ON public.firm_dialing_weeks;
+CREATE POLICY "firm read" ON public.firm_dialing_weeks FOR SELECT USING ((SELECT private.firm_all_access()) OR client_id = ANY ((SELECT private.firm_access_ids())::uuid[]));
+GRANT SELECT ON public.firm_dialing_weeks TO authenticated;
+
+-- that week's choice, else the account's default pattern (Mon–Fri when nothing is set)
+CREATE OR REPLACE FUNCTION private.firm_dialing_days_for(p_client_id uuid, p_day date) RETURNS smallint[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT coalesce(
+    (SELECT days FROM firm_dialing_weeks WHERE client_id = p_client_id AND week_start = p_day - (extract(isodow FROM p_day)::int - 1)),
+    (SELECT dialing_days FROM firm_recruiter_settings WHERE client_id = p_client_id),
+    '{1,2,3,4,5}'::smallint[])
+$$;
+CREATE OR REPLACE FUNCTION private.firm_is_dialing_day(p_client_id uuid, p_day date) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT extract(dow FROM p_day)::smallint = ANY (private.firm_dialing_days_for(p_client_id, p_day))
+$$;
+
+-- set one week's days (admins/operators = Jordan, and the firm's managers = Mike); closes the matching to-do
+CREATE OR REPLACE FUNCTION public.firm_set_dialing_week(p_client_id uuid, p_week_start date, p_days smallint[])
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE _uid uuid := auth.uid();
+BEGIN
+  IF _uid IS NULL OR NOT (private.is_admin_or_operator(_uid) OR private.firm_can_manage_team(_uid, p_client_id)) THEN RAISE EXCEPTION 'Not allowed'; END IF;
+  IF extract(isodow FROM p_week_start) <> 1 THEN RAISE EXCEPTION 'Weeks start on Monday'; END IF;
+  IF EXISTS (SELECT 1 FROM unnest(coalesce(p_days, '{}')) d WHERE d < 0 OR d > 6) THEN RAISE EXCEPTION 'Days are 0 (Sunday) to 6 (Saturday)'; END IF;
+  INSERT INTO firm_dialing_weeks (client_id, week_start, days, set_by, set_at)
+  VALUES (p_client_id, p_week_start, (SELECT coalesce(array_agg(DISTINCT d ORDER BY d), '{}') FROM unnest(coalesce(p_days, '{}')) d), _uid, now())
+  ON CONFLICT (client_id, week_start) DO UPDATE SET days = excluded.days, set_by = _uid, set_at = now();
+  UPDATE nl_todos SET done_at = now(), updated_at = now()
+   WHERE done_at IS NULL AND notes = format('dialing-week:%s:%s', p_client_id, p_week_start);
+END $$;
+GRANT EXECUTE ON FUNCTION public.firm_set_dialing_week(uuid, date, smallint[]) TO authenticated;
+
+-- daily: put "Set next week's dialing days · <firm>" on the to-do list of whoever hosts that firm's weekly check-in
+-- (Jordan), only for live recruiter accounts with signal leads on, only while next week isn't set, from the check-in
+-- day (or 3 days before next week) — same rule as needsDialingTodo. One open item per account per week.
+CREATE OR REPLACE FUNCTION public.firm_dialing_week_todos() RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE r record; today date; nxt date; host uuid; checkin date; due date; n int := 0; k text;
+BEGIN
+  FOR r IN SELECT c.id, c.business_name, coalesce(c.timezone, 'America/Los_Angeles') tz, s.addons
+           FROM clients c JOIN firm_recruiter_settings s ON s.client_id = c.id
+           WHERE c.firm_type = 'recruiter' AND NOT coalesce(c.is_demo, false) AND coalesce(c.status, '') = 'active' LOOP
+    IF coalesce((r.addons->>'signal_leads')::boolean, true) = false THEN CONTINUE; END IF;
+    today := (now() AT TIME ZONE r.tz)::date;
+    nxt := today - (extract(isodow FROM today)::int - 1) + 7;
+    IF EXISTS (SELECT 1 FROM firm_dialing_weeks WHERE client_id = r.id AND week_start = nxt) THEN CONTINUE; END IF;
+    SELECT ev.user_id, (ev.starts_at AT TIME ZONE r.tz)::date INTO host, checkin FROM bdr_calendar_events ev
+     WHERE ev.client_id = r.id AND ev.meeting_kind = 'service' AND coalesce(ev.attendance, 'pending') NOT IN ('cancelled', 'rescheduled')
+       AND (ev.starts_at AT TIME ZONE r.tz)::date >= nxt - 7 AND (ev.starts_at AT TIME ZONE r.tz)::date < nxt
+     ORDER BY ev.starts_at LIMIT 1;
+    IF host IS NULL THEN CONTINUE; END IF;               -- no weekly check-in this week: nobody to ask
+    IF today < least(coalesce(checkin, nxt - 3), nxt - 3) THEN CONTINUE; END IF;
+    due := CASE WHEN checkin IS NOT NULL AND checkin >= today THEN checkin ELSE nxt - 1 END;
+    k := format('dialing-week:%s:%s', r.id, nxt);
+    IF EXISTS (SELECT 1 FROM nl_todos WHERE notes = k) THEN CONTINUE; END IF;
+    INSERT INTO nl_todos (user_id, list, title, notes, due_on, source, urgent, created_by)
+    VALUES (host, 'service', format('Set next week''s dialing days · %s (week of %s)', r.business_name, to_char(nxt, 'Mon FMDD')), k, due, 'claude', false, NULL);
+    n := n + 1;
+  END LOOP;
+  RETURN n;
+END $$;
+REVOKE ALL ON FUNCTION public.firm_dialing_week_todos() FROM PUBLIC, anon, authenticated;
+DO $$ BEGIN
+  PERFORM cron.unschedule('firm-dialing-week-todos') WHERE EXISTS (SELECT 1 FROM cron.job WHERE jobname = 'firm-dialing-week-todos');
+  PERFORM cron.schedule('firm-dialing-week-todos', '17 * * * *', 'select public.firm_dialing_week_todos();');
+END $$;
+
+-- the import and the dialer load use the week's days
+CREATE OR REPLACE FUNCTION public.firm_signal_ingest(p_client_id uuid, p_leads jsonb, p_closures jsonb, p_source text DEFAULT 'claude_task')
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+DECLARE
+  l jsonb; pid uuid; bid uuid; added int := 0; stacked int := 0; dnc int := 0; working int := 0; bad int := 0;
+  s firm_recruiter_settings; tz text; today_n int; moved int := 0; room int; ph text; em text; crd_ text; nclos int := 0;
+BEGIN
+  SELECT * INTO s FROM firm_recruiter_settings WHERE client_id = p_client_id;
+  SELECT coalesce(timezone, 'America/Los_Angeles') INTO tz FROM clients WHERE id = p_client_id;
+  FOR l IN SELECT * FROM jsonb_array_elements(coalesce(p_leads, '[]'::jsonb)) LOOP
+    ph := nullif(l->>'phone10', ''); em := nullif(lower(l->>'email'), ''); crd_ := nullif(l->>'crd', '');
+    IF coalesce(l->>'name', '') = '' THEN bad := bad + 1; CONTINUE; END IF;
+    IF ph IS NOT NULL AND EXISTS (SELECT 1 FROM firm_dnc d WHERE d.client_id = p_client_id AND d.phone_normalized = ph) THEN dnc := dnc + 1; CONTINUE; END IF;
+    -- already a lead in his dialer (not released): stack the signals there, never re-add
+    SELECT id INTO bid FROM firm_nl_bdr_leads b WHERE b.client_id = p_client_id AND b.released_at IS NULL
+      AND ((crd_ IS NOT NULL AND b.crd = crd_) OR (ph IS NOT NULL AND b.phone_normalized = ph) OR (em IS NOT NULL AND lower(b.email) = em)) LIMIT 1;
+    IF bid IS NOT NULL THEN
+      UPDATE firm_nl_bdr_leads SET why_now = concat_ws(E'\n', l->>'why_now', why_now), signal_tier = coalesce(signal_tier, l->>'tier'),
+        signal_closed_at = NULL, signal_closed_reason = NULL, updated_at = now() WHERE id = bid AND (why_now IS NULL OR position(l->>'why_now' in why_now) = 0);
+      working := working + 1; CONTINUE;
+    END IF;
+    SELECT id INTO pid FROM firm_lead_pool p WHERE p.client_id = p_client_id AND p.source = 'signal' AND p.status IN ('new', 'working')
+      AND ((crd_ IS NOT NULL AND p.crd = crd_) OR (ph IS NOT NULL AND p.phone_normalized = ph) OR (em IS NOT NULL AND lower(p.email) = em)) LIMIT 1;
+    IF pid IS NOT NULL THEN
+      UPDATE firm_lead_pool p SET
+        signals = (SELECT coalesce(jsonb_agg(x ORDER BY (x->>'rank')::int, x->>'date' DESC), '[]'::jsonb) FROM (
+                     SELECT DISTINCT ON (y->>'type', y->>'date') y AS x FROM jsonb_array_elements(p.signals || coalesce(l->'signals', '[]'::jsonb)) y) z),
+        tier = CASE WHEN (l->>'tier_rank')::int < coalesce(p.tier_rank, 99) THEN l->>'tier' ELSE p.tier END,
+        tier_rank = least(coalesce(p.tier_rank, 99), (l->>'tier_rank')::int),
+        last_signal_at = greatest(p.last_signal_at, nullif(l->>'last_signal_at', '')::date),
+        data = p.data || coalesce(l->'columns', '{}'::jsonb), updated_at = now()
+      WHERE p.id = pid;
+      UPDATE firm_lead_pool p SET why_now = (SELECT string_agg(x->>'line', E'\n' ORDER BY (x->>'rank')::int, x->>'date' DESC) FROM jsonb_array_elements(p.signals) x) WHERE p.id = pid;
+      stacked := stacked + 1; CONTINUE;
+    END IF;
+    INSERT INTO firm_lead_pool (client_id, source, external_id, business_name, contact_name, title, phone, phone_normalized, email, city, state,
+      is_business, data, status, list_kind, crd, tier, tier_rank, signals, why_now, fit_score, last_signal_at)
+    VALUES (p_client_id, 'signal', coalesce(crd_, em, ph, l->>'name'), l->>'name', nullif(l->>'contact_name', ''), nullif(l->>'title', ''), nullif(l->>'phone', ''), ph, em,
+      nullif(l->>'city', ''), nullif(upper(l->>'state'), ''), l->>'list' = 'firm', coalesce(l->'columns', '{}'::jsonb), 'new', l->>'list', crd_, l->>'tier', (l->>'tier_rank')::int,
+      coalesce(l->'signals', '[]'::jsonb), l->>'why_now', nullif(l->>'fit_score', '')::numeric, nullif(l->>'last_signal_at', '')::date);
+    added := added + 1;
+  END LOOP;
+
+  FOR l IN SELECT * FROM jsonb_array_elements(coalesce(p_closures, '[]'::jsonb)) LOOP
+    INSERT INTO firm_signal_closures (client_id, crd, email, phone, kind, detail, event_date, source)
+    VALUES (p_client_id, nullif(l->>'crd', ''), nullif(lower(l->>'email'), ''), nullif(l->>'phone10', ''), l->>'kind', l->>'detail', nullif(l->>'date', '')::date, l->>'source');
+    nclos := nclos + 1;
+  END LOOP;
+
+  -- on a dialing day, fill the dialer up to the daily cap (signals first by tier)
+  IF s.client_id IS NOT NULL AND private.firm_is_dialing_day(p_client_id, (now() AT TIME ZONE tz)::date) THEN
+    SELECT count(*) INTO today_n FROM firm_nl_bdr_leads WHERE client_id = p_client_id AND lead_source = 'signal'
+      AND (created_at AT TIME ZONE tz)::date = (now() AT TIME ZONE tz)::date;
+    room := greatest(0, s.daily_max - today_n);
+    IF room > 0 THEN moved := private.firm_signal_claim(p_client_id, room, private.firm_signal_owner(p_client_id)); END IF;
+  END IF;
+
+  INSERT INTO firm_signal_pulls (client_id, source, received, added, stacked, skipped, moved_to_dialer, closures, shortfall_reason)
+  VALUES (p_client_id, coalesce(p_source, 'claude_task'), jsonb_array_length(coalesce(p_leads, '[]'::jsonb)), added, stacked,
+    jsonb_build_object('do_not_contact', dnc, 'already_working', working, 'invalid', bad), moved, nclos,
+    CASE WHEN s.client_id IS NOT NULL AND (today_n + moved) < s.daily_min AND private.firm_is_dialing_day(p_client_id, (now() AT TIME ZONE tz)::date)
+         THEN format('Only %s of the %s-lead floor today; the next pull makes up the gap.', today_n + moved, s.daily_min) END);
+  RETURN jsonb_build_object('added', added, 'stacked', stacked, 'already_working', working, 'do_not_contact', dnc, 'invalid', bad, 'moved_to_dialer', moved, 'closures', nclos);
+END $$;
+REVOKE ALL ON FUNCTION public.firm_signal_ingest(uuid, jsonb, jsonb, text) FROM PUBLIC, anon, authenticated;

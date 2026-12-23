@@ -4,6 +4,7 @@ import { AlertTriangle, Copy, KeyRound, Loader2, Radar, RefreshCw } from "lucide
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SIGNAL_IMPORT_URL, TIER_LABEL, type SignalTier } from "@/lib/signalLeads";
+import { DialingWeekToggles } from "./DialingWeekToggles";
 
 /**
  * Signal leads (Dec 23 2026, Niko): the morning list from the account's own Claude + AdvizorPro, shown on Get Leads.
@@ -103,6 +104,10 @@ export function SignalLeadsPanel({ clientId, canManage }: { clientId: string; ca
           ))}
           <button onClick={() => navigate("/firm/my/dialer")} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/75">Open the Dialer</button>
           <span className="text-[11px] text-white/45">{sum ? `${sum.waiting_firms} firms · ${sum.waiting_candidates} candidates waiting` : ""}</span>
+        </div>
+        <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <DialingWeekToggles clientId={clientId} which="this" canEdit={canManage} />
+          <DialingWeekToggles clientId={clientId} which="next" canEdit={canManage} />
         </div>
         <div className="mt-3 space-y-1 text-[12px]">
           {sum?.last_pull ? <p className="text-white/60">Last pull {new Date(sum.last_pull.created_at).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit", timeZone: tz })}: {sum.last_pull.received} received · {sum.last_pull.added} new · {sum.last_pull.stacked} stacked on existing · {sum.last_pull.moved_to_dialer} into the dialer

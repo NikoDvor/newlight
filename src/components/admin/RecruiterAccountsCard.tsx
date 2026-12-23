@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, Radar } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { missedMorning } from "@/components/firm/SignalLeadsPanel";
+import { DialingWeekToggles } from "@/components/firm/DialingWeekToggles";
 
 /**
  * Admin view of recruiter accounts (Dec 23 2026, Niko): for each recruiter firm, whether this morning's signal pull
@@ -35,8 +36,8 @@ export function RecruiterAccountsCard() {
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
       <p className="mb-2 inline-flex items-center gap-2 text-sm font-semibold text-white"><Radar className="h-4 w-4" />Recruiter accounts</p>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-[12.5px]">
-          <thead className="text-left text-[10.5px] uppercase tracking-wider text-white/45"><tr><th className="py-1.5 pr-2">Account</th><th className="pr-2">Morning pull</th><th className="pr-2">In dialer today</th><th className="pr-2">Waiting</th><th className="pr-2">Open placements</th><th className="pr-2">Guarantees ending ≤30d</th><th className="pr-2">Signal closed</th></tr></thead>
+        <table className="w-full min-w-[1000px] text-[12.5px]">
+          <thead className="text-left text-[10.5px] uppercase tracking-wider text-white/45"><tr><th className="py-1.5 pr-2">Account</th><th className="pr-2">Morning pull</th><th className="pr-2">In dialer today</th><th className="pr-2">Waiting</th><th className="pr-2">Open placements</th><th className="pr-2">Guarantees ending ≤30d</th><th className="pr-2">Signal closed</th><th className="pr-2">Next week's dialing days</th></tr></thead>
           <tbody>
             {rows.map((r) => {
               const waiting: number = (Object.values(r.sum?.waiting || {}) as any[]).reduce((a: number, b: any) => a + Number(b || 0), 0);
@@ -51,6 +52,7 @@ export function RecruiterAccountsCard() {
                   <td className="pr-2 tabular-nums text-white/80">{r.placements}</td>
                   <td className="pr-2 tabular-nums text-white/80">{r.guarantees}</td>
                   <td className="pr-2 tabular-nums text-white/80">{r.sum?.closed_flags ?? 0}</td>
+                  <td className="py-1 pr-2"><DialingWeekToggles clientId={r.id} which="next" compact /></td>
                 </tr>
               );
             })}
