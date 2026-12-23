@@ -21,6 +21,8 @@ import { firmPositions, isSalesperson, moduleForPath } from "@/lib/firmModules";
 import { DEMO_PKGS, demoLocked, getDemoPkg, pkgLabelOf, setDemoPkg, unlockedBy } from "@/lib/demoPackage";
 import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
+import { FirmMfaScreen, useIdleSignOut, useMfaGate } from "@/components/firm/FirmMfa";
+import { mfaRequired } from "@/lib/mfa";
 import { watchFirmWords } from "@/lib/firmWords";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { repWords } from "@/lib/firmWorkspace";
@@ -134,6 +136,10 @@ export default function FirmAdminLayout() {
   const fullDemo = !!firm?.is_demo && [1, 2, 3].every((s) => steps.includes(s));
   const lockPkg: PackageKey | null = fullDemo && demoPkg !== "enterprise" ? demoPkg : null;
   const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg, mySells) : []), [firm, steps, firmType, position, lockPkg, mySells]);
+  // Dec 23 2026: two-step sign-in and idle sign-out for the firm's own people (src/lib/mfa.ts).
+  const mfaNeeded = !!firm && mfaRequired({ isAdmin, role: userRole, firmIsDemo: firm?.is_demo });
+  const mfa = useMfaGate(mfaNeeded, user?.id);
+  useIdleSignOut(mfaNeeded, signOut);
 
   if (isSessionLoading) return null;
   if (!user || !user.email_confirmed_at) return <Navigate to="/auth" replace />;
@@ -168,6 +174,11 @@ export default function FirmAdminLayout() {
         </div>
       </>
     );
+  }
+
+  if (mfaNeeded && mfa.state !== "ok") {
+    if (mfa.state === "checking") return null;
+    return <><NeuralBackground /><div className="relative z-[1]"><FirmMfaScreen step={mfa.state} email={user.email} onDone={() => void mfa.recheck()} onSignOut={() => void signOut()} /></div></>;
   }
 
   const allowed = moduleAllowed(location.pathname, steps, firmType, position, mySells);
