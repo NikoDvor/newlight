@@ -12,7 +12,7 @@ import { Phone, Sparkles, ShieldCheck, FileText, Map as MapIcon, Gauge } from "l
 import { FirmSessionContext } from "@/lib/firmTeam";
 import { FirmLeadExtras, useFirmExtrasData } from "./FirmLeadExtras";
 import { FirmSpeedBoard } from "./FirmSpeedBoard";
-import { STATE_TILES, stateCounts } from "@/lib/firmDialerExtras";
+import { STATE_TILES, stateCounts, nextInSession, outcomeLoggedSince } from "@/lib/firmDialerExtras";
 
 const db = supabase as any;
 type AnyLead = Record<string, any> & { id: string };
@@ -66,6 +66,16 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
   const top = useMemo(() => todaysTen(shown), [shown]);
   const byState = useMemo(() => stateCounts(rows.filter((r) => r.lane !== "blocked").map((r) => r.lead as { state?: string | null })), [rows]);
   const maxState = Math.max(1, ...Object.values(byState));
+  // Power session: walk Today's 10 one at a time; logging an outcome moves to the next callable lead.
+  const [sess, setSess] = useState<{ queue: string[]; idx: number; startCount: number } | null>(null);
+  const countFor = (id: string) => outcomes.filter((o) => o.lead_id === id).length;
+  const callableId = (id: string) => rows.find((r) => r.lead.id === id)?.contact.level !== "block";
+  const startSession = () => { const q = top.map((r) => r.lead.id); const i = nextInSession(q, -1, callableId); if (i >= 0) setSess({ queue: q, idx: i, startCount: countFor(q[i]) }); };
+  const advance = () => setSess((s) => { if (!s) return s; const i = nextInSession(s.queue, s.idx, callableId); return i < 0 ? null : { ...s, idx: i, startCount: countFor(s.queue[i]) }; });
+  const curId = sess ? sess.queue[sess.idx] : null;
+  const curCount = curId ? countFor(curId) : 0;
+  useEffect(() => { if (sess && curId && outcomeLoggedSince(curCount, sess.startCount)) advance(); }, [curCount]);
+  const cur = curId ? rows.find((r) => r.lead.id === curId) : null;
   const b = brief ? rows.find((r) => r.lead.id === brief.id) : null;
   const briefing = b ? buildBriefing(b.lead, firmType, { score: b.score, localTime: b.contact.localLabel, contact: b.contact.reasons }) : null;
 
@@ -102,6 +112,24 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
             })}
           </div>
           <p className="mt-1 text-[10.5px] text-white/40">{stateF ? <>Showing {stateF} only · <button type="button" className="underline" onClick={() => setStateF(null)}>show all</button></> : "Tap a state to see only its leads."}</p>
+        </div>
+      )}
+      {view === "list" && top.length > 0 && !sess && (
+        <button type="button" onClick={startSession} className="mb-2 w-full rounded-md border border-[hsla(142,72%,50%,.4)] bg-[hsla(142,72%,50%,.08)] py-1.5 text-[12px] font-semibold text-[hsl(142,72%,65%)]"><Phone className="mr-1 inline h-3.5 w-3.5" /> Start calling Today's 10</button>
+      )}
+      {sess && cur && (
+        <div className="mb-3 rounded-lg border border-[hsla(142,72%,50%,.4)] bg-[hsla(142,72%,50%,.06)] p-2.5">
+          <div className="flex items-center justify-between text-[11px] text-white/55"><span>Call {sess.idx + 1} of {sess.queue.length}</span><button type="button" onClick={() => setSess(null)} className="underline">End session</button></div>
+          <p className="mt-1 text-sm font-semibold text-white">{cur.lead.owner_name || cur.lead.business_name}</p>
+          <p className="text-[12px] text-white/55">{whyToday(cur)}</p>
+          <p className="mt-0.5 text-[11px]" style={{ color: chipTone[cur.contact.level] }}>{cur.contact.level === "ok" ? `OK to call · ${cur.contact.localLabel} their time` : cur.contact.reasons.join(" · ")}</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {onCall && cur.contact.level !== "block" && <button type="button" onClick={() => onCall(cur.lead)} className="rounded-md bg-[hsl(142,72%,40%)] px-3 py-1.5 text-[12px] font-semibold text-white"><Phone className="mr-1 inline h-3.5 w-3.5" />Call</button>}
+            <button type="button" onClick={() => setBrief(cur.lead)} className="rounded-md border border-white/15 px-3 py-1.5 text-[12px] text-white/85">Briefing</button>
+            <button type="button" onClick={() => onOpen(cur.lead)} className="rounded-md border border-white/15 px-3 py-1.5 text-[12px] text-white/85">Log outcome</button>
+            <button type="button" onClick={advance} className="rounded-md px-3 py-1.5 text-[12px] text-white/55">Skip</button>
+          </div>
+          <p className="mt-1 text-[10.5px] text-white/40">Logging an outcome moves you to the next lead. One line at a time; leads outside calling hours are skipped.</p>
         </div>
       )}
       {view === "team" && scope?.clientId ? <FirmSpeedBoard clientId={scope.clientId} goalMinutes={speed} /> : top.length === 0 ? (

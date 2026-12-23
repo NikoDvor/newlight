@@ -109,3 +109,15 @@ describe("exports and map", () => {
     expect(new Set(STATE_TILES.map((t) => `${t[1]},${t[2]}`)).size).toBe(51);
   });
 });
+
+import { nextInSession, outcomeLoggedSince } from "@/lib/firmDialerExtras";
+describe("power session", () => {
+  it("skips leads that can't be called and ends", () => {
+    const ok = (id: string) => id !== "b";
+    expect(nextInSession(["a", "b", "c"], 0, ok)).toBe(2);
+    expect(nextInSession(["a", "b", "c"], 2, ok)).toBe(-1);
+    expect(nextInSession(["a", "b"], -1, ok)).toBe(0);
+    expect(outcomeLoggedSince(3, 2)).toBe(true);
+    expect(outcomeLoggedSince(2, 2)).toBe(false);
+  });
+});

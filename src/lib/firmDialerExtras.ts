@@ -147,3 +147,12 @@ export const STATE_TILES: [string, number, number][] = [
   ["HI", 6, 0], ["OK", 6, 3], ["LA", 6, 4], ["MS", 6, 5], ["AL", 6, 6], ["GA", 6, 7], ["TX", 7, 3], ["FL", 7, 7],
 ];
 export function stateCounts<T extends { state?: string | null }>(rows: T[]) { const m: Record<string, number> = {}; for (const r of rows) { const s = String(r.state || "").trim().toUpperCase(); if (s.length === 2) m[s] = (m[s] || 0) + 1; } return m; }
+
+/* ───────────── Power session (single line, tel: links; Phase 4 without a softphone) ───────────── */
+/** The next lead in the session after `from` that can be called now, or -1 when the list is done. */
+export function nextInSession(queue: string[], from: number, callable: (id: string) => boolean): number {
+  for (let i = from + 1; i < queue.length; i++) if (callable(queue[i])) return i;
+  return -1;
+}
+/** True once the lead has a new outcome logged since the session reached it (auto-advance). */
+export const outcomeLoggedSince = (countNow: number, countAtStart: number) => countNow > countAtStart;
