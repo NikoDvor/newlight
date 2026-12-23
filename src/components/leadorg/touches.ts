@@ -22,6 +22,8 @@ export const DEAD_LABELS = [
   "lost", "not interested", "wasn't interested — firm no", "didn't see the value", "don't see the value",
   "already has a marketing company", "already have someone", "in-house team", "business closed",
   "bad number / no answer", "wrong contact — not decision maker",
+  // recruiter accounts (Dec 23 2026)
+  "not hiring", "already use a recruiter", "hire in-house", "fee too high",
 ];
 /** Dead because the data is wrong — fix the record instead of reviving. */
 export const REPAIR_LABELS = ["business closed", "bad number / no answer", "wrong contact — not decision maker"];
@@ -30,6 +32,10 @@ export const REPAIR_LABELS = ["business closed", "bad number / no answer", "wron
 export function reviveAfterDays(reason: string): { days: number | null; angle: string } {
   const r = reason.toLowerCase();
   if (REPAIR_LABELS.includes(r)) return { days: null, angle: "Fix the contact details instead of reviving" };
+  if (/already use a recruiter/.test(r)) return { days: 75, angle: "Ask for the role their current recruiter hasn't filled" };
+  if (/hire in-house/.test(r)) return { days: 75, angle: "Offer help on the hardest-to-fill role only" };
+  if (/not hiring/.test(r)) return { days: 90, angle: "Ask what roles next quarter's hiring plan has" };
+  if (/fee too high/.test(r)) return { days: 60, angle: "Lead with the cost of the empty seat and the replacement guarantee" };
   if (/think|stall|need to talk|reach out/.test(r)) return { days: 7, angle: "Recap their numbers and ask for a 15-minute decision call" };
   if (/already|in-house|status quo|someone/.test(r)) return { days: 75, angle: "Offer a second-opinion audit before their current contract renews" };
   if (/price|pricing|expensive|cost|value/.test(r)) return { days: 45, angle: "Lead with the commission-based Growth package and their ROI numbers" };

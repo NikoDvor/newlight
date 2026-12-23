@@ -23,6 +23,33 @@ export const OUTCOMES: { label: string; objection: string | null; category: Outc
   { label: "Schedule Callback", objection: null, category: "positive" },
 ];
 
+/**
+ * Recruiter accounts (Dec 23 2026, Niko): their dialer calls hiring firms, so the outcomes are recruiting ones.
+ * Labels shared with NewLight's list keep the same text, so call stats, connects and callbacks count the same way.
+ */
+export const RECRUITER_OUTCOMES: { label: string; objection: string | null; category: OutcomeCategory }[] = [
+  { label: "Won", objection: null, category: "closed" },
+  { label: "Lost", objection: null, category: "closed" },
+  { label: "Hiring Now", objection: null, category: "positive" },
+  { label: "Hiring in 3-6 Months", objection: null, category: "positive" },
+  { label: "Send Me Profiles", objection: null, category: "positive" },
+  { label: "Schedule Callback", objection: null, category: "positive" },
+  { label: "Didn't Answer", objection: null, category: "no_contact" },
+  { label: "Left a Voicemail", objection: null, category: "no_contact" },
+  { label: "Gatekeeper", objection: "Gatekeeper", category: "no_contact" },
+  { label: "Didn't Get Past Gatekeeper", objection: null, category: "no_contact" },
+  { label: "Not Hiring", objection: "Not Hiring", category: "objection" },
+  { label: "Already Use a Recruiter", objection: "Already Use a Recruiter", category: "objection" },
+  { label: "Hire In-House", objection: "Hire In-House", category: "objection" },
+  { label: "Fee Too High", objection: "Fee Too High", category: "objection" },
+  { label: "Need to Think", objection: "Need to Think", category: "objection" },
+  { label: "Need to Talk to Someone", objection: "Need to Talk to Someone", category: "objection" },
+  { label: "Not Interested", objection: "Not Interested", category: "objection" },
+];
+
+/** The dialer's outcome list for an account: recruiters get recruiting outcomes, everyone else NewLight's. */
+export const outcomesFor = (firmType?: string | null) => (firmType === "recruiter" ? RECRUITER_OUTCOMES : OUTCOMES);
+
 export function stageForOutcome(label: string, fallback?: string | null): "cold" | "warm" | "hot" | "won" {
   if (label === "Won") return "won";
   if (label === "Lost") return "cold";

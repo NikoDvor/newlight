@@ -55,7 +55,8 @@ const ADVISORY_SCRIPTS = [
 // Recruiting (researched Dec 22 2026): business development with hiring managers → job order (intake) → fee agreement
 // signed → shortlist → interviews → offer → start → guarantee period. Contingency fees commonly 15–25% of first-year base.
 const RECRUITER_TEMPLATES: Record<TemplateKind, string[]> = {
-  pipeline_stages: ["Lead", "Intro call", "Job intake", "Fee agreement sent", "Fee agreement signed", "First placement"],
+  // Dec 23 2026 (Niko): recruiter steps sit inside Cold / Warm / Hot / Won (recruiterCoreStage).
+  pipeline_stages: ["Lead", "Trilogy Active", "Quarterly Touch", "Intro booked", "Job intake done", "Proposal sent", "Engaged"],
   meeting_types: ["Intro call (15 min)", "Job intake (30–45 min)", "Shortlist review (30 min)", "Offer and start check (15 min)", "Quarterly hiring plan (30 min)"],
   meeting_agendas: [
     "Intro call: what they hire for, what's open now, how they find people today; book the job intake.",
@@ -275,3 +276,16 @@ export const CRM_PROVIDERS: { k: string; l: string; for: string; how: string }[]
   { k: "hubspot", l: "HubSpot", for: "Any", how: "Contacts → Export → CSV." },
   { k: "csv", l: "Spreadsheet / other CRM", for: "Any", how: "Any CSV with a name column. Excel: File → Save As → CSV." },
 ];
+
+/**
+ * Recruiter pipeline steps → the core stage every report and close rate uses (Dec 23 2026, Niko).
+ * Cold: Lead, Trilogy Active, Quarterly Touch · Warm: Intro booked · Hot: Job intake done, Proposal sent · Won: Engaged.
+ * Unknown steps (a firm's own wording) fall back to cold.
+ */
+export function recruiterCoreStage(step: string | null | undefined): "cold" | "warm" | "hot" | "won" {
+  const s = String(step || "").trim().toLowerCase();
+  if (/^engaged|fee agreement signed|first placement/.test(s)) return "won";
+  if (/job intake|search scoped|proposal/.test(s)) return "hot";
+  if (/intro/.test(s)) return "warm";
+  return "cold";
+}

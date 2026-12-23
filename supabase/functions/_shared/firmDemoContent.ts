@@ -2258,11 +2258,12 @@ const CONTENT: Record<string, any> = {
   "templates": {
    "pipeline_stages": [
     "Lead",
-    "Intro call",
-    "Job intake",
-    "Fee agreement sent",
-    "Fee agreement signed",
-    "First placement"
+    "Trilogy Active",
+    "Quarterly Touch",
+    "Intro booked",
+    "Job intake done",
+    "Proposal sent",
+    "Engaged"
    ],
    "meeting_types": [
     "Intro call (15 min)",

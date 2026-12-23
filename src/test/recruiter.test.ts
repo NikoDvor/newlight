@@ -41,7 +41,8 @@ describe("Recruiter firm type", () => {
     expect(positionAccess("Business development (sales rep)").access).toContain("my-dialer");
   });
   it("starts with recruiting templates, playbook and forms", () => {
-    expect(defaultTemplate("recruiter", "pipeline_stages")).toContain("Job intake");
+    expect(defaultTemplate("recruiter", "pipeline_stages")).toContain("Job intake done");
+    expect(defaultTemplate("recruiter", "pipeline_stages").at(-1)).toBe("Engaged");
     const pb = starterPlaybook("recruiter");
     expect(pb.objections[0].objection).toBe("We're not hiring right now");
     expect(pb.steps.find((s) => s.k === "paid")?.text).toContain("[Fee]");

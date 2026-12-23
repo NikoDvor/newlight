@@ -19,7 +19,8 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { parseLeadFlags, stripLeadFlags, getLeadPhones } from "@/lib/leadFlags";
 import CallScript from "@/components/employee/CallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
-import { CORRECTION_MINUTES, NO_CONNECT, OUTCOMES, leadCallStats } from "@/lib/bdrOutcomes";
+import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, leadCallStats } from "@/lib/bdrOutcomes";
+import { getAccountScope } from "@/lib/accountScope";
 import { afterOutcome, callBlockedBy, parsePending, pendingKey, type PendingCall } from "@/lib/callOutcomeGate";
 import { BookingSystemBadge } from "@/components/employee/LeadFields";
 import FormsMenu from "@/components/employee/FormsMenu";
@@ -84,7 +85,6 @@ interface DialLogRow {
 // Outcome list lives in @/lib/bdrOutcomes.
 
 
-const STAT_KEYS = OUTCOMES.map(o => o.label);
 
 const ALL_LIST = "__all__";
 /** Reads past Supabase's 1000-row cap, 1000 at a time. */
@@ -155,6 +155,8 @@ const DIALER_COLS = [48, 220, 250, 170, 140, 96, 76, 110, 210, 110, 96, 260, 320
 const DIALER_TABLE_WIDTH = DIALER_COLS.reduce((a, b) => a + b, 0);
 
 export default function BDRDialer() {
+  // Dec 23 2026: a recruiter account logs recruiting outcomes (bdrOutcomes.ts outcomesFor).
+  const OUTCOMES = useMemo(() => outcomesFor(getAccountScope()?.firmType), []);
   const navigate = useNavigate();
   const { activeClientId } = useWorkspace();
   const [leads, setLeads] = useState<Lead[]>([]);
@@ -538,7 +540,7 @@ export default function BDRDialer() {
 
 
   const stats = useMemo(() => {
-    const counts: Record<string, number> = Object.fromEntries(STAT_KEYS.map(k => [k, 0]));
+    const counts: Record<string, number> = Object.fromEntries(OUTCOMES.map(o => [o.label, 0]));
     let total = 0;
     const visibleIds = new Set(visibleLeads.map(l => l.id));
     for (const o of outcomes) {
