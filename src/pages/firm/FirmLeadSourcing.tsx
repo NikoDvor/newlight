@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Database, Send, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { NewLightHero } from "@/components/admin/NewLightHero";
+import { LeadSourcesPanel } from "@/components/firm/LeadSourcesPanel";
+import { PoolAutopilotPanel } from "@/components/firm/PoolAutopilotPanel";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { csvToPool, guessPoolMapping, poolSummary, POOL_FIELDS, POOL_LABELS, type PoolField, type PoolRow } from "@/lib/firmLeadPool";
@@ -36,6 +38,9 @@ export default function FirmLeadSourcing() {
   return (
     <div className="space-y-6">
       <NewLightHero title="Lead Sourcing" subtitle="Load the lead pool from public registries or your own list, then hand leads to your salespeople." />
+      {/* Dec 23 2026: the firm's own lead links / CSV and the DOL 5500 autopilot also live here, so managers who don't sell can reach them. */}
+      {scope.firmType !== "recruiter" && <LeadSourcesPanel clientId={scope.clientId} canManage={canManageTeam} />}
+      {["ria", "advisor", "hybrid", "insurance"].includes(scope.firmType || "") && <PoolAutopilotPanel clientId={scope.clientId} canManage={canManageTeam} />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[["In the pool", sum.total], ["Available", sum.available], ["With a salesman", sum.assigned], ["Do not call", sum.dnc]].map(([l, v]) => (
           <div key={l as string} className="rounded-2xl border border-white/10 p-4" style={card}>
