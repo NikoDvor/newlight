@@ -5179,6 +5179,7 @@ export type Database = {
           setup_method: string | null
           status: string
           stripe_subscription_id: string | null
+          terms: NonNullable<Json>
           updated_at: string
           urgency_level: string | null
           welcome_email_sent: boolean
@@ -5262,6 +5263,7 @@ export type Database = {
           setup_method?: string | null
           status?: string
           stripe_subscription_id?: string | null
+          terms?: NonNullable<Json>
           updated_at?: string
           urgency_level?: string | null
           welcome_email_sent?: boolean
@@ -5344,6 +5346,7 @@ export type Database = {
           setup_method?: string | null
           status?: string
           stripe_subscription_id?: string | null
+          terms?: NonNullable<Json>
           updated_at?: string
           urgency_level?: string | null
           welcome_email_sent?: boolean
@@ -7162,6 +7165,7 @@ export type Database = {
           calling_start: string
           calls_businesses_only: boolean
           client_id: string
+          dialer_settings: NonNullable<Json>
           disclosures: NonNullable<Json>
           dnc_registry_checked_on: string | null
           dnc_registry_san: string | null
@@ -7182,6 +7186,7 @@ export type Database = {
           calling_start?: string
           calls_businesses_only?: boolean
           client_id: string
+          dialer_settings?: NonNullable<Json>
           disclosures?: NonNullable<Json>
           dnc_registry_checked_on?: string | null
           dnc_registry_san?: string | null
@@ -7201,6 +7206,7 @@ export type Database = {
           calling_start?: string
           calls_businesses_only?: boolean
           client_id?: string
+          dialer_settings?: NonNullable<Json>
           disclosures?: NonNullable<Json>
           dnc_registry_checked_on?: string | null
           dnc_registry_san?: string | null
@@ -8112,6 +8118,124 @@ export type Database = {
           },
         ]
       }
+      firm_intake_sources: {
+        Row: {
+          active: boolean
+          assign_to: string | null
+          client_id: string
+          contact_basis: string
+          created_at: string
+          created_by: string | null
+          id: string
+          last_received_at: string | null
+          mapping: NonNullable<Json>
+          name: string
+          token_hash: string
+          vendor: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          assign_to?: string | null
+          client_id: string
+          contact_basis?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          last_received_at?: string | null
+          mapping?: NonNullable<Json>
+          name: string
+          token_hash: string
+          vendor?: string | null
+        }
+        Update: {
+          active?: boolean
+          assign_to?: string | null
+          client_id?: string
+          contact_basis?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          last_received_at?: string | null
+          mapping?: NonNullable<Json>
+          name?: string
+          token_hash?: string
+          vendor?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_intake_sources_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_lead_intake: {
+        Row: {
+          client_id: string
+          id: string
+          is_test: boolean
+          lead_id: string | null
+          normalized: Json | null
+          note: string | null
+          pipe: string
+          raw: Json | null
+          received_at: string
+          source_id: string | null
+          status: string
+          vendor: string | null
+          vendor_lead_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          id?: string
+          is_test?: boolean
+          lead_id?: string | null
+          normalized?: Json | null
+          note?: string | null
+          pipe?: string
+          raw?: Json | null
+          received_at?: string
+          source_id?: string | null
+          status?: string
+          vendor?: string | null
+          vendor_lead_id?: string | null
+        }
+        Update: {
+          client_id?: string
+          id?: string
+          is_test?: boolean
+          lead_id?: string | null
+          normalized?: Json | null
+          note?: string | null
+          pipe?: string
+          raw?: Json | null
+          received_at?: string
+          source_id?: string | null
+          status?: string
+          vendor?: string | null
+          vendor_lead_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_lead_intake_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_lead_intake_source_id_fkey"
+            columns: ["source_id"]
+            isOneToOne: false
+            referencedRelation: "firm_intake_sources"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_lead_pool: {
         Row: {
           address: string | null
@@ -8657,6 +8781,7 @@ export type Database = {
           close_record: NonNullable<Json>
           closed_out_at: string | null
           closed_out_reason: string | null
+          contact_basis: string | null
           crd: string | null
           created_at: string
           crm_contact_id: string | null
@@ -8676,6 +8801,7 @@ export type Database = {
           has_booking_system: boolean | null
           has_sales_team: boolean | null
           id: string
+          intake: Json | null
           lead_source: string
           list_name: string | null
           logo_url: string | null
@@ -8700,6 +8826,7 @@ export type Database = {
           pipeline_stage: string | null
           pool_firm_id: string | null
           provisioned_client_id: string | null
+          received_at: string | null
           released_at: string | null
           sales_team_size: string | null
           self_booking_widget_non_owner: boolean | null
@@ -8718,6 +8845,8 @@ export type Database = {
           unattended_warned_at: string | null
           updated_at: string
           user_id: string
+          vendor: string | null
+          vendor_lead_id: string | null
           website: string | null
           website_host: string | null
           why_now: string | null
@@ -8742,6 +8871,7 @@ export type Database = {
           close_record?: NonNullable<Json>
           closed_out_at?: string | null
           closed_out_reason?: string | null
+          contact_basis?: string | null
           crd?: string | null
           created_at?: string
           crm_contact_id?: string | null
@@ -8761,6 +8891,7 @@ export type Database = {
           has_booking_system?: boolean | null
           has_sales_team?: boolean | null
           id?: string
+          intake?: Json | null
           lead_source?: string
           list_name?: string | null
           logo_url?: string | null
@@ -8785,6 +8916,7 @@ export type Database = {
           pipeline_stage?: string | null
           pool_firm_id?: string | null
           provisioned_client_id?: string | null
+          received_at?: string | null
           released_at?: string | null
           sales_team_size?: string | null
           self_booking_widget_non_owner?: boolean | null
@@ -8803,6 +8935,8 @@ export type Database = {
           unattended_warned_at?: string | null
           updated_at?: string
           user_id: string
+          vendor?: string | null
+          vendor_lead_id?: string | null
           website?: string | null
           website_host?: string | null
           why_now?: string | null
@@ -8826,6 +8960,7 @@ export type Database = {
           close_record?: NonNullable<Json>
           closed_out_at?: string | null
           closed_out_reason?: string | null
+          contact_basis?: string | null
           crd?: string | null
           created_at?: string
           crm_contact_id?: string | null
@@ -8845,6 +8980,7 @@ export type Database = {
           has_booking_system?: boolean | null
           has_sales_team?: boolean | null
           id?: string
+          intake?: Json | null
           lead_source?: string
           list_name?: string | null
           logo_url?: string | null
@@ -8869,6 +9005,7 @@ export type Database = {
           pipeline_stage?: string | null
           pool_firm_id?: string | null
           provisioned_client_id?: string | null
+          received_at?: string | null
           released_at?: string | null
           sales_team_size?: string | null
           self_booking_widget_non_owner?: boolean | null
@@ -8887,6 +9024,8 @@ export type Database = {
           unattended_warned_at?: string | null
           updated_at?: string
           user_id?: string
+          vendor?: string | null
+          vendor_lead_id?: string | null
           website?: string | null
           website_host?: string | null
           why_now?: string | null
@@ -12181,6 +12320,7 @@ export type Database = {
           has_booking_system: boolean | null
           has_sales_team: boolean | null
           id: string
+          intake: Json | null
           lead_source: string
           list_name: string | null
           logo_url: string | null
@@ -12263,6 +12403,7 @@ export type Database = {
           has_booking_system?: boolean | null
           has_sales_team?: boolean | null
           id?: string
+          intake?: Json | null
           lead_source?: string
           list_name?: string | null
           logo_url?: string | null
@@ -12344,6 +12485,7 @@ export type Database = {
           has_booking_system?: boolean | null
           has_sales_team?: boolean | null
           id?: string
+          intake?: Json | null
           lead_source?: string
           list_name?: string | null
           logo_url?: string | null
@@ -12541,6 +12683,7 @@ export type Database = {
           status: string
           stripe_checkout_session_id: string | null
           stripe_payment_intent_id: string | null
+          tax_amount: number
           updated_at: string
           wire_amount_received: number | null
           wire_confirmation: string | null
@@ -12573,6 +12716,7 @@ export type Database = {
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
+          tax_amount?: number
           updated_at?: string
           wire_amount_received?: number | null
           wire_confirmation?: string | null
@@ -12604,6 +12748,7 @@ export type Database = {
           status?: string
           stripe_checkout_session_id?: string | null
           stripe_payment_intent_id?: string | null
+          tax_amount?: number
           updated_at?: string
           wire_amount_received?: number | null
           wire_confirmation?: string | null
@@ -13840,6 +13985,7 @@ export type Database = {
         Row: {
           breakaway_date: string | null
           created_at: string
+          data_source: string | null
           designations: string[] | null
           disclosure_count: number | null
           do_not_call: boolean
@@ -13874,6 +14020,7 @@ export type Database = {
         Insert: {
           breakaway_date?: string | null
           created_at?: string
+          data_source?: string | null
           designations?: string[] | null
           disclosure_count?: number | null
           do_not_call?: boolean
@@ -13907,6 +14054,7 @@ export type Database = {
         Update: {
           breakaway_date?: string | null
           created_at?: string
+          data_source?: string | null
           designations?: string[] | null
           disclosure_count?: number | null
           do_not_call?: boolean
@@ -13965,6 +14113,7 @@ export type Database = {
           created_at: string
           crm_tags: string[] | null
           custodians: string[] | null
+          data_source: string | null
           description: string | null
           employees: number | null
           extra: NonNullable<Json>
@@ -14019,6 +14168,7 @@ export type Database = {
           created_at?: string
           crm_tags?: string[] | null
           custodians?: string[] | null
+          data_source?: string | null
           description?: string | null
           employees?: number | null
           extra?: NonNullable<Json>
@@ -14072,6 +14222,7 @@ export type Database = {
           created_at?: string
           crm_tags?: string[] | null
           custodians?: string[] | null
+          data_source?: string | null
           description?: string | null
           employees?: number | null
           extra?: NonNullable<Json>
@@ -14979,6 +15130,7 @@ export type Database = {
       }
       nl_sms_optouts: {
         Row: {
+          client_id: string | null
           detail: string | null
           opted_out_at: string
           phone_normalized: string
@@ -14986,12 +15138,14 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          client_id?: string | null
           detail?: string | null
           opted_out_at?: string
           phone_normalized: string
           source?: string
         }
         Update: {
+          client_id?: string | null
           detail?: string | null
           opted_out_at?: string
           phone_normalized?: string
@@ -21799,6 +21953,29 @@ export type Database = {
         }
         Returns: string
       }
+      firm_intake_add: {
+        Args: {
+          p_client_id: string
+          p_is_test?: boolean
+          p_lead: Json
+          p_pipe: string
+          p_raw: Json
+          p_source_id: string
+        }
+        Returns: Json
+      }
+      firm_intake_new_source: {
+        Args: {
+          p_assign_to?: string
+          p_basis?: string
+          p_client_id: string
+          p_google_key?: string
+          p_name: string
+          p_vendor?: string
+        }
+        Returns: Json
+      }
+      firm_intake_new_token: { Args: { p_source_id: string }; Returns: string }
       firm_log_login: {
         Args: { p_client_id: string; p_user_agent?: string }
         Returns: undefined
