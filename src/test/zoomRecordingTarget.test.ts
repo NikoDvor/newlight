@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { recordingTarget } from "../../supabase/functions/_shared/zoomRecordings";
+import { recordingTarget } from "../../supabase/functions/_shared/recordingTarget";
 describe("Zoom recordings go to the account that held the meeting (Dec 23 2026)", () => {
   it("NewLight's own meetings stay in the admin account", () => {
     expect(recordingTarget(null)).toEqual({ clientId: null, folder: "admin", events: "bdr_calendar_events", leads: "nl_bdr_leads" });

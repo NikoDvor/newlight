@@ -377,6 +377,27 @@ function DncRegistryCard({ canEdit }: { canEdit: boolean }) {
   if (!v) return null;
   const fresh = registryFresh(v.checked);
   const days = v.checked ? Math.floor((Date.now() - new Date(`${v.checked}T12:00:00Z`).getTime()) / 86400000) : null;
+  // Dec 23 2026: upload the registry's number files (area codes you call). Every number lands on the firm's
+  // do-not-call list, which the Dialer, the lead pool and the signal-lead import all skip; the check date becomes today.
+  const [up, setUp] = useState<{ done: number; total: number } | null>(null);
+  const uploadRegistry = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const nums = new Set<string>();
+    for (const f of Array.from(files)) for (const n of registryNumbers(await f.text())) nums.add(n);
+    const list = [...nums];
+    if (!list.length) { toast.error("No 10-digit phone numbers found in that file."); return; }
+    setUp({ done: 0, total: list.length });
+    for (let i = 0; i < list.length; i += 1000) {
+      const { error } = await db.from("firm_dnc").upsert(list.slice(i, i + 1000).map((n) => ({ phone_normalized: n, reason: "National DNC registry" })), { onConflict: "client_id,phone_normalized", ignoreDuplicates: true });
+      if (error) { toast.error(error.message); setUp(null); return; }
+      setUp({ done: Math.min(i + 1000, list.length), total: list.length });
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    setV((x) => (x ? { ...x, checked: today } : x));
+    await db.from("firm_compliance_settings").upsert({ dnc_registry_checked_on: today, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
+    toast.success(`${list.length.toLocaleString()} registry numbers added to your do-not-call list.`);
+    setUp(null);
+  };
   const saveIt = async () => {
     const { error } = await db.from("firm_compliance_settings").upsert({ dnc_registry_san: v.san.trim() || null, dnc_registry_checked_on: v.checked || null, calls_businesses_only: v.bizOnly, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
     if (error) toast.error(error.message); else toast.success("Saved. The Dialer uses this right away after a page refresh.");
@@ -397,8 +418,23 @@ function DncRegistryCard({ canEdit }: { canEdit: boolean }) {
         {v.bizOnly ? "Business-only calling: registry checks aren't enforced. Make sure this is true." : fresh ? `Checked ${days === 0 ? "today" : `${days} day${days === 1 ? "" : "s"} ago`}. Next check due within ${31 - (days || 0)} days.` : v.checked ? `Last check was ${days} days ago: consumer calls are blocked until you check again.` : "No registry check recorded: consumer calls are blocked."}
       </p>
       {canEdit && <button onClick={saveIt} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>}
+      {canEdit && <label className="mt-3 block text-[11px] text-white/55">Upload the registry's number files (text or CSV, the area codes you call). Numbers are added to your do-not-call list and today becomes the check date.
+        <input type="file" accept=".txt,.csv" multiple disabled={!!up} onChange={(e) => uploadRegistry(e.target.files)} className="mt-1 block text-xs text-white/70" /></label>}
+      {up && <p className="mt-1 text-[11px] text-white/60">Adding numbers… {up.done.toLocaleString()} of {up.total.toLocaleString()}</p>}
     </div>
   );
+}
+
+/** Registry download → 10-digit numbers (one per line or comma-separated; "805,5551234" area-code splits too). */
+export function registryNumbers(text: string): string[] {
+  const out: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    const digits = line.replace(/\D/g, "");
+    if (digits.length === 10) out.push(digits);
+    else if (digits.length === 11 && digits.startsWith("1")) out.push(digits.slice(1));
+    else for (const m of line.match(/\d{10}/g) || []) out.push(m);
+  }
+  return out;
 }
 
 // ── Reviews & Testimonials ──
