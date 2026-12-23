@@ -44,10 +44,11 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
       const phone = String(l.phone || l.owner_direct_phone || l.front_desk_phone || "").replace(/\D/g, "").slice(-10);
       const isDnc = !!phone && dnc.has(phone);
       const medicareCold = /medicare/i.test(String(l.intake?.product_line || l.niche || "")) && !l.intake?.permission_to_contact && !/form|inbound|request/i.test(String(l.lead_source || ""));
+      const mailOnly = l.contact_basis === "mail_only";
       const contact = canContact({ channel: "call", state: l.state, now, attempts24h: day, dnc: isDnc, medicareCold, firmStart: win.start, firmEnd: win.end, mode: "enforce" });
-      const score: ScoreResult = scoreLead(l as any, firmType, { now, attempts: os.length, lastOutcome: os[0]?.outcome, lastOutcomeAt: os[0]?.logged_at, dnc: isDnc, medicareCold });
-      const inbound = /form|inbound|webhook|vendor|website|referral|campaign/i.test(`${l.lead_source || ""} ${l.source_type || ""}`);
-      const lane: Lane = laneOf({ score, createdAt: l.created_at, callbackAt: l.callback_at, callable: contact.level !== "block", inbound, touched: os.length > 0 }, now, speed);
+      const score: ScoreResult = scoreLead(l as any, firmType, { now, attempts: os.length, lastOutcome: os[0]?.outcome, lastOutcomeAt: os[0]?.logged_at, dnc: isDnc, medicareCold, mailOnly });
+      const inbound = /form|inbound|webhook|vendor|website|referral|campaign/i.test(`${l.lead_source || ""} ${l.source_type || ""}`) || l.contact_basis === "inquiry" || l.contact_basis === "consented";
+      const lane: Lane = laneOf({ score, createdAt: l.created_at, callbackAt: l.callback_at, callable: contact.level !== "block" && !mailOnly, inbound, touched: os.length > 0 }, now, speed);
       return { lead: l, contact, score, lane, attempts: os.length, createdAt: l.created_at, callbackAt: l.callback_at };
     });
   }, [leads, outcomes, dnc, win, now, firmType, speed]);
