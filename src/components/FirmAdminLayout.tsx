@@ -290,7 +290,7 @@ export default function FirmAdminLayout() {
                       ) : <Outlet key={firm.id} />}
                     </FirmSessionContext.Provider></QueryClientProvider>
                   : (!isAdmin && me === null) ? null
-                  : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} onHome={() => navigate("/firm")} />
+                  : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} salesOnly={!!moduleForPath(location.pathname, firmType)?.salesOnly} onHome={() => navigate("/firm")} />
               )}
             </div>
           </main>
@@ -300,7 +300,15 @@ export default function FirmAdminLayout() {
   );
 }
 
-function NotInPackage({ pkg, position, onHome }: { pkg: string; position: string | null; onHome: () => void }) {
+function NotInPackage({ pkg, position, salesOnly, onHome }: { pkg: string; position: string | null; salesOnly?: boolean; onHome: () => void }) {
+  // Dec 22 2026: My Work pages are for salespeople, not a package upgrade.
+  if (salesOnly && !position) return (
+    <div className="mx-auto mt-16 max-w-md rounded-2xl border border-white/10 p-6 text-center" style={{ background: "hsla(218,42%,10%,.75)" }}>
+      <p className="text-lg font-semibold text-white">A salesperson's page</p>
+      <p className="mt-2 text-sm text-white/55">My Work opens for sales positions, or anyone with "Also works own leads" on in Positions & Access. Use View as to preview it.</p>
+      <button onClick={onHome} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Back to dashboard</button>
+    </div>
+  );
   return (
     <div className="mx-auto mt-16 max-w-md rounded-2xl border border-white/10 p-6 text-center" style={{ background: "hsla(218,42%,10%,.75)" }}>
       <p className="text-lg font-semibold text-white">{position ? "Not open to this position" : "Not in your package"}</p>
