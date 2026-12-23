@@ -70,6 +70,8 @@ export interface Firm4State {
   fmo_upline: string; carriers: string;
   /** Recruiter accounts only (Dec 23 2026): connections, daily load, dialing days, add-ons → firm_recruiter_settings. */
   recruiter?: RecruiterSetup;
+  /** Dec 23 2026: the firm Dialer's settings and advanced options (src/lib/firmDialerSettings.ts). */
+  dialer?: import("@/lib/firmDialerSettings").DialerSettings;
   notes: string;
 }
 

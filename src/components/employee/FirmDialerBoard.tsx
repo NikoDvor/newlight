@@ -1,0 +1,134 @@
+// Dec 23 2026 (Niko): the firm Dialer's selling point — lanes, Today's 10 and the one-page briefing.
+// Shown only in financial firm accounts (RIA, BD advisor, hybrid, insurance). Rules: src/lib/leadScore.ts,
+// src/lib/voiceRules.ts, src/lib/firmLeadColumns.ts (tested in src/test/firmDialer.test.ts).
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { getAccountScope } from "@/lib/accountScope";
+import { canContact } from "@/lib/voiceRules";
+import { scoreLead, laneOf, todaysTen, whyToday, LANE_LABEL, type Lane, type ScoreResult } from "@/lib/leadScore";
+import { buildBriefing } from "@/lib/firmLeadColumns";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Phone, Sparkles, ShieldCheck, FileText } from "lucide-react";
+
+const db = supabase as any;
+type AnyLead = Record<string, any> & { id: string };
+interface Outcome { lead_id: string | null; outcome: string; logged_at?: string | null }
+
+const chipTone: Record<string, string> = { ok: "hsl(142,72%,55%)", warn: "hsl(38,95%,60%)", block: "hsl(0,85%,65%)" };
+
+export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: AnyLead[]; outcomes: Outcome[]; onOpen: (l: AnyLead) => void; onCall?: (l: AnyLead) => void }) {
+  const scope = getAccountScope();
+  const firmType = scope?.firmType || "ria";
+  const [win, setWin] = useState<{ start?: string | null; end?: string | null }>({});
+  const [dnc, setDnc] = useState<Set<string>>(new Set());
+  const [brief, setBrief] = useState<AnyLead | null>(null);
+  const [speed, setSpeed] = useState(5);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
+
+  useEffect(() => {
+    if (!scope?.clientId) return;
+    // select("*") so this works before and after the dialer_settings column exists.
+    db.from("firm_compliance_settings").select("*").eq("client_id", scope.clientId).maybeSingle()
+      .then(({ data }: any) => { setWin({ start: data?.calling_start, end: data?.calling_end }); setSpeed(Number(data?.dialer_settings?.speed_goal_minutes) || 5); }).catch(() => {});
+    db.from("firm_dnc").select("phone_normalized").eq("client_id", scope.clientId).limit(5000)
+      .then(({ data }: any) => setDnc(new Set((data || []).map((r: any) => String(r.phone_normalized || "").replace(/\D/g, "").slice(-10))))).catch(() => {});
+  }, [scope?.clientId]);
+
+  const rows = useMemo(() => {
+    const byLead = new Map<string, Outcome[]>();
+    for (const o of outcomes) if (o.lead_id) (byLead.get(o.lead_id) || byLead.set(o.lead_id, []).get(o.lead_id)!).push(o);
+    return leads.filter((l) => !l.closed_out_at && !l.released_at).map((l) => {
+      const os = byLead.get(l.id) || [];
+      const day = os.filter((o) => o.logged_at && now.getTime() - Date.parse(o.logged_at) < 86_400_000).length;
+      const phone = String(l.phone || l.owner_direct_phone || l.front_desk_phone || "").replace(/\D/g, "").slice(-10);
+      const isDnc = !!phone && dnc.has(phone);
+      const medicareCold = /medicare/i.test(String(l.intake?.product_line || l.niche || "")) && !l.intake?.permission_to_contact && !/form|inbound|request/i.test(String(l.lead_source || ""));
+      const contact = canContact({ channel: "call", state: l.state, now, attempts24h: day, dnc: isDnc, medicareCold, firmStart: win.start, firmEnd: win.end, mode: "enforce" });
+      const score: ScoreResult = scoreLead(l as any, firmType, { now, attempts: os.length, lastOutcome: os[0]?.outcome, lastOutcomeAt: os[0]?.logged_at, dnc: isDnc, medicareCold });
+      const inbound = /form|inbound|webhook|vendor|website|referral|campaign/i.test(`${l.lead_source || ""} ${l.source_type || ""}`);
+      const lane: Lane = laneOf({ score, createdAt: l.created_at, callbackAt: l.callback_at, callable: contact.level !== "block", inbound, touched: os.length > 0 }, now, speed);
+      return { lead: l, contact, score, lane, attempts: os.length, createdAt: l.created_at, callbackAt: l.callback_at };
+    });
+  }, [leads, outcomes, dnc, win, now, firmType, speed]);
+
+  const counts = useMemo(() => { const c: Record<Lane, number> = { now: 0, callback: 0, ready: 0, later: 0, blocked: 0 }; for (const r of rows) c[r.lane]++; return c; }, [rows]);
+  const top = useMemo(() => todaysTen(rows), [rows]);
+  const b = brief ? rows.find((r) => r.lead.id === brief.id) : null;
+  const briefing = b ? buildBriefing(b.lead, firmType, { score: b.score, localTime: b.contact.localLabel, contact: b.contact.reasons }) : null;
+
+  const card = "rounded-xl border border-white/10 bg-white/[0.03]";
+  return (
+    <section className={`${card} p-3`} data-tour="todays-ten">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/60"><Sparkles className="h-3.5 w-3.5 text-[hsl(197,100%,65%)]" /> Today's 10</p>
+        <div className="ml-auto flex flex-wrap gap-1.5 text-[11px]">
+          {(Object.keys(LANE_LABEL) as Lane[]).map((k) => (
+            <span key={k} className={`rounded-full border px-2 py-0.5 ${k === "now" && counts.now ? "border-[hsla(0,85%,60%,.5)] text-[hsl(0,85%,72%)]" : "border-white/10 text-white/55"}`}>{LANE_LABEL[k]} · <b className="text-white/85">{counts[k]}</b></span>
+          ))}
+        </div>
+      </div>
+      {top.length === 0 ? (
+        <p className="py-3 text-center text-xs text-white/45">Nothing to call right now. New leads, due callbacks and your best leads show here first.</p>
+      ) : (
+        <ol className="divide-y divide-white/[0.06]">
+          {top.map((r, i) => (
+            <li key={r.lead.id} className="flex items-center gap-2 py-1.5">
+              <span className="w-5 text-right text-[11px] tabular-nums text-white/35">{i + 1}</span>
+              <button type="button" onClick={() => onOpen(r.lead)} className="min-w-0 flex-1 text-left">
+                <span className="block truncate text-[13px] font-semibold text-white">{r.lead.owner_name || r.lead.business_name}</span>
+                <span className="block truncate text-[11px] text-white/50">{whyToday(r)}</span>
+              </button>
+              <span className="hidden sm:inline rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={{ color: chipTone[r.contact.level], background: "rgba(255,255,255,.04)" }} title={r.contact.reasons.join(" · ")}>
+                {r.contact.level === "ok" ? `Call now · ${r.contact.localLabel}` : r.contact.reasons[0]}
+              </span>
+              <span className="w-8 text-right text-[12px] font-bold tabular-nums text-[hsl(197,100%,70%)]">{r.score.score}</span>
+              <button type="button" onClick={() => setBrief(r.lead)} className="rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/75 hover:text-white" aria-label="Open briefing"><FileText className="h-3.5 w-3.5" /></button>
+              {onCall && r.contact.level !== "block" && (
+                <button type="button" onClick={() => onCall(r.lead)} className="rounded-md bg-[hsl(142,72%,40%)] px-2 py-1 text-[11px] font-semibold text-white" aria-label="Call"><Phone className="h-3.5 w-3.5" /></button>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <Sheet open={!!brief} onOpenChange={(o) => !o && setBrief(null)}>
+        <SheetContent side="right" className="w-full sm:max-w-md overflow-y-auto border-white/10 bg-[hsl(220,35%,9%)] text-white">
+          {briefing && b && (
+            <>
+              <SheetHeader><SheetTitle className="text-white">Pre-call briefing</SheetTitle></SheetHeader>
+              <p className="mt-2 text-sm font-semibold text-white">{briefing.header}</p>
+              {b.score.reasons.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{b.score.reasons.map((x) => <span key={x} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-white/75">{x}</span>)}</div>}
+              {briefing.theirWords && <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-2.5"><p className="text-[10px] font-bold uppercase tracking-wider text-white/45">In their words</p><p className="mt-1 text-[13px] text-white/85">{briefing.theirWords}</p></div>}
+              <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
+                {briefing.facts.map((f) => <Fragment key={f.label}><dt className="text-white/45">{f.label}</dt><dd className="text-white/90">{f.value}</dd></Fragment>)}
+              </dl>
+              <div className="mt-4"><p className="text-[10px] font-bold uppercase tracking-wider text-[hsl(142,72%,60%)]">Ask</p><ul className="mt-1 space-y-1 text-[13px] text-white/85">{briefing.ask.map((x) => <li key={x}>• {x}</li>)}</ul></div>
+              <div className="mt-3"><p className="text-[10px] font-bold uppercase tracking-wider text-[hsl(0,85%,70%)]">Avoid</p><ul className="mt-1 space-y-1 text-[13px] text-white/75">{briefing.avoid.map((x) => <li key={x}>• {x}</li>)}</ul></div>
+              <div className="mt-4 rounded-lg border border-white/10 p-2.5 text-[12px] text-white/70">
+                <p className="flex items-center gap-1 font-semibold text-white/80"><ShieldCheck className="h-3.5 w-3.5" /> Before you dial</p>
+                <p className="mt-1">{b.contact.level === "ok" ? `OK to call · ${b.contact.localLabel} their time` : b.contact.reasons.join(" · ")}</p>
+                <p className="mt-1">Attempts so far: {b.attempts}. Calls are capped at 3 per 24 hours.</p>
+              </div>
+              <div className="mt-4 flex gap-2">
+                <button type="button" onClick={() => { onOpen(b.lead); setBrief(null); }} className="flex-1 rounded-md border border-white/15 py-2 text-sm text-white/85">Full history</button>
+                {onCall && b.contact.level !== "block" && <button type="button" onClick={() => { onCall(b.lead); }} className="flex-1 rounded-md bg-[hsl(142,72%,40%)] py-2 text-sm font-semibold text-white">Call</button>}
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+    </section>
+  );
+}
+
+/** Dec 23 2026 (Niko): their local time + whether now is inside 8am–8pm their time and under 3 attempts a day.
+ *  NewLight's own Dialer (business calls) only warns; firm accounts show the same chip in red. Never blocks the tel: link. */
+export function CallWindowChip({ state, attempts24h, firm }: { state?: string | null; attempts24h?: number; firm?: boolean }) {
+  const c = canContact({ channel: "call", state, attempts24h, mode: firm ? "enforce" : "warn" });
+  if (!state) return null;
+  const tone = c.level === "ok" ? "text-white/40" : c.level === "warn" ? "text-[hsl(38,95%,62%)]" : "text-[hsl(0,85%,70%)]";
+  return <span className={`block text-[10.5px] font-normal ${tone}`} title={c.reasons.join(" · ") || "OK to call"}>Their time {c.localLabel}{c.level !== "ok" ? ` · ${c.reasons[0]}` : ""}</span>;
+}
+
+export default FirmDialerBoard;

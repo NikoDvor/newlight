@@ -24,6 +24,8 @@ import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER
 import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
 import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@/lib/firmGoLive";
 
+import { DialerSetupCard } from "@/components/firm/DialerSetupCard";
+import { defaultDialer } from "@/lib/firmDialerSettings";
 import { DAY_NAMES, RECRUITER_ADDONS, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
 
 const db = supabase as any;
@@ -292,6 +294,13 @@ export default function FirmActivation() {
           const { error: re } = await db.from("firm_recruiter_settings").upsert(recruiterRow(id, rec, user?.id ?? null), { onConflict: "client_id" });
           if (re) toast.error(`Recruiter settings not saved: ${re.message}`);
         }
+      }
+      // Dec 23 2026: the firm Dialer's settings → firm_compliance_settings (hours now; the full JSON once dialer_settings exists).
+      if (s.firm_type && s.firm_type !== "recruiter") {
+        const dl = s.dialer || defaultDialer(s.firm_type, s.team.length);
+        const base = { client_id: id, calling_start: dl.calling_start, calling_end: dl.calling_end };
+        const { error: de } = await db.from("firm_compliance_settings").upsert({ ...base, dialer_settings: dl }, { onConflict: "client_id" });
+        if (de) await db.from("firm_compliance_settings").upsert(base, { onConflict: "client_id" });
       }
       let cleared = "";
       if (res?.cleared) {
@@ -615,6 +624,9 @@ export default function FirmActivation() {
               <Field label="Where their contacts' consent came from" wide><Input className={inputCls} value={s.consent_source} onChange={(e) => set("consent_source", e.target.value)} /></Field>
               <Field label="Do-not-contact list" wide><Input className={inputCls} placeholder="File received / none" value={s.dnc_list} onChange={(e) => set("dnc_list", e.target.value)} /></Field>
             </div>
+            {s.firm_type && s.firm_type !== "recruiter" && (
+              <DialerSetupCard firmType={s.firm_type} by="activation" value={s.dialer || defaultDialer(s.firm_type, s.team.length)} onChange={(v) => set("dialer", v)} />
+            )}
           </div>
         )}
 

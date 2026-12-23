@@ -1,5 +1,7 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { CommissionAllowedButton } from "@/components/sales/CommissionAllowedButton";
+import { FirmDialerBoard, CallWindowChip } from "@/components/employee/FirmDialerBoard";
+import { PERSON_DIALER_TYPES } from "@/lib/firmLeadColumns";
 import MetBeforeLine from "@/components/employee/MetBeforeLine";
 import { isoDay, setWorked } from "@/lib/salesBoard";
 import { ownerClientId } from "@/lib/newlightInternal";
@@ -284,7 +286,7 @@ export default function BDRDialer() {
       const db = supabase as any;
       const [{ data: leadRows }, { data: outcomeRows }, { data: dialRows }, { data: meetRows }] = await Promise.all([
         fetchAllRows((from, to) => db.from("nl_bdr_leads")
-          .select("id, business_name, owner_name, phone, front_desk_phone, owner_direct_phone, city, state, niche, list_name, called, dialed_at, notes, callback_at, website, has_booking_system, booking_system_exists, booking_platform, booking_system_platform, booking_system_methods, booking_system_checked_at, phone_type, booking_link, booking_link_is_owner, owner_calendar_confirmed, owner_booking_link, owner_booking_link_send_ready, self_booking_widget_non_owner, dialer_bookable, pipeline_stage, crm_deal_id, pool_firm_id, closed_out_at, signal_tier, why_now, signal_closed_reason")
+          .select("id, business_name, owner_name, phone, front_desk_phone, owner_direct_phone, city, state, niche, list_name, called, dialed_at, notes, callback_at, website, has_booking_system, booking_system_exists, booking_platform, booking_system_platform, booking_system_methods, booking_system_checked_at, phone_type, booking_link, booking_link_is_owner, owner_calendar_confirmed, owner_booking_link, owner_booking_link_send_ready, self_booking_widget_non_owner, dialer_bookable, pipeline_stage, crm_deal_id, pool_firm_id, closed_out_at, signal_tier, why_now, signal_closed_reason, created_at, lead_source, source_type, customer_notes, estimated_annual_value, dead_at")
           .eq("user_id", user.id).is("released_at", null)
           .order("created_at", { ascending: false }).order("id").range(from, to)),
         fetchAllRows((from, to) => db.from("bdr_call_outcomes")
@@ -556,6 +558,13 @@ export default function BDRDialer() {
     }
     return { total, counts };
   }, [outcomes, visibleLeads, activeList, filtersOn]);
+
+  // Dec 23 2026: calls/outcomes per lead in the last 24 hours, for the 3-per-day cap (voiceRules).
+  const attemptsToday = useMemo(() => {
+    const m = new Map<string, number>(); const cut = Date.now() - 86_400_000;
+    for (const o of outcomes) if (o.lead_id && o.logged_at && Date.parse(o.logged_at) > cut) m.set(o.lead_id, (m.get(o.lead_id) || 0) + 1);
+    return m;
+  }, [outcomes]);
 
   const callCounts = useMemo(() => {
     const buckets: Array<"today" | "week" | "month" | "all"> = ["today", "week", "month", "all"];
@@ -928,6 +937,12 @@ export default function BDRDialer() {
         </div>
       </div>
 
+      {/* Dec 23 2026 (Niko): financial firms get lanes, Today's 10 and the pre-call briefing (FirmDialerBoard). */}
+      {getAccountScope() && PERSON_DIALER_TYPES.has(String(getAccountScope()?.firmType || "")) && getAccountScope()?.firmType !== "recruiter" && (
+        <FirmDialerBoard leads={leads as any} outcomes={outcomes as any} onOpen={(l) => setQuickLead(l as any)}
+          onCall={(l) => { const num = (l as any).owner_direct_phone || l.phone || (l as any).front_desk_phone; if (!num) return; recordDial(l.id); window.location.href = `tel:${num}`; }} />
+      )}
+
       {queue && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm"
           style={{ background: "hsla(197,100%,55%,.12)", border: "1px solid hsla(197,100%,60%,.45)" }}>
@@ -1240,6 +1255,7 @@ export default function BDRDialer() {
                     </td>
                     <td className="px-3 py-3 border-b border-white/5 text-white font-medium break-words leading-snug min-w-[200px]" style={{ background: "hsl(215,35%,8%)" }}>
                       <button type="button" onClick={() => setQuickLead(lead)} className="text-left hover:underline" title="Notes and full history">{lead.business_name}</button>
+                      <CallWindowChip state={lead.state} attempts24h={attemptsToday.get(lead.id) || 0} firm={!!getAccountScope()} />
                       <div><MetBeforeLine leadId={lead.id} className="mt-1" /></div>
                       {/* Dec 23 2026: signal leads say why they're here (tier + why-now with date and source) */}
                       {lead.signal_tier && (

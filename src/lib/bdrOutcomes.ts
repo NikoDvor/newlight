@@ -48,21 +48,43 @@ export const RECRUITER_OUTCOMES: { label: string; objection: string | null; cate
 ];
 
 /** The dialer's outcome list for an account: recruiters get recruiting outcomes, everyone else NewLight's. */
-export const outcomesFor = (firmType?: string | null) => (firmType === "recruiter" ? RECRUITER_OUTCOMES : OUTCOMES);
+/** Dec 23 2026 (Niko): financial firms (RIA, BD advisor, hybrid, insurance) call PEOPLE and households, not businesses
+ *  buying NewLight — so their Dialer gets a person-mode list (claude/research-3-dialer-plan-by-firm-type-2026-12-23.md (f)).
+ *  Dead labels reuse DEAD_LABELS ("Not Interested", "Already Have Someone"); "Do not call" stays the per-number button. */
+export const PERSON_OUTCOMES: { label: string; objection: string | null; category: OutcomeCategory }[] = [
+  { label: "Won", objection: null, category: "closed" },
+  { label: "Lost", objection: null, category: "closed" },
+  { label: "Booked a Meeting", objection: null, category: "positive" },
+  { label: "Schedule Callback", objection: null, category: "positive" },
+  { label: "Interested, Send Info", objection: null, category: "positive" },
+  { label: "OK to Text", objection: null, category: "positive" },
+  { label: "Didn't Answer", objection: null, category: "no_contact" },
+  { label: "Left a Voicemail", objection: null, category: "no_contact" },
+  { label: "Wrong Number", objection: null, category: "no_contact" },
+  { label: "Not Now", objection: "Not Now", category: "objection" },
+  { label: "Need to Think", objection: "Need to Think", category: "objection" },
+  { label: "Need to Talk to Someone", objection: "Need to Talk to Someone", category: "objection" },
+  { label: "Already Have Someone", objection: "Already Have Someone", category: "objection" },
+  { label: "Not Qualified", objection: "Not Qualified", category: "objection" },
+  { label: "Not Interested", objection: "Not Interested", category: "objection" },
+];
+const PERSON_TYPES = new Set(["ria", "advisor", "hybrid", "insurance"]);
+export const outcomesFor = (firmType?: string | null) =>
+  firmType === "recruiter" ? RECRUITER_OUTCOMES : firmType && PERSON_TYPES.has(firmType) ? PERSON_OUTCOMES : OUTCOMES;
 
 export function stageForOutcome(label: string, fallback?: string | null): "cold" | "warm" | "hot" | "won" {
   if (label === "Won") return "won";
   if (label === "Lost") return "cold";
   if (label === "Schedule Callback") return "hot";
   if (label === "Call Back" || label === "Come Back") return "warm";
-  if (label === "Didn't Answer" || label === "Left a Voicemail") return ((fallback as any) || "cold");
+  if (label === "Didn't Answer" || label === "Left a Voicemail" || label === "Wrong Number") return ((fallback as any) || "cold");
   return "warm";
 }
 
 /** Nobody picked up (the phone rang out or went to voicemail). */
 export const NOT_ANSWERED = new Set(["Didn't Answer", "Left a Voicemail"]);
 /** Didn't reach the owner or a decision maker (nobody picked up, or stopped at the front desk). */
-export const NO_CONNECT = new Set([...NOT_ANSWERED, "Gatekeeper", "Didn't Get Past Gatekeeper"]);
+export const NO_CONNECT = new Set([...NOT_ANSWERED, "Gatekeeper", "Didn't Get Past Gatekeeper", "Wrong Number"]);
 
 export interface LeadCallStats { calls: number; answered: number; talked: number; voicemails: number; inbound: number; lastCall: string | null }
 /** Outcomes logged within this many minutes of the one before belong to the same call (e.g. Gatekeeper → owner). */
