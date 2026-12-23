@@ -1,5 +1,8 @@
 // Get Leads (Dec 16 2026): a salesperson claims leads from the firm's pool into their own list.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { getAccountScope } from "@/lib/accountScope";
+import { FirmSessionContext } from "@/lib/firmTeam";
+import { SignalLeadsPanel } from "@/components/firm/SignalLeadsPanel";
 import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -10,13 +13,15 @@ import { card, input, primary } from "./FirmLeadSourcing";
 
 export default function FirmGetLeads() {
   const navigate = useNavigate();
+  const scope = getAccountScope();
+  const session = useContext(FirmSessionContext);
   const [pool, setPool] = useState<PoolRow[] | null>(null);
   const [state, setState] = useState("");
   const [city, setCity] = useState("");
   const [count, setCount] = useState("25");
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    const { data } = await (supabase as any).from("firm_lead_pool").select("state, city, status, assigned_to").is("assigned_to", null).eq("status", "new").limit(20000);
+    const { data } = await (supabase as any).from("firm_lead_pool").select("state, city, status, assigned_to").is("assigned_to", null).eq("status", "new").or("source.is.null,source.neq.signal").limit(20000);
     setPool((data || []) as PoolRow[]);
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -35,6 +40,7 @@ export default function FirmGetLeads() {
   return (
     <div className="space-y-6">
       <NewLightHero title="Get Leads" subtitle="Claim leads from your firm's pool. They move into My Leads and the Dialer." />
+      {scope?.firmType === "recruiter" && <SignalLeadsPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-white/10 p-4 sm:p-5 lg:col-span-2" style={card}>
           <div className="grid gap-2 sm:grid-cols-3">

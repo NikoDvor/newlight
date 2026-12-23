@@ -1,6 +1,8 @@
 project_id = "irvrmkshjcyabjubihmp"
 
 [functions]
+  [functions.signal-import]
+    verify_jwt = false
   [functions.account-recovery]
     verify_jwt = false
   [functions.ai-citation-check]

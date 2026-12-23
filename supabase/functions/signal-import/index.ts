@@ -1,0 +1,49 @@
+// Signal-lead import (Dec 23 2026, Niko). The account's own Claude scheduled task (AdvizorPro connector, his license)
+// posts each weekday pull here with the account's import key (header x-import-key). Two actions:
+//   { "action": "status" }  → is today a dialing day (account time zone), the daily floor/cap and split, what's waiting.
+//                              The pull checks this first and skips non-dialing days.
+//   { "leads": [...], "closures": [...] } → leads land in the account's lead pool (one per firm or person, signals
+//                              stacked) and the strongest move into the dialer up to the cap; closures are applied at 9 PM.
+// Only the key's hash is stored (firm_recruiter_settings.import_key_hash). Rules: _shared/signalRules.ts.
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { MAX_CLOSURES_PER_CALL, MAX_LEADS_PER_CALL, normalizeClosure, normalizeSignalLead } from "../_shared/signalRules.ts";
+
+const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-import-key" };
+const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const sha256 = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  const key = (req.headers.get("x-import-key") || "").trim();
+  if (!/^nlsig_[0-9a-f]{48}$/.test(key)) return json({ error: "Missing or invalid import key" }, 401);
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const { data: s } = await sb.from("firm_recruiter_settings").select("client_id, dialing_days, daily_min, daily_max, firm_share, candidate_share, addons").eq("import_key_hash", await sha256(key)).maybeSingle();
+  if (!s) return json({ error: "Unknown import key" }, 401);
+  const { data: client } = await sb.from("clients").select("business_name, timezone, status").eq("id", s.client_id).maybeSingle();
+  if (!client || client.status === "archived") return json({ error: "Account not active" }, 403);
+  const tz = client.timezone || "America/Los_Angeles";
+  const dow = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz }).format(new Date()));
+  const dialingDay = (s.dialing_days || []).includes(dow);
+
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return json({ error: "Send JSON" }, 400);
+
+  if (body.action === "status") {
+    const { data: sum } = await sb.from("firm_lead_pool").select("id", { count: "exact", head: true }).eq("client_id", s.client_id).eq("source", "signal").eq("status", "new");
+    return json({ account: client.business_name, time_zone: tz, dialing_day: dialingDay, dialing_days: s.dialing_days,
+      daily_min: s.daily_min, daily_max: s.daily_max, firm_share: s.firm_share, candidate_share: s.candidate_share,
+      signal_leads_on: s.addons?.signal_leads !== false, waiting: (sum as any) ?? null,
+      format: "POST { leads: [{ list: 'firm'|'candidate', name, contact_name, title, crd, email, phone, city, state, linkedin, fit_score, signals: [{ type, label, date: 'YYYY-MM-DD', source, url }], columns: {…} }], closures: [{ kind: 'position_filled'|'candidate_moved'|'firm_gone'|'job_removed', crd|email|phone, detail, date, source }] }" });
+  }
+
+  const rawLeads = Array.isArray(body.leads) ? body.leads : [];
+  const rawClosures = Array.isArray(body.closures) ? body.closures : [];
+  if (rawLeads.length > MAX_LEADS_PER_CALL || rawClosures.length > MAX_CLOSURES_PER_CALL) return json({ error: `Send at most ${MAX_LEADS_PER_CALL} leads and ${MAX_CLOSURES_PER_CALL} closures per call` }, 413);
+  const leads = rawLeads.map(normalizeSignalLead).filter(Boolean);
+  const closures = rawClosures.map(normalizeClosure).filter(Boolean);
+  const source = ["claude_task", "claude_api", "csv", "manual"].includes(body.source) ? body.source : "claude_task";
+  const { data, error } = await sb.rpc("firm_signal_ingest", { p_client_id: s.client_id, p_leads: leads, p_closures: closures, p_source: source });
+  if (error) { console.error("[signal-import]", error.message); return json({ error: "Couldn't save the pull. Try again." }, 500); }
+  return json({ ok: true, dialing_day: dialingDay, received: rawLeads.length, rejected: rawLeads.length - leads.length, ...data });
+});

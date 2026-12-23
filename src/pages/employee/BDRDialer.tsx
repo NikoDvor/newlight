@@ -21,6 +21,7 @@ import CallScript from "@/components/employee/CallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
 import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, leadCallStats } from "@/lib/bdrOutcomes";
 import { getAccountScope } from "@/lib/accountScope";
+import { TIER_LABEL } from "@/lib/signalLeads";
 import { afterOutcome, callBlockedBy, parsePending, pendingKey, type PendingCall } from "@/lib/callOutcomeGate";
 import { BookingSystemBadge } from "@/components/employee/LeadFields";
 import FormsMenu from "@/components/employee/FormsMenu";
@@ -61,6 +62,9 @@ interface Lead {
   dialer_bookable: boolean | null;
   pipeline_stage: string | null;
   closed_out_at?: string | null;
+  signal_tier?: string | null;
+  why_now?: string | null;
+  signal_closed_reason?: string | null;
   crm_deal_id: string | null;
   pool_firm_id?: string | null;
   _claimConflict?: boolean;
@@ -278,7 +282,7 @@ export default function BDRDialer() {
       const db = supabase as any;
       const [{ data: leadRows }, { data: outcomeRows }, { data: dialRows }, { data: meetRows }] = await Promise.all([
         fetchAllRows((from, to) => db.from("nl_bdr_leads")
-          .select("id, business_name, owner_name, phone, front_desk_phone, owner_direct_phone, city, state, niche, list_name, called, dialed_at, notes, callback_at, website, has_booking_system, booking_system_exists, booking_platform, booking_system_platform, booking_system_methods, booking_system_checked_at, phone_type, booking_link, booking_link_is_owner, owner_calendar_confirmed, owner_booking_link, owner_booking_link_send_ready, self_booking_widget_non_owner, dialer_bookable, pipeline_stage, crm_deal_id, pool_firm_id, closed_out_at")
+          .select("id, business_name, owner_name, phone, front_desk_phone, owner_direct_phone, city, state, niche, list_name, called, dialed_at, notes, callback_at, website, has_booking_system, booking_system_exists, booking_platform, booking_system_platform, booking_system_methods, booking_system_checked_at, phone_type, booking_link, booking_link_is_owner, owner_calendar_confirmed, owner_booking_link, owner_booking_link_send_ready, self_booking_widget_non_owner, dialer_bookable, pipeline_stage, crm_deal_id, pool_firm_id, closed_out_at, signal_tier, why_now, signal_closed_reason")
           .eq("user_id", user.id).is("released_at", null)
           .order("created_at", { ascending: false }).order("id").range(from, to)),
         fetchAllRows((from, to) => db.from("bdr_call_outcomes")
@@ -1234,6 +1238,16 @@ export default function BDRDialer() {
                     <td className="px-3 py-3 border-b border-white/5 text-white font-medium break-words leading-snug min-w-[200px]" style={{ background: "hsl(215,35%,8%)" }}>
                       {lead.business_name}
                       <div><MetBeforeLine leadId={lead.id} className="mt-1" /></div>
+                      {/* Dec 23 2026: signal leads say why they're here (tier + why-now with date and source) */}
+                      {lead.signal_tier && (
+                        <div className="mt-1 space-y-0.5">
+                          <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(0,85%,60%,.16)", color: "hsl(0,85%,75%)" }}>Signal · {TIER_LABEL[lead.signal_tier as keyof typeof TIER_LABEL] || lead.signal_tier}</span>
+                          {lead.why_now && <p className="text-[11px] font-normal text-white/60" title={lead.why_now}>{lead.why_now.split("\n")[0]}</p>}
+                        </div>
+                      )}
+                      {lead.signal_closed_reason && (
+                        <div className="mt-1"><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(38,95%,58%,.16)", color: "hsl(38,95%,70%)" }} title={lead.signal_closed_reason}>Signal closed · you decide</span></div>
+                      )}
                       {lead.pool_firm_id && textFlags[lead.pool_firm_id] && (
                         <div className="mt-1">
                           <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(38,95%,58%,.16)", color: "hsl(38,95%,70%)" }}

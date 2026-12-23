@@ -617,6 +617,13 @@
       "when": 1797988947865,
       "tag": "0087_calendar_days_off",
       "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1797992547865,
+      "tag": "0088_signal_leads",
+      "breakpoints": true
     }
   ]
 }
