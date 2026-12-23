@@ -273,6 +273,15 @@ export default function FirmActivation() {
         await db.from("svc_client_plan").upsert({ client_id: id, module_access: ma, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
         for (const [mod, lvl] of Object.entries(ma)) await db.from("svc_client_services").update({ client_access: lvl }).eq("client_id", id).eq("module", mod);
       }
+      // Dec 23 2026: the white-label booking page takes the firm's name, logo and first brand color from Form 4
+      // (only fills what's empty; Settings → Branding edits it later).
+      {
+        const color = (s.brand_colors.match(/#[0-9a-f]{3,8}/i) || [])[0] || null;
+        const { data: br } = await db.from("client_branding").select("id, company_name, calendar_logo_url, calendar_primary_color, logo_url, primary_color").eq("client_id", id).maybeSingle();
+        const fill = { company_name: br?.company_name || s.business_name || null, logo_url: br?.logo_url || s.logo_url || null, calendar_logo_url: br?.calendar_logo_url || s.logo_url || null,
+          primary_color: br?.primary_color || color, calendar_primary_color: br?.calendar_primary_color || color };
+        if (br) await db.from("client_branding").update(fill).eq("id", br.id); else await db.from("client_branding").insert({ client_id: id, ...fill });
+      }
       // Dec 23 2026: recruiter connections, daily load, dialing days and add-ons (src/lib/recruiterSettings.ts).
       if (s.firm_type === "recruiter") {
         const { data: { user } } = await supabase.auth.getUser();

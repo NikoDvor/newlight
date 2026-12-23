@@ -56,6 +56,7 @@ const defaultForm = {
   logo_url: "", dashboard_logo_url: "", sidebar_logo_url: "", app_icon_url: "", pwa_icon_url: "", splash_logo_url: "",
   favicon_url: "", avatar_logo_url: "", report_logo_url: "",
   calendar_title: "", calendar_subtitle: "", calendar_logo_url: "", calendar_primary_color: "", calendar_confirmation_message: "",
+  calendar_headshot_url: "", calendar_credentials: "", calendar_bullets: "",
   finance_dashboard_title: "", report_header_title: "", report_subtitle: "",
   tax_module_title: "", tax_dashboard_subtitle: "", tax_report_header_title: "", tax_reminder_header_text: "",
   tax_document_vault_title: "", filing_readiness_title: "", payroll_header_title: "",
@@ -293,6 +294,12 @@ export default function NewLightBranding() {
               <Field label="Calendar Subtitle" value={form.calendar_subtitle} onChange={set("calendar_subtitle")} placeholder="Pick a time that works" />
               <ColorField label="Calendar Primary Color" value={form.calendar_primary_color} onChange={set("calendar_primary_color")} />
               <LogoUploader value={form.calendar_logo_url} onChange={set("calendar_logo_url")} label="Calendar Logo" dark={false} />
+              <LogoUploader value={form.calendar_headshot_url} onChange={set("calendar_headshot_url")} label="Headshot" dark={false} />
+              <Field label="Credentials line" value={form.calendar_credentials} onChange={set("calendar_credentials")} placeholder="Advisor recruiting · 15 years · RIAs and wealth firms" />
+            </div>
+            <div className="mt-4">
+              <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">What to expect (one per line)</label>
+              <Textarea value={form.calendar_bullets} onChange={e => set("calendar_bullets")(e.target.value)} className="text-xs bg-secondary/50 min-h-[60px]" placeholder={"A 15-minute intro call\nWhat you're hiring for and when\nNo cost to talk"} />
             </div>
             <div className="mt-4">
               <label className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 block">Confirmation Message</label>

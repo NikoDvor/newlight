@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookingSlotPicker } from "@/components/BookingSlotPicker";
 import { computeAvailableSlots, daysOffOf, weeklyMapToRows, DEFAULT_MIN_NOTICE_MINUTES } from "@/lib/availabilitySlots";
+import { bookingPageTitle, safeColor, type BookingBrand } from "@/lib/bookingBrand";
 
 const db = supabase as any;
 interface Cal { id: string; name: string; timezone: string; availability: any; min_notice_minutes: number | null; booking_title: string | null; booking_description: string | null; firm_name: string; client_id: string }
@@ -22,6 +23,8 @@ export default function FirmBookingPublic() {
   const [f, setF] = useState({ name: "", email: "", phone: "", company: "", notes: "" });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  // Dec 23 2026 (Niko): white-label page in the firm's name, owner, colors and logo (get_public_firm_branding).
+  const [brand, setBrand] = useState<BookingBrand | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,12 +32,28 @@ export default function FirmBookingPublic() {
       const { data } = await db.rpc("get_public_firm_calendar", { _slug_or_id: decodeURIComponent(slug || "") });
       const c: Cal | null = Array.isArray(data) ? data[0] ?? null : data;
       setCal(c);
+      const { data: b } = await db.rpc("get_public_firm_branding", { _slug_or_id: decodeURIComponent(slug || "") });
+      if (b) setBrand(b as BookingBrand);
       if (!c) return;
       const now = new Date();
       const { data: rows } = await db.rpc("get_public_firm_booked_slots", { _calendar_id: c.id, _from: now.toISOString(), _to: new Date(now.getTime() + 15 * 86400000).toISOString() });
       setBooked((rows || []).map((r: any) => ({ start: new Date(r._starts_at), end: new Date(r._ends_at) })));
     })();
   }, [slug]);
+
+  useEffect(() => {
+    if (!cal) return;
+    const t = bookingPageTitle(brand?.firm_name || cal.firm_name, brand?.owner_name || null);
+    document.title = t;
+    if (brand?.favicon || brand?.logo) {
+      let link = document.querySelector<HTMLLinkElement>("link[rel~='icon']");
+      if (!link) { link = document.createElement("link"); link.rel = "icon"; document.head.appendChild(link); }
+      link.href = (brand.favicon || brand.logo)!;
+    }
+    const desc = document.querySelector<HTMLMetaElement>("meta[name='description']");
+    if (desc) desc.content = `Book a time with ${brand?.owner_name || cal.name} at ${brand?.firm_name || cal.firm_name}.`;
+  }, [cal, brand]);
+  const color = safeColor(brand?.color) || "hsl(211,96%,56%)";
 
   const slots = useMemo(() => {
     if (!cal) return [];
@@ -57,8 +76,11 @@ export default function FirmBookingPublic() {
   };
 
   const shell = (children: React.ReactNode) => (
-    <div className="min-h-screen bg-[hsl(220,40%,6%)] px-4 py-10 text-white">
-      <div className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] p-6 sm:p-8">{children}</div>
+    <div className="min-h-screen bg-[#0f1115] px-4 py-10 text-white">
+      <div className="mx-auto max-w-xl overflow-hidden rounded-2xl border border-white/10 bg-white/[0.03]">
+        <div className="h-1.5" style={{ background: color }} />
+        <div className="p-6 sm:p-8">{children}</div>
+      </div>
     </div>
   );
 
@@ -68,15 +90,26 @@ export default function FirmBookingPublic() {
     <div className="text-center">
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15"><Check className="h-6 w-6 text-emerald-300" /></div>
       <p className="mt-4 text-lg font-bold">You're booked</p>
-      <p className="mt-1 text-sm text-white/70">{done} with {cal.name} at {cal.firm_name}.</p>
+      <p className="mt-1 text-sm text-white/70">{done} with {brand?.owner_name || cal.name} at {brand?.firm_name || cal.firm_name}.</p>
+      {brand?.confirmation && <p className="mt-3 text-sm text-white/60">{brand.confirmation}</p>}
     </div>,
   );
 
   return shell(
     <>
-      <p className="text-xs font-semibold uppercase tracking-widest text-sky-300/80">{cal.firm_name}</p>
-      <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold"><CalIcon className="h-5 w-5 text-sky-300" />{cal.booking_title || `Meet with ${cal.name}`}</h1>
-      {cal.booking_description && <p className="mt-2 text-sm text-white/60">{cal.booking_description}</p>}
+      <div className="flex items-center gap-3">
+        {brand?.logo && <img src={brand.logo} alt={brand.firm_name || cal.firm_name} className="h-10 max-w-[160px] object-contain" />}
+        <p className="text-xs font-semibold uppercase tracking-widest" style={{ color }}>{bookingPageTitle(brand?.firm_name || cal.firm_name, brand?.owner_name || null)}</p>
+      </div>
+      <div className="mt-4 flex items-start gap-3">
+        {brand?.headshot && <img src={brand.headshot} alt={brand.owner_name || ""} className="h-14 w-14 shrink-0 rounded-full object-cover" />}
+        <div className="min-w-0">
+          <h1 className="flex items-center gap-2 text-2xl font-bold"><CalIcon className="h-5 w-5" style={{ color }} />{brand?.title || cal.booking_title || `Meet with ${brand?.owner_name || cal.name}`}</h1>
+          {brand?.credentials && <p className="mt-0.5 text-xs text-white/55">{brand.credentials}</p>}
+        </div>
+      </div>
+      {(brand?.subtitle || cal.booking_description) && <p className="mt-2 text-sm text-white/60">{brand?.subtitle || cal.booking_description}</p>}
+      {brand?.bullets && <ul className="mt-3 space-y-1 text-sm text-white/70">{brand.bullets.split("\n").map((b) => b.trim()).filter(Boolean).map((b) => <li key={b} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" style={{ color }} />{b}</li>)}</ul>}
       <div className="mt-6">
         {slots.length ? <BookingSlotPicker slots={slots} selectedSlot={slot} onSelectSlot={setSlot} /> : <p className="text-sm text-white/60">No open times in the next two weeks. Please contact the firm directly.</p>}
       </div>
@@ -88,10 +121,10 @@ export default function FirmBookingPublic() {
         <div className="sm:col-span-2"><Label className="text-white/70">Anything we should know? (optional)</Label><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
       </div>
       {err && <p className="mt-3 text-sm text-red-300">{err}</p>}
-      <Button onClick={book} disabled={busy || !slot || !f.name.trim() || !f.email.trim() || !f.phone.trim()} className="mt-5 w-full bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]">
+      <Button onClick={book} disabled={busy || !slot || !f.name.trim() || !f.email.trim() || !f.phone.trim()} className="mt-5 w-full text-white hover:opacity-90" style={{ background: color }}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Book this time"}
       </Button>
-      <p className="mt-3 text-center text-[11px] text-white/40">By booking you agree {cal.firm_name} may contact you about this meeting.</p>
+      <p className="mt-3 text-center text-[11px] text-white/40">By booking you agree {brand?.firm_name || cal.firm_name} may contact you about this meeting.</p>
     </>,
   );
 }
