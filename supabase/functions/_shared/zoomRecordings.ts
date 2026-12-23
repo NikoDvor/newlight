@@ -42,6 +42,13 @@ async function streamToStorage(sb: any, downloadUrl: string, token: string, path
   return size;
 }
 
+/** Where a recording belongs: NewLight's admin account, or the sub-account whose calendar held the meeting. Pure. */
+export function recordingTarget(firmClientId: string | null) {
+  return firmClientId
+    ? { clientId: firmClientId, folder: firmClientId, events: "firm_bdr_calendar_events", leads: "firm_nl_bdr_leads" }
+    : { clientId: null, folder: "admin", events: "bdr_calendar_events", leads: "nl_bdr_leads" };
+}
+
 export async function saveZoomRecording(sb: any, payload: any): Promise<string> {
   const obj = payload?.payload?.object ?? {};
   const zoomId = obj.id ? String(obj.id) : null;
@@ -56,17 +63,26 @@ export async function saveZoomRecording(sb: any, payload: any): Promise<string> 
       .eq("zoom_meeting_id", zoomId).order("starts_at", { ascending: false }).limit(1).maybeSingle();
     ev = data;
   }
+  // Dec 23 2026 (Niko): sub-account meetings (firm calendars) save to that firm, not to NewLight's admin account.
+  let firm: string | null = null;
+  if (!ev && zoomId) {
+    const { data } = await sb.from("firm_bdr_calendar_events")
+      .select("id, user_id, lead_id, meeting_kind, title, starts_at, client_id")
+      .eq("zoom_meeting_id", zoomId).order("starts_at", { ascending: false }).limit(1).maybeSingle();
+    if (data) { ev = data; firm = data.client_id ?? null; }
+  }
+  const t = recordingTarget(firm);
   // Zoom's own download token when the event carries one; otherwise the host's token (the salesman's own
   // Zoom when the meeting was created there, else the company Zoom).
   const token: string = payload?.download_token || (await getAccessTokenForHost(ev?.user_id ?? null));
   let leadName: string | null = null;
   if (ev?.lead_id) {
-    const { data } = await sb.from("nl_bdr_leads").select("business_name").eq("id", ev.lead_id).maybeSingle();
+    const { data } = await sb.from(t.leads).select("business_name").eq("id", ev.lead_id).maybeSingle();
     leadName = data?.business_name ?? null;
   }
 
   const base = {
-    client_id: null, // admin-owned: NewLight system, not a sub-account (Dec 2026)
+    client_id: t.clientId, // null = NewLight's own meetings; a firm's meetings belong to the firm (Dec 23 2026)
     owner_user_id: ev?.user_id ?? null,
     event_id: ev?.id ?? null,
     lead_id: ev?.lead_id ?? null,
@@ -86,7 +102,7 @@ export async function saveZoomRecording(sb: any, payload: any): Promise<string> 
     .upsert(base, { onConflict: "zoom_uuid" }).select("id").single();
   if (error) throw error;
 
-  const folder = `admin/${ev?.user_id ?? "unassigned"}/${row.id}`; // NewLight's own files live under "admin" (Dec 2026)
+  const folder = `${t.folder}/${ev?.user_id ?? "unassigned"}/${row.id}`; // NewLight's own files under "admin", a firm's under "<client_id>" (storage rules read the first folder)
   const errors: string[] = [];
   const patch: Record<string, unknown> = {};
   let total = 0;
@@ -119,7 +135,7 @@ export async function saveZoomRecording(sb: any, payload: any): Promise<string> 
   }).eq("id", row.id);
 
   if (patch.transcript && ev?.id) {
-    await sb.from("bdr_calendar_events").update({ zoom_transcript: patch.transcript, zoom_transcript_fetched_at: new Date().toISOString() }).eq("id", ev.id);
+    await sb.from(t.events).update({ zoom_transcript: patch.transcript, zoom_transcript_fetched_at: new Date().toISOString() }).eq("id", ev.id);
   }
   return row.id;
 }
