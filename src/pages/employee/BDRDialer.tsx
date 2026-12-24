@@ -19,7 +19,8 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { parseLeadFlags, stripLeadFlags, getLeadPhones } from "@/lib/leadFlags";
 import CallScript from "@/components/employee/CallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
-import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, leadCallStats } from "@/lib/bdrOutcomes";
+import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, outcomesForLead, RECRUITER_CANDIDATE_OUTCOMES, leadCallStats } from "@/lib/bdrOutcomes";
+import { signalDetail, laneLine, type SignalDetail } from "@/lib/signalDetail";
 import { getAccountScope } from "@/lib/accountScope";
 import { TIER_LABEL } from "@/lib/signalLeads"
 import { PLATFORMS, platformLabel, platformsOf, filterByPlatforms, compareSignalLeads, type Platform } from "@/lib/signalSources";
@@ -69,6 +70,10 @@ interface Lead {
   why_now?: string | null;
   signal_closed_reason?: string | null;
   signal_origins?: string[] | null;
+  signal_lane?: string | null;
+  signal_list?: string | null;
+  search_id?: string | null;
+  signal_pool_id?: string | null;
   crm_deal_id: string | null;
   pool_firm_id?: string | null;
   _claimConflict?: boolean;
@@ -165,6 +170,8 @@ const DIALER_TABLE_WIDTH = DIALER_COLS.reduce((a, b) => a + b, 0);
 export default function BDRDialer() {
   // Dec 23 2026: a recruiter account logs recruiting outcomes (bdrOutcomes.ts outcomesFor).
   const OUTCOMES = useMemo(() => outcomesFor(getAccountScope()?.firmType), []);
+  // Recruiter accounts: calls to advisors (candidate list) use the candidate outcomes; lookups and stats know both.
+  const ALL_OUTCOMES = useMemo(() => getAccountScope()?.firmType === "recruiter" ? [...OUTCOMES, ...RECRUITER_CANDIDATE_OUTCOMES.filter((o) => !OUTCOMES.some((x) => x.label === o.label))] : OUTCOMES, [OUTCOMES]);
   const [quickLead, setQuickLead] = useState<QuickLead | null>(null);
   const navigate = useNavigate();
   const { activeClientId } = useWorkspace();
@@ -192,6 +199,9 @@ export default function BDRDialer() {
   // Recruiter accounts: one list per platform (AdvizorPro core + CFP Board, Indeed, LinkedIn), any combination at once.
   const isRecruiterAcct = getAccountScope()?.firmType === "recruiter";
   const [platforms, setPlatforms] = useState<Platform[]>([]);
+  // Firm facts + decision makers for signal leads (kept on firm_lead_pool.data by the pull), and job-search titles.
+  const [sigDet, setSigDet] = useState<Record<string, SignalDetail>>({});
+  const [searchTitles, setSearchTitles] = useState<Record<string, string>>({});
   // Area/town order = the salesman's city queue (Territories). Lists show in the order they're worked,
   // and leads inside an area list are sorted town by town.
   const [listOrder, setListOrder] = useState<Record<string, number>>({});
@@ -290,7 +300,7 @@ export default function BDRDialer() {
       const db = supabase as any;
       const [{ data: leadRows }, { data: outcomeRows }, { data: dialRows }, { data: meetRows }] = await Promise.all([
         fetchAllRows((from, to) => db.from("nl_bdr_leads")
-          .select("id, business_name, owner_name, phone, front_desk_phone, owner_direct_phone, city, state, niche, list_name, called, dialed_at, notes, callback_at, website, has_booking_system, booking_system_exists, booking_platform, booking_system_platform, booking_system_methods, booking_system_checked_at, phone_type, booking_link, booking_link_is_owner, owner_calendar_confirmed, owner_booking_link, owner_booking_link_send_ready, self_booking_widget_non_owner, dialer_bookable, pipeline_stage, crm_deal_id, pool_firm_id, closed_out_at, signal_tier, why_now, signal_closed_reason, signal_origins")
+          .select("id, business_name, owner_name, phone, front_desk_phone, owner_direct_phone, city, state, niche, list_name, called, dialed_at, notes, callback_at, website, has_booking_system, booking_system_exists, booking_platform, booking_system_platform, booking_system_methods, booking_system_checked_at, phone_type, booking_link, booking_link_is_owner, owner_calendar_confirmed, owner_booking_link, owner_booking_link_send_ready, self_booking_widget_non_owner, dialer_bookable, pipeline_stage, crm_deal_id, pool_firm_id, closed_out_at, signal_tier, why_now, signal_closed_reason, signal_origins, signal_lane, signal_list, search_id, signal_pool_id")
           .eq("user_id", user.id).is("released_at", null)
           .order("created_at", { ascending: false }).order("id").range(from, to)),
         fetchAllRows((from, to) => db.from("bdr_call_outcomes")
@@ -427,6 +437,26 @@ export default function BDRDialer() {
     if (isRecruiterAcct) for (const l of modeLeads) for (const p of platformsOf(l)) c[p] = (c[p] || 0) + 1;
     return c;
   }, [modeLeads, isRecruiterAcct]);
+  useEffect(() => {
+    if (!isRecruiterAcct) return;
+    const pools = [...new Set(leads.map((l) => l.signal_pool_id).filter((x): x is string => !!x && !(x in sigDet)))].slice(0, 400);
+    const searches = [...new Set(leads.map((l) => l.search_id).filter((x): x is string => !!x && !(x in searchTitles)))];
+    if (!pools.length && !searches.length) return;
+    (async () => {
+      const db = supabase as any;
+      const add: Record<string, SignalDetail> = {};
+      for (let i = 0; i < pools.length; i += 200) {
+        const { data } = await db.from("firm_lead_pool").select("id, data").in("id", pools.slice(i, i + 200));
+        for (const p of data || []) add[p.id] = signalDetail(p.data);
+      }
+      for (const id of pools) if (!add[id]) add[id] = signalDetail(null);
+      setSigDet((prev) => ({ ...prev, ...add }));
+      if (searches.length) {
+        const { data } = await db.from("firm_searches").select("id, title, location").in("id", searches);
+        setSearchTitles((prev) => ({ ...prev, ...Object.fromEntries((data || []).map((s: any) => [s.id, [s.title, s.location].filter(Boolean).join(" · ")])) }));
+      }
+    })();
+  }, [leads, isRecruiterAcct]); // eslint-disable-line react-hooks/exhaustive-deps
   const okNiche = useCallback((l: Lead) => activeNiche === ALL_NICHES || nicheOf(l) === activeNiche, [activeNiche]);
   const okState = useCallback((l: Lead) => activeState === ALL_STATES || stateOf(l) === activeState, [activeState]);
   const okCity = useCallback((l: Lead) => activeCity === ALL_CITIES || cityOf(l) === activeCity, [activeCity]);
@@ -560,7 +590,7 @@ export default function BDRDialer() {
 
 
   const stats = useMemo(() => {
-    const counts: Record<string, number> = Object.fromEntries(OUTCOMES.map(o => [o.label, 0]));
+    const counts: Record<string, number> = Object.fromEntries(ALL_OUTCOMES.map(o => [o.label, 0]));
     let total = 0;
     const visibleIds = new Set(visibleLeads.map(l => l.id));
     for (const o of outcomes) {
@@ -750,7 +780,7 @@ export default function BDRDialer() {
 
   const setOutcomeFor = useCallback(async (lead: Lead, label: string, callbackAt?: string | null, mode?: "replace" | "add") => {
     if (!userId || !label) return;
-    const def = OUTCOMES.find(o => o.label === label);
+    const def = ALL_OUTCOMES.find(o => o.label === label);
     if (!def) return;
     const inbound = inboundFor === lead.id;
     if (def.label === "Schedule Callback" && !callbackAt) {
@@ -1254,6 +1284,8 @@ export default function BDRDialer() {
                 const pinned = false;
                 const det = lead.pool_firm_id ? detailsByLead[lead.id] : undefined;
                 const isPool = !!lead.pool_firm_id;
+                const sd = lead.signal_pool_id ? sigDet[lead.signal_pool_id] : undefined;
+                const rowOutcomes = outcomesForLead(getAccountScope()?.firmType, lead);
                 return (
                   <tr key={lead.id}
                     ref={(el) => { rowRefs.current[lead.id] = el; }}
@@ -1285,6 +1317,7 @@ export default function BDRDialer() {
                           {lead.why_now && <p className="text-[11px] font-normal text-white/60" title={lead.why_now}>{lead.why_now.split("\n")[0]}</p>}
                         </div>
                       )}
+                      {sd && (() => { const ln = laneLine(lead.signal_lane, sd, lead.search_id ? searchTitles[lead.search_id] : null); return ln ? <p className="mt-0.5 text-[11px] font-normal text-[hsl(211,96%,74%)]">{ln}</p> : null; })()}
                       {lead.signal_closed_reason && (
                         <div className="mt-1"><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(38,95%,58%,.16)", color: "hsl(38,95%,70%)" }} title={lead.signal_closed_reason}>Signal closed · you decide</span></div>
                       )}
@@ -1376,6 +1409,22 @@ export default function BDRDialer() {
                       ) : (() => {
                         const flags = parseLeadFlags(lead.owner_name);
                         const cleaned = stripLeadFlags(lead.owner_name);
+                        if (sd && sd.contacts.length && lead.signal_lane !== "candidate") return (
+                          <div className="flex flex-col gap-1.5">
+                            {sd.contacts.slice(0, 3).map((c) => (
+                              <div key={c.full_name} className="text-xs leading-snug">
+                                <span className="font-semibold text-white">{c.full_name}</span>{c.is_owner ? <span className="ml-1 rounded px-1 text-[9px] font-bold" style={{ background: "hsla(142,72%,42%,.15)", color: "hsl(142,72%,52%)" }}>Owner</span> : null}
+                                {c.title && <span className="block text-[11px] text-white/50">{c.title}</span>}
+                                {[["Mobile", c.mobile_phone], ["Office", c.office_phone]].filter(([, n]) => n).map(([k, n]) => (
+                                  <a key={k} href={`tel:${n}`} onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, lead.state) || !outcomeGuard(e, lead)) return; recordDial(lead.id); }}
+                                    className="mr-2 inline-flex items-center gap-1 font-mono text-[11px] hover:underline" style={{ color: "hsl(211,96%,68%)" }}><Phone className="h-3 w-3" />{k} {n}</a>
+                                ))}
+                                {c.email && <span className="block text-[10px] text-white/45">{c.email}</span>}
+                              </div>
+                            ))}
+                            {sd.contacts.length > 3 && <span className="text-[10px] text-white/40">+{sd.contacts.length - 3} more in the lead sheet</span>}
+                          </div>
+                        );
                         return (
                           <div className="flex flex-col gap-1">
                             <span>{cleaned || "—"}</span>
@@ -1513,10 +1562,10 @@ export default function BDRDialer() {
                         : ([lead.city, lead.state].filter(Boolean).join(", ") || "—")}
                     </td>
                     <td className="px-3 py-3 border-b border-white/5 text-xs text-white/70 whitespace-nowrap">
-                      {isPool ? (fmtAum(det?.firm?.aum) || "—") : "—"}
+                      {isPool ? (fmtAum(det?.firm?.aum) || "—") : sd?.firm?.aum ? <span title={[sd.firm.aum_growth_1y_pct != null ? `1 yr ${sd.firm.aum_growth_1y_pct}%` : null, sd.firm.aum_growth_3y_pct != null ? `3 yr ${sd.firm.aum_growth_3y_pct}%` : null].filter(Boolean).join(" · ")}>{fmtAum(sd.firm.aum)}{sd.firm.aum_growth_1y_pct != null ? <span className="block text-[10px] text-white/45">{sd.firm.aum_growth_1y_pct > 0 ? "+" : ""}{Math.round(sd.firm.aum_growth_1y_pct)}% 1y</span> : null}</span> : "—"}
                     </td>
                     <td className="px-3 py-3 border-b border-white/5 text-xs text-white/70 whitespace-nowrap">
-                      {isPool ? (det?.firm?.employees != null ? det.firm.employees : "—") : "—"}
+                      {isPool ? (det?.firm?.employees != null ? det.firm.employees : "—") : sd?.firm?.employees != null ? <span>{sd.firm.employees}{sd.firm.total_reps != null ? <span className="block text-[10px] text-white/45">{sd.firm.total_reps} advisors</span> : null}</span> : "—"}
                     </td>
                     <td className="px-3 py-3 border-b border-white/5 text-xs text-white/70 whitespace-nowrap">
                       {isPool ? (
@@ -1525,7 +1574,7 @@ export default function BDRDialer() {
                             {det.calls.length}{det.calls[0]?.called_at ? ` · ${new Date(det.calls[0].called_at).toLocaleDateString([], { month: "short", day: "numeric" })}` : ""}
                           </span>
                         ) : "…"
-                      ) : "—"}
+                      ) : leadCalls.get(lead.id) ? (() => { const c = leadCalls.get(lead.id)!; return <span title={`Last call ${new Date(c.last).toLocaleString()}`}>{c.n} · {new Date(c.last).toLocaleDateString([], { month: "short", day: "numeric" })}</span>; })() : (isRecruiterAcct ? "0" : "—")}
                     </td>
                     <td className="px-3 py-3 border-b border-white/5 break-words">
                       {lead.website ? (
@@ -1598,26 +1647,26 @@ export default function BDRDialer() {
                         style={{ background: current ? "hsla(211,96%,56%,.08)" : "hsla(0,0%,100%,.02)" }}
                       >
                         <option value="" className="bg-[hsl(220,35%,12%)]">— Select outcome —</option>
-                        {current && !OUTCOMES.some(o => o.label === current) && (
+                        {current && !rowOutcomes.some(o => o.label === current) && (
                           <option value={current} className="bg-[hsl(220,35%,12%)]">{current}</option>
                         )}
                         <optgroup label="No Contact">
-                          {OUTCOMES.filter(o => o.category === "no_contact").map(o => (
+                          {rowOutcomes.filter(o => o.category === "no_contact").map(o => (
                             <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
                           ))}
                         </optgroup>
                         <optgroup label="Positive">
-                          {OUTCOMES.filter(o => o.category === "positive").map(o => (
+                          {rowOutcomes.filter(o => o.category === "positive").map(o => (
                             <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
                           ))}
                         </optgroup>
                         <optgroup label="Objections">
-                          {OUTCOMES.filter(o => o.category === "objection").map(o => (
+                          {rowOutcomes.filter(o => o.category === "objection").map(o => (
                             <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
                           ))}
                         </optgroup>
                         <optgroup label="Closed">
-                          {OUTCOMES.filter(o => o.category === "closed").map(o => (
+                          {rowOutcomes.filter(o => o.category === "closed").map(o => (
                             <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
                           ))}
                         </optgroup>

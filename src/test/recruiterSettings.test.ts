@@ -2,10 +2,11 @@ import { describe, it, expect } from "vitest";
 import { emptyRecruiterSetup, recruiterSetupProblems, recruiterWaiting, recruiterRow, isDialingDay } from "@/lib/recruiterSettings";
 
 describe("recruiter connections and add-ons (Dec 23 2026)", () => {
-  it("defaults: weekdays on, 200–350 a day (4 pulls of 50), 120 firms / 80 candidates, Loxo history in", () => {
+  it("defaults (Mike meeting): weekdays on, 40 business leads a day in 2 batches of 20, 50 candidates per weekly run, A-tier only, 40% M&A, Loxo history in", () => {
     const s = emptyRecruiterSetup();
     expect(s.dialing_days).toEqual([1, 2, 3, 4, 5]);
-    expect([s.daily_min, s.daily_max, s.firm_share, s.candidate_share, s.pulls_per_night, s.leads_per_pull]).toEqual([200, 350, 120, 80, 4, 50]);
+    expect([s.daily_min, s.daily_max, s.firm_share, s.candidate_share, s.pulls_per_night, s.leads_per_pull]).toEqual([40, 40, 40, 50, 2, 20]);
+    expect([s.ma_pct, s.min_tier, s.fill_short_with_b, s.email_drip?.on, s.email_drip?.daily_cap]).toEqual([40, "A", false, false, 800]);
     expect(s.ats_history_import && s.push_calls_to_ats).toBe(true);
     expect(recruiterSetupProblems(s)).toEqual([]);
   });

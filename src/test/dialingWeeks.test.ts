@@ -40,3 +40,10 @@ describe("short morning list (Dec 23 2026)", () => {
     expect(shortfallStatus({ dialingDay: true, localHour: 9, loadedToday: 260, floor: 250 })).toBeNull();
   });
 });
+
+describe("lead-mix-only week rows (Dec 23 2026)", () => {
+  it("a week saved only for its lead mix keeps the default dialing days", async () => {
+    const { daysForWeek } = await import("@/lib/dialingWeeks");
+    expect(daysForWeek([{ week_start: "2026-12-28", days: null }], [1, 2, 3], "2026-12-28")).toEqual({ days: [1, 2, 3], custom: false });
+  });
+});

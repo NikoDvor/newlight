@@ -7,7 +7,8 @@
  */
 import { DAY_NAMES } from "@/lib/recruiterSettings";
 
-export interface DialingWeek { week_start: string; days: number[] }
+/** days null = a row saved only for that week's lead mix (Dec 23 2026); the default days apply. */
+export interface DialingWeek { week_start: string; days: number[] | null }
 
 /** "YYYY-MM-DD" of a moment in a time zone. */
 export function localDay(at: Date, tz: string): string {
@@ -23,8 +24,8 @@ export const nextWeekStart = (day: string) => addDays(weekStartOf(day), 7);
 
 /** The dialing days for a week: that week's own choice, else the default pattern. */
 export function daysForWeek(weeks: DialingWeek[], defaults: number[], weekStart: string): { days: number[]; custom: boolean } {
-  const w = weeks.find((x) => x.week_start === weekStart);
-  return w ? { days: [...w.days].sort(), custom: true } : { days: [...defaults].sort(), custom: false };
+  const w = weeks.find((x) => x.week_start === weekStart && Array.isArray(x.days));
+  return w ? { days: [...(w.days as number[])].sort(), custom: true } : { days: [...defaults].sort(), custom: false };
 }
 /** Is this local day a dialing day? */
 export function isDialingDate(weeks: DialingWeek[], defaults: number[], day: string): boolean {
@@ -46,7 +47,7 @@ export function daysLabel(days: number[]): string {
 export function needsDialingTodo(o: { live: boolean; signalLeadsOn: boolean; today: string; weeks: DialingWeek[]; checkinDay?: string | null }): { due: string; weekStart: string } | null {
   if (!o.live || !o.signalLeadsOn) return null;
   const weekStart = nextWeekStart(o.today);
-  if (o.weeks.some((w) => w.week_start === weekStart)) return null;
+  if (o.weeks.some((w) => w.week_start === weekStart && Array.isArray(w.days))) return null;
   const lastCall = addDays(weekStart, -3);
   const from = o.checkinDay && o.checkinDay >= weekStartOf(o.today) && o.checkinDay < lastCall ? o.checkinDay : lastCall;
   if (o.today < from) return null;

@@ -57,7 +57,7 @@ BEGIN
     IF coalesce((r.addons->>'signal_leads')::boolean, true) = false THEN CONTINUE; END IF;
     today := (now() AT TIME ZONE r.tz)::date;
     nxt := today - (extract(isodow FROM today)::int - 1) + 7;
-    IF EXISTS (SELECT 1 FROM firm_dialing_weeks WHERE client_id = r.id AND week_start = nxt) THEN CONTINUE; END IF;
+    IF EXISTS (SELECT 1 FROM firm_dialing_weeks WHERE client_id = r.id AND week_start = nxt AND days IS NOT NULL) THEN CONTINUE; END IF;
     SELECT ev.user_id, (ev.starts_at AT TIME ZONE r.tz)::date INTO host, checkin FROM bdr_calendar_events ev
      WHERE ev.client_id = r.id AND ev.meeting_kind = 'service' AND coalesce(ev.attendance, 'pending') NOT IN ('cancelled', 'rescheduled')
        AND (ev.starts_at AT TIME ZONE r.tz)::date >= nxt - 7 AND (ev.starts_at AT TIME ZONE r.tz)::date < nxt
@@ -117,10 +117,12 @@ BEGIN
       stacked := stacked + 1; CONTINUE;
     END IF;
     INSERT INTO firm_lead_pool (client_id, source, external_id, business_name, contact_name, title, phone, phone_normalized, email, city, state,
-      is_business, data, status, list_kind, crd, tier, tier_rank, signals, why_now, fit_score, last_signal_at, origins)
+      is_business, data, status, list_kind, crd, tier, tier_rank, signals, why_now, fit_score, last_signal_at, origins, lane, search_id)
     VALUES (p_client_id, 'signal', coalesce(crd_, em, ph, l->>'name'), l->>'name', nullif(l->>'contact_name', ''), nullif(l->>'title', ''), nullif(l->>'phone', ''), ph, em,
       nullif(l->>'city', ''), nullif(upper(l->>'state'), ''), l->>'list' = 'firm', coalesce(l->'columns', '{}'::jsonb), 'new', l->>'list', crd_, l->>'tier', (l->>'tier_rank')::int,
-      coalesce(l->'signals', '[]'::jsonb), l->>'why_now', nullif(l->>'fit_score', '')::numeric, nullif(l->>'last_signal_at', '')::date, '{advizorpro}');
+      coalesce(l->'signals', '[]'::jsonb), l->>'why_now', nullif(l->>'fit_score', '')::numeric, nullif(l->>'last_signal_at', '')::date, '{advizorpro}',
+      coalesce(nullif(l->>'lane', ''), CASE WHEN l->>'list' = 'candidate' THEN 'candidate' ELSE 'salary' END),
+      CASE WHEN l->>'search_id' ~ '^[0-9a-f-]{36}$' THEN (l->>'search_id')::uuid END);
     added := added + 1;
   END LOOP;
 
@@ -137,8 +139,8 @@ BEGIN
      AND private.firm_is_dialing_day(p_client_id, (now() AT TIME ZONE tz)::date) THEN
     SELECT count(*) INTO today_n FROM firm_nl_bdr_leads WHERE client_id = p_client_id AND lead_source = 'signal'
       AND (created_at AT TIME ZONE tz)::date = (now() AT TIME ZONE tz)::date;
-    room := greatest(0, s.daily_max - today_n);
-    IF room > 0 THEN moved := private.firm_signal_claim(p_client_id, room, private.firm_signal_owner(p_client_id)); END IF;
+    -- Dec 23 2026 (Mike meeting): same lane split and tier rule as the morning release (private.firm_signal_release_for)
+    moved := private.firm_signal_release_for(p_client_id);
   END IF;
 
   INSERT INTO firm_signal_pulls (client_id, source, received, added, stacked, skipped, moved_to_dialer, closures, shortfall_reason)
@@ -293,11 +295,12 @@ BEGIN
     ORDER BY p.tier_rank NULLS LAST, ('advizorpro' = ANY (p.origins)) DESC, cardinality(p.origins) DESC, p.last_signal_at DESC NULLS LAST, p.fit_score DESC NULLS LAST, p.created_at
     LIMIT greatest(0, least(coalesce(p_count, 25), 500)) FOR UPDATE SKIP LOCKED LOOP
     INSERT INTO firm_nl_bdr_leads (client_id, user_id, business_name, owner_name, phone, phone_normalized, email, city, state, crd,
-      lead_source, source_type, list_name, status, pipeline_stage, notes, signal_tier, signal_list, why_now, signal_pool_id, signal_origins)
+      lead_source, source_type, list_name, status, pipeline_stage, notes, signal_tier, signal_list, why_now, signal_pool_id, signal_origins, signal_lane, search_id)
     VALUES (p_client_id, p_rep, coalesce(nullif(r.business_name, ''), nullif(r.contact_name, ''), 'Lead'), r.contact_name, r.phone,
       CASE WHEN length(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g')) >= 10 THEN right(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g'), 10) END,
       r.email, r.city, r.state, r.crd, 'signal', 'signal', CASE WHEN r.list_kind = 'candidate' THEN 'Candidate signals' ELSE 'Hiring signals' END,
-      'new_lead', 'cold', r.why_now, r.tier, r.list_kind, r.why_now, r.id, CASE WHEN cardinality(r.origins) > 0 THEN r.origins ELSE '{advizorpro}' END);
+      'new_lead', 'cold', r.why_now, r.tier, r.list_kind, r.why_now, r.id, CASE WHEN cardinality(r.origins) > 0 THEN r.origins ELSE '{advizorpro}' END,
+      coalesce(r.lane, CASE WHEN r.list_kind = 'candidate' THEN 'candidate' ELSE 'salary' END), r.search_id);
     UPDATE firm_lead_pool SET assigned_to = p_rep, status = 'working', updated_at = now() WHERE id = r.id;
     n := n + 1;
   END LOOP;
@@ -314,11 +317,12 @@ BEGIN
     ORDER BY p.tier_rank NULLS LAST, ('advizorpro' = ANY (p.origins)) DESC, cardinality(p.origins) DESC, p.last_signal_at DESC NULLS LAST, p.fit_score DESC NULLS LAST, p.created_at
     LIMIT least(p_count, 500) FOR UPDATE SKIP LOCKED LOOP
     INSERT INTO firm_nl_bdr_leads (client_id, user_id, business_name, owner_name, phone, phone_normalized, email, city, state, crd,
-      lead_source, source_type, list_name, status, pipeline_stage, notes, signal_tier, signal_list, why_now, signal_pool_id, signal_origins)
+      lead_source, source_type, list_name, status, pipeline_stage, notes, signal_tier, signal_list, why_now, signal_pool_id, signal_origins, signal_lane, search_id)
     VALUES (p_client_id, p_rep, coalesce(nullif(r.business_name, ''), nullif(r.contact_name, ''), 'Lead'), r.contact_name, r.phone,
       CASE WHEN length(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g')) >= 10 THEN right(regexp_replace(coalesce(r.phone_normalized, r.phone, ''), '\D', '', 'g'), 10) END,
       r.email, r.city, r.state, r.crd, 'signal', 'signal', CASE WHEN r.list_kind = 'candidate' THEN 'Candidate signals' ELSE 'Hiring signals' END,
-      'new_lead', 'cold', r.why_now, r.tier, r.list_kind, r.why_now, r.id, CASE WHEN cardinality(r.origins) > 0 THEN r.origins ELSE '{advizorpro}' END);
+      'new_lead', 'cold', r.why_now, r.tier, r.list_kind, r.why_now, r.id, CASE WHEN cardinality(r.origins) > 0 THEN r.origins ELSE '{advizorpro}' END,
+      coalesce(r.lane, CASE WHEN r.list_kind = 'candidate' THEN 'candidate' ELSE 'salary' END), r.search_id);
     UPDATE firm_lead_pool SET assigned_to = p_rep, status = 'working', updated_at = now() WHERE id = r.id;
     n := n + 1;
   END LOOP;
@@ -387,11 +391,12 @@ BEGIN
       on_list := on_list + 1; CONTINUE;
     END IF;
     INSERT INTO firm_lead_pool (client_id, source, external_id, business_name, contact_name, title, phone, phone_normalized, email, city, state,
-      is_business, data, status, list_kind, tier, tier_rank, signals, why_now, last_signal_at, origins)
+      is_business, data, status, list_kind, tier, tier_rank, signals, why_now, last_signal_at, origins, lane)
     VALUES (p_client_id, 'signal', p_origin || ':' || key || ':' || coalesce(st, ''), nm, nullif(r->>'contact_name', ''), nullif(r->>'title', ''), nullif(r->>'phone', ''), ph,
       nullif(lower(r->>'email'), ''), nullif(r->>'city', ''), st, v_kind = 'firm',
       jsonb_strip_nulls(jsonb_build_object('job_title', r->>'title', 'pay', r->>'pay', 'posted', r->>'posted', 'link', r->>'url', 'remote', (r->>'remote')::boolean)),
-      CASE WHEN ph IS NULL THEN 'needs_enrichment' ELSE 'new' END, v_kind, v_tier, v_rank, jsonb_build_array(sig), r->>'why_now', current_date, ARRAY[p_origin])
+      CASE WHEN ph IS NULL THEN 'needs_enrichment' ELSE 'new' END, v_kind, v_tier, v_rank, jsonb_build_array(sig), r->>'why_now', current_date, ARRAY[p_origin],
+      CASE WHEN v_kind = 'candidate' THEN 'candidate' ELSE 'salary' END)
     ON CONFLICT (client_id, source, external_id) WHERE external_id IS NOT NULL DO NOTHING;
     IF NOT FOUND THEN on_list := on_list + 1; CONTINUE; END IF;  -- pasted before and already handled
     IF ph IS NULL THEN waiting := waiting + 1; ELSE added := added + 1; END IF;

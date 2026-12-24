@@ -47,6 +47,29 @@ export const RECRUITER_OUTCOMES: { label: string; objection: string | null; cate
   { label: "Not Interested", objection: "Not Interested", category: "objection" },
 ];
 
+/** Dec 23 2026 (Mike meeting): recruiter calls to ADVISORS (the candidate list) — a different conversation from a
+ *  hiring firm. Shared labels keep NewLight's text so call stats count the same way. */
+export const RECRUITER_CANDIDATE_OUTCOMES: { label: string; objection: string | null; category: OutcomeCategory }[] = [
+  { label: "Won", objection: null, category: "closed" },
+  { label: "Lost", objection: null, category: "closed" },
+  { label: "Open to a Move", objection: null, category: "positive" },
+  { label: "Send Me Roles", objection: null, category: "positive" },
+  { label: "Schedule Callback", objection: null, category: "positive" },
+  { label: "Referred Someone", objection: null, category: "positive" },
+  { label: "Didn't Answer", objection: null, category: "no_contact" },
+  { label: "Left a Voicemail", objection: null, category: "no_contact" },
+  { label: "Wrong Number", objection: null, category: "no_contact" },
+  { label: "Not Now", objection: "Not Now", category: "objection" },
+  { label: "Happy Where I Am", objection: "Happy Where I Am", category: "objection" },
+  { label: "Need to Think", objection: "Need to Think", category: "objection" },
+  { label: "Not Interested", objection: "Not Interested", category: "objection" },
+];
+/** Which outcome list a lead gets: candidates on a recruiter account get the candidate list. */
+export function outcomesForLead(firmType: string | null | undefined, lead: { signal_lane?: string | null; signal_list?: string | null }) {
+  if (firmType === "recruiter" && (lead.signal_lane === "candidate" || lead.signal_list === "candidate")) return RECRUITER_CANDIDATE_OUTCOMES;
+  return outcomesFor(firmType);
+}
+
 /** The dialer's outcome list for an account: recruiters get recruiting outcomes, everyone else NewLight's. */
 export const outcomesFor = (firmType?: string | null) => (firmType === "recruiter" ? RECRUITER_OUTCOMES : OUTCOMES);
 
@@ -55,7 +78,7 @@ export function stageForOutcome(label: string, fallback?: string | null): "cold"
   if (label === "Lost") return "cold";
   if (label === "Schedule Callback") return "hot";
   if (label === "Call Back" || label === "Come Back") return "warm";
-  if (label === "Didn't Answer" || label === "Left a Voicemail") return ((fallback as any) || "cold");
+  if (label === "Didn't Answer" || label === "Left a Voicemail" || label === "Wrong Number") return ((fallback as any) || "cold");
   return "warm";
 }
 

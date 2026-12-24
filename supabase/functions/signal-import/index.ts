@@ -6,6 +6,7 @@
 //                              stacked) and the strongest move into the dialer up to the cap; closures are applied at 9 PM.
 // Only the key's hash is stored (firm_recruiter_settings.import_key_hash). Rules: _shared/signalRules.ts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
+import { laneSplit } from "../_shared/leadPlan.ts";
 import { MAX_ALERTS_PER_CALL, normalizeAlertRow } from "../_shared/alertRows.ts";
 import { MAX_CLOSURES_PER_CALL, MAX_LEADS_PER_CALL, normalizeClosure, normalizeSignalLead } from "../_shared/signalRules.ts";
 
@@ -19,7 +20,7 @@ Deno.serve(async (req) => {
   const key = (req.headers.get("x-import-key") || "").trim();
   if (!/^nlsig_[0-9a-f]{48}$/.test(key)) return json({ error: "Missing or invalid import key" }, 401);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-  const { data: s } = await sb.from("firm_recruiter_settings").select("client_id, dialing_days, daily_min, daily_max, firm_share, candidate_share, addons, pulls_per_night, leads_per_pull").eq("import_key_hash", await sha256(key)).maybeSingle();
+  const { data: s } = await sb.from("firm_recruiter_settings").select("client_id, dialing_days, daily_min, daily_max, firm_share, candidate_share, addons, pulls_per_night, leads_per_pull, ma_pct, min_tier, fill_short_with_b, search_run_dow").eq("import_key_hash", await sha256(key)).maybeSingle();
   if (!s) return json({ error: "Unknown import key" }, 401);
   const { data: client } = await sb.from("clients").select("business_name, timezone, status").eq("id", s.client_id).maybeSingle();
   if (!client || client.status === "archived") return json({ error: "Account not active" }, 403);
@@ -42,7 +43,13 @@ Deno.serve(async (req) => {
       signal_leads_on: s.addons?.signal_leads !== false, waiting: (sum as any) ?? null,
       // Overnight plan: each pull takes up to leads_per_pull, fully enriched, strongest tier first; the 7:45 AM release
       // moves the best into the dialer.
-      pulls_per_night: s.pulls_per_night ?? 4, leads_per_pull: s.leads_per_pull ?? 50,
+      pulls_per_night: s.pulls_per_night ?? 2, leads_per_pull: s.leads_per_pull ?? 20,
+      // Dec 23 2026 (Mike meeting): business leads split into salary-role firms and M&A firms; tier A only unless set
+      // lower. Send each lead with lane 'salary' | 'ma' (M&A: an owner with 75%+, signal type 'ma_target').
+      lead_mix: { ...laneSplit(s.firm_share ?? 40, s.ma_pct ?? 40), ma_pct: s.ma_pct ?? 40, min_tier: s.min_tier ?? "A", fill_short_with_b: !!s.fill_short_with_b },
+      // Candidate runs: for each open job search with run_today, find up to its quota of advisors matching its
+      // requirements and send them as list 'candidate' with that search_id.
+      searches: (await sb.rpc("firm_search_runs", { p_client_id: s.client_id })).data ?? [],
       // Pasted CFP Board / Indeed / LinkedIn posts that have no phone yet: look these firms up in AdvizorPro first and
       // send them back as leads with the same name and state; they merge and become callable.
       to_enrich: (await sb.rpc("firm_signal_to_enrich", { p_client_id: s.client_id, p_limit: 100 })).data ?? [],
@@ -50,7 +57,7 @@ Deno.serve(async (req) => {
       // email connector, read-only) received after alerts_read_through, then POST { action: "alerts", alerts: [...] }.
       alert_inbox: s.addons?.alert_inbox?.connector_on ? { address: s.addons.alert_inbox.address || null, platforms: s.addons.alert_inbox.platforms || [], read_through: s.addons.alert_inbox.read_through || null,
         format: "POST { action: 'alerts', alerts: [{ platform: 'linkedin'|'indeed'|'cfp_board', kind: 'jobs'|'people', name (firm, or person for people), title, firm (people only), city, state, pay, posted, url, received_at }] }" } : null,
-      format: "POST { leads: [{ list: 'firm'|'candidate', name, contact_name, title, crd, email, phone, city, state, linkedin, fit_score, signals: [{ type, label, date: 'YYYY-MM-DD', source, url }], columns: {…} }], closures: [{ kind: 'position_filled'|'candidate_moved'|'firm_gone'|'job_removed', crd|email|phone, detail, date, source }] }" });
+      format: "POST { leads: [{ list: 'firm'|'candidate', lane: 'salary'|'ma'|'candidate', search_id (candidates), name, contact_name, title, crd, email, phone, city, state, linkedin, fit_score, signals: [{ type, label, date: 'YYYY-MM-DD', source, url }], firm_detail: { aum, aum_growth_1y_pct, aum_growth_3y_pct, employees, total_reps, advisory_clients, avg_account_size, custodians, fee_structures, ownership, owner_75_pct, advisors_lost_12m, role_posted, role_pay, role_posted_on, role_source, website, linkedin_url }, contacts: [{ full_name, title, is_owner, mobile_phone, office_phone, email, linkedin_url, years_experience, designations, licenses, prior_firm, current_firm_since, crd }], columns: {…} }], closures: [{ kind: 'position_filled'|'candidate_moved'|'firm_gone'|'job_removed', crd|email|phone, detail, date, source }] }" });
   }
 
   const rawLeads = Array.isArray(body.leads) ? body.leads : [];

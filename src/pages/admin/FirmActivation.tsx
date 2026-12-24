@@ -24,7 +24,8 @@ import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER
 import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
 import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@/lib/firmGoLive";
 
-import { ALERT_SOURCES, emptyAlertInbox, DAY_NAMES, RECRUITER_ADDONS, pullTimes, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
+import { laneSplit } from "@/lib/leadPlan";
+import { ALERT_SOURCES, emptyAlertInbox, emptyEmailDrip, DEFAULT_FACEBOOK_DM, DAY_NAMES, RECRUITER_ADDONS, pullTimes, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
 
 import { BILLING_MODES, helpFor, type BillingMode } from "@/lib/form4Help";
 import { InfoTip } from "@/components/ui/InfoTip";
@@ -56,9 +57,12 @@ function Choice<T extends string>({ value, options, onChange }: { value: T | "";
 function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChange: (v: RecruiterSetup) => void }) {
   const v = value;
   const up = (p: Partial<RecruiterSetup>) => onChange({ ...v, ...p });
-  const num = (k: "daily_min" | "daily_max" | "firm_share" | "candidate_share" | "pulls_per_night" | "leads_per_pull") => (
-    <Input type="number" min={0} className={inputCls} value={v[k] ?? (k === "pulls_per_night" ? 4 : k === "leads_per_pull" ? 50 : 0)} onChange={(e) => up({ [k]: Math.max(0, Number(e.target.value) || 0) } as Partial<RecruiterSetup>)} />
+  const num = (k: "daily_min" | "daily_max" | "firm_share" | "candidate_share" | "pulls_per_night" | "leads_per_pull" | "ma_pct") => (
+    <Input type="number" min={0} className={inputCls} value={v[k] ?? (k === "pulls_per_night" ? 2 : k === "leads_per_pull" ? 20 : k === "ma_pct" ? 40 : 0)} onChange={(e) => up({ [k]: Math.max(0, Number(e.target.value) || 0) } as Partial<RecruiterSetup>)} />
   );
+  const split = laneSplit(v.firm_share, v.ma_pct ?? 40);
+  const drip = v.email_drip || emptyEmailDrip();
+  const upD = (p: Partial<typeof drip>) => up({ email_drip: { ...drip, ...p } });
   const tick = (label: string, on: boolean, set: (b: boolean) => void, note?: string) => (
     <label className="flex items-start gap-2 rounded-lg border border-white/10 bg-white/[0.02] p-2.5 text-sm text-white">
       <input type="checkbox" className="mt-1" checked={on} onChange={(e) => set(e.target.checked)} />
@@ -85,11 +89,19 @@ function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChan
       {v.addons.signal_leads && <>
         <p className="mb-2 mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">Daily signal leads</p>
         <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Business leads a day">{num("firm_share")}</Field><Field label="M&A share (%)">{num("ma_pct")}</Field>
           <Field label="Daily floor">{num("daily_min")}</Field><Field label="Daily cap">{num("daily_max")}</Field>
-          <Field label="Firms per day">{num("firm_share")}</Field><Field label="Candidates per day">{num("candidate_share")}</Field>
           <Field label="Pulls per night">{num("pulls_per_night")}</Field><Field label="Leads per pull (fully enriched)">{num("leads_per_pull")}</Field>
+          <Field label="Lowest tier to dial"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={v.min_tier ?? "A"} onChange={(e) => up({ min_tier: e.target.value as RecruiterSetup["min_tier"] })}>
+            {[["A", "A only"], ["B", "A and B"], ["C", "A, B and C"], ["any", "Any tier"]].map(([k, l]) => <option key={k} value={k} className="bg-[hsl(220,35%,12%)]">{l}</option>)}</select></Field>
+          <Field label="Candidates per weekly run">{num("candidate_share")}</Field>
         </div>
-        <p className="mt-1 text-[11px] text-white/45">Pull times: {pullTimes(v.pulls_per_night ?? 4).join(", ")} (account time), one Claude usage window apart. The best leads move into the dialer at 7:45 AM, ready at 8.</p>
+        <p className="mt-1 text-[11px] text-white/45">{split.salary} salary-role firms + {split.ma} M&A firms a day (Jordan moves the M&A share in the weekly check-in). Pull times: {pullTimes(v.pulls_per_night ?? 2).join(", ")} (account time), one Claude usage window apart. The best leads move into the dialer at 7:45 AM, ready at 8.</p>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {tick("On a short day, fill the rest with B-tier leads", !!v.fill_short_with_b, (b) => up({ fill_short_with_b: b }), "Off = the day stays short and Jordan is told. On = B-tier leads fill the gap, flagged B.")}
+          <Field label="Weekly candidate run day"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={v.search_run_dow ?? 1} onChange={(e) => up({ search_run_dow: Number(e.target.value) })}>
+            {DAY_NAMES.map((d, i) => <option key={d} value={i} className="bg-[hsl(220,35%,12%)]">{d}</option>)}</select></Field>
+        </div>
         <p className="mb-1 mt-3 text-[11px] text-white/50">Dialing days (the pull runs only on these, in their time zone; they can change them on their calendar)</p>
         <div className="flex flex-wrap gap-1.5">
           {DAY_NAMES.map((d, i) => { const on = v.dialing_days.includes(i); return (
@@ -119,6 +131,19 @@ function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChan
           </>;
         })()}
       </>}
+      <p className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">Email drip to business leads</p>
+      <p className="mb-2 text-[11px] text-white/45">4 emails in week 1, 3 in week 2, 2 in week 3, 1 in week 4, then one a quarter. CFP Board job-post firms go first, then Indeed/LinkedIn, then AdvizorPro. Stops when they reply, book or unsubscribe. Nothing sends until a sending route is chosen and connected.</p>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {tick("Put business leads with an email on the drip", drip.on, (b) => upD({ on: b }))}
+        <Field label="How drip emails send"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={drip.route} onChange={(e) => upD({ route: e.target.value as typeof drip.route })}>
+          {[["undecided", "Not decided (plan only, nothing sends)"], ["loxo", "Their Loxo email sequences"], ["inboxes", "Separate sending inboxes"]].map(([k, l]) => <option key={k} value={k} className="bg-[hsl(220,35%,12%)]">{l}</option>)}</select></Field>
+        <Field label="Emails a day (most)"><Input type="number" min={1} className={inputCls} value={drip.daily_cap} onChange={(e) => upD({ daily_cap: Math.max(1, Number(e.target.value) || 1) })} /></Field>
+        <Field label="Sender name on drip emails"><Input className={inputCls} placeholder="e.g. Michael Gardia, Squarely Financial" value={drip.from_name} onChange={(e) => upD({ from_name: e.target.value })} /></Field>
+        <Field label="Mailing address in the email footer"><Input className={inputCls} placeholder="Street, city, state ZIP" value={drip.physical_address} onChange={(e) => upD({ physical_address: e.target.value })} /></Field>
+      </div>
+      <p className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">Facebook messages to candidates</p>
+      <Field label="Facebook message draft"><textarea rows={3} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={v.facebook_dm ?? DEFAULT_FACEBOOK_DM} onChange={(e) => up({ facebook_dm: e.target.value })} /></Field>
+      <p className="mt-1 text-[11px] text-white/45">The dialer gives each candidate a "Find on Facebook" link and this message filled in. He sends it himself (Facebook doesn't allow automated messages) and taps "DM sent" to log it.</p>
       {v.addons.signing_billing && <div className="mt-4">
         <p className="mb-2 flex items-center text-[11px] font-semibold uppercase tracking-wider text-white/50">Who runs signing & billing<InfoTip text="Pick who sends fee agreements, bills retainers and invoices placements. Either way the app keeps every engagement, fee, placement and guarantee date so reports and check-ins work." /></p>
         <div className="grid gap-2 sm:grid-cols-2">

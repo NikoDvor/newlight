@@ -26,7 +26,18 @@ export interface RecruiterSetup {
   billing_mode?: "newlight" | "firm";
   /** Job-alert emails (LinkedIn, Indeed, CFP Board) read nightly by the firm's own Claude through its email connector. */
   alert_inbox?: AlertInbox;
+  /** Dec 23 2026 (Mike meeting): business leads split into salary roles and M&A; tier rule; candidate run day. */
+  ma_pct?: number; min_tier?: "A" | "B" | "C" | "any"; fill_short_with_b?: boolean; search_run_dow?: number;
+  /** Who signal leads go to (a login on the account); empty = the owner. */
+  lead_owner?: string | null;
+  email_drip?: EmailDripSetup;
+  /** Facebook messages to candidates are sent by hand; this is the draft the app fills in. */
+  facebook_dm?: string;
 }
+/** Email drip (sends nothing until a route is connected). */
+export interface EmailDripSetup { on: boolean; route: "undecided" | "loxo" | "inboxes"; daily_cap: number; from_name: string; physical_address: string }
+export const emptyEmailDrip = (): EmailDripSetup => ({ on: false, route: "undecided", daily_cap: 800, from_name: "", physical_address: "" });
+export const DEFAULT_FACEBOOK_DM = "Hi {first_name}, I'm {sender}, I recruit advisors for {role} roles in {area}. Your background at {current_firm} stood out. Open to a quick, confidential chat this week?";
 export type AlertPlatformKey = "linkedin" | "indeed" | "cfp_board";
 export const ALERT_SOURCES: { k: AlertPlatformKey; l: string; how: string }[] = [
   { k: "linkedin", l: "LinkedIn", how: "Saved job searches and Recruiter saved searches → alerts on, sent to this email." },
@@ -40,7 +51,9 @@ export function emptyRecruiterSetup(): RecruiterSetup {
   return {
     ats: "Loxo", ats_history_import: true, push_calls_to_ats: true,
     claude_pull_enabled: false, dialing_days: [1, 2, 3, 4, 5],
-    daily_min: 200, daily_max: 350, firm_share: 120, candidate_share: 80, pulls_per_night: 4, leads_per_pull: 50,
+    daily_min: 40, daily_max: 40, firm_share: 40, candidate_share: 50, pulls_per_night: 2, leads_per_pull: 20,
+    ma_pct: 40, min_tier: "A", fill_short_with_b: false, search_run_dow: 1, lead_owner: null,
+    email_drip: emptyEmailDrip(), facebook_dm: DEFAULT_FACEBOOK_DM,
     linkedin_url: "", data_provider_ack: false, recording_announcement_ok: false,
     addons: Object.fromEntries(RECRUITER_ADDONS.map((a) => [a.k, a.on])) as Record<RecruiterAddon, boolean>,
   };
@@ -50,7 +63,10 @@ export function emptyRecruiterSetup(): RecruiterSetup {
 export function recruiterSetupProblems(s: RecruiterSetup): string[] {
   const out: string[] = [];
   if (s.daily_max < s.daily_min) out.push("The daily cap can't be below the daily floor.");
-  if (s.firm_share + s.candidate_share > s.daily_max) out.push("Firms + candidates is more than the daily cap.");
+  if (s.firm_share > s.daily_max) out.push("Business leads a day is more than the daily cap.");
+  if ((s.ma_pct ?? 40) < 0 || (s.ma_pct ?? 40) > 100) out.push("M&A share must be 0 to 100%.");
+  if (s.email_drip?.on && s.email_drip.route !== "undecided" && !s.email_drip.physical_address.trim()) out.push("The email drip needs a mailing address for the footer (CAN-SPAM).");
+  if (s.email_drip && (s.email_drip.daily_cap < 1 || s.email_drip.daily_cap > 2000)) out.push("Emails a day must be 1 to 2,000.");
   if (s.addons.signal_leads && s.claude_pull_enabled && !s.data_provider_ack) out.push("Confirm their data-provider terms allow the daily pull before turning it on.");
   if (s.addons.in_app_calling && !s.recording_announcement_ok) out.push("In-app calling needs the recording announcement confirmed.");
   if (s.dialing_days.some((d) => d < 0 || d > 6)) out.push("Dialing days must be Sunday–Saturday.");
@@ -75,6 +91,7 @@ export function recruiterWaiting(s: RecruiterSetup): string[] {
     if (missing.length) out.push(`Set up saved-search job alerts on ${missing.join(", ")}, sent to that email`);
     if (!a.connector_on) out.push("Connect that email to their Claude (read-only) so the nightly pull reads the job alerts");
   }
+  if (s.email_drip?.on && s.email_drip.route === "undecided") out.push("Choose how drip emails send (Loxo sequences or separate sending inboxes); nothing sends until then");
   return out;
 }
 
@@ -84,10 +101,13 @@ export function recruiterRow(clientId: string, s: RecruiterSetup, userId: string
     client_id: clientId, ats: s.ats || null, ats_history_import: s.ats_history_import, push_calls_to_ats: s.push_calls_to_ats,
     claude_pull_enabled: s.claude_pull_enabled, dialing_days: [...new Set(s.dialing_days)].sort(),
     daily_min: s.daily_min, daily_max: s.daily_max, firm_share: s.firm_share, candidate_share: s.candidate_share,
-    pulls_per_night: s.pulls_per_night ?? 4, leads_per_pull: s.leads_per_pull ?? 50,
+    pulls_per_night: s.pulls_per_night ?? 2, leads_per_pull: s.leads_per_pull ?? 20,
+    ma_pct: s.ma_pct ?? 40, min_tier: s.min_tier ?? "A", fill_short_with_b: !!s.fill_short_with_b, search_run_dow: s.search_run_dow ?? 1, lead_owner: s.lead_owner || null,
     linkedin_url: s.linkedin_url.trim() || null, data_provider_ack_at: s.data_provider_ack ? nowIso : null,
     recording_announcement_ok: s.recording_announcement_ok, addons: { ...s.addons, billing_mode: s.addons.signing_billing ? (s.billing_mode || "newlight") : null,
-      alert_inbox: s.addons.signal_leads && s.alert_inbox ? { ...s.alert_inbox, address: s.alert_inbox.address.trim().toLowerCase() } : null }, updated_by: userId, updated_at: nowIso,
+      alert_inbox: s.addons.signal_leads && s.alert_inbox ? { ...s.alert_inbox, address: s.alert_inbox.address.trim().toLowerCase() } : null,
+      email_drip: s.email_drip ? { ...s.email_drip, from_name: s.email_drip.from_name.trim(), physical_address: s.email_drip.physical_address.trim() } : null,
+      facebook_dm: (s.facebook_dm || "").trim() || DEFAULT_FACEBOOK_DM }, updated_by: userId, updated_at: nowIso,
   };
 }
 
@@ -103,7 +123,7 @@ export function isDialingDay(days: number[], tz: string | null | undefined, at =
  */
 export const USAGE_WINDOW_HOURS = 5;
 export const RELEASE_AT = "07:45";
-export function pullTimes(pulls = 4, lastStart = "05:30"): string[] {
+export function pullTimes(pulls = 2, lastStart = "05:30"): string[] {
   const [h, m] = lastStart.split(":").map(Number);
   const out: string[] = [];
   for (let i = pulls - 1; i >= 0; i--) {
