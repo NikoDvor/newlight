@@ -77,7 +77,7 @@ export default function FirmAdminLayout() {
   // Shared sales pages say "Discovery Meeting (1)", "Pay & Sign": plain steps for a firm (NewLight Account keeps NewLight's words).
   const [mainEl, mainRef] = useState<HTMLElement | null>(null);
   const plainWords = !!scope && scope.firmType !== "agency";
-  useEffect(() => { if (plainWords && mainEl) return watchFirmWords(mainEl, repWords(scope?.firmType)); }, [plainWords, mainEl, scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (plainWords && mainEl) return watchFirmWords(mainEl, repWords(scope?.firmType), scope?.firmType); }, [plainWords, mainEl, scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Whose access limits the app: a firm user's own position (Positions & Access), or for NewLight admins a
   // "View as" preview. The scope is set above, so this read is limited to the firm.
   const viewAs = useViewAs();

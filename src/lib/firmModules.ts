@@ -257,10 +257,25 @@ export function firmNav(firmType: FirmTypeKey, steps: number[], position?: strin
   const access = position ? positionAccess(position).access : ALL_ACCESS;
   // Dec 22 2026: "Works their own leads" adds the salesperson tools (My Work) to any position.
   const can = (x: FirmModule) => (sells && x.salesOnly) || (access === ALL_ACCESS ? !x.salesOnly : access.includes(x.key));
-  return firmGroups(firmType)
+  const groups = firmGroups(firmType)
     .filter((g) => stepsAllow(g.steps, steps))
     .map((g) => ({ ...g, modules: g.modules.filter((x) => stepsAllow(x.steps, steps) && can(x)) }))
     .filter((g) => g.modules.length);
+  return position && isSalesperson(position) ? salesSidebar(groups) : groups;
+}
+
+// Dec 24 2026 (Niko): a salesperson's sidebar in three sections instead of many one-item ones.
+const CLIENT_KEYS = new Set<string>(["households", "accounts", "health", "referrals", "meeting-vault", "recordings", "calendars", "prospects"]);
+export function salesSidebar(groups: FirmGroup[]): FirmGroup[] {
+  const all = groups.flatMap((g) => g.modules);
+  const mine = all.filter((m) => m.salesOnly);
+  const clients = all.filter((m) => !m.salesOnly && CLIENT_KEYS.has(m.key));
+  const tools = all.filter((m) => !m.salesOnly && !CLIENT_KEYS.has(m.key));
+  return [
+    { label: "My Work", steps: "all" as StepRule, modules: mine },
+    { label: "Clients", steps: "all" as StepRule, modules: clients },
+    { label: "Tools & rules", steps: "all" as StepRule, modules: tools },
+  ].filter((g) => g.modules.length);
 }
 
 /** Positions that work their own leads (My Work) instead of managing the firm's. */

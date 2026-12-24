@@ -77,7 +77,7 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
   useEffect(() => { if (sess && curId && outcomeLoggedSince(curCount, sess.startCount)) advance(); }, [curCount]);
   const cur = curId ? rows.find((r) => r.lead.id === curId) : null;
   const b = brief ? rows.find((r) => r.lead.id === brief.id) : null;
-  const briefing = b ? buildBriefing(b.lead, firmType, { score: b.score, localTime: b.contact.localLabel, contact: b.contact.reasons }) : null;
+  const briefing = b ? buildBriefing(b.lead, firmType, { score: b.score, contact: b.contact.reasons }) : null;
 
   const card = "rounded-xl border border-white/10 bg-white/[0.03]";
   return (
@@ -122,7 +122,7 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
           <div className="flex items-center justify-between text-[11px] text-white/55"><span>Call {sess.idx + 1} of {sess.queue.length}</span><button type="button" onClick={() => setSess(null)} className="underline">End session</button></div>
           <p className="mt-1 text-sm font-semibold text-white">{cur.lead.owner_name || cur.lead.business_name}</p>
           <p className="text-[12px] text-white/55">{whyToday(cur)}</p>
-          <p className="mt-0.5 text-[11px]" style={{ color: chipTone[cur.contact.level] }}>{cur.contact.level === "ok" ? `OK to call · ${cur.contact.localLabel} their time` : cur.contact.reasons.join(" · ")}</p>
+          <p className="mt-0.5 text-[11px]" style={{ color: chipTone[cur.contact.level] }}>{cur.contact.level === "ok" ? (cur.lane === "callback" ? "Call back" : "OK to call") : cur.contact.reasons.map(shortReason).join(" · ")}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {onCall && cur.contact.level !== "block" && <button type="button" onClick={() => onCall(cur.lead)} className="rounded-md bg-[hsl(142,72%,40%)] px-3 py-1.5 text-[12px] font-semibold text-white"><Phone className="mr-1 inline h-3.5 w-3.5" />Call</button>}
             <button type="button" onClick={() => setBrief(cur.lead)} className="rounded-md border border-white/15 px-3 py-1.5 text-[12px] text-white/85">Briefing</button>
@@ -144,7 +144,7 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
                 <span className="block truncate text-[11px] text-white/50">{whyToday(r)}</span>
               </button>
               <span className="hidden sm:inline rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={{ color: chipTone[r.contact.level], background: "rgba(255,255,255,.04)" }} title={r.contact.reasons.join(" · ")}>
-                {r.contact.level === "ok" ? `Call now · ${r.contact.localLabel}` : r.contact.reasons[0]}
+                {r.contact.level === "ok" ? (r.lane === "callback" ? "Call back" : "Call now") : shortReason(r.contact.reasons[0])}
               </span>
               <span className="w-8 text-right text-[12px] font-bold tabular-nums text-[hsl(197,100%,70%)]">{r.score.score}</span>
               <button type="button" onClick={() => setBrief(r.lead)} className="rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/75 hover:text-white" aria-label="Open briefing"><FileText className="h-3.5 w-3.5" /></button>
@@ -171,7 +171,7 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
               <div className="mt-3"><p className="text-[10px] font-bold uppercase tracking-wider text-[hsl(0,85%,70%)]">Avoid</p><ul className="mt-1 space-y-1 text-[13px] text-white/75">{briefing.avoid.map((x) => <li key={x}>• {x}</li>)}</ul></div>
               <div className="mt-4 rounded-lg border border-white/10 p-2.5 text-[12px] text-white/70">
                 <p className="flex items-center gap-1 font-semibold text-white/80"><ShieldCheck className="h-3.5 w-3.5" /> Before you dial</p>
-                <p className="mt-1">{b.contact.level === "ok" ? `OK to call · ${b.contact.localLabel} their time` : b.contact.reasons.join(" · ")}</p>
+                <p className="mt-1">{b.contact.level === "ok" ? (b.lane === "callback" ? "Call back" : "OK to call") : b.contact.reasons.map(shortReason).join(" · ")}</p>
                 <p className="mt-1">Attempts so far: {b.attempts}. Calls are capped at 3 per 24 hours.</p>
               </div>
               <FirmLeadExtras lead={b.lead} lastOutcome={b.lastOutcome} data={extras} />
@@ -193,7 +193,12 @@ export function CallWindowChip({ state, attempts24h, firm }: { state?: string | 
   const c = canContact({ channel: "call", state, attempts24h, mode: firm ? "enforce" : "warn" });
   if (!state) return null;
   const tone = c.level === "ok" ? "text-white/40" : c.level === "warn" ? "text-[hsl(38,95%,62%)]" : "text-[hsl(0,85%,70%)]";
-  return <span className={`block text-[10.5px] font-normal ${tone}`} title={c.reasons.join(" · ") || "OK to call"}>Their time {c.localLabel}{c.level !== "ok" ? ` · ${c.reasons[0]}` : ""}</span>;
+  // Dec 24 2026 (Niko): no clock times on the list; only say something when they can't be called.
+  if (c.level === "ok") return null;
+  return <span className={`block text-[10.5px] font-normal ${tone}`} title={c.reasons.join(" · ")}>{shortReason(c.reasons[0])}</span>;
 }
 
 export default FirmDialerBoard;
+
+/** Reasons without clock times ("Outside calling hours (9:00 AM–8:00 PM their time)" → "Outside calling hours"). */
+export const shortReason = (r?: string) => String(r || "").replace(/\s*\([^)]*\)\s*$/, "");

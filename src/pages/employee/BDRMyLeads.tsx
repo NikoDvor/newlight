@@ -206,7 +206,7 @@ const FILTER_TABS: { key: string; label: string }[] = [
   { key: "all", label: "All" },
   { key: "today", label: "Today" },
   ...PIPELINE_STAGES.map(s => ({ key: `stage:${s.key}`, label: s.label })),
-  { key: "no_booking", label: "No booking system" },
+  { key: "no_booking", label: "No booking system" }, // NewLight prospects only (dropped in firm accounts below)
 ];
 
 /* ─── page ─── */
@@ -1115,7 +1115,7 @@ export default function BDRMyLeads() {
           {/* Filters + Search */}
           <div className="flex flex-col sm:flex-row gap-2">
             <div className="flex gap-1 flex-wrap">
-              {FILTER_TABS.map(t => (
+              {FILTER_TABS.filter(t => !(getAccountScope() && t.key === "no_booking")).map(t => (
                 <button key={t.key} onClick={() => setFilter(t.key)}
                   className="px-3 py-1.5 rounded-full text-xs font-medium transition-colors"
                   style={{ background: filter === t.key ? "hsl(211,96%,56%)" : "hsla(211,96%,60%,.08)", color: filter === t.key ? "#fff" : "hsl(211,96%,56%)" }}>
@@ -1421,7 +1421,7 @@ export default function BDRMyLeads() {
                             Booked elsewhere
                           </Button>
                         )}
-                        {!selectMode && (
+                        {!selectMode && !getAccountScope() && (
                           <Button
                             size="sm"
                             variant="outline"

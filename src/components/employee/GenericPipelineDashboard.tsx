@@ -343,6 +343,7 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
       {/* 0.5 DIALS — the rep's daily call quota (Option C, Dec 8 2026: a real quota with attendance tracking) */}
       <Reveal delay={0.05}>
       {(() => {
+        if (getAccountScope()) return null; // Dec 24 2026: NewLight's daily call quota; firms don't run one here
         const hit = dialCounts.today >= dialGoal;
         const remaining = Math.max(0, dialGoal - dialCounts.today);
         const pct = Math.min(100, Math.round((dialCounts.today / dialGoal) * 100));

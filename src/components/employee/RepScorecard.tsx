@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -37,7 +38,7 @@ export function RepScorecard() {
   if (!user?.id) return null;
   const showRate = c && c.held + c.no_shows > 0 ? Math.round((c.held / (c.held + c.no_shows)) * 100) : null;
   const tiles = c ? [
-    { k: "Dials", v: days === 1 ? `${c.dials} / ${quotaOf(user?.id)}` : String(c.dials) },
+    { k: "Dials", v: days === 1 && !getAccountScope() ? `${c.dials} / ${quotaOf(user?.id)}` : String(c.dials) },
     { k: "Meetings booked", v: String(c.booked) },
     { k: "Held", v: String(c.held) },
     { k: "Show rate", v: showRate === null ? "—" : `${showRate}%` },

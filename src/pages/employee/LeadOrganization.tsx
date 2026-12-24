@@ -431,7 +431,7 @@ function Scoreboard({ data, counts, now, showGoal }: { data: Data; counts: Recor
       <div>
         <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">Today{contractor ? <span className="normal-case tracking-normal font-normal text-white/40"> · numbers after a slash are a suggested pace, not a requirement</span> : null}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {TARGETS.map(({ ch, label, target }) => {
+          {TARGETS.filter((x) => !getAccountScope() || x.ch === "call").map(({ ch, label, target }) => {
             const v = today[ch]; const pct = target ? Math.min(100, Math.round((v / target) * 100)) : null;
             return (
               <div key={ch} className="rounded-lg border border-white/10 bg-white/[0.03] p-2">

@@ -41,3 +41,18 @@ describe("demo seats and the broker position", () => {
     expect(positionHome(null)).toBe("/firm");
   });
 });
+
+import { firmNav } from "@/lib/firmModules";
+describe("salesperson sidebar", () => {
+  it("has three sections: My Work, Clients, Tools & rules", () => {
+    const g = firmNav("ria", [1, 2, 3], "Sales rep (licensed)");
+    expect(g.map((x) => x.label)).toEqual(["My Work", "Clients", "Tools & rules"]);
+    expect(g[0].modules.map((m) => m.key)).toContain("my-dialer");
+    expect(g[2].modules.map((m) => m.key)).toContain("library");
+    const b = firmNav("advisor", [1, 2, 3], "Broker (registered rep / producer)");
+    expect(b[1].modules.map((m) => m.key)).toContain("households");
+  });
+  it("leaves other positions' sections alone", () => {
+    expect(firmNav("ria", [1, 2, 3], "Marketing").map((x) => x.label)).not.toContain("Tools & rules");
+  });
+});

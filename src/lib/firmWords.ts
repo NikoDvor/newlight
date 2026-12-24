@@ -39,10 +39,44 @@ function baseWords(text: string): string {
   return t.replace(/([a-z,(]\s)(First meeting|Second meeting|Agreement)\b/g, (_m, pre: string, w: string) => pre + w.toLowerCase());
 }
 
+// Dec 24 2026 (Niko): each firm type's own sales words on top of the plain steps — what its second meeting is, what
+// "won" means — and no NewLight step numbers ("steps 1–3") or NewLight's funnel words (Closing, Activated).
+export interface SalesWords { first: string; second: string; won: string; wonShort: string; keepDiscovery?: boolean }
+export const SALES_WORDS: Record<string, SalesWords> = {
+  ria: { first: "Intro call", second: "Plan meeting", won: "Agreement signed", wonShort: "Signed", keepDiscovery: true },
+  advisor: { first: "Intro call", second: "Recommendation", won: "Account opened", wonShort: "Opened" },
+  hybrid: { first: "Intro call", second: "Plan meeting", won: "Agreement signed", wonShort: "Signed", keepDiscovery: true },
+  insurance: { first: "Needs analysis", second: "Quote review", won: "Policy issued", wonShort: "Issued" },
+  recruiter: { first: "Intro call", second: "Job intake", won: "Engaged", wonShort: "Engaged" },
+};
+export function salesWords(text: string, firmType?: string | null): string {
+  const w = firmType ? SALES_WORDS[firmType] : undefined;
+  if (!w) return text;
+  if (!/steps? \d|second meeting|first meeting|paid (&|\+|and) signed|signed agreement|agreements? waiting|closing|activated|discovery/i.test(text)) return text;
+  const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
+  const low = (x: string) => x[0].toLowerCase() + x.slice(1);
+  return text
+    .replace(/\s*steps \d+(\s*[–-]\s*\d+)?/g, "")
+    .replace(/\bstep \d+\b/g, "")
+    .replace(/\bSecond meetings\b/g, `${w.second}s`).replace(/\bsecond meetings\b/g, `${low(w.second)}s`)
+    .replace(/\bSecond meeting\b/g, w.second).replace(/\bsecond meeting\b/g, low(w.second))
+    .replace(/\bFirst meetings\b/g, `${w.first}s`).replace(/\bfirst meetings\b/g, `${low(w.first)}s`)
+    .replace(/\bFirst meeting\b/g, w.first).replace(/\bfirst meeting\b/g, low(w.first))
+    .replace(/\bPAID (&|\+|AND) SIGNED\b/g, w.won.toUpperCase())
+    .replace(/\b[Pp]aid (&|\+|and) [Ss]igned\b/g, (m) => (m[0] === "P" ? w.won : low(w.won)))
+    .replace(/\b(waiting (on|to) )?signed agreement\b/g, (_m, pre) => `${pre || ""}${low(w.wonShort)}`)
+    .replace(/\bAgreements waiting\b/g, `Waiting to be ${low(w.wonShort)}`)
+    .replace(/\bAgreement waiting\b/g, `Waiting to be ${low(w.wonShort)}`)
+    .replace(/\bCLOSING\b/g, w.second.toUpperCase()).replace(/\bClosing\b/g, cap(w.second)).replace(/\bclosing stage\b/g, `${low(w.second)} stage`)
+    .replace(/\bACTIVATED\b/g, "ONBOARDED").replace(/\bActivated\b/g, "Onboarded")
+    // RIAs and hybrids have a real Discovery meeting in their own steps; keep the word for them.
+    .replace(/\bDISCOVERY\b/g, w.keepDiscovery ? "DISCOVERY" : w.first.toUpperCase()).replace(/\bDiscovery\b/g, w.keepDiscovery ? "Discovery" : w.first);
+}
+
 /** Keeps every text node under `root` in firm words while it is on screen. Returns a stop function.
  *  Dec 22 2026: `rep` also turns "Salesman / Salesmen" into the firm's word (Sales rep, Agent, BD rep). */
-export function watchFirmWords(root: HTMLElement, rep?: RepWords): () => void {
-  const firmWords = (v: string) => { const t = baseWords(v); return rep ? withRepWords(t, rep) : t; };
+export function watchFirmWords(root: HTMLElement, rep?: RepWords, firmType?: string | null): () => void {
+  const firmWords = (v: string) => { const t = salesWords(baseWords(v), firmType); return rep ? withRepWords(t, rep) : t; };
   const fix = (n: Node) => {
     if (n.nodeType === Node.TEXT_NODE) {
       const v = n.nodeValue || "";

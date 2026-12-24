@@ -20,3 +20,27 @@ describe("firm words", () => {
     expect(firmWords("Pay & Signs waiting")).toBe("Agreements waiting");
   });
 });
+
+import { salesWords } from "@/lib/firmWords";
+describe("firm-type sales words", () => {
+  it("uses each firm type's own steps and drops NewLight step numbers", () => {
+    expect(salesWords("Cold steps 1–3", "ria")).toBe("Cold");
+    expect(salesWords("Second meeting done — closing stage", "ria")).toBe("Plan meeting done — plan meeting stage");
+    expect(salesWords("Paid & signed", "insurance")).toBe("Policy issued");
+    expect(salesWords("waiting to signed agreement", "insurance")).toBe("waiting to issued");
+    expect(salesWords("Agreements waiting", "advisor")).toBe("Waiting to be opened");
+    expect(salesWords("PAID + SIGNED → ACTIVATED", "ria")).toBe("AGREEMENT SIGNED → ONBOARDED");
+    expect(salesWords("Discovery show rate", "insurance")).toBe("Needs analysis show rate");
+    expect(salesWords("First meetings this week", "recruiter")).toBe("Intro calls this week");
+  });
+  it("leaves NewLight's own account and plain text alone", () => {
+    expect(salesWords("Second meeting", "agency")).toBe("Second meeting");
+    expect(salesWords("Nothing here", "ria")).toBe("Nothing here");
+  });
+});
+describe("Discovery stays for RIAs and hybrids", () => {
+  it("keeps their own step name", () => {
+    expect(salesWords("Discovery show rate", "ria")).toBe("Discovery show rate");
+    expect(salesWords("Discovery", "hybrid")).toBe("Discovery");
+  });
+});

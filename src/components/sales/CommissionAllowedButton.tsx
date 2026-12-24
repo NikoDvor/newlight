@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { CheckCircle2, Scale, Loader2 } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { getAccountScope } from "@/lib/accountScope";
 import { SlideBody } from "@/components/academy/ContentBlocks";
 
 /**
@@ -31,7 +32,11 @@ const RULES = [
   },
 ];
 
-export function CommissionAllowedButton({ compact = false }: { compact?: boolean }) {
+// Dec 24 2026 (Niko): NewLight's own commission rule — never shown inside a client firm's account.
+export function CommissionAllowedButton(props: { compact?: boolean }) {
+  return getAccountScope() ? null : <CommissionAllowedInner {...props} />;
+}
+function CommissionAllowedInner({ compact = false }: { compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const [content, setContent] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);

@@ -22,6 +22,7 @@ import { resolveEmployeeClientId } from "@/hooks/useEmployeeClientId";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { parseLeadFlags, stripLeadFlags, getLeadPhones } from "@/lib/leadFlags";
 import CallScript from "@/components/employee/CallScript";
+import { FirmCallScript } from "@/components/employee/FirmCallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
 import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, leadCallStats } from "@/lib/bdrOutcomes";
 import { getAccountScope } from "@/lib/accountScope";
@@ -898,7 +899,7 @@ export default function BDRDialer() {
   if (!leads.length) {
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold text-white">Dialer</h1><CommissionAllowedButton /></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="text-2xl font-bold text-white">Dialer</h1>{!getAccountScope() && <CommissionAllowedButton />}</div>
         <Card className="border-0 bg-white/[0.04]">
           <CardContent className="p-8 text-center">
             <p className="text-white/50 text-sm">No leads in your queue. Add leads from the My Leads page to start dialing.</p>
@@ -942,9 +943,9 @@ export default function BDRDialer() {
           <p className="text-xs text-white/50 mt-1">{visibleLeads.length} lead{visibleLeads.length !== 1 ? "s" : ""} {activeList !== ALL_LIST && `in "${activeList}"`}{activeNiche !== ALL_NICHES && ` · ${activeNiche}`}{activeCity !== ALL_CITIES && ` · ${activeCity}`}{activeState !== ALL_STATES && ` · ${activeState}`}</p>
         </div>
         <div className="flex items-center gap-2">
-          <CommissionAllowedButton />
-          <CallScript />
-          <Button variant="ghost" size="sm" onClick={() => navigate("/employee/training")} className="text-white/60">
+          {!getAccountScope() && <CommissionAllowedButton />}
+          {getAccountScope() ? <FirmCallScript hasBusinessLeads={(leads as any[]).some((l) => l.intake?.kind === "business" || l.contact_basis === "b2b_public")} /> : <CallScript />}
+          <Button variant="ghost" size="sm" onClick={() => navigate(getAccountScope() ? "/firm/training" : "/employee/training")} className="text-white/60">
             <BookOpen className="h-4 w-4 mr-1" /> Training
           </Button>
         </div>
