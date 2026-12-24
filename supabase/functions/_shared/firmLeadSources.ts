@@ -38,6 +38,9 @@ export async function npi(f: any): Promise<Lead[]> {
 
 export const SOS: Record<string, { url: string; date: string[]; id: string[]; name: string[]; city: string[]; zip: string[]; addr: string[]; agent: string[] }> = {
   CO: { url: "https://data.colorado.gov/resource/4ykn-tg5h.json", date: ["entityformdate"], id: ["entityid"], name: ["entityname"], city: ["principalcity"], zip: ["principalzipcode"], addr: ["principaladdress1"], agent: ["agentfirstname", "agentorganizationname"] },
+  // Dec 23 2026: New York (active corporations) and Oregon (active businesses), both public Socrata datasets.
+  NY: { url: "https://data.ny.gov/resource/n9v6-gdp6.json", date: ["initial_dos_filing_date"], id: ["dos_id"], name: ["current_entity_name"], city: ["dos_process_city"], zip: ["dos_process_zip"], addr: ["dos_process_address_1"], agent: ["dos_process_name"] },
+  OR: { url: "https://data.oregon.gov/resource/tckn-sxa6.json", date: ["registry_date"], id: ["registry_number"], name: ["business_name"], city: ["city"], zip: ["zip"], addr: ["address"], agent: [] },
   CT: { url: "https://data.ct.gov/resource/n7gp-d28j.json", date: ["date_registration"], id: ["accountnumber", "id"], name: ["name"], city: ["billingcity", "mailing_city"], zip: ["billingpostalcode", "mailing_zip"], addr: ["billingstreet", "mailing_address"], agent: [] },
 };
 export async function sos(f: any): Promise<Lead[]> {
@@ -52,7 +55,7 @@ export async function sos(f: any): Promise<Lead[]> {
   const city = String(f.city || "").toLowerCase();
   return rows.filter((x) => !city || pick(x, cfg.city).toLowerCase() === city).map((x) => ({
     external_id: pick(x, cfg.id) || pick(x, cfg.name), business_name: pick(x, cfg.name), contact_name: pick(x, cfg.agent), title: "Registered agent",
-    phone: "", address: pick(x, cfg.addr), city: pick(x, cfg.city), state: st, zip: pick(x, cfg.zip).slice(0, 5), data: { formed: pick(x, cfg.date), raw_type: x.entitytype || x.business_type || "" },
+    phone: "", address: pick(x, cfg.addr), city: pick(x, cfg.city), state: st, zip: pick(x, cfg.zip).slice(0, 5), data: { formed: pick(x, cfg.date), raw_type: x.entitytype || x.business_type || x.entity_type || "" },
   }));
 }
 

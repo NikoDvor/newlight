@@ -107,6 +107,7 @@ export default function FirmImport() {
           </>
         )}
       </div>
+      {!recruiter && <WealthboxCard firmId={firm.id} />}
       <FeedCard firmId={firm.id} provider={provider} side={recruiter ? side : null} />
       <p className="mt-3 text-[11px] text-white/35">Live two-way sync with Redtail and Wealthbox comes once their partner keys are approved. Import by file or by a daily link works with any CRM today.</p>
     </div>
@@ -154,6 +155,45 @@ function FeedCard({ firmId, provider, side }: { firmId: string; provider: string
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+// Dec 23 2026: Wealthbox, read nightly with the firm's own personal API token (pasted here by a manager, kept
+// server-side only). Households fold together; nothing is written back to Wealthbox.
+function WealthboxCard({ firmId }: { firmId: string }) {
+  const [st, setSt] = useState<any | null>(null);
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async () => { const { data } = await db.rpc("firm_crm_connection_status", { p_client_id: firmId }); setSt((data || []).find((x: any) => x.provider === "wealthbox") || null); };
+  useEffect(() => { load(); }, []);
+  const call = async (action: string) => {
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke("firm-crm-connect", { body: { client_id: firmId, provider: "wealthbox", action, token } });
+    setBusy(false); setToken("");
+    if (error || data?.error) return toast.error(data?.error || error?.message);
+    const s = data?.first_sync || data;
+    toast.success(action === "disconnect" ? "Disconnected" : s?.status === "ok" ? `Synced: added ${s.counts?.added || 0}, updated ${s.counts?.updated || 0}` : `Connected. Sync: ${s?.status}`);
+    load();
+  };
+  return (
+    <div className={`${card} p-5 mt-4`}>
+      <p className="text-xs font-bold uppercase tracking-wider text-white/60">Connect Wealthbox</p>
+      {st ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-white/75">
+          <span>Connected ({st.account_label}) · {st.last_sync_at ? `last sync ${new Date(st.last_sync_at).toLocaleString()}: ${st.last_status === "ok" ? `added ${st.last_counts?.added || 0}, updated ${st.last_counts?.updated || 0}` : st.last_status}` : "not synced yet"}</span>
+          <Button size="sm" disabled={busy} onClick={() => call("sync")} className="bg-[hsl(211,96%,55%)]">{busy ? "Syncing…" : "Sync now"}</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => call("disconnect")} className="border-white/15 bg-transparent text-white">Disconnect</Button>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-white/70 mt-1">In Wealthbox, open Settings → API Access, create a token, and paste it here. Your households sync every night; nothing is changed in Wealthbox.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} placeholder="Wealthbox API access token" className="min-w-[260px] flex-1 rounded-md border border-white/10 bg-white/[0.06] px-3 py-2 text-sm text-white" />
+            <Button disabled={busy || token.length < 10} onClick={() => call("connect")} className="bg-[hsl(211,96%,55%)]">{busy ? "Connecting…" : "Connect"}</Button>
+          </div>
+        </>
       )}
     </div>
   );

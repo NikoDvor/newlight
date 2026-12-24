@@ -3,6 +3,7 @@ import { LEGACY_PATHS } from "@/lib/legacyRoutes";
 import LegacyRedirect from "@/components/LegacyRedirect";
 import { lazy, Suspense } from "react";
 import { SalesmanGuard } from "@/components/SalesmanGuard";
+import { FirmStepsBoard, FirmStepsStrip } from "@/components/firm/FirmStepsBoard";
 import { Loader2 } from "lucide-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useParams } from "react-router-dom";
@@ -501,14 +502,14 @@ const App = () => {
               {/* Client Workspace */}
               {/* Firm accounts (Dec 15 2026 restart): NewLight's admin pages, scoped to one firm and trimmed to its package. */}
               <Route path="/firm" element={<FirmAdminLayout />}>
-                <Route index element={<AdminPipeline />} />
+                <Route index element={<><FirmStepsStrip /><AdminPipeline /></>} />
                 <Route path="pipeline/:tab" element={<AdminPipeline />} />
                 {/* Dec 18 2026: Growth Systems → AI Growth Advisor (the service view, for this firm only). */}
                 <Route path="growth" element={<FirmGrowthAdvisor />} />
                 <Route path="growth/:view" element={<FirmGrowthAdvisor />} />
-                <Route path="statistics" element={<AdminStatistics />} />
+                <Route path="statistics" element={<><FirmStepsStrip /><AdminStatistics /></>} />
                 <Route path="statistics/:tab" element={<AdminStatistics />} />
-                <Route path="sales-pipeline" element={<AdminDeals />} />
+                <Route path="sales-pipeline" element={<><FirmStepsBoard /><AdminDeals /></>} />
                 <Route path="deals/:dealId" element={<AdminDealDetail />} />
                 <Route path="lead-organization" element={<AdminLeadOrganization />} />
                 <Route path="lead-organization/:tab" element={<AdminLeadOrganization />} />

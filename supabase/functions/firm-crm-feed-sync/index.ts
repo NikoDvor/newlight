@@ -5,6 +5,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { cronOk, getCaller } from "../_shared/auth.ts";
 import { directLink, feedRows, feedUrlOk } from "../_shared/crmFeedRules.ts";
+import { syncWealthbox } from "../_shared/wealthboxSync.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -46,6 +47,9 @@ Deno.serve(async (req) => {
     const { data: feeds } = await sb.from("firm_crm_feeds").select("*").eq("active", true).limit(500);
     const out = [];
     for (const f of feeds || []) out.push(await runFeed(sb, f));
+    // Connected CRMs (Wealthbox) sync in the same nightly run.
+    const { data: conns } = await sb.from("firm_crm_connections").select("client_id, token").eq("provider", "wealthbox").limit(500);
+    for (const c of conns || []) out.push({ id: `wealthbox:${c.client_id}`, ...(await syncWealthbox(sb, c)) });
     return json({ ran: out.length, results: out });
   }
 

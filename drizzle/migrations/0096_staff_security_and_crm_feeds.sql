@@ -101,3 +101,39 @@ SELECT cron.schedule('firm-crm-feed-sync-daily', '10 11 * * *', $cron$
       'x-cron-secret', (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'CRON_SECRET' LIMIT 1)),
     body := '{}'::jsonb);
 $cron$);
+
+-- ── 5. CRM connections (Wealthbox personal API token). Service role only: no grants, no policies. ──
+CREATE TABLE IF NOT EXISTS public.firm_crm_connections (
+  client_id uuid NOT NULL,
+  provider text NOT NULL CHECK (provider IN ('wealthbox','redtail')),
+  token text NOT NULL,
+  account_label text,
+  connected_by uuid,
+  connected_at timestamptz NOT NULL DEFAULT now(),
+  last_sync_at timestamptz,
+  last_status text,
+  last_counts jsonb,
+  PRIMARY KEY (client_id, provider)
+);
+ALTER TABLE public.firm_crm_connections ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.firm_crm_connections FROM anon, authenticated;
+
+-- What the browser may see: everything but the token.
+CREATE OR REPLACE FUNCTION public.firm_crm_connection_status(p_client_id uuid)
+RETURNS TABLE(provider text, account_label text, connected_at timestamptz, last_sync_at timestamptz, last_status text, last_counts jsonb)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  IF NOT (private.firm_all_access() OR private.firm_manager(auth.uid(), p_client_id)) THEN RETURN; END IF;
+  RETURN QUERY SELECT c.provider, c.account_label, c.connected_at, c.last_sync_at, c.last_status, c.last_counts
+    FROM firm_crm_connections c WHERE c.client_id = p_client_id;
+END $$;
+REVOKE ALL ON FUNCTION public.firm_crm_connection_status(uuid) FROM public, anon;
+GRANT EXECUTE ON FUNCTION public.firm_crm_connection_status(uuid) TO authenticated;
+
+-- ── 6. Forms filled by the salesperson (never sent to prospects): who filled it, how the person agreed, the recording. ──
+ALTER TABLE public.firm_form_submissions ADD COLUMN IF NOT EXISTS lead_id uuid;
+ALTER TABLE public.firm_form_submissions ADD COLUMN IF NOT EXISTS filled_by uuid;
+ALTER TABLE public.firm_form_submissions ADD COLUMN IF NOT EXISTS fill_method text;
+ALTER TABLE public.firm_form_submissions ADD COLUMN IF NOT EXISTS recording_ref text;
+ALTER TABLE public.firm_form_submissions ADD COLUMN IF NOT EXISTS agreed_at timestamptz;
+CREATE INDEX IF NOT EXISTS firm_form_submissions_lead ON public.firm_form_submissions (lead_id) WHERE lead_id IS NOT NULL;

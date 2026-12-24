@@ -497,7 +497,7 @@ function MessagesCard({ canEdit, uid }: { canEdit: boolean; uid: string | null }
   return (
     <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
       <p className="text-sm font-semibold text-white">Meeting messages</p>
-      <p className="mt-1 text-xs text-white/45">Confirmations, moved and cancelled notices and reminders use only wording approved in your library. Approved wording can use {"{meeting_link}"} and {"{form_link}"} (your Scope of Appointment or discovery form).</p>
+      <p className="mt-1 text-xs text-white/45">Confirmations, moved and cancelled notices and reminders use only wording approved in your library. Approved wording can use {"{meeting_link}"}. Forms are filled by your salespeople on the call, never sent to prospects.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <label className="text-[11px] text-white/50">Sender name<input className={input} disabled={!canEdit} placeholder="Your firm's name" value={f.sender_name} onChange={(e) => setF({ ...f, sender_name: e.target.value })} /></label>
         <label className="text-[11px] text-white/50">Replies go to<input className={input} disabled={!canEdit} placeholder="Each salesperson's own email" value={f.reply_to_email} onChange={(e) => setF({ ...f, reply_to_email: e.target.value })} /></label>
@@ -666,8 +666,8 @@ export function ExamExport() {
       return ["meetings", toCsv(rows, ["starts_at", "ends_at", "user_id", "lead_id", "title", "meeting_kind", "attendance", "outcome", "recording_consent"])];
     }
     if (k === "forms") {
-      const { data } = await db.from("firm_form_submissions").select("created_at, form_id, household_id, contact_name, email, phone, answers").gte("created_at", from).lte("created_at", end).order("created_at").limit(20000);
-      return ["form-answers", toCsv((data || []).map((r: any) => ({ ...r, answers: JSON.stringify(r.answers ?? {}) })), ["created_at", "form_id", "household_id", "contact_name", "email", "phone", "answers"])];
+      const { data } = await db.from("firm_form_submissions").select("created_at, form_id, household_id, lead_id, contact_name, email, phone, answers, filled_by, fill_method, recording_ref, agreed_at").gte("created_at", from).lte("created_at", end).order("created_at").limit(20000);
+      return ["form-answers", toCsv((data || []).map((r: any) => ({ ...r, answers: JSON.stringify(r.answers ?? {}) })), ["created_at", "form_id", "household_id", "lead_id", "contact_name", "email", "phone", "filled_by", "fill_method", "recording_ref", "agreed_at", "answers"])];
     }
     if (k === "changes") {
       const { data } = await db.from("firm_change_log").select("changed_at, table_name, row_id, action, changed_by, before, after").gte("changed_at", from).lte("changed_at", end).order("changed_at").limit(50000);

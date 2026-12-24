@@ -1,0 +1,121 @@
+// The salesperson fills one of the firm's forms for a lead (Dec 23 2026, Niko: salesmen fill forms; prospects never
+// get them). Discovery, onboarding and the Medicare Scope of Appointment. Saved as a firm_form_submissions row with
+// who filled it and how the person agreed; a saved SOA ticks "Scope of Appointment signed" in the close records.
+// Rules in src/lib/firmFormFill.ts.
+import { useEffect, useState } from "react";
+import { FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { toast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import { getAccountScope } from "@/lib/accountScope";
+import type { FormField } from "@/lib/firmForms";
+import { FILL_METHODS, missingRequired, soaProblems, type FillMethod } from "@/lib/firmFormFill";
+import { tickStep } from "@/lib/firmCloseSteps";
+
+const db = supabase as any;
+interface F { id: string; kind: string; title: string; fields: FormField[] }
+
+export default function FirmFillForm({ leadId, name, email, phone }: { leadId: string; name?: string | null; email?: string | null; phone?: string | null }) {
+  const scope = getAccountScope();
+  const [open, setOpen] = useState(false);
+  const [forms, setForms] = useState<F[]>([]);
+  const [form, setForm] = useState<F | null>(null);
+  const [a, setA] = useState<Record<string, any>>({});
+  const [method, setMethod] = useState<FillMethod | null>(null);
+  const [rec, setRec] = useState("");
+  const [agreedAt, setAgreedAt] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    db.from("firm_forms").select("id, kind, title, fields").eq("active", true).neq("kind", "booking").then(({ data }: any) => setForms(data || []), () => {});
+  }, [open]);
+  if (!scope) return null;
+
+  const pick = (f: F) => { setForm(f); setA({}); setMethod(null); setRec(""); setAgreedAt(new Date().toISOString().slice(0, 16)); };
+  const set = (id: string, v: unknown) => setA((x) => ({ ...x, [id]: v }));
+
+  const save = async () => {
+    if (!form) return;
+    const miss = missingRequired(form.fields || [], a);
+    if (miss.length) { toast({ title: "Fill the required questions", description: miss.map((m) => m.label).join(", "), variant: "destructive" }); return; }
+    const soa = form.kind === "soa";
+    let meetingAt: string | null = null;
+    if (soa) {
+      const { data: m } = await db.from("bdr_calendar_events").select("starts_at").eq("lead_id", leadId).gte("starts_at", new Date(Date.now() - 3 * 3600000).toISOString()).not("attendance", "in", "(cancelled,rescheduled)").order("starts_at").limit(1);
+      meetingAt = m?.[0]?.starts_at || null;
+      const probs = soaProblems({ method, recordingRef: rec, agreedAt: agreedAt ? new Date(agreedAt).toISOString() : null, meetingAt });
+      if (probs.length) { toast({ title: "Not saved yet", description: probs.join(" · "), variant: "destructive" }); return; }
+    } else if (!method) { toast({ title: "Pick how you filled it", variant: "destructive" }); return; }
+    setBusy(true);
+    const { data: u } = await supabase.auth.getUser();
+    const { error } = await db.from("firm_form_submissions").insert({
+      client_id: scope.clientId, form_id: form.id, lead_id: leadId, contact_name: name || null, email: email || null, phone: phone || null,
+      answers: a, filled_by: u.user?.id || null, fill_method: method, recording_ref: rec.trim() || null, agreed_at: agreedAt ? new Date(agreedAt).toISOString() : null,
+    });
+    if (!error && soa) {
+      const { data: l } = await db.from("nl_bdr_leads").select("close_record").eq("id", leadId).maybeSingle();
+      await db.from("nl_bdr_leads").update({ close_product: "medicare", close_record: tickStep(l?.close_record, "soa_signed", true, u.user?.id || null, new Date(agreedAt).toISOString(), `${method}${rec ? ` · ${rec}` : ""}`) }).eq("id", leadId);
+    }
+    setBusy(false);
+    if (error) { toast({ title: "Couldn't save", description: error.message, variant: "destructive" }); return; }
+    toast({ title: `${form.title} saved` }); setOpen(false); setForm(null);
+  };
+
+  const input = "w-full rounded-md border bg-transparent px-2 py-1.5 text-sm";
+  const field = (f: FormField) => {
+    if (f.type === "heading") return <p key={f.id} className="pt-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{f.label}</p>;
+    const v = a[f.id];
+    const label = <span className="text-xs">{f.label}{f.required ? " *" : ""}</span>;
+    if (f.type === "textarea") return <label key={f.id} className="block">{label}<textarea className={input} rows={3} value={v || ""} onChange={(e) => set(f.id, e.target.value)} /></label>;
+    if (f.type === "select") return <label key={f.id} className="block">{label}<select className={input} value={v || ""} onChange={(e) => set(f.id, e.target.value)}><option value="">—</option>{(f.options || []).map((o) => <option key={o}>{o}</option>)}</select></label>;
+    if (f.type === "multiselect") return (
+      <div key={f.id}>{label}<div className="mt-1 space-y-1">{(f.options || []).map((o) => {
+        const on = Array.isArray(v) && v.includes(o);
+        return <label key={o} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={on} onChange={() => set(f.id, on ? v.filter((x: string) => x !== o) : [...(v || []), o])} />{o}</label>;
+      })}</div></div>
+    );
+    if (f.type === "yesno") return <label key={f.id} className="block">{label}<select className={input} value={v || ""} onChange={(e) => set(f.id, e.target.value)}><option value="">—</option><option>Yes</option><option>No</option></select></label>;
+    if (f.type === "consent") return <label key={f.id} className="flex items-start gap-2 text-xs"><input type="checkbox" className="mt-0.5" checked={!!v} onChange={(e) => set(f.id, e.target.checked)} /><span>{f.label} <span className="text-muted-foreground">(tick only when THEY said yes)</span></span></label>;
+    if (f.type === "scale") return <label key={f.id} className="block">{label}<select className={input} value={v || ""} onChange={(e) => set(f.id, e.target.value)}><option value="">—</option>{[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n}>{n}</option>)}</select></label>;
+    const type = f.type === "email" ? "email" : f.type === "phone" ? "tel" : f.type === "date" ? "date" : f.type === "number" || f.type === "currency" ? "number" : "text";
+    return <label key={f.id} className="block">{label}<input type={type} className={input} value={v || ""} onChange={(e) => set(f.id, e.target.value)} /></label>;
+  };
+
+  return (
+    <>
+      <Button size="sm" variant="outline" className="text-xs h-7 border-white/15 bg-transparent text-white/80" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+        <FileText className="h-3.5 w-3.5 mr-1" /> Fill a form
+      </Button>
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setForm(null); }}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+          <DialogHeader><DialogTitle>{form ? form.title : "Fill a form for this prospect"}</DialogTitle></DialogHeader>
+          {!form ? (
+            forms.length ? <div className="space-y-2">{forms.map((f) => <Button key={f.id} variant="outline" className="w-full justify-start" onClick={() => pick(f)}>{f.title}</Button>)}</div>
+              : <p className="text-sm text-muted-foreground">No forms switched on yet. A manager can turn them on in Forms.</p>
+          ) : (
+            <div className="space-y-3 text-sm">
+              {(form.fields || []).map(field)}
+              <div className="rounded-md border p-3 space-y-2">
+                <label className="block text-xs">How they agreed / how you filled it *
+                  <select className={input} value={method || ""} onChange={(e) => setMethod((e.target.value || null) as FillMethod | null)}>
+                    <option value="">—</option>
+                    {FILL_METHODS.map((m) => <option key={m.k} value={m.k}>{m.l}</option>)}
+                  </select>
+                </label>
+                {(method === "recorded_call" || method === "video_meeting") && <label className="block text-xs">Recording (link or call ID){form.kind === "soa" ? " *" : ""}<input className={input} value={rec} onChange={(e) => setRec(e.target.value)} /></label>}
+                {form.kind === "soa" && <label className="block text-xs">When they agreed *<input type="datetime-local" className={input} value={agreedAt} onChange={(e) => setAgreedAt(e.target.value)} /></label>}
+                {form.kind === "soa" && <p className="text-[11px] text-muted-foreground">Medicare: the beneficiary (or their authorized representative) must agree themselves, before the sales meeting. Keep the recording; CMS expects SOAs kept 10 years.</p>}
+              </div>
+              <div className="flex gap-2">
+                <Button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</Button>
+                <Button variant="outline" onClick={() => setForm(null)}>Back</Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

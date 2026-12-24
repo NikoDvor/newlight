@@ -57,3 +57,9 @@ project_id = "irvrmkshjcyabjubihmp"
 
 [functions.firm-crm-feed-sync]
   verify_jwt = false
+
+[functions.firm-crm-connect]
+  verify_jwt = false
+
+[functions.firm-sending-domain]
+  verify_jwt = false

@@ -1,0 +1,99 @@
+// The firm's own pipeline steps (Dec 23 2026, Niko). Financial firm accounts see their prospects by THEIR steps
+// (firm_templates pipeline_stages, e.g. Inquiry → Intro call → … → Accounts transferred) on the Prospects page
+// (full board), and as a one-line count strip on AI Insights and Statistics. Each step sits inside Cold / Warm / Hot /
+// Won (firmCoreStage in src/lib/firmCloseSteps.ts), so close rates and the belt are unchanged.
+import { useEffect, useMemo, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { getAccountScope } from "@/lib/accountScope";
+import { defaultTemplate } from "@/lib/firmWorkspace";
+import { firmCoreStage, stepForCore } from "@/lib/firmCloseSteps";
+import FirmCloseChecklist from "@/components/employee/FirmCloseChecklist";
+
+const db = supabase as any;
+const FIN = ["ria", "advisor", "hybrid", "insurance"];
+interface L { id: string; business_name: string | null; owner_name: string | null; pipeline_stage: string | null; firm_step: string | null; city: string | null; state: string | null; dead_at: string | null }
+
+/** Which step a lead is on: its own firm_step, else the first step inside its Cold/Warm/Hot/Won stage. */
+export function stepOf(firmType: string | null | undefined, stages: string[], l: { firm_step?: string | null; pipeline_stage?: string | null }): string | null {
+  if (l.firm_step && stages.includes(l.firm_step)) return l.firm_step;
+  return stepForCore(firmType, stages, l.pipeline_stage);
+}
+
+function useFirmSteps() {
+  const scope = getAccountScope();
+  const on = !!scope && FIN.includes(String(scope.firmType));
+  const [stages, setStages] = useState<string[]>([]);
+  const [leads, setLeads] = useState<L[] | null>(null);
+  const load = async () => {
+    const [{ data: t }, { data: l }] = await Promise.all([
+      db.from("firm_templates").select("content").eq("kind", "pipeline_stages").maybeSingle(),
+      db.from("nl_bdr_leads").select("id, business_name, owner_name, pipeline_stage, firm_step, city, state, dead_at").is("released_at", null).neq("pipeline_stage", "lost").limit(5000),
+    ]);
+    setStages(Array.isArray(t?.content) && t.content.length ? t.content : defaultTemplate(scope?.firmType, "pipeline_stages"));
+    setLeads((l || []).filter((x: L) => !x.dead_at));
+  };
+  useEffect(() => { if (on) load().catch(() => setLeads([])); }, [on]);
+  return { on, scope, stages, leads, reload: load };
+}
+
+/** One line of counts per step (AI Insights, Statistics). */
+export function FirmStepsStrip() {
+  const { on, scope, stages, leads } = useFirmSteps();
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const l of leads || []) { const s = stepOf(scope?.firmType, stages, l); if (s) m.set(s, (m.get(s) || 0) + 1); }
+    return m;
+  }, [leads, stages, scope?.firmType]);
+  if (!on || !leads) return null;
+  return (
+    <div className="mb-4 rounded-2xl border border-white/10 bg-[hsla(218,42%,9%,.9)] p-3">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">Your pipeline steps</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {stages.map((s) => (
+          <div key={s} className="rounded-lg border border-white/10 px-3 py-1.5 text-xs text-white/80">
+            <span className="font-semibold text-white">{counts.get(s) || 0}</span> {s}
+            <span className="ml-1 text-[10px] text-white/35">{firmCoreStage(scope?.firmType, stages, s)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Full board by the firm's steps (Prospects page). */
+export function FirmStepsBoard() {
+  const { on, scope, stages, leads, reload } = useFirmSteps();
+  const [q, setQ] = useState("");
+  if (!on || !leads) return null;
+  const shown = leads.filter((l) => !q || `${l.business_name} ${l.owner_name} ${l.city}`.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <div className="mx-auto mb-6 max-w-7xl">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <p className="text-sm font-semibold text-white">Prospects by your steps</p>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search" className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-1 text-xs text-white" />
+        <span className="text-[11px] text-white/40">Change a prospect's step or tick its close records with "Step & records".</span>
+      </div>
+      <div className="flex gap-3 overflow-x-auto pb-2">
+        {stages.map((s) => {
+          const col = shown.filter((l) => stepOf(scope?.firmType, stages, l) === s);
+          return (
+            <div key={s} className="w-64 shrink-0 rounded-2xl border border-white/10 bg-[hsla(218,42%,9%,.9)] p-3">
+              <p className="text-xs font-semibold text-white">{s} <span className="text-white/40">· {col.length}</span></p>
+              <p className="text-[10px] text-white/35">{firmCoreStage(scope?.firmType, stages, s)}</p>
+              <div className="mt-2 space-y-2">
+                {col.slice(0, 30).map((l) => (
+                  <div key={l.id} className="rounded-lg border border-white/10 p-2">
+                    <p className="truncate text-xs font-medium text-white">{l.owner_name || l.business_name || "Prospect"}</p>
+                    <p className="truncate text-[10px] text-white/45">{[l.business_name !== l.owner_name ? l.business_name : null, l.city, l.state].filter(Boolean).join(" · ")}</p>
+                    <div className="mt-1"><FirmCloseChecklist leadId={l.id} pipelineStage={l.pipeline_stage} onDone={reload} /></div>
+                  </div>
+                ))}
+                {col.length > 30 && <p className="text-[10px] text-white/40">+{col.length - 30} more (search to find one)</p>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

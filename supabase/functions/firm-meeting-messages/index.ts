@@ -61,15 +61,11 @@ Deno.serve(async (req) => {
       if (firm?.is_demo) { report.push({ firm: firmId, due: due.length, skipped: "demo firm" }); continue; }
       const leadIds = [...new Set(due.map((x: any) => x.e.lead_id))];
       const repIds = [...new Set(due.map((x: any) => x.e.user_id))];
-      const [{ data: leads }, { data: reps }, { data: dnc }, { data: forms }] = await Promise.all([
+      const [{ data: leads }, { data: reps }, { data: dnc }] = await Promise.all([
         sb.from("firm_nl_bdr_leads").select("id, owner_name, business_name, email, phone, phone_normalized, owner_direct_phone, state").in("id", leadIds),
         sb.from("firm_team_members").select("user_id, full_name, email, meeting_room_url").eq("client_id", firmId).in("user_id", repIds),
         sb.from("firm_dnc").select("phone_normalized").eq("client_id", firmId),
-        sb.from("firm_forms").select("kind, slug, active").eq("client_id", firmId).eq("active", true),
       ]);
-      const APP = Deno.env.get("APP_URL") || "https://newlight-app.com";
-      // The pre-meeting form: Medicare Scope of Appointment when the firm has one, else its discovery questionnaire.
-      const pre = (forms || []).find((f: any) => f.kind === "soa") || (forms || []).find((f: any) => f.kind === "discovery");
       const RM = new Map((reps || []).map((r: any) => [r.user_id, r]));
       const L = new Map((leads || []).map((l: any) => [l.id, l]));
       const R = new Map((reps || []).map((r: any) => [r.user_id, r.full_name]));
@@ -82,7 +78,7 @@ Deno.serve(async (req) => {
         const w = when(e.starts_at, tz);
         const rep: any = RM.get(e.user_id) || {};
         const vars = { first_name: String(l.owner_name || "").split(/\s+/)[0] || "there", name: l.owner_name || l.business_name || "", firm: firm?.business_name || "", date: w.date, time: w.time, salesman: R.get(e.user_id) || "",
-          meeting_link: meetingLink(e, rep.meeting_room_url), form_link: pre ? `${APP}/f/${pre.slug}` : "" };
+          meeting_link: meetingLink(e, rep.meeting_room_url) };
         let any = false;
         const emailTpl = pickTemplate(lib || [], step, "email", now);
         if (emailTpl && l.email) {

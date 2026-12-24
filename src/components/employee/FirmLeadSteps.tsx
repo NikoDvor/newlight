@@ -7,6 +7,7 @@ import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { firmMovedForward, firmWon, type CloseLead } from "@/lib/firmClose";
 import FirmCloseChecklist from "@/components/employee/FirmCloseChecklist";
+import FirmFillForm from "@/components/employee/FirmFillForm";
 
 export async function runFirmStep(step: "forward" | "won", lead: CloseLead) {
   const { data: { user } } = await supabase.auth.getUser();
@@ -29,6 +30,7 @@ export default function FirmLeadSteps({ lead, onDone }: { lead: CloseLead & { pi
   return (
     <>
       <FirmCloseChecklist leadId={lead.id} pipelineStage={lead.pipeline_stage} onDone={onDone} />
+      <FirmFillForm leadId={lead.id} name={lead.owner_name || lead.business_name} email={lead.email} phone={lead.phone} />
       {!lead.crm_deal_id && (
         <Button size="sm" className="text-xs h-7 bg-[hsl(211,96%,56%)] hover:bg-[hsl(211,96%,48%)]" disabled={!!busy} onClick={go("forward")}>
           {busy === "forward" ? "Saving…" : "Moved forward"}

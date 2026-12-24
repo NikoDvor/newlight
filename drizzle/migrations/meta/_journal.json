@@ -659,6 +659,13 @@
       "when": 1798010547865,
       "tag": "0093_firm_book_and_compliance",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798014147865,
+      "tag": "0096_staff_security_and_crm_feeds",
+      "breakpoints": true
     }
   ]
 }

@@ -17,7 +17,7 @@ const db = supabase as any;
 export const card = { background: "hsla(218,42%,10%,.7)" };
 export const input = "w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-[hsl(211,96%,60%)]/50 focus:outline-none";
 export const primary = { background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" };
-const SOS_STATES = ["CO", "CT"];
+const SOS_STATES = ["CO", "CT", "NY", "OR"];
 
 export default function FirmLeadSourcing() {
   const scope = getAccountScope()!;
