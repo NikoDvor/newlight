@@ -7174,6 +7174,11 @@ export type Database = {
           review_policy: string | null
           review_sites: string[]
           sender_name: string | null
+          sending_domain: string | null
+          sending_domain_id: string | null
+          sending_domain_records: Json | null
+          sending_domain_status: string | null
+          sending_local: string | null
           two_step_approval: boolean
           updated_at: string
           updated_by: string | null
@@ -7195,6 +7200,11 @@ export type Database = {
           review_policy?: string | null
           review_sites?: string[]
           sender_name?: string | null
+          sending_domain?: string | null
+          sending_domain_id?: string | null
+          sending_domain_records?: Json | null
+          sending_domain_status?: string | null
+          sending_local?: string | null
           two_step_approval?: boolean
           updated_at?: string
           updated_by?: string | null
@@ -7215,6 +7225,11 @@ export type Database = {
           review_policy?: string | null
           review_sites?: string[]
           sender_name?: string | null
+          sending_domain?: string | null
+          sending_domain_id?: string | null
+          sending_domain_records?: Json | null
+          sending_domain_status?: string | null
+          sending_local?: string | null
           two_step_approval?: boolean
           updated_at?: string
           updated_by?: string | null
@@ -7228,6 +7243,43 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      firm_crm_connections: {
+        Row: {
+          account_label: string | null
+          client_id: string
+          connected_at: string
+          connected_by: string | null
+          last_counts: Json | null
+          last_status: string | null
+          last_sync_at: string | null
+          provider: string
+          token: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_label?: string | null
+          client_id: string
+          connected_at?: string
+          connected_by?: string | null
+          last_counts?: Json | null
+          last_status?: string | null
+          last_sync_at?: string | null
+          provider: string
+          token: string
+        }
+        Update: {
+          account_label?: string | null
+          client_id?: string
+          connected_at?: string
+          connected_by?: string | null
+          last_counts?: Json | null
+          last_status?: string | null
+          last_sync_at?: string | null
+          provider?: string
+          token?: string
+        }
+        Relationships: []
       }
       firm_crm_deals: {
         Row: {
@@ -7550,6 +7602,52 @@ export type Database = {
           },
         ]
       }
+      firm_crm_feeds: {
+        Row: {
+          active: boolean
+          client_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          last_counts: Json | null
+          last_run_at: string | null
+          last_status: string | null
+          mapping: Json | null
+          provider: string
+          side: string | null
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          last_counts?: Json | null
+          last_run_at?: string | null
+          last_status?: string | null
+          mapping?: Json | null
+          provider?: string
+          side?: string | null
+          url: string
+        }
+        Update: {
+          active?: boolean
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          last_counts?: Json | null
+          last_run_at?: string | null
+          last_status?: string | null
+          mapping?: Json | null
+          provider?: string
+          side?: string | null
+          url?: string
+        }
+        Relationships: []
+      }
       firm_crm_imports: {
         Row: {
           client_id: string
@@ -7798,38 +7896,53 @@ export type Database = {
       }
       firm_form_submissions: {
         Row: {
+          agreed_at: string | null
           answers: NonNullable<Json>
           client_id: string
           contact_name: string | null
           created_at: string
           email: string | null
+          fill_method: string | null
+          filled_by: string | null
           form_id: string
           household_id: string | null
           id: string
+          lead_id: string | null
           phone: string | null
+          recording_ref: string | null
         }
         ComputedFields: never
         Insert: {
+          agreed_at?: string | null
           answers?: NonNullable<Json>
           client_id: string
           contact_name?: string | null
           created_at?: string
           email?: string | null
+          fill_method?: string | null
+          filled_by?: string | null
           form_id: string
           household_id?: string | null
           id?: string
+          lead_id?: string | null
           phone?: string | null
+          recording_ref?: string | null
         }
         Update: {
+          agreed_at?: string | null
           answers?: NonNullable<Json>
           client_id?: string
           contact_name?: string | null
           created_at?: string
           email?: string | null
+          fill_method?: string | null
+          filled_by?: string | null
           form_id?: string
           household_id?: string | null
           id?: string
+          lead_id?: string | null
           phone?: string | null
+          recording_ref?: string | null
         }
         Relationships: [
           {
@@ -8477,6 +8590,8 @@ export type Database = {
       }
       firm_marketing_approvals: {
         Row: {
+          ai_assisted: boolean
+          ai_tool: string | null
           approved_at: string | null
           archived: boolean
           bd_approved_at: string | null
@@ -8510,6 +8625,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ai_assisted?: boolean
+          ai_tool?: string | null
           approved_at?: string | null
           archived?: boolean
           bd_approved_at?: string | null
@@ -8542,6 +8659,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          ai_assisted?: boolean
+          ai_tool?: string | null
           approved_at?: string | null
           archived?: boolean
           bd_approved_at?: string | null
@@ -22054,6 +22173,26 @@ export type Database = {
         Args: { p_client_id: string; p_count?: number }
         Returns: number
       }
+      firm_crm_connection_status: {
+        Args: { p_client_id: string }
+        Returns: {
+          account_label: string
+          connected_at: string
+          last_counts: Json
+          last_status: string
+          last_sync_at: string
+          provider: string
+        }[]
+      }
+      firm_crm_feed_apply: {
+        Args: {
+          p_client_id: string
+          p_kind?: string
+          p_rows: Json
+          p_source: string
+        }
+        Returns: Json
+      }
       firm_dialer_find_by_phone: {
         Args: { _digits: string; p_client_id: string }
         Returns: {
@@ -22253,6 +22392,10 @@ export type Database = {
           last_sign_in_at: string
           member_id: string
         }[]
+      }
+      firm_user_manages: {
+        Args: { p_client_id: string; p_user_id: string }
+        Returns: boolean
       }
       get_client_oauth_connection_status: {
         Args: { _client_id: string; _integration_type: string }
