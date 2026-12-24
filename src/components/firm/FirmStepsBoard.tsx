@@ -8,6 +8,9 @@ import { getAccountScope } from "@/lib/accountScope";
 import { defaultTemplate } from "@/lib/firmWorkspace";
 import { firmCoreStage, stepForCore } from "@/lib/firmCloseSteps";
 import FirmCloseChecklist from "@/components/employee/FirmCloseChecklist";
+import FirmFillForm from "@/components/employee/FirmFillForm";
+import { stepEntries, stepsReport } from "@/lib/firmStepsReport";
+import type { ReactNode } from "react";
 
 const db = supabase as any;
 const FIN = ["ria", "advisor", "hybrid", "insurance"];
@@ -85,7 +88,7 @@ export function FirmStepsBoard() {
                   <div key={l.id} className="rounded-lg border border-white/10 p-2">
                     <p className="truncate text-xs font-medium text-white">{l.owner_name || l.business_name || "Prospect"}</p>
                     <p className="truncate text-[10px] text-white/45">{[l.business_name !== l.owner_name ? l.business_name : null, l.city, l.state].filter(Boolean).join(" · ")}</p>
-                    <div className="mt-1"><FirmCloseChecklist leadId={l.id} pipelineStage={l.pipeline_stage} onDone={reload} /></div>
+                    <div className="mt-1 flex flex-wrap gap-1"><FirmCloseChecklist leadId={l.id} pipelineStage={l.pipeline_stage} onDone={reload} /><FirmFillForm leadId={l.id} name={l.owner_name || l.business_name} /></div>
                   </div>
                 ))}
                 {col.length > 30 && <p className="text-[10px] text-white/40">+{col.length - 30} more (search to find one)</p>}
@@ -94,6 +97,70 @@ export function FirmStepsBoard() {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** Prospects page for financial firms: the firm's own board first; NewLight's deal board folded underneath. */
+export function FirmProspectsPage({ children }: { children: ReactNode }) {
+  const scope = getAccountScope();
+  const fin = !!scope && FIN.includes(String(scope.firmType));
+  const [showDeals, setShowDeals] = useState(false);
+  if (!fin) return <>{children}</>;
+  return (
+    <>
+      <FirmStepsBoard />
+      <div className="mx-auto max-w-7xl">
+        <button onClick={() => setShowDeals((v) => !v)} className="mb-3 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/70">
+          {showDeals ? "Hide" : "Show"} the deal list (values, closers, payments)
+        </button>
+      </div>
+      {showDeals && children}
+    </>
+  );
+}
+
+/** Statistics by the firm's own steps: entered, moved on, conversion and median days, for a period. */
+export function FirmStepsReport() {
+  const { on, scope, stages } = useFirmSteps();
+  const [days, setDays] = useState(90);
+  const [log, setLog] = useState<any[] | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    db.from("firm_change_log").select("row_id, changed_at, before, after").eq("table_name", "firm_nl_bdr_leads").eq("action", "update")
+      .gte("changed_at", new Date(Date.now() - (days + 120) * 86400000).toISOString()).order("changed_at").limit(20000)
+      .then(({ data }: any) => setLog(data || []), () => setLog([]));
+  }, [on, days]);
+  const rows = useMemo(() => {
+    if (!log || !stages.length) return [];
+    const entries = stepEntries(log, (core) => stepForCore(scope?.firmType, stages, core));
+    return stepsReport(stages, entries, new Date(Date.now() - days * 86400000), new Date());
+  }, [log, stages, days, scope?.firmType]);
+  if (!on) return null;
+  return (
+    <div className="mb-4 rounded-2xl border border-white/10 bg-[hsla(218,42%,9%,.9)] p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="text-sm font-semibold text-white">By your steps</p>
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="rounded-md border border-white/15 bg-transparent px-2 py-1 text-xs text-white">
+          {[30, 90, 180, 365].map((n) => <option key={n} value={n} className="bg-slate-900">Last {n} days</option>)}
+        </select>
+        <span className="text-[11px] text-white/40">From the record history (managers). Counts start from when steps were first used.</span>
+      </div>
+      {log === null ? <p className="mt-2 text-xs text-white/40">Loading…</p> : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full text-xs text-white/80">
+            <thead className="text-white/45"><tr><th className="py-1 text-left">Step</th><th className="text-right">Entered</th><th className="text-right">Moved on</th><th className="text-right">Conversion</th><th className="text-right">Median days</th></tr></thead>
+            <tbody>{rows.map((r) => (
+              <tr key={r.step} className="border-t border-white/5">
+                <td className="py-1.5">{r.step} <span className="text-[10px] text-white/35">{firmCoreStage(scope?.firmType, stages, r.step)}</span></td>
+                <td className="text-right">{r.entered}</td><td className="text-right">{r.conversion == null ? "—" : r.movedOn}</td>
+                <td className="text-right">{r.conversion == null ? "—" : `${Math.round(r.conversion * 100)}%`}</td>
+                <td className="text-right">{r.medianDays == null ? "—" : r.medianDays.toFixed(1)}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }
