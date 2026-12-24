@@ -1,3 +1,4 @@
+import { CrmHubCard } from "@/components/firm/CrmHubCard";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Upload, CheckCircle2 } from "lucide-react";
@@ -108,8 +109,9 @@ export default function FirmImport() {
         )}
       </div>
       {!recruiter && <WealthboxCard firmId={firm.id} />}
+      {!recruiter && <CrmHubCard firmId={firm.id} />}
       <FeedCard firmId={firm.id} provider={provider} side={recruiter ? side : null} />
-      <p className="mt-3 text-[11px] text-white/35">Live two-way sync with Redtail and Wealthbox comes once their partner keys are approved. Import by file or by a daily link works with any CRM today.</p>
+      <p className="mt-3 text-[11px] text-white/35">Import by file or by a daily link works with any CRM. Two-way sync: HubSpot, Pipedrive, Wealthbox, and any CRM through Zapier or Make.</p>
     </div>
   );
 }
