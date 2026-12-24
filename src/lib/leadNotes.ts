@@ -8,13 +8,13 @@
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 
-export type NoteSource = "manual" | "ai_call" | "ai_meeting" | "voice" | "loxo" | "call";
+export type NoteSource = "manual" | "ai_call" | "ai_meeting" | "voice" | "loxo" | "call" | "email_reply";
 export type NoteCategory = "call_recap" | "interview_feedback" | "comp_discussion" | "client_feedback" | "follow_up" | "general";
 export const NOTE_CATEGORIES: { k: NoteCategory; l: string }[] = [
   { k: "call_recap", l: "Call recap" }, { k: "interview_feedback", l: "Interview feedback" }, { k: "comp_discussion", l: "Comp discussion" },
   { k: "client_feedback", l: "Client feedback" }, { k: "follow_up", l: "Follow-up" }, { k: "general", l: "General" },
 ];
-export const SOURCE_LABEL: Record<NoteSource, string> = { manual: "Manual", ai_call: "AI · Call", ai_meeting: "AI · Meeting", voice: "Voice note", loxo: "AI · Loxo", call: "Call note" };
+export const SOURCE_LABEL: Record<NoteSource, string> = { manual: "Manual", ai_call: "AI · Call", ai_meeting: "AI · Meeting", voice: "Voice note", loxo: "AI · Loxo", call: "Call note", email_reply: "Email reply" };
 export const isAiSource = (s: NoteSource) => s === "ai_call" || s === "ai_meeting" || s === "loxo";
 
 export interface NoteEntry {
@@ -47,7 +47,7 @@ export interface NoteSources {
 export function mergeNotes(s: NoteSources): NoteEntry[] {
   const out: NoteEntry[] = [];
   for (const n of s.notes) {
-    const src = (["manual", "ai_call", "ai_meeting", "voice", "loxo"].includes(n.source) ? n.source : "manual") as NoteSource;
+    const src = (["manual", "ai_call", "ai_meeting", "voice", "loxo", "email_reply"].includes(n.source) ? n.source : "manual") as NoteSource;
     out.push({ key: `n:${n.id}`, id: n.id, source: src, category: asCategory(n.category, n.body, src), body: n.body, at: n.occurred_at, author: n.author_name, pinned: !!n.pinned, corrects: n.corrects, editable: true });
   }
   for (const r of s.recordings) {

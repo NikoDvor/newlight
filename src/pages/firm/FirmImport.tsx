@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { Upload, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -106,7 +107,54 @@ export default function FirmImport() {
           </>
         )}
       </div>
-      <p className="mt-3 text-[11px] text-white/35">Live two-way sync with Redtail, Wealthbox and Salesforce comes later. Import by file works with any CRM today.</p>
+      <FeedCard firmId={firm.id} provider={provider} side={recruiter ? side : null} />
+      <p className="mt-3 text-[11px] text-white/35">Live two-way sync with Redtail and Wealthbox comes once their partner keys are approved. Import by file or by a daily link works with any CRM today.</p>
+    </div>
+  );
+}
+
+// Dec 23 2026: a CSV link read every night (Google Sheet published as CSV, a scheduled CRM export in Dropbox or Drive).
+// Re-runs update matches instead of adding duplicates (firm-crm-feed-sync → firm_crm_feed_apply).
+function FeedCard({ firmId, provider, side }: { firmId: string; provider: string; side: string | null }) {
+  const [feeds, setFeeds] = useState<any[]>([]);
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const load = async () => { const { data } = await db.from("firm_crm_feeds").select("*").order("created_at"); setFeeds(data || []); };
+  useEffect(() => { load(); }, []);
+  const add = async () => {
+    if (!/^https:\/\//i.test(url.trim())) return toast.error("Paste a link that starts with https://");
+    const { error } = await db.from("firm_crm_feeds").insert({ client_id: firmId, url: url.trim(), provider, side });
+    if (error) return toast.error(error.message);
+    setUrl(""); load(); toast.success("Saved. It runs every night; use Run now to test it.");
+  };
+  const runNow = async (id: string) => {
+    setBusy(id);
+    const { data, error } = await supabase.functions.invoke("firm-crm-feed-sync", { body: { feed_id: id } });
+    setBusy(null);
+    if (error || data?.error) toast.error(data?.error || error?.message);
+    else if (data?.status !== "ok") toast.error(data?.status); else toast.success(`Added ${data.counts?.added || 0}, updated ${data.counts?.updated || 0}`);
+    load();
+  };
+  return (
+    <div className={`${card} p-5 mt-4`}>
+      <p className="text-xs font-bold uppercase tracking-wider text-white/60">Or import every night from a link</p>
+      <p className="text-sm text-white/70 mt-1">Schedule your CRM's export to a Dropbox or Google Drive file (or publish a Google Sheet as CSV) and paste the share link. Each night we update existing records and add new ones; nothing is ever deleted.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className="min-w-[260px] flex-1 rounded-md border border-white/10 bg-white/[0.06] px-3 py-2 text-sm text-white" />
+        <Button onClick={add} className="bg-[hsl(211,96%,55%)]">Save link</Button>
+      </div>
+      {feeds.length > 0 && (
+        <ul className="mt-3 space-y-2 text-xs text-white/70">
+          {feeds.map((f) => (
+            <li key={f.id} className="flex flex-wrap items-center gap-2">
+              <span className="max-w-[320px] truncate">{f.url}</span>
+              <span className="text-white/40">{f.last_run_at ? `last run ${new Date(f.last_run_at).toLocaleString()} · ${f.last_status === "ok" ? `added ${f.last_counts?.added || 0}, updated ${f.last_counts?.updated || 0}` : f.last_status}` : "not run yet"}</span>
+              <button disabled={busy === f.id} onClick={() => runNow(f.id)} className="rounded border border-white/15 px-2 py-0.5">{busy === f.id ? "Running…" : "Run now"}</button>
+              <button onClick={async () => { await db.from("firm_crm_feeds").update({ active: !f.active }).eq("id", f.id); load(); }} className="rounded border border-white/15 px-2 py-0.5">{f.active ? "Pause" : "Resume"}</button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

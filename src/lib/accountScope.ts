@@ -67,7 +67,7 @@ export function firmSelect(columns: unknown): unknown {
 }
 
 /** Firm tables added after the generated list was last rebuilt (Dec 23 2026); same client_id rules. */
-export const EXTRA_TENANT_TABLES: ReadonlySet<string> = new Set<string>(["firm_recruiter_settings", "firm_signal_pulls", "firm_signal_closures", "lead_notes", "firm_change_log", "firm_login_log"]);
+export const EXTRA_TENANT_TABLES: ReadonlySet<string> = new Set<string>(["firm_recruiter_settings", "firm_signal_pulls", "firm_signal_closures", "lead_notes", "firm_change_log", "firm_login_log", "firm_crm_feeds"]);
 /** Tables with no customer data that firm accounts may read unfiltered. Empty on purpose: add only after review. */
 export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
 /** NewLight's service work for the firm (Dec 17 2026): read inside the firm account, filtered to the firm, never written. */

@@ -10,6 +10,7 @@ import { cronAuthorized, getCaller } from "../_shared/auth.ts";
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 import { e164 } from "../_shared/meetingMessageRules.ts";
 import { firmFromAddress } from "../_shared/sendingDomain.ts";
+import { replyAddress } from "../_shared/inboundRules.ts";
 import { dueStep, fill, markFor, meetingLink, pickTemplate, subjectFor, textQuiet, type Step } from "../_shared/firmReminderRules.ts";
 
 const json = (p: unknown, status = 200) => new Response(JSON.stringify(p), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -87,7 +88,7 @@ Deno.serve(async (req) => {
         if (emailTpl && l.email) {
           const text = fill(emailTpl.content!, vars);
           const r = await deliverEmail({ to: l.email, subject: subjectFor(step, vars.firm), text, template: `firm-meeting-${step}`, meta: { client_id: firmId, event_id: e.id }, testContext: `${l.business_name} ${vars.firm}`,
-            fromName: settings?.sender_name || vars.firm, replyTo: settings?.reply_to_email || rep.email, archiveBcc: settings?.archive_email, fromAddress: firmFromAddress(settings) });
+            fromName: settings?.sender_name || vars.firm, replyTo: replyAddress(e.id, Deno.env.get("RESEND_INBOUND_DOMAIN")) || settings?.reply_to_email || rep.email, archiveBcc: settings?.archive_email, fromAddress: firmFromAddress(settings) });
           any = any || r.ok;
         }
         const textTpl = pickTemplate(lib || [], step, "text", now);

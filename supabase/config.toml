@@ -51,3 +51,9 @@ project_id = "irvrmkshjcyabjubihmp"
 
 [functions.checkin-reschedule]
   verify_jwt = false
+
+[functions.firm-email-inbound]
+  verify_jwt = false
+
+[functions.firm-crm-feed-sync]
+  verify_jwt = false
