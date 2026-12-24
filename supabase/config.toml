@@ -66,3 +66,9 @@ project_id = "irvrmkshjcyabjubihmp"
 
 [functions.firm-two-step]
   verify_jwt = false
+
+[functions.voice-twiml]
+  verify_jwt = false
+
+[functions.crm-hub]
+  verify_jwt = false
