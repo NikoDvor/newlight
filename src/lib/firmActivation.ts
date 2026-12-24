@@ -13,11 +13,14 @@ export interface TeamRow { name: string; email: string; role: string; license: s
 export const STEP1_ACCESS = ["Google Search Console", "Google Analytics (GA4)", "Google Business Profile", "LinkedIn company page", "Facebook / Instagram", "Domain registrar", "Website hosting / builder"];
 export const STEP2_ACCESS = ["Google Ads", "Meta Business (ads)", "LinkedIn Campaign Manager", "Call tracking"];
 // Real job titles per firm type (research Dec 14 2026: Kitces team studies; insurance FMO/IMO hierarchy).
+export const BROKER_ROLE = "Broker (registered rep / producer)";
 const ADVISORY_ROLES = ["Lead / senior advisor", "Associate advisor", "Paraplanner", "Client service associate (CSA)", "Operations / admin", "Chief compliance officer (CCO)", "Marketing", "Sales rep (licensed)", "Booker / assistant (unlicensed)"];
 export const ROLES_BY_TYPE: Record<FirmTypeKey, string[]> = {
   ria: ADVISORY_ROLES,
-  advisor: ADVISORY_ROLES.map((r) => r === "Chief compliance officer (CCO)" ? "Compliance / supervising principal" : r),
-  hybrid: [...ADVISORY_ROLES, "Broker-dealer supervising principal"],
+  // Dec 23 2026 (Niko): broker-dealer and hybrid firms get a broker seat. "producer" in the name keeps it under the
+  // salesperson own-leads rule in the database (private.firm_is_salesperson) and in isSalesperson.
+  advisor: [...ADVISORY_ROLES.map((r) => r === "Chief compliance officer (CCO)" ? "Compliance / supervising principal" : r), BROKER_ROLE],
+  hybrid: [...ADVISORY_ROLES, "Broker-dealer supervising principal", BROKER_ROLE],
   agency: ["Owner / principal", "Head of operations", "Sales rep (salesman)", "Service team", "Marketing"],
   recruiter: ["Agency owner / principal", "Business development (sales rep)", "Recruiter", "Sourcer / researcher", "Account manager", "Recruiting coordinator", "Operations / admin", "Compliance / HR", "Marketing", "Booker / assistant (unlicensed)"],
   insurance: ["Agency owner / principal", "Writing agent (producer)", "Customer service rep (CSR)", "Contracting & licensing admin", "Commissions admin", "Compliance", "Marketing", "Booker / assistant (unlicensed)"],

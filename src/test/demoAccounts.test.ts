@@ -13,3 +13,31 @@ describe("demo accounts in the switcher", () => {
     expect(demoLabel("insurance")).toBe("Insurance");
   });
 });
+
+import { demoSeats } from "@/lib/demoAccounts";
+import { positionHome, positionAccess, isSalesperson, firmPositions } from "@/lib/firmModules";
+import { BROKER_ROLE } from "@/lib/firmActivation";
+describe("demo seats and the broker position", () => {
+  it("offers sales everywhere and broker on broker-dealer and hybrid demos", () => {
+    expect(demoSeats("ria").map((s) => s.label)).toEqual(["Sales"]);
+    expect(demoSeats("advisor").map((s) => s.label)).toEqual(["Sales", "Broker"]);
+    expect(demoSeats("hybrid").map((s) => s.position)).toContain(BROKER_ROLE);
+    expect(demoSeats("insurance")[0].position).toBe("Writing agent (producer)");
+  });
+  it("the broker works own leads plus their book, and is a salesperson for the own-leads rule", () => {
+    const a = positionAccess(BROKER_ROLE).access as string[];
+    expect(a).toContain("my-dialer");
+    expect(a).toContain("households");
+    expect(a).not.toContain("positions");
+    expect(isSalesperson(BROKER_ROLE)).toBe(true);
+    expect(firmPositions("advisor")).toContain(BROKER_ROLE);
+    expect(firmPositions("ria")).not.toContain(BROKER_ROLE);
+  });
+  it("lands salespeople on My Work and others on the dashboard", () => {
+    expect(positionHome("Sales rep (licensed)")).toBe("/firm/my");
+    expect(positionHome(BROKER_ROLE)).toBe("/firm/my");
+    expect(positionHome("Owner / principal")).toBe("/firm");
+    expect(positionHome("Marketing")).toBe("/firm");
+    expect(positionHome(null)).toBe("/firm");
+  });
+});

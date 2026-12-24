@@ -233,6 +233,7 @@ const CLIENT_SIDE: ModuleKey[] = ["households", "accounts", "health", "referrals
 const RULES: { test: RegExp; access: Access; why: string }[] = [
   { test: /owner|lead \/ senior/i, access: ALL_ACCESS, why: "Runs the firm: sees everything." },
   { test: /compliance|cco|supervising/i, access: ["insights", "statistics", ...COMPLIANCE, "meeting-vault", "recordings", "text-linkedin", "households", "positions"], why: "Approves what goes out and checks the records." },
+  { test: /broker \(registered rep/i, access: [...MY_WORK, "households", "accounts", "health", "meeting-vault", "recordings", "calendars", "library", "training", "forms", "contact-rules"], why: "Works their own leads and their own book of clients; uses approved scripts." },
   { test: /sales rep|writing agent|producer/i, access: [...MY_WORK, "library", "training", "forms", "households", "contact-rules"], why: "Works their own leads and meetings; uses approved scripts." },
   { test: /booker|assistant/i, access: [...MY_WORK, "library", "training", "forms", "contact-rules"], why: "Books meetings from their own lead list; no advice." },
   { test: /recruiter|sourcer|recruiting coordinator|account manager/i, access: ["insights", "calendars", "forms", "training", "library", "meeting-vault", "contact-rules", ...CLIENT_SIDE], why: "Works candidates and open roles: files, placements, check-ins." },
@@ -288,3 +289,10 @@ export function pathAllowed(path: string, firmType: FirmTypeKey, steps: number[]
   return firmNav(firmType, steps, position, sells).some((g) => g.modules.some((x) => x.key === mod.key));
 }
 
+
+/** Where a position lands when it opens the firm account (Dec 23 2026): salespeople and brokers on My Work, everyone else on the dashboard. */
+export function positionHome(position: string | null | undefined): string {
+  if (!position) return "/firm";
+  const a = positionAccess(position).access;
+  return a !== ALL_ACCESS && a.includes("my-today") ? "/firm/my" : "/firm";
+}

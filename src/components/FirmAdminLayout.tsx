@@ -17,7 +17,7 @@ import { AppTour } from "@/components/tour/AppTour";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
-import { firmPositions, isSalesperson, moduleForPath } from "@/lib/firmModules";
+import { firmPositions, isSalesperson, moduleForPath, positionHome } from "@/lib/firmModules";
 import { DEMO_PKGS, demoLocked, getDemoPkg, pkgLabelOf, setDemoPkg, unlockedBy } from "@/lib/demoPackage";
 import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
@@ -224,9 +224,10 @@ export default function FirmAdminLayout() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
                     <DropdownMenuLabel>Preview the app as a position</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => setViewAs(null)}>Everything (no position)</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => { setViewAs(null); navigate("/firm"); }}>Everything (no position)</DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    {positions.map((p) => <DropdownMenuItem key={p} onClick={() => setViewAs(p)}>{p}</DropdownMenuItem>)}
+                    {/* Dec 23 2026: switching position lands on that position's home, not a page it can't open. */}
+                    {positions.map((p) => <DropdownMenuItem key={p} onClick={() => { setViewAs(p); navigate(positionHome(p)); }}>{p}</DropdownMenuItem>)}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -307,7 +308,7 @@ export default function FirmAdminLayout() {
                       ) : <Outlet key={firm.id} />}
                     </FirmSessionContext.Provider></QueryClientProvider>
                   : (!isAdmin && me === null) ? null
-                  : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} salesOnly={!!moduleForPath(location.pathname, firmType)?.salesOnly} onHome={() => navigate("/firm")} />
+                  : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} salesOnly={!!moduleForPath(location.pathname, firmType)?.salesOnly} onHome={() => navigate(positionHome(position))} />
               )}
             </div>
           </main>

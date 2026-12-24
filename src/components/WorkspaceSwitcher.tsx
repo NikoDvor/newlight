@@ -7,7 +7,9 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { loadClientTiers } from "@/lib/clientTiers";
 import { supabase } from "@/integrations/supabase/client";
-import { DEMO_TYPES, pickDemos, demoLabel } from "@/lib/demoAccounts";
+import { DEMO_TYPES, pickDemos, demoLabel, demoSeats } from "@/lib/demoAccounts";
+import { setViewAs } from "@/lib/firmViewAs";
+import { positionHome } from "@/lib/firmModules";
 
 interface ClientItem {
   id: string;
@@ -53,6 +55,13 @@ export function WorkspaceSwitcher() {
     setViewMode("admin");
     setActiveClientId(null);
     navigate("/admin");
+  };
+
+  // Demos open as the owner (everything) or straight into a seat (salesperson / broker) via the firm's View as.
+  const openDemo = (d: ClientItem, position: string | null) => {
+    try { sessionStorage.setItem("nl-firm-last", d.id); } catch { /* storage off */ }
+    setViewAs(position);
+    navigate(positionHome(position));
   };
 
   const handleClientSwitch = (client: ClientItem) => {
@@ -141,12 +150,21 @@ export function WorkspaceSwitcher() {
               <DropdownMenuSeparator className="bg-white/10" />
               <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Demo accounts · Enterprise</DropdownMenuLabel>
               {filteredDemos.map((d) => (
-                <DropdownMenuItem key={d.id} onClick={() => handleClientSwitch({ ...d, firm: true })}
-                  className="gap-2 cursor-pointer text-white/80 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white">
-                  <Building2 className="h-3.5 w-3.5 text-[hsl(var(--nl-sky))]" />
-                  <span className="truncate">{d.business_name.replace(/\s*·.*$/, "")}</span>
-                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300">{demoLabel(d.firm_type)}</span>
-                </DropdownMenuItem>
+                <div key={d.id} className="px-1">
+                  <DropdownMenuItem onClick={() => openDemo(d, null)}
+                    className="gap-2 cursor-pointer text-white/80 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white">
+                    <Building2 className="h-3.5 w-3.5 text-[hsl(var(--nl-sky))]" />
+                    <span className="truncate">{d.business_name.replace(/\s*·.*$/, "")}</span>
+                    <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300">{demoLabel(d.firm_type)}</span>
+                  </DropdownMenuItem>
+                  <div className="flex gap-1 pb-1.5 pl-7">
+                    <span className="text-[10px] text-white/35 self-center">Open as</span>
+                    {demoSeats(d.firm_type).map((seat) => (
+                      <DropdownMenuItem key={seat.position} onClick={() => openDemo(d, seat.position)}
+                        className="cursor-pointer rounded-full border border-white/15 px-2 py-0.5 text-[10px] text-white/75 hover:text-white focus:bg-white/10 focus:text-white">{seat.label}</DropdownMenuItem>
+                    ))}
+                  </div>
+                </div>
               ))}
             </>
           )}

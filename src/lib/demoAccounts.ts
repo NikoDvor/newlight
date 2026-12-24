@@ -18,3 +18,11 @@ export function pickDemos<T extends { id: string; firm_type: string | null; sale
   }
   return out;
 }
+
+/** The positions each demo can be opened as from the switcher: the salesperson, and for broker-dealer / hybrid firms the broker. */
+export function demoSeats(firmType: string): { label: string; position: string }[] {
+  const sales = firmType === "insurance" ? "Writing agent (producer)" : firmType === "recruiter" ? "Business development (sales rep)" : "Sales rep (licensed)";
+  const out = [{ label: firmType === "insurance" ? "Agent" : "Sales", position: sales }];
+  if (firmType === "advisor" || firmType === "hybrid") out.push({ label: "Broker", position: "Broker (registered rep / producer)" });
+  return out;
+}
