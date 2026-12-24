@@ -1,4 +1,3 @@
-import { StaffMfaGate } from "@/components/firm/FirmMfa";
 import { useEffect, useState } from "react";
 import { Outlet, Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronRight, ListTodo, Linkedin, LayoutDashboard, Presentation, Calculator, FileSignature, Film, Award, BarChart3, CalendarDays, CheckCircle2, ClipboardList, Footprints, GraduationCap, KeyRound, Lock, LogOut, Mail, MapPin, MessageSquare, Phone, Search, Target, UserCircle, Users, Zap } from "lucide-react";
@@ -150,7 +149,6 @@ export function EmployeeLayout() {
   const impersonating = hasAdminBackup();
 
   return (
-    <StaffMfaGate isAdmin={false} role={userRole} viewingAs={impersonating} userId={user.id} email={user.email} signOut={signOut}>
     <SidebarProvider>
       <NeuralBackground />
       <div className={`relative z-[1] min-h-screen flex w-full text-foreground ${impersonating ? "pt-8" : ""}`}>
@@ -213,6 +211,5 @@ export function EmployeeLayout() {
         </div>
       </div>
     </SidebarProvider>
-    </StaffMfaGate>
   );
 }

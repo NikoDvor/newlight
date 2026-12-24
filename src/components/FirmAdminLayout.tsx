@@ -85,7 +85,8 @@ export default function FirmAdminLayout() {
   // Dec 23 2026: two-step sign-in and idle sign-out for the firm's own people (src/lib/mfa.ts).
   const firmUserMfa = !!firm && mfaRequired({ isAdmin, role: userRole, firmIsDemo: firm?.is_demo });
   // NewLight staff opening a firm account pass the same step (Dec 23 2026); demo firms included, since staff see real data.
-  const staffMfa = !!firm && staffMfaRequired({ isAdmin, role: userRole, viewingAs: false });
+  // Dec 23 2026 (Niko): two-step is not automatic for anyone; staff never get it unless a firm setting asks.
+  const staffMfa = false;
   const mfaNeeded = firmUserMfa || staffMfa;
   const mfa = useMfaGate(mfaNeeded, user?.id);
   useIdleSignOut(firmUserMfa, signOut);

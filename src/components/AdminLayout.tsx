@@ -1,4 +1,3 @@
-import { StaffMfaGate } from "@/components/firm/FirmMfa";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSalesmanHome } from "@/components/SalesmanGuard";
 import { AdminSidebar } from "@/components/AdminSidebar";
@@ -41,7 +40,6 @@ export function AdminLayout() {
   }
 
   return (
-    <StaffMfaGate isAdmin={isAdmin} role="admin" viewingAs={false} userId={user.id} email={user.email} signOut={signOut}>
     <SidebarProvider>
       <NeuralBackground />
       <div className="nl-shell relative z-[1] min-h-screen flex w-full">
@@ -103,6 +101,5 @@ export function AdminLayout() {
         </div>
       </div>
     </SidebarProvider>
-    </StaffMfaGate>
   );
 }
