@@ -106,7 +106,7 @@ export function FirmMfaScreen({ step, onDone, onSignOut, email, failOpen = false
           className="mt-4 w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-40" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>
           {busy ? "Checking…" : step === "enroll" ? "Turn on and continue" : "Continue"}
         </button>
-        <p className="mt-4 text-[11px] text-white/40">Lost your phone? Ask your firm's owner or NewLight to reset your two-step sign-in. You'll be signed out after {IDLE_MINUTES} minutes without activity.</p>
+        <p className="mt-4 text-[11px] text-white/40">{failOpen ? "Lost your phone? Ask Niko to reset your two-step sign-in." : `Lost your phone? Ask your firm's owner or NewLight to reset your two-step sign-in. You'll be signed out after ${IDLE_MINUTES} minutes without activity.`}</p>
         <button onClick={onSignOut} className="mt-2 text-[11px] text-white/55 underline">Sign out</button>
       </div>
     </div>
