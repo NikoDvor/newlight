@@ -25,6 +25,7 @@ import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
 import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@/lib/firmGoLive";
 
 import { DialerSetupCard } from "@/components/firm/DialerSetupCard";
+import { METHODS, SCOPES } from "../../../supabase/functions/_shared/twoStepRules";
 import { defaultDialer } from "@/lib/firmDialerSettings";
 import { DAY_NAMES, RECRUITER_ADDONS, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
 
@@ -294,6 +295,11 @@ export default function FirmActivation() {
           const { error: re } = await db.from("firm_recruiter_settings").upsert(recruiterRow(id, rec, user?.id ?? null), { onConflict: "client_id" });
           if (re) toast.error(`Recruiter settings not saved: ${re.message}`);
         }
+      }
+      // Dec 23 2026: two-step sign-in choice → firm_compliance_settings (read by firm-two-step and the database policies).
+      {
+        const { error: te } = await db.from("firm_compliance_settings").upsert({ client_id: id, two_step_scope: s.two_step_scope || "none", two_step_method: s.two_step_method || "email" }, { onConflict: "client_id" });
+        if (te) toast.error(`Two-step setting not saved: ${te.message}`);
       }
       // Dec 23 2026: the firm Dialer's settings → firm_compliance_settings (hours now; the full JSON once dialer_settings exists).
       if (s.firm_type && s.firm_type !== "recruiter") {
@@ -630,6 +636,15 @@ export default function FirmActivation() {
             {s.firm_type && s.firm_type !== "recruiter" && (
               <DialerSetupCard firmType={s.firm_type} by="activation" value={s.dialer || defaultDialer(s.firm_type, s.team.length)} onChange={(v) => set("dialer", v)} />
             )}
+            <div className={box}>
+              <p className="text-sm font-bold text-white">Two-step sign-in</p>
+              <p className="mt-1 text-xs text-white/50">A 6-digit code sent by email or text at each sign-in. Most firms' compliance rules expect it for anyone who can see client information.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="Who needs it"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.two_step_scope || "none"} onChange={(e) => set("two_step_scope", e.target.value as any)}>{SCOPES.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">{o.l}</option>)}</select></Field>
+                <Field label="How the code is sent"><select disabled={(s.two_step_scope || "none") === "none"} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.two_step_method || "email"} onChange={(e) => set("two_step_method", e.target.value as any)}>{METHODS.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">{o.l}</option>)}</select></Field>
+              </div>
+              {s.two_step_method === "sms" && (s.two_step_scope || "none") !== "none" && <p className="mt-2 text-[11px] text-white/45">Everyone it applies to needs a mobile number on their team profile.</p>}
+            </div>
           </div>
         )}
 

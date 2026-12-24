@@ -21,8 +21,8 @@ import { firmPositions, isSalesperson, moduleForPath } from "@/lib/firmModules";
 import { DEMO_PKGS, demoLocked, getDemoPkg, pkgLabelOf, setDemoPkg, unlockedBy } from "@/lib/demoPackage";
 import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
-import { FirmMfaScreen, useIdleSignOut, useMfaGate } from "@/components/firm/FirmMfa";
-import { mfaRequired, staffMfaRequired } from "@/lib/mfa";
+import { useIdleSignOut } from "@/components/firm/FirmMfa";
+import { TwoStepScreen, useTwoStep } from "@/components/firm/FirmTwoStep";
 import { watchFirmWords } from "@/lib/firmWords";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { repWords } from "@/lib/firmWorkspace";
@@ -82,15 +82,11 @@ export default function FirmAdminLayout() {
   // "View as" preview. The scope is set above, so this read is limited to the firm.
   const viewAs = useViewAs();
   const positions = useMemo(() => firmPositions(firmType), [firmType]);
-  // Dec 23 2026: two-step sign-in and idle sign-out for the firm's own people (src/lib/mfa.ts).
-  const firmUserMfa = !!firm && mfaRequired({ isAdmin, role: userRole, firmIsDemo: firm?.is_demo });
-  // NewLight staff opening a firm account pass the same step (Dec 23 2026); demo firms included, since staff see real data.
-  // Dec 23 2026 (Niko): two-step is not automatic for anyone; staff never get it unless a firm setting asks.
-  const staffMfa = false;
-  const mfaNeeded = firmUserMfa || staffMfa;
-  const mfa = useMfaGate(mfaNeeded, user?.id);
-  useIdleSignOut(firmUserMfa, signOut);
-  // Firm data needs an aal2 session for real-firm users (migration 0091), so nothing loads until the gate passes.
+  // Dec 23 2026 (Niko): two-step sign-in by email or text code, only when the firm turned it on (owner only or
+  // everyone; Form 4 or Settings → Team logins). NewLight staff are never asked. Idle sign-out goes with it.
+  const twoStep = useTwoStep(!isAdmin && firm ? firm.id : null, user?.id);
+  const mfa = { state: twoStep.state };
+  useIdleSignOut(twoStep.info.required, signOut);
   const mfaOk = mfa.state === "ok";
   useEffect(() => {
     if (!mfaOk || !scope || !user || isAdmin) return;
@@ -186,9 +182,9 @@ export default function FirmAdminLayout() {
     );
   }
 
-  if (mfaNeeded && mfa.state !== "ok") {
-    if (mfa.state === "checking") return null;
-    return <><NeuralBackground /><div className="relative z-[1]"><FirmMfaScreen step={mfa.state} email={user.email} failOpen={staffMfa && !firmUserMfa} onDone={() => void mfa.recheck()} onSignOut={() => void signOut()} /></div></>;
+  if (twoStep.state !== "ok") {
+    if (twoStep.state === "checking") return null;
+    return <><NeuralBackground /><div className="relative z-[1]"><TwoStepScreen clientId={firm!.id} method={twoStep.info.method} onDone={() => void twoStep.recheck()} onSignOut={() => void signOut()} /></div></>;
   }
 
   const allowed = moduleAllowed(location.pathname, steps, firmType, position, mySells);

@@ -63,3 +63,6 @@ project_id = "irvrmkshjcyabjubihmp"
 
 [functions.firm-sending-domain]
   verify_jwt = false
+
+[functions.firm-two-step]
+  verify_jwt = false

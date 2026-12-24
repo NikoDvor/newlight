@@ -1,0 +1,59 @@
+// Two-step sign-in by email or text code (Dec 23 2026, Niko). Off unless the firm turns it on in Activation
+// Meeting (4) or Settings: "none", "owner" (the sub-account owner only) or "all" (every employee). The code goes to
+// the person's email or phone (the firm picks which). No authenticator app, no QR code. Pure; tested in
+// src/test/twoStepRules.test.ts.
+
+export type TwoStepScope = "none" | "owner" | "all";
+export type TwoStepMethod = "email" | "sms";
+export const SCOPES: { k: TwoStepScope; l: string }[] = [
+  { k: "none", l: "Off" },
+  { k: "owner", l: "Sub-account owner only" },
+  { k: "all", l: "Every employee" },
+];
+export const METHODS: { k: TwoStepMethod; l: string }[] = [
+  { k: "email", l: "Code by email" },
+  { k: "sms", l: "Code by text message" },
+];
+
+export const CODE_MINUTES = 10;
+export const MAX_ATTEMPTS = 5;
+export const MAX_SENDS_PER_HOUR = 5;
+export const SESSION_HOURS = 12;
+
+/** Does this person need the code? Owners are the client_owner role or the "owner" position. */
+export function twoStepApplies(scope: string | null | undefined, p: { role?: string | null; position?: string | null }): boolean {
+  if (scope === "all") return true;
+  if (scope === "owner") return p.role === "client_owner" || /^owner$/i.test(String(p.position || "").trim());
+  return false;
+}
+
+/** A 6-digit code from a random source (crypto.getRandomValues in the function). */
+export function makeCode(rand: Uint32Array): string {
+  return String(rand[0] % 1_000_000).padStart(6, "0");
+}
+
+/** j•••@cedarwealth.com, •••-•••-1234: enough to recognise, not enough to copy. */
+export function maskTo(dest: string, method: TwoStepMethod): string {
+  if (method === "sms") { const d = dest.replace(/\D/g, ""); return d.length >= 4 ? `•••-•••-${d.slice(-4)}` : "your phone"; }
+  const [u, h] = dest.split("@");
+  return u && h ? `${u[0]}•••@${h}` : "your email";
+}
+
+/** Can this code still be used? */
+export function codeUsable(c: { expires_at: string; attempts: number; used_at: string | null }, now = new Date()): boolean {
+  return !c.used_at && c.attempts < MAX_ATTEMPTS && new Date(c.expires_at).getTime() > now.getTime();
+}
+
+export async function sha256(s: string): Promise<string> {
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  return Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+/** The session id inside a Supabase access token (its "session_id" claim). */
+export function jwtSessionId(jwt: string | null | undefined): string | null {
+  try {
+    const p = String(jwt || "").split(".")[1];
+    const json = JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (p.length % 4)) % 4)));
+    return typeof json.session_id === "string" ? json.session_id : null;
+  } catch { return null; }
+}

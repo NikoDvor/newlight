@@ -72,6 +72,9 @@ export interface Firm4State {
   recruiter?: RecruiterSetup;
   /** Dec 23 2026: the firm Dialer's settings and advanced options (src/lib/firmDialerSettings.ts). */
   dialer?: import("@/lib/firmDialerSettings").DialerSettings;
+  /** Dec 23 2026 (Niko): two-step sign-in by email or text code. Off by default; owner only or every employee. */
+  two_step_scope?: "none" | "owner" | "all";
+  two_step_method?: "email" | "sms";
   notes: string;
 }
 

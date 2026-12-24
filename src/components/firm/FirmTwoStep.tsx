@@ -1,0 +1,74 @@
+// Two-step sign-in by email or text code (Dec 23 2026, Niko). Off unless the firm turns it on (Activation Meeting (4)
+// or Settings → Team logins): sub-account owner only, or every employee. The code goes to the person's email or phone,
+// whichever the firm picked; no authenticator app or QR code. Server: firm-two-step + firm_two_step_status; the
+// database's "two-step sign-in" policies read the verified session (migration 0097).
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ShieldCheck } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { cleanCode, codeReady } from "@/lib/mfa";
+
+const db = supabase as any;
+type State = "checking" | "ok" | "needed";
+
+/** Does this person need a code for this firm right now? Fails open only when the status call itself can't run. */
+export function useTwoStep(clientId: string | null | undefined, userId: string | null | undefined) {
+  const [state, setState] = useState<State>(clientId ? "checking" : "ok");
+  const [info, setInfo] = useState<{ method: string | null; required: boolean }>({ method: null, required: false });
+  const check = useCallback(async () => {
+    if (!clientId || !userId) { setState("ok"); return; }
+    const { data, error } = await db.rpc("firm_two_step_status", { p_client_id: clientId });
+    if (error) { setState("ok"); return; }
+    const row = Array.isArray(data) ? data[0] : data;
+    setInfo({ method: row?.method || null, required: !!row?.required });
+    setState(row?.required && !row?.verified ? "needed" : "ok");
+  }, [clientId, userId]);
+  useEffect(() => { check(); }, [check]);
+  return { state, info, recheck: check };
+}
+
+export function TwoStepScreen({ clientId, method, onDone, onSignOut }: { clientId: string; method: string | null; onDone: () => void; onSignOut: () => void }) {
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const sentOnce = useRef(false);
+
+  const send = useCallback(async () => {
+    setBusy(true); setErr(null);
+    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { client_id: clientId, action: "send" } });
+    setBusy(false);
+    if (error || data?.error) { setErr(data?.error || "Couldn't send the code. Try again."); return; }
+    if (data?.required === false) { onDone(); return; }
+    setSentTo(data?.sent_to || null);
+  }, [clientId, onDone]);
+  useEffect(() => { if (!sentOnce.current) { sentOnce.current = true; send(); } }, [send]);
+
+  const verify = async () => {
+    if (!codeReady(code)) return;
+    setBusy(true); setErr(null);
+    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { client_id: clientId, action: "verify", code: cleanCode(code) } });
+    setBusy(false);
+    if (error || data?.error) { setErr(data?.error || "That code didn't work."); setCode(""); return; }
+    onDone();
+  };
+
+  const how = method === "sms" ? "text message" : "email";
+  return (
+    <div className="flex min-h-screen items-center justify-center p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-white/10 p-6 text-white" style={{ background: "hsla(218,42%,10%,.92)" }}>
+        <div className="mb-4 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-[hsl(197,92%,68%)]" /><h1 className="text-lg font-semibold">Two-step sign-in</h1></div>
+        <p className="text-sm text-white/70">{sentTo ? `We sent a 6-digit code by ${how} to ${sentTo}. Enter it below.` : busy ? `Sending a code by ${how}…` : `We'll send a 6-digit code by ${how}.`}</p>
+        <input inputMode="numeric" autoComplete="one-time-code" aria-label="6-digit code" placeholder="123456" value={code}
+          onChange={(e) => setCode(cleanCode(e.target.value))} onKeyDown={(e) => e.key === "Enter" && verify()}
+          className="mt-4 w-full rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2 text-center text-lg tracking-[0.4em] text-white" />
+        {err && <p className="mt-2 text-xs text-rose-300">{err}</p>}
+        <button disabled={busy || !codeReady(code)} onClick={verify} className="mt-4 w-full rounded-lg bg-[hsl(211,96%,55%)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">Continue</button>
+        <div className="mt-4 flex items-center justify-between text-[11px] text-white/45">
+          <button disabled={busy} onClick={send} className="underline disabled:opacity-40">Send a new code</button>
+          <button onClick={onSignOut} className="underline">Sign out</button>
+        </div>
+        <p className="mt-3 text-[11px] text-white/35">Codes expire after 10 minutes. Didn't get one? Check spam, or ask your manager to check the {method === "sms" ? "phone number" : "email"} on your profile.</p>
+      </div>
+    </div>
+  );
+}

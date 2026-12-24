@@ -104,14 +104,6 @@ function TeamLogins() {
     setBusy(null);
     if (error) toast.error(error.message); else toast.success(`Password reset email sent to ${m.email}`);
   };
-  // A lost phone: clears the person's authenticator so they set up a new one at their next sign-in (firm_reset_mfa).
-  const resetTwoStep = async (m: Member) => {
-    if (!m.user_id) return;
-    setBusy(m.id);
-    const { error } = await db.rpc("firm_reset_mfa", { p_client_id: getAccountScope()!.clientId, p_user_id: m.user_id });
-    setBusy(null);
-    if (error) toast.error(error.message); else toast.success(`${m.full_name || m.email} will set up a new authenticator at their next sign-in`);
-  };
   const state = (m: Member) => {
     const l = logins[m.id];
     if (l?.confirmed) return { label: "Active login", cls: "text-emerald-300 border-emerald-400/30" };
@@ -143,7 +135,6 @@ function TeamLogins() {
                       <div className="flex justify-end gap-1.5">
                         {canManageTeam && !l?.confirmed && <button disabled={busy === m.id} onClick={() => invite(m)} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/5"><Mail className="h-3 w-3" />{m.status === "invited" ? "Resend invite" : "Send invite"}</button>}
                         {canManageTeam && l?.confirmed && <button disabled={busy === m.id} onClick={() => reset(m)} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/5"><KeyRound className="h-3 w-3" />Send password reset</button>}
-                        {(canManageTeam || isAdmin) && l?.confirmed && m.user_id && <button disabled={busy === m.id} onClick={() => resetTwoStep(m)} title="For a lost or replaced phone" className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/5"><KeyRound className="h-3 w-3" />Reset two-step</button>}
                       </div>
                     </td>
                   </tr>
@@ -153,6 +144,7 @@ function TeamLogins() {
           </table>
         </div>
       )}
+      {canManageTeam && <TwoStepSetting />}
       {canManageTeam && recent.length > 0 && (
         <div className="mt-4">
           <p className="text-xs font-semibold text-white/70">Recent sign-ins</p>
@@ -236,6 +228,33 @@ export default function FirmSettings() {
       )}
       <PlanCard />
       {canManageTeam && <TeamLogins />}
+    </div>
+  );
+}
+
+// Dec 23 2026 (Niko): two-step sign-in by email or text code, set here or in Activation Meeting (4).
+function TwoStepSetting() {
+  const [v, setV] = useState<{ scope: string; method: string } | null>(null);
+  useEffect(() => {
+    db.from("firm_compliance_settings").select("two_step_scope, two_step_method").maybeSingle()
+      .then(({ data }: any) => setV({ scope: data?.two_step_scope || "none", method: data?.two_step_method || "email" }), () => setV({ scope: "none", method: "email" }));
+  }, []);
+  if (!v) return null;
+  const save = async (next: { scope: string; method: string }) => {
+    setV(next);
+    const { error } = await db.from("firm_compliance_settings").upsert({ client_id: getAccountScope()!.clientId, two_step_scope: next.scope, two_step_method: next.method }, { onConflict: "client_id" });
+    if (error) toast.error(error.message); else toast.success("Two-step sign-in saved. It applies at each person's next sign-in.");
+  };
+  const sel = "rounded-md border border-white/10 bg-white/[0.06] px-2 py-1 text-xs text-white";
+  return (
+    <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-white/70">
+      <span className="font-semibold text-white/80">Two-step sign-in:</span>
+      <select className={sel} value={v.scope} onChange={(e) => save({ ...v, scope: e.target.value })}>
+        <option value="none" className="bg-slate-900">Off</option><option value="owner" className="bg-slate-900">Sub-account owner only</option><option value="all" className="bg-slate-900">Every employee</option>
+      </select>
+      <select className={sel} disabled={v.scope === "none"} value={v.method} onChange={(e) => save({ ...v, method: e.target.value })}>
+        <option value="email" className="bg-slate-900">Code by email</option><option value="sms" className="bg-slate-900">Code by text message</option>
+      </select>
     </div>
   );
 }
