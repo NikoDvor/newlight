@@ -7180,6 +7180,8 @@ export type Database = {
           sending_domain_status: string | null
           sending_local: string | null
           two_step_approval: boolean
+          two_step_method: string
+          two_step_scope: string
           updated_at: string
           updated_by: string | null
         }
@@ -7206,6 +7208,8 @@ export type Database = {
           sending_domain_status?: string | null
           sending_local?: string | null
           two_step_approval?: boolean
+          two_step_method?: string
+          two_step_scope?: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -7231,6 +7235,8 @@ export type Database = {
           sending_domain_status?: string | null
           sending_local?: string | null
           two_step_approval?: boolean
+          two_step_method?: string
+          two_step_scope?: string
           updated_at?: string
           updated_by?: string | null
         }
@@ -9943,6 +9949,71 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      firm_two_step_codes: {
+        Row: {
+          attempts: number
+          client_id: string
+          code_hash: string
+          created_at: string
+          expires_at: string
+          id: number
+          method: string
+          sent_to: string | null
+          session_id: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          client_id: string
+          code_hash: string
+          created_at?: string
+          expires_at: string
+          id?: never
+          method: string
+          sent_to?: string | null
+          session_id: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          client_id?: string
+          code_hash?: string
+          created_at?: string
+          expires_at?: string
+          id?: never
+          method?: string
+          sent_to?: string | null
+          session_id?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      firm_two_step_sessions: {
+        Row: {
+          expires_at: string
+          session_id: string
+          user_id: string
+          verified_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at: string
+          session_id: string
+          user_id: string
+          verified_at?: string
+        }
+        Update: {
+          expires_at?: string
+          session_id?: string
+          user_id?: string
+          verified_at?: string
+        }
+        Relationships: []
       }
       firm_vault_items: {
         Row: {
@@ -22391,6 +22462,14 @@ export type Database = {
           has_login: boolean
           last_sign_in_at: string
           member_id: string
+        }[]
+      }
+      firm_two_step_status: {
+        Args: { p_client_id: string }
+        Returns: {
+          method: string
+          required: boolean
+          verified: boolean
         }[]
       }
       firm_user_manages: {
