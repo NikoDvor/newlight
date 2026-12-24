@@ -30,3 +30,12 @@ export const codeReady = (s: string) => cleanCode(s).length === 6;
 export const IDLE_MINUTES = 30;
 /** Signed out when the last activity is older than the limit. */
 export const idleExpired = (lastActivityMs: number, nowMs: number, minutes = IDLE_MINUTES) => nowMs - lastActivityMs >= minutes * 60_000;
+
+/** NewLight's own people (Dec 23 2026, Niko): admins and salesmen see company and client data, so they need the
+ *  second step too. Skipped while an admin is viewing as someone else (that session is the admin's tool). */
+export const STAFF_ROLES: ReadonlySet<string> = new Set(["admin", "marketing_staff", "support_staff"]);
+export function staffMfaRequired(p: { isAdmin: boolean; role: string | null | undefined; viewingAs: boolean }): boolean {
+  return !p.viewingAs && (p.isAdmin || STAFF_ROLES.has(String(p.role || "")));
+}
+/** Setup refused because two-step isn't switched on for the project: let staff in (and say so) rather than lock out. */
+export const mfaSwitchedOff = (message: string | null | undefined) => /not enabled|disabled|mfa_.*not_enabled|totp.*(off|unavailable)/i.test(String(message || ""));

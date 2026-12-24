@@ -44,13 +44,16 @@ export async function deliverEmail(a: {
   /** Firm sends (Dec 23 2026, Phase 2): shown sender name (still NewLight's verified address), where replies go,
    *  and the firm's archive address (Smarsh, Global Relay…) copied on every message. */
   fromName?: string | null; replyTo?: string | null; archiveBcc?: string | null;
+  /** The firm's own verified address (firmFromAddress in _shared/sendingDomain.ts); null = NewLight's address. */
+  fromAddress?: string | null;
 }): Promise<SendResult> {
   const to = String(a.to || "").trim();
   if (!to) return { ok: false, status: "failed", detail: "no recipient" };
   let r: SendResult;
   const okAddr = (x?: string | null) => (x && /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(x.trim()) ? x.trim() : null);
   const fromName = String(a.fromName || "").replace(/[<>"\r\n,;]/g, "").trim().slice(0, 80);
-  const from = fromName ? `${fromName} <team@newlightgen.com>` : FROM_EMAIL;
+  const fromAddr = okAddr(a.fromAddress) || "team@newlightgen.com";
+  const from = fromName ? `${fromName} <${fromAddr}>` : fromAddr === "team@newlightgen.com" ? FROM_EMAIL : fromAddr;
   const replyTo = okAddr(a.replyTo), bcc = okAddr(a.archiveBcc);
   const why = suppressReason("email", to, `${a.subject}\n${a.text || ""}\n${a.html || ""}\n${a.testContext || ""}`);
   const key = Deno.env.get("RESEND_API_KEY");

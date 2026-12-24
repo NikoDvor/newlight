@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { cleanCode, codeReady, IDLE_MINUTES, idleExpired, mfaStep, staleFactors, type FactorLite, type MfaStep } from "@/lib/mfa";
+import { cleanCode, codeReady, IDLE_MINUTES, idleExpired, mfaStep, mfaSwitchedOff, staffMfaRequired, staleFactors, type FactorLite, type MfaStep } from "@/lib/mfa";
+import type { ReactNode } from "react";
 
 type Gate = "checking" | MfaStep;
 
@@ -33,7 +34,7 @@ export function useIdleSignOut(enabled: boolean, signOut: () => void | Promise<v
   }, [enabled, signOut]);
 }
 
-export function FirmMfaScreen({ step, onDone, onSignOut, email }: { step: "enroll" | "challenge"; onDone: () => void; onSignOut: () => void; email?: string | null }) {
+export function FirmMfaScreen({ step, onDone, onSignOut, email, failOpen = false }: { step: "enroll" | "challenge"; onDone: () => void; onSignOut: () => void; email?: string | null; failOpen?: boolean }) {
   const [factorId, setFactorId] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
@@ -56,6 +57,7 @@ export function FirmMfaScreen({ step, onDone, onSignOut, email }: { step: "enrol
       for (const s of staleFactors(all)) await supabase.auth.mfa.unenroll({ factorId: s.id });
       const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString().slice(0, 10)}` });
       if (!live) return;
+      if (error && failOpen && mfaSwitchedOff(error.message)) { console.warn("Two-step sign-in is switched off for this project; letting staff in."); onDone(); return; }
       if (error || !data) { setErr(error?.message || "Couldn't start setup. Try again, or use Help to reach NewLight."); return; }
       setFactorId(data.id); setQr(data.totp.qr_code); setSecret(data.totp.secret);
     })();
@@ -97,4 +99,14 @@ export function FirmMfaScreen({ step, onDone, onSignOut, email }: { step: "enrol
       </div>
     </div>
   );
+}
+
+/** NewLight staff (admins, salesmen, support): the same two-step sign-in before the admin or salesman portal opens. */
+export function StaffMfaGate({ isAdmin, role, viewingAs, userId, email, signOut, children }: { isAdmin: boolean; role: string | null | undefined; viewingAs: boolean; userId: string | null | undefined; email?: string | null; signOut: () => void; children: ReactNode }) {
+  const need = staffMfaRequired({ isAdmin, role, viewingAs });
+  const gate = useMfaGate(need, userId);
+  const [passed, setPassed] = useState(false);
+  if (!need || passed || gate.state === "ok") return <>{children}</>;
+  if (gate.state === "checking") return null;
+  return <FirmMfaScreen step={gate.state} email={email} failOpen onSignOut={signOut} onDone={() => { setPassed(true); gate.recheck(); }} />;
 }

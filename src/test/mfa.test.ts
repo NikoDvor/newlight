@@ -24,3 +24,17 @@ describe("two-step sign-in for firm users", () => {
     expect(idleExpired(0, 30 * 60_000)).toBe(true);
   });
 });
+
+import { mfaSwitchedOff, staffMfaRequired } from "@/lib/mfa";
+describe("NewLight staff two-step", () => {
+  it("covers admins, salesmen and support, but not someone viewing as another person", () => {
+    expect(staffMfaRequired({ isAdmin: true, role: "admin", viewingAs: false })).toBe(true);
+    expect(staffMfaRequired({ isAdmin: false, role: "marketing_staff", viewingAs: false })).toBe(true);
+    expect(staffMfaRequired({ isAdmin: false, role: "marketing_staff", viewingAs: true })).toBe(false);
+    expect(staffMfaRequired({ isAdmin: false, role: "client_owner", viewingAs: false })).toBe(false);
+  });
+  it("recognises the project having two-step switched off", () => {
+    expect(mfaSwitchedOff("MFA enroll is disabled for TOTP")).toBe(true);
+    expect(mfaSwitchedOff("Invalid TOTP code")).toBe(false);
+  });
+});

@@ -76,7 +76,7 @@ export function ApprovalQueue() {
   const [rows, setRows] = useState<Approval[] | null>(null);
   const [tab, setTab] = useState<"open" | "approved" | "closed" | "all">("open");
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState({ title: "", kind: "post", channel: "", content: "", link: "" });
+  const [draft, setDraft] = useState({ title: "", kind: "post", channel: "", content: "", link: "", ai_tool: "" });
   const [note, setNote] = useState<Record<string, string>>({});
   const [checking, setChecking] = useState<string | null>(null);
   const [draftCheck, setDraftCheck] = useState<CheckOutcome | null>(null);
@@ -99,9 +99,9 @@ export function ApprovalQueue() {
     const o = await check(draft.content, draft.kind, draft.channel, draft.title.trim()).finally(() => setChecking(null));
     setDraftCheck(o);
     if (o.verdict === "blocked") { toast.error("Blocked by the compliance check. Fix the red items, then send it again."); return; }
-    const { error } = await db.from("firm_marketing_approvals").insert({ title: draft.title.trim(), kind: draft.kind, channel: draft.channel.trim() || kindLabel(draft.kind), content: draft.content, link: draft.link.trim() || null, status: "in_review", submitted_by: me.name, created_by: me.uid, ...scanCols(o) });
+    const { error } = await db.from("firm_marketing_approvals").insert({ title: draft.title.trim(), kind: draft.kind, channel: draft.channel.trim() || kindLabel(draft.kind), content: draft.content, link: draft.link.trim() || null, status: "in_review", submitted_by: me.name, created_by: me.uid, ai_assisted: !!draft.ai_tool, ai_tool: draft.ai_tool || null, ...scanCols(o) });
     if (error) { toast.error(error.message); return; }
-    toast.success("Sent for approval"); setAdding(false); setDraftCheck(null); setDraft({ title: "", kind: "post", channel: "", content: "", link: "" }); load();
+    toast.success("Sent for approval"); setAdding(false); setDraftCheck(null); setDraft({ title: "", kind: "post", channel: "", content: "", link: "", ai_tool: "" }); load();
   };
   /** Re-runs the check on a saved item and stores the result. */
   const recheck = async (a: Approval) => {
@@ -169,6 +169,11 @@ export function ApprovalQueue() {
             <select className={input} value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>{KINDS.map((k) => <option key={k.k} value={k.k}>{k.l}</option>)}</select>
             <input className={input} placeholder="Where it runs, e.g. LinkedIn, Google Ads" value={draft.channel} onChange={(e) => setDraft({ ...draft, channel: e.target.value })} />
             <input className={input} placeholder="Link to the draft (optional)" value={draft.link} onChange={(e) => setDraft({ ...draft, link: e.target.value })} />
+            {/* Dec 23 2026: AI-written drafts are labelled for the reviewer and the exam export (FINRA RN 24-09, SEC exam priorities). */}
+            <select className={input} value={draft.ai_tool} onChange={(e) => setDraft({ ...draft, ai_tool: e.target.value })}>
+              <option value="">Written by a person</option>
+              {["NewLight AI", "ChatGPT", "Claude", "Gemini", "Copilot", "Other AI tool"].map((t) => <option key={t} value={t}>AI helped write it: {t}</option>)}
+            </select>
           </div>
           <textarea className={`${input} mt-2 min-h-[140px]`} placeholder="The exact wording that will go out" value={draft.content} onChange={(e) => { setDraft({ ...draft, content: e.target.value }); setDraftCheck(null); }} />
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -193,7 +198,7 @@ export function ApprovalQueue() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white">{a.title}</p>
-                    <p className="text-xs text-white/45">{kindLabel(a.kind)} · {a.channel} · from {a.submitted_by || "—"} · {new Date(a.submitted_at).toLocaleDateString()}</p>
+                    <p className="text-xs text-white/45">{kindLabel(a.kind)} · {a.channel} · from {a.submitted_by || "—"} · {new Date(a.submitted_at).toLocaleDateString()}{(a as any).ai_assisted && <span className="ml-1 rounded bg-violet-400/15 px-1.5 py-0.5 text-[10px] text-violet-200">AI-drafted{(a as any).ai_tool ? ` · ${(a as any).ai_tool}` : ""}</span>}</p>
                   </div>
                   <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TONE[st.tone]}`}>{st.label}</span>
                 </div>
@@ -400,6 +405,7 @@ export function ContactRules() {
       </div>
       <DncRegistryCard canEdit={me.decide} />
       <MessagesCard canEdit={me.decide} uid={me.uid} />
+      <SendingDomainCard />
       <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
         <p className="text-sm font-semibold text-white">Do-not-call list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -412,6 +418,46 @@ export function ContactRules() {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── The firm's own sending domain (Dec 23 2026): NewLight staff add it; the firm adds the DNS records. ──
+function SendingDomainCard() {
+  const { isAdmin } = useWorkspace();
+  const [s, setS] = useState<{ sending_domain: string | null; sending_domain_status: string | null; sending_domain_records: any[] | null; sending_local: string | null } | null>(null);
+  const [domain, setDomain] = useState(""); const [local, setLocal] = useState("team"); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const { data } = await db.from("firm_compliance_settings").select("sending_domain, sending_domain_status, sending_domain_records, sending_local").maybeSingle();
+    setS(data || null); if (data?.sending_domain) setDomain(data.sending_domain); if (data?.sending_local) setLocal(data.sending_local);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const call = async (action: string) => {
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke("firm-sending-domain", { body: { client_id: getAccountScope()!.clientId, action, domain, local } });
+    setBusy(false);
+    if (error || data?.error) toast.error(data?.error || error?.message); else { toast.success(action === "check" ? `Status: ${data.status}` : "Saved"); load(); }
+  };
+  const st = s?.sending_domain_status;
+  return (
+    <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
+      <p className="text-sm font-semibold text-white">Your own email address</p>
+      <p className="mt-1 text-xs text-white/45">{st === "verified" ? `Meeting emails come from ${s?.sending_local || "team"}@${s?.sending_domain}.` : "Meeting emails come from NewLight's address under your firm's name until your domain is verified. NewLight sets this up with you."}</p>
+      {s?.sending_domain && <p className="mt-2 text-xs text-white/70">{s.sending_domain} · {st === "verified" ? "Verified" : st === "pending" || st === "not_started" ? "Waiting for the DNS records" : st || "Not set up"}</p>}
+      {Array.isArray(s?.sending_domain_records) && st !== "verified" && s!.sending_domain_records!.length > 0 && (
+        <div className="mt-2 overflow-x-auto"><table className="text-[11px] text-white/70"><tbody>
+          {s!.sending_domain_records!.map((r: any, i: number) => <tr key={i}><td className="pr-3">{r.type}</td><td className="pr-3 break-all">{r.name}</td><td className="break-all">{r.value}</td></tr>)}
+        </tbody></table><p className="mt-1 text-[11px] text-white/40">Add these at the firm's domain provider (GoDaddy, Cloudflare…), then check again.</p></div>
+      )}
+      {isAdmin && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input className={`${input} max-w-[110px]`} value={local} onChange={(e) => setLocal(e.target.value)} placeholder="team" />
+          <span className="text-white/40">@</span>
+          <input className={`${input} max-w-[220px]`} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="theirfirm.com" />
+          <button disabled={busy} onClick={() => call("add")} className="rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" style={primary}>{s?.sending_domain ? "Update" : "Add domain"}</button>
+          {s?.sending_domain && <button disabled={busy} onClick={() => call("check")} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/80">Check now</button>}
+        </div>
+      )}
     </div>
   );
 }
@@ -604,7 +650,7 @@ export function ExamExport() {
   const build = async (k: string): Promise<[string, string]> => {
     if (k === "approvals") {
       const { data } = await db.from("firm_marketing_approvals").select("*").gte("submitted_at", from).lte("submitted_at", end).order("submitted_at");
-      return ["approvals", toCsv(data || [], ["submitted_at", "title", "kind", "channel", "status", "submitted_by", "reviewer", "approved_at", "bd_reviewer", "bd_approved_at", "decision_note", "content", "link"])];
+      return ["approvals", toCsv(data || [], ["submitted_at", "title", "kind", "channel", "status", "submitted_by", "ai_assisted", "ai_tool", "reviewer", "approved_at", "bd_reviewer", "bd_approved_at", "first_used_at", "last_used_at", "decision_note", "content", "link"])];
     }
     if (k === "messages") {
       const { data } = await db.rpc("firm_sent_messages", { p_client_id: scope.clientId, p_from: from, p_to: end });
@@ -615,8 +661,9 @@ export function ExamExport() {
       return ["call-log", toCsv(data || [], ["logged_at", "bdr_user_id", "lead_id", "outcome", "objection_type"])];
     }
     if (k === "meetings") {
-      const { data } = await db.from("bdr_calendar_events").select("starts_at, ends_at, user_id, lead_id, title, meeting_kind, attendance, outcome").gte("starts_at", from).lte("starts_at", end).order("starts_at").limit(20000);
-      return ["meetings", toCsv(data || [], ["starts_at", "ends_at", "user_id", "lead_id", "title", "meeting_kind", "attendance", "outcome"])];
+      const { data } = await db.from("bdr_calendar_events").select("starts_at, ends_at, user_id, lead_id, title, meeting_kind, attendance, outcome, metadata").gte("starts_at", from).lte("starts_at", end).order("starts_at").limit(20000);
+      const rows = (data || []).map((r: any) => { const c = r.metadata?.recording_consent; return { ...r, recording_consent: c ? `${c.answer} (${c.how}, ${c.at})` : "" }; });
+      return ["meetings", toCsv(rows, ["starts_at", "ends_at", "user_id", "lead_id", "title", "meeting_kind", "attendance", "outcome", "recording_consent"])];
     }
     if (k === "forms") {
       const { data } = await db.from("firm_form_submissions").select("created_at, form_id, household_id, contact_name, email, phone, answers").gte("created_at", from).lte("created_at", end).order("created_at").limit(20000);

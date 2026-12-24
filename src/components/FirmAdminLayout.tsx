@@ -22,7 +22,7 @@ import { DEMO_PKGS, demoLocked, getDemoPkg, pkgLabelOf, setDemoPkg, unlockedBy }
 import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
 import { FirmMfaScreen, useIdleSignOut, useMfaGate } from "@/components/firm/FirmMfa";
-import { mfaRequired } from "@/lib/mfa";
+import { mfaRequired, staffMfaRequired } from "@/lib/mfa";
 import { watchFirmWords } from "@/lib/firmWords";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { repWords } from "@/lib/firmWorkspace";
@@ -83,9 +83,12 @@ export default function FirmAdminLayout() {
   const viewAs = useViewAs();
   const positions = useMemo(() => firmPositions(firmType), [firmType]);
   // Dec 23 2026: two-step sign-in and idle sign-out for the firm's own people (src/lib/mfa.ts).
-  const mfaNeeded = !!firm && mfaRequired({ isAdmin, role: userRole, firmIsDemo: firm?.is_demo });
+  const firmUserMfa = !!firm && mfaRequired({ isAdmin, role: userRole, firmIsDemo: firm?.is_demo });
+  // NewLight staff opening a firm account pass the same step (Dec 23 2026); demo firms included, since staff see real data.
+  const staffMfa = !!firm && staffMfaRequired({ isAdmin, role: userRole, viewingAs: false });
+  const mfaNeeded = firmUserMfa || staffMfa;
   const mfa = useMfaGate(mfaNeeded, user?.id);
-  useIdleSignOut(mfaNeeded, signOut);
+  useIdleSignOut(firmUserMfa, signOut);
   // Firm data needs an aal2 session for real-firm users (migration 0091), so nothing loads until the gate passes.
   const mfaOk = mfa.state === "ok";
   useEffect(() => {
@@ -184,7 +187,7 @@ export default function FirmAdminLayout() {
 
   if (mfaNeeded && mfa.state !== "ok") {
     if (mfa.state === "checking") return null;
-    return <><NeuralBackground /><div className="relative z-[1]"><FirmMfaScreen step={mfa.state} email={user.email} onDone={() => void mfa.recheck()} onSignOut={() => void signOut()} /></div></>;
+    return <><NeuralBackground /><div className="relative z-[1]"><FirmMfaScreen step={mfa.state} email={user.email} failOpen={staffMfa && !firmUserMfa} onDone={() => void mfa.recheck()} onSignOut={() => void signOut()} /></div></>;
   }
 
   const allowed = moduleAllowed(location.pathname, steps, firmType, position, mySells);
