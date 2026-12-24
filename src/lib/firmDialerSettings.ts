@@ -16,7 +16,10 @@ export interface DialerSettings {
   cadence: { attempts: number; days: number };
   calling_start: string; calling_end: string;
   record_calls: boolean;
+  /** Dec 23 2026: calls from the browser (voice-call / voice-twiml) instead of the phone's own dialer. Needs a calling number. */
+  in_app_calling?: boolean;
   texting_allowed: boolean;
+  texting?: import("./firmTexting").TextingSetup;
   medicare_gate: boolean;
   out_of_state: "block" | "warn";
   advanced: Record<AdvancedKey, AdvancedOption>;

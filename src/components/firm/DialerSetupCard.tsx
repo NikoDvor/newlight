@@ -1,6 +1,7 @@
 // Dec 23 2026 (Niko): Activation Meeting (4) → Phone, texting & email → "Dialer" — how new leads are handled, calling hours,
 // recording, texting, and the five advanced options (off by default; each unlocks only when its gate passes).
 // Rules: src/lib/firmDialerSettings.ts (tested in src/test/firmDialerSettings.test.ts).
+import { TextingSetupPanel } from "./TextingSetupPanel";
 import { useState } from "react";
 import { ADVANCED, advancedAllowed, setAdvanced, type DialerSettings, type AdvancedKey } from "@/lib/firmDialerSettings";
 import { Lock, ShieldAlert } from "lucide-react";
@@ -57,8 +58,10 @@ export function DialerSetupCard({ value, onChange, firmType, by }: { value: Dial
         <Toggle on={value.alerts.sms} onClick={() => up({ alerts: { ...value.alerts, sms: !value.alerts.sms } })} label="New-lead alert by text (to the rep)" />
         <Toggle on={value.after_hours_queue} onClick={() => up({ after_hours_queue: !value.after_hours_queue })} label="After-hours leads wait for the morning" />
         <Toggle on={value.auto_first_email} onClick={() => up({ auto_first_email: !value.auto_first_email })} label="Send their approved first email right away" />
+        <Toggle on={!!value.in_app_calling} onClick={() => up({ in_app_calling: !value.in_app_calling })} label="In-app calling (call from the browser; NewLight sets up the firm's calling number)" />
         <Toggle on={value.record_calls} onClick={() => up({ record_calls: !value.record_calls })} label="Record calls (with the recording notice)" />
         <Toggle on={value.texting_allowed} onClick={() => up({ texting_allowed: !value.texting_allowed })} label="Texting (only leads who said yes; needs archiving + carrier registration)" />
+        {value.texting_allowed && <div className="sm:col-span-2"><TextingSetupPanel value={value.texting || {}} onChange={(t) => up({ texting: t })} firmType={firmType} /></div>}
         {firmType === "insurance" && <Toggle on={value.medicare_gate} onClick={() => up({ medicare_gate: !value.medicare_gate })} label="Medicare: only leads who asked to be contacted" />}
       </div>
 

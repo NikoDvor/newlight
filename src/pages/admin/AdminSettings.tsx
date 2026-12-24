@@ -1,3 +1,4 @@
+import { VoiceSetupPanel } from "@/components/admin/VoiceSetupPanel";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { UserCog, Shield, Play, Sparkles, CheckCircle2, Palette, DollarSign } from "lucide-react";
@@ -29,6 +30,8 @@ export default function AdminSettings() {
         <h1 className="text-2xl font-bold text-white">System Settings</h1>
         <p className="text-sm text-white/50 mt-1">Platform-wide configuration</p>
       </div>
+
+      <VoiceSetupPanel clientId={null} title="In-app calling · NewLight's own Dialer" />
 
       <div className="grid sm:grid-cols-2 gap-4">
         {sections.map((s, i) => (

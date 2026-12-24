@@ -2,7 +2,8 @@
 // and exam export. Nothing a firm publishes or sends should skip the queue; every decision is kept.
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { zipFiles } from "@/lib/zip";
-import { consentCsv } from "@/lib/firmDialerExtras";
+import { consentCsv, toCsv as csvOf } from "@/lib/firmDialerExtras";
+import { VoiceSetupPanel } from "@/components/admin/VoiceSetupPanel";
 import { endorsementItems, endorsementMissing, reReviewDue, secLinks } from "@/lib/endorsementRules";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ClipboardCheck, Copy, Download, Plus, Trash2, X } from "lucide-react";
@@ -406,6 +407,7 @@ export function ContactRules() {
       <DncRegistryCard canEdit={me.decide} />
       <MessagesCard canEdit={me.decide} uid={me.uid} />
       <SendingDomainCard />
+      <VoiceSetupPanel clientId={getAccountScope()!.clientId} title="In-app calling (NewLight staff)" />
       <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
         <p className="text-sm font-semibold text-white">Do-not-call list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -628,6 +630,7 @@ const EXAM_ITEMS: [string, string, string][] = [
   ["logins", "Sign-ins", "Every sign-in with whether the authenticator step was passed."],
   ["ai", "AI & compliance checks", "Every draft checked by the rules and AI review, with the verdict."],
   ["documents", "Document index", "Every stored document with its category, hold and keep-until date."],
+  ["voice", "In-app calls", "Every call placed from the browser: who, to which number, when, how long, whether it was recorded and any warnings."],
   ["intake", "Lead arrivals & consent", "Every lead that came in (webhook, CSV, vendors) with its consent wording, certificate and what happened to it."],
   ["dnc", "Do-not-call list", "Every number on the firm's list and when it was added."],
   ["team", "Team & access", "Everyone with access, their position and licensed states."],
@@ -684,6 +687,10 @@ export function ExamExport() {
     if (k === "documents") {
       const { data } = await db.from("firm_vault_items").select("created_at, title, category, household_id, mime_type, size_bytes, legal_hold, retain_until, uploaded_by, storage_path").order("created_at").limit(20000);
       return ["document-index", toCsv(data || [], ["created_at", "title", "category", "household_id", "mime_type", "size_bytes", "legal_hold", "retain_until", "uploaded_by", "storage_path"])];
+    }
+    if (k === "voice") {
+      const { data } = await db.from("voice_calls").select("created_at, user_id, lead_id, to_number, from_number, status, duration_sec, record, consent_need, recording_sid, warnings").eq("client_id", scope.clientId).gte("created_at", from).lte("created_at", end).neq("status", "prepared").order("created_at").limit(50000);
+      return ["in-app-calls", csvOf(["placed_at", "salesperson", "lead_id", "to", "from", "status", "seconds", "recorded", "consent_need", "recording_id", "warnings"], (data || []).map((r: any) => [r.created_at, r.user_id, r.lead_id, r.to_number, r.from_number, r.status, r.duration_sec, r.record ? "yes" : "", r.consent_need, r.recording_sid, (r.warnings || []).join("; ")]))];
     }
     if (k === "intake") {
       const { data } = await db.from("firm_lead_intake").select("received_at, pipe, vendor, vendor_lead_id, status, note, is_test, normalized").eq("client_id", scope.clientId).gte("received_at", from).lte("received_at", end).order("received_at").limit(50000);

@@ -1,3 +1,5 @@
+import { startCall, voiceStatus } from "@/lib/softphone";
+import { CallBar } from "@/components/employee/CallBar";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { CommissionAllowedButton } from "@/components/sales/CommissionAllowedButton";
 import { FirmDialerBoard, CallWindowChip } from "@/components/employee/FirmDialerBoard";
@@ -655,6 +657,16 @@ export default function BDRDialer() {
     return (row?.id as string) || null;
   }, [userId]);
 
+  // In-app calling (Dec 23 2026): when ready for this account, number links call from the browser instead of the phone's dialer.
+  const voiceClientId = getAccountScope()?.clientId ?? null;
+  const [voice, setVoice] = useState<{ ready: boolean }>({ ready: false });
+  useEffect(() => { voiceStatus(voiceClientId).then(setVoice); }, [voiceClientId]);
+  const appDial = useCallback((ev: { defaultPrevented: boolean; preventDefault: () => void }, lead: Lead, number: string) => {
+    if (!voice.ready || ev.defaultPrevented) return;
+    ev.preventDefault();
+    startCall({ leadId: lead.id, leadName: (lead as any).owner_name || lead.business_name, clientId: voiceClientId, to: number }).catch(() => {});
+  }, [voice.ready, voiceClientId]);
+
   const logPoolCall = useCallback((lead: Lead, contactId: string | null, phone: string, kind: "mobile" | "office" | "front_desk") => {
     recordDial(lead.id);
     (supabase as any).rpc("nl_log_call", {
@@ -923,6 +935,7 @@ export default function BDRDialer() {
     // Spans the full screen width and clips sideways overflow, so a sideways swipe only ever moves the table (never the page).
     <div className="space-y-4 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10" style={{ overflowX: "clip" }}>
       <LeadQuickSheet lead={quickLead} onClose={() => setQuickLead(null)} />
+      {voice.ready && <CallBar firmName={getAccountScope()?.name?.replace(/\s*·.*$/, "")} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-white">Dialer</h1>
@@ -940,7 +953,7 @@ export default function BDRDialer() {
       {/* Dec 23 2026 (Niko): financial firms get lanes, Today's 10 and the pre-call briefing (FirmDialerBoard). */}
       {getAccountScope() && PERSON_DIALER_TYPES.has(String(getAccountScope()?.firmType || "")) && getAccountScope()?.firmType !== "recruiter" && (
         <FirmDialerBoard leads={leads as any} outcomes={outcomes as any} onOpen={(l) => setQuickLead(l as any)}
-          onCall={(l) => { const num = (l as any).owner_direct_phone || l.phone || (l as any).front_desk_phone; if (!num) return; recordDial(l.id); window.location.href = `tel:${num}`; }} />
+          onCall={(l) => { const num = (l as any).owner_direct_phone || l.phone || (l as any).front_desk_phone; if (!num) return; recordDial(l.id); if (voice.ready) { startCall({ leadId: l.id, leadName: (l as any).owner_name || l.business_name, clientId: voiceClientId, to: num }).catch(() => {}); return; } window.location.href = `tel:${num}`; }} />
       )}
 
       {queue && (
@@ -1332,7 +1345,7 @@ export default function BDRDialer() {
                               {dial && (
                                 <a
                                   href={`tel:${dial.phone}`}
-                                  onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, (det?.firm as any)?.state || lead.state) || !outcomeGuard(e, lead)) return; logPoolCall(lead, c.id, dial.phone, dial.kind); }}
+                                  onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, (det?.firm as any)?.state || lead.state) || !outcomeGuard(e, lead)) return; logPoolCall(lead, c.id, dial.phone, dial.kind); appDial(e, lead, dial.phone); }}
                                   className="ml-1 font-mono hover:underline"
                                   style={{ color: "hsl(211,96%,68%)" }}
                                   title={`Call ${c.full_name || "contact"} (${dial.kind})`}
@@ -1391,7 +1404,7 @@ export default function BDRDialer() {
                                   ) : (
                                     <a
                                       href={`tel:${det.firm?.main_phone || lead.front_desk_phone}`}
-                                      onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, (det.firm as any)?.state || lead.state) || !outcomeGuard(e, lead)) return; logPoolCall(lead, null, (det.firm?.main_phone || lead.front_desk_phone)!, "front_desk"); }}
+                                      onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, (det.firm as any)?.state || lead.state) || !outcomeGuard(e, lead)) return; logPoolCall(lead, null, (det.firm?.main_phone || lead.front_desk_phone)!, "front_desk"); appDial(e, lead, (det.firm?.main_phone || lead.front_desk_phone)!); }}
                                       className="font-mono inline-flex items-center gap-1 text-xs hover:underline"
                                       style={{ color: "hsl(211,96%,68%)" }}
                                     >
@@ -1424,6 +1437,7 @@ export default function BDRDialer() {
                                     if (!hoursGuard(e, lead.state) || !outcomeGuard(e, lead)) return;
                                     // Count the call for stats only; lead stays in its list until "Mark Dialed" is flipped.
                                     recordDial(lead.id);
+                                    appDial(e, lead, p.number);
                                   }}
                                   className="font-mono inline-flex items-center gap-1 hover:underline text-xs" style={{ color: "hsl(211,96%,68%)" }}>
                                   <Phone className="h-3 w-3" /> {p.number}

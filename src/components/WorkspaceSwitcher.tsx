@@ -6,6 +6,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useEffect, useMemo, useState } from "react";
 import { loadClientTiers } from "@/lib/clientTiers";
+import { supabase } from "@/integrations/supabase/client";
+import { DEMO_TYPES, pickDemos, demoLabel } from "@/lib/demoAccounts";
 
 interface ClientItem {
   id: string;
@@ -21,18 +23,29 @@ export function WorkspaceSwitcher() {
   const location = useLocation();
   const [clients, setClients] = useState<ClientItem[]>([]);
   const [search, setSearch] = useState("");
+  // Dec 23 2026 (Niko): one Enterprise demo per sub-account type, listed under the live clients.
+  const [demos, setDemos] = useState<(ClientItem & { firm_type: string })[]>([]);
 
   useEffect(() => {
     // Only live clients (paid + signed on Pay & Sign, activated on Activation Meeting (4)) and the demo account. Firm accounts first.
     // Prospects created at the Discovery Meeting (1) booking live in Admin → Clients → Prospects.
     loadClientTiers().then(({ live }) => setClients([...live.filter((c) => c.firm), ...live.filter((c) => !c.firm)]));
+    (supabase as any).from("clients").select("id, business_name, workspace_slug, status, firm_type, sales_demo, service_package")
+      .eq("is_demo", true).eq("service_package", "enterprise").in("firm_type", DEMO_TYPES.map((d) => d.type))
+      .then(({ data }: any) => setDemos(pickDemos((data || []) as (ClientItem & { firm_type: string; sales_demo?: boolean })[])));
   }, []);
 
   const filteredClients = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return clients;
-    return clients.filter((c) => c.business_name.toLowerCase().includes(q));
-  }, [clients, search]);
+    const ids = new Set(demos.map((d) => d.id));
+    const list = clients.filter((c) => !ids.has(c.id));
+    if (!q) return list;
+    return list.filter((c) => c.business_name.toLowerCase().includes(q));
+  }, [clients, demos, search]);
+  const filteredDemos = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return q ? demos.filter((d) => `${d.business_name} ${demoLabel(d.firm_type)}`.toLowerCase().includes(q)) : demos;
+  }, [demos, search]);
 
   const isAdminView = location.pathname.startsWith("/admin");
 
@@ -123,6 +136,20 @@ export function WorkspaceSwitcher() {
               }`}>{c.firm ? "firm" : c.status}</span>
             </DropdownMenuItem>
           ))}
+          {filteredDemos.length > 0 && (
+            <>
+              <DropdownMenuSeparator className="bg-white/10" />
+              <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Demo accounts · Enterprise</DropdownMenuLabel>
+              {filteredDemos.map((d) => (
+                <DropdownMenuItem key={d.id} onClick={() => handleClientSwitch({ ...d, firm: true })}
+                  className="gap-2 cursor-pointer text-white/80 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white">
+                  <Building2 className="h-3.5 w-3.5 text-[hsl(var(--nl-sky))]" />
+                  <span className="truncate">{d.business_name.replace(/\s*·.*$/, "")}</span>
+                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-amber-400/15 text-amber-300">{demoLabel(d.firm_type)}</span>
+                </DropdownMenuItem>
+              ))}
+            </>
+          )}
         </div>
       </DropdownMenuContent>
     </DropdownMenu>
