@@ -13776,6 +13776,34 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_ingest_keys: {
+        Row: {
+          key_hash: string
+          last_note: string | null
+          last_used_at: string | null
+          name: string
+          set_at: string
+          set_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          key_hash: string
+          last_note?: string | null
+          last_used_at?: string | null
+          name: string
+          set_at?: string
+          set_by?: string | null
+        }
+        Update: {
+          key_hash?: string
+          last_note?: string | null
+          last_used_at?: string | null
+          name?: string
+          set_at?: string
+          set_by?: string | null
+        }
+        Relationships: []
+      }
       nl_lead_auto_pull_log: {
         Row: {
           channel: string
@@ -14786,6 +14814,97 @@ export type Database = {
           steps?: string | null
           updated_at?: string
           updated_by?: string | null
+        }
+        Relationships: []
+      }
+      nl_plan_sponsors: {
+        Row: {
+          ack_id: string | null
+          address: string | null
+          admin_name: string | null
+          business_code: string | null
+          change_note: string | null
+          changed_at: string | null
+          city: string | null
+          contact_name: string | null
+          dba_name: string | null
+          ein: string | null
+          filed_at: string | null
+          form: string | null
+          loaded_at: string
+          participants: number | null
+          phone: string | null
+          plan_assets: number | null
+          plan_key: string
+          plan_name: string | null
+          plan_num: string | null
+          plan_type: string | null
+          plan_year: number | null
+          prev_participants: number | null
+          prev_plan_assets: number | null
+          prev_plan_year: number | null
+          sponsor_name: string
+          state: string | null
+          zip: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ack_id?: string | null
+          address?: string | null
+          admin_name?: string | null
+          business_code?: string | null
+          change_note?: string | null
+          changed_at?: string | null
+          city?: string | null
+          contact_name?: string | null
+          dba_name?: string | null
+          ein?: string | null
+          filed_at?: string | null
+          form?: string | null
+          loaded_at?: string
+          participants?: number | null
+          phone?: string | null
+          plan_assets?: number | null
+          plan_key: string
+          plan_name?: string | null
+          plan_num?: string | null
+          plan_type?: string | null
+          plan_year?: number | null
+          prev_participants?: number | null
+          prev_plan_assets?: number | null
+          prev_plan_year?: number | null
+          sponsor_name: string
+          state?: string | null
+          zip?: string | null
+        }
+        Update: {
+          ack_id?: string | null
+          address?: string | null
+          admin_name?: string | null
+          business_code?: string | null
+          change_note?: string | null
+          changed_at?: string | null
+          city?: string | null
+          contact_name?: string | null
+          dba_name?: string | null
+          ein?: string | null
+          filed_at?: string | null
+          form?: string | null
+          loaded_at?: string
+          participants?: number | null
+          phone?: string | null
+          plan_assets?: number | null
+          plan_key?: string
+          plan_name?: string | null
+          plan_num?: string | null
+          plan_type?: string | null
+          plan_year?: number | null
+          prev_participants?: number | null
+          prev_plan_assets?: number | null
+          prev_plan_year?: number | null
+          sponsor_name?: string
+          state?: string | null
+          zip?: string | null
         }
         Relationships: []
       }
@@ -21904,6 +22023,15 @@ export type Database = {
         Returns: number
       }
       firm_activation_status: { Args: { p_client_id: string }; Returns: Json }
+      firm_autopilot_preview: {
+        Args: {
+          p_client_id: string
+          p_max: number
+          p_min: number
+          p_states: string[]
+        }
+        Returns: Json
+      }
       firm_check_lead_claimed: {
         Args: { _phone: string; _website: string; p_client_id: string }
         Returns: {
@@ -22025,6 +22153,10 @@ export type Database = {
           title: string
         }[]
       }
+      firm_pool_autopilot_run: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       firm_pool_stats: {
         Args: { p_client_id: string }
         Returns: {
@@ -22084,6 +22216,10 @@ export type Database = {
           subject: string
           template: string
         }[]
+      }
+      firm_set_autopilot: {
+        Args: { p_client_id: string; p_run_now?: boolean; p_settings: Json }
+        Returns: Json
       }
       firm_set_my_avatar: {
         Args: { _url: string; p_client_id: string }
@@ -22575,6 +22711,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      nl_new_ingest_key: { Args: { p_name: string }; Returns: string }
       nl_niche_label: { Args: { _t: string }; Returns: string }
       nl_noshows_to_rebook: {
         Args: { p_user?: string }
@@ -22599,6 +22736,11 @@ export type Database = {
         }[]
       }
       nl_phone10: { Args: { t: string }; Returns: string }
+      nl_plan_sponsor_feed_status: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      nl_plan_sponsors_upsert: { Args: { p_rows: Json }; Returns: Json }
       nl_pool_assign: {
         Args: {
           _city?: string
