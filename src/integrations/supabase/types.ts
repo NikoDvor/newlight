@@ -9469,6 +9469,69 @@ export type Database = {
           },
         ]
       }
+      firm_positions: {
+        Row: {
+          archived: boolean
+          based_on: string | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          home: string | null
+          id: string
+          manages_team: boolean
+          modules: string[] | null
+          name: string
+          nav_order: string[]
+          own_leads_only: boolean
+          sells: boolean
+          sort: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          archived?: boolean
+          based_on?: string | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          home?: string | null
+          id?: string
+          manages_team?: boolean
+          modules?: string[] | null
+          name: string
+          nav_order?: string[]
+          own_leads_only?: boolean
+          sells?: boolean
+          sort?: number
+          updated_at?: string
+        }
+        Update: {
+          archived?: boolean
+          based_on?: string | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          home?: string | null
+          id?: string
+          manages_team?: boolean
+          modules?: string[] | null
+          name?: string
+          nav_order?: string[]
+          own_leads_only?: boolean
+          sells?: boolean
+          sort?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_positions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_practice_sessions: {
         Row: {
           audio_path: string | null
@@ -9936,59 +9999,80 @@ export type Database = {
       }
       firm_team_members: {
         Row: {
+          backup_user_id: string | null
           client_id: string
           created_at: string
           email: string
+          extra_modules: string[]
           full_name: string | null
           id: string
           invited_at: string | null
           invited_by: string | null
+          left_at: string | null
           license: string | null
           meeting_room_url: string | null
+          paused_at: string | null
+          paused_by: string | null
           phone: string | null
           position: string
+          removed_modules: string[]
           sells: boolean
           states: string | null
           status: string
+          team_id: string | null
           title: string | null
           updated_at: string
           user_id: string | null
         }
         ComputedFields: never
         Insert: {
+          backup_user_id?: string | null
           client_id: string
           created_at?: string
           email: string
+          extra_modules?: string[]
           full_name?: string | null
           id?: string
           invited_at?: string | null
           invited_by?: string | null
+          left_at?: string | null
           license?: string | null
           meeting_room_url?: string | null
+          paused_at?: string | null
+          paused_by?: string | null
           phone?: string | null
           position: string
+          removed_modules?: string[]
           sells?: boolean
           states?: string | null
           status?: string
+          team_id?: string | null
           title?: string | null
           updated_at?: string
           user_id?: string | null
         }
         Update: {
+          backup_user_id?: string | null
           client_id?: string
           created_at?: string
           email?: string
+          extra_modules?: string[]
           full_name?: string | null
           id?: string
           invited_at?: string | null
           invited_by?: string | null
+          left_at?: string | null
           license?: string | null
           meeting_room_url?: string | null
+          paused_at?: string | null
+          paused_by?: string | null
           phone?: string | null
           position?: string
+          removed_modules?: string[]
           sells?: boolean
           states?: string | null
           status?: string
+          team_id?: string | null
           title?: string | null
           updated_at?: string
           user_id?: string | null
@@ -9999,6 +10083,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_team_members_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "nl_sales_teams"
             referencedColumns: ["id"]
           },
         ]
@@ -15532,6 +15623,7 @@ export type Database = {
           client_id: string | null
           created_at: string
           id: string
+          manager_user_id: string | null
           name: string
         }
         ComputedFields: never
@@ -15539,12 +15631,14 @@ export type Database = {
           client_id?: string | null
           created_at?: string
           id?: string
+          manager_user_id?: string | null
           name: string
         }
         Update: {
           client_id?: string | null
           created_at?: string
           id?: string
+          manager_user_id?: string | null
           name?: string
         }
         Relationships: [
@@ -22673,6 +22767,10 @@ export type Database = {
           won_clients: number
         }[]
       }
+      firm_member_handoff: {
+        Args: { p_member_id: string; p_to_user: string }
+        Returns: Json
+      }
       firm_my_checkins: {
         Args: { p_client_id: string }
         Returns: {
@@ -22794,6 +22892,14 @@ export type Database = {
           last_sign_in_at: string
           member_id: string
         }[]
+      }
+      firm_transfer_owner: {
+        Args: {
+          p_client_id: string
+          p_old_owner_position: string
+          p_to_member: string
+        }
+        Returns: undefined
       }
       firm_two_step_status: {
         Args: { p_client_id: string }
