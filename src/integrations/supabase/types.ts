@@ -5570,6 +5570,77 @@ export type Database = {
           },
         ]
       }
+      crm_sync_links: {
+        Row: {
+          client_id: string
+          hash: string | null
+          last_pushed_at: string | null
+          local_id: string
+          local_kind: string
+          provider: string
+          remote_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          hash?: string | null
+          last_pushed_at?: string | null
+          local_id: string
+          local_kind: string
+          provider: string
+          remote_id?: string | null
+        }
+        Update: {
+          client_id?: string
+          hash?: string | null
+          last_pushed_at?: string | null
+          local_id?: string
+          local_kind?: string
+          provider?: string
+          remote_id?: string | null
+        }
+        Relationships: []
+      }
+      crm_sync_log: {
+        Row: {
+          action: string
+          at: string
+          client_id: string
+          detail: string | null
+          direction: string
+          id: number
+          local_id: string | null
+          ok: boolean
+          provider: string
+          remote_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          at?: string
+          client_id: string
+          detail?: string | null
+          direction: string
+          id?: number
+          local_id?: string | null
+          ok: boolean
+          provider: string
+          remote_id?: string | null
+        }
+        Update: {
+          action?: string
+          at?: string
+          client_id?: string
+          detail?: string | null
+          direction?: string
+          id?: number
+          local_id?: string | null
+          ok?: boolean
+          provider?: string
+          remote_id?: string | null
+        }
+        Relationships: []
+      }
       crm_sync_logs: {
         Row: {
           client_id: string
@@ -5621,6 +5692,40 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      crm_sync_queue: {
+        Row: {
+          client_id: string
+          done_at: string | null
+          event: string
+          id: number
+          local_id: string
+          local_kind: string
+          queued_at: string
+          tries: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          done_at?: string | null
+          event: string
+          id?: number
+          local_id: string
+          local_kind: string
+          queued_at?: string
+          tries?: number
+        }
+        Update: {
+          client_id?: string
+          done_at?: string | null
+          event?: string
+          id?: number
+          local_id?: string
+          local_kind?: string
+          queued_at?: string
+          tries?: number
+        }
+        Relationships: []
       }
       crm_tasks: {
         Row: {
@@ -7254,35 +7359,44 @@ export type Database = {
         Row: {
           account_label: string | null
           client_id: string
+          config: NonNullable<Json>
           connected_at: string
           connected_by: string | null
           last_counts: Json | null
           last_status: string | null
           last_sync_at: string | null
           provider: string
+          pull: boolean
+          push: boolean
           token: string
         }
         ComputedFields: never
         Insert: {
           account_label?: string | null
           client_id: string
+          config?: NonNullable<Json>
           connected_at?: string
           connected_by?: string | null
           last_counts?: Json | null
           last_status?: string | null
           last_sync_at?: string | null
           provider: string
+          pull?: boolean
+          push?: boolean
           token: string
         }
         Update: {
           account_label?: string | null
           client_id?: string
+          config?: NonNullable<Json>
           connected_at?: string
           connected_by?: string | null
           last_counts?: Json | null
           last_status?: string | null
           last_sync_at?: string | null
           provider?: string
+          pull?: boolean
+          push?: boolean
           token?: string
         }
         Relationships: []
@@ -16405,6 +16519,37 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_voice_config: {
+        Row: {
+          account_sid: string | null
+          api_key_secret: string | null
+          api_key_sid: string | null
+          id: number
+          set_at: string | null
+          set_by: string | null
+          twiml_app_sid: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          account_sid?: string | null
+          api_key_secret?: string | null
+          api_key_sid?: string | null
+          id?: number
+          set_at?: string | null
+          set_by?: string | null
+          twiml_app_sid?: string | null
+        }
+        Update: {
+          account_sid?: string | null
+          api_key_secret?: string | null
+          api_key_sid?: string | null
+          id?: number
+          set_at?: string | null
+          set_by?: string | null
+          twiml_app_sid?: string | null
+        }
+        Relationships: []
+      }
       nl_wire_settings: {
         Row: {
           account_name: string | null
@@ -20956,6 +21101,126 @@ export type Database = {
         }
         Relationships: []
       }
+      voice_calls: {
+        Row: {
+          call_sid: string | null
+          client_id: string | null
+          consent_need: string | null
+          created_at: string
+          duration_sec: number | null
+          ended_at: string | null
+          from_number: string
+          id: string
+          lead_id: string | null
+          record: boolean
+          recording_duration: number | null
+          recording_sid: string | null
+          status: string
+          status_key: string
+          ticket_expires_at: string
+          ticket_hash: string
+          to_number: string
+          used_at: string | null
+          user_id: string
+          warnings: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          call_sid?: string | null
+          client_id?: string | null
+          consent_need?: string | null
+          created_at?: string
+          duration_sec?: number | null
+          ended_at?: string | null
+          from_number: string
+          id?: string
+          lead_id?: string | null
+          record?: boolean
+          recording_duration?: number | null
+          recording_sid?: string | null
+          status?: string
+          status_key: string
+          ticket_expires_at: string
+          ticket_hash: string
+          to_number: string
+          used_at?: string | null
+          user_id: string
+          warnings?: NonNullable<Json>
+        }
+        Update: {
+          call_sid?: string | null
+          client_id?: string | null
+          consent_need?: string | null
+          created_at?: string
+          duration_sec?: number | null
+          ended_at?: string | null
+          from_number?: string
+          id?: string
+          lead_id?: string | null
+          record?: boolean
+          recording_duration?: number | null
+          recording_sid?: string | null
+          status?: string
+          status_key?: string
+          ticket_expires_at?: string
+          ticket_hash?: string
+          to_number?: string
+          used_at?: string | null
+          user_id?: string
+          warnings?: NonNullable<Json>
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_calls_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      voice_numbers: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          created_by: string | null
+          id: string
+          is_default: boolean
+          label: string | null
+          phone: string
+          twilio_sid: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_default?: boolean
+          label?: string | null
+          phone: string
+          twilio_sid?: string | null
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          is_default?: boolean
+          label?: string | null
+          phone?: string
+          twilio_sid?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "voice_numbers_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       webinar_events: {
         Row: {
           client_id: string | null
@@ -22196,6 +22461,7 @@ export type Database = {
           match_type: string
         }[]
       }
+      crm_hub_queue_all: { Args: { p_client_id: string }; Returns: number }
       delete_email: {
         Args: { message_id: number; queue_name: string }
         Returns: boolean
@@ -22264,6 +22530,7 @@ export type Database = {
         }
         Returns: Json
       }
+      firm_crm_hub_status: { Args: { p_client_id: string }; Returns: Json }
       firm_dialer_find_by_phone: {
         Args: { _digits: string; p_client_id: string }
         Returns: {
@@ -23343,6 +23610,11 @@ export type Database = {
         Args: { _client_id: string; _user_id: string }
         Returns: boolean
       }
+      voice_can_manage: {
+        Args: { p_client: string; p_user: string }
+        Returns: boolean
+      }
+      voice_status_for_me: { Args: { p_client_id?: string }; Returns: Json }
     }
     Enums: {
       app_role:
