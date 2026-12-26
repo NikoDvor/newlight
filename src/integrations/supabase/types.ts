@@ -9469,6 +9469,66 @@ export type Database = {
           },
         ]
       }
+      firm_practice_sessions: {
+        Row: {
+          audio_path: string | null
+          client_id: string
+          created_at: string
+          duration_sec: number | null
+          id: string
+          is_example: boolean
+          niche: string | null
+          rep_name: string | null
+          scenario: string
+          score: NonNullable<Json>
+          tip: string | null
+          total: number | null
+          transcript: NonNullable<Json>
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          audio_path?: string | null
+          client_id: string
+          created_at?: string
+          duration_sec?: number | null
+          id?: string
+          is_example?: boolean
+          niche?: string | null
+          rep_name?: string | null
+          scenario: string
+          score?: NonNullable<Json>
+          tip?: string | null
+          total?: number | null
+          transcript?: NonNullable<Json>
+          user_id: string
+        }
+        Update: {
+          audio_path?: string | null
+          client_id?: string
+          created_at?: string
+          duration_sec?: number | null
+          id?: string
+          is_example?: boolean
+          niche?: string | null
+          rep_name?: string | null
+          scenario?: string
+          score?: NonNullable<Json>
+          tip?: string | null
+          total?: number | null
+          transcript?: NonNullable<Json>
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_practice_sessions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_recruiter_settings: {
         Row: {
           addons: NonNullable<Json>
