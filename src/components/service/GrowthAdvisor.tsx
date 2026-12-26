@@ -37,6 +37,8 @@ import { RangePicker } from "@/components/service/RangePicker";
 import { pacificDay, rangeAt, type DayRange } from "@/lib/dayRange";
 import { TodoReminderBanner } from "@/components/todos/TodoReminderBanner";
 import { CommissionReview } from "@/components/service/CommissionReview";
+import { LookNotes } from "@/components/firm/LookNotes";
+import { getAccountScope } from "@/lib/accountScope";
 
 const db = supabase as any;
 const card = "rounded-2xl border border-white/10 bg-white/[0.035]";
@@ -160,6 +162,8 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
       <TodoReminderBanner />
       {/* Dec 18 2026: commission held for review before Stripe charges it */}
       <CommissionReview />
+      {/* Dec 26 2026: firms' app look notes from Activation Meeting (4), waiting for NewLight to apply */}
+      {!getAccountScope() && <LookNotes />}
       {/* header actions */}
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-white/60">Every client's services in one place. Do the work in <b className="text-white/80">Outreach</b>; track it here.</p>
