@@ -49,3 +49,12 @@ describe("Form D", () => {
     expect(l.data.trigger).toMatch(/2,500,000/);
   });
 });
+
+describe("Form D filters", () => {
+  it("skips fund vehicles and N/A contacts", () => {
+    expect(parseFormD("<primaryIssuer><entityName>X SPV LP</entityName></primaryIssuer><industryGroupType>Pooled Investment Fund</industryGroupType>", "a")).toBeNull();
+    const l = parseFormD("<primaryIssuer><entityName>Y Inc</entityName></primaryIssuer><relatedPersonInfo><firstName>N/A</firstName><lastName>Jo</lastName></relatedPersonInfo><totalAmountSold>0</totalAmountSold>", "b")!;
+    expect(l.contact_name).toBe("Jo");
+    expect(l.data.trigger).toBe("Raised money (Form D)");
+  });
+});

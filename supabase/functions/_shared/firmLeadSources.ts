@@ -71,11 +71,14 @@ export function parseFormD(xml: string, accession: string): Lead | null {
   if (!name) return null;
   const person = xml.match(/<relatedPersonInfo>[\s\S]*?<\/relatedPersonInfo>/)?.[0] || "";
   const amount = tag(xml, "totalAmountSold") || tag(xml, "totalOfferingAmount");
+  const industry = tag(xml, "industryGroupType");
+  if (/pooled investment fund/i.test(industry)) return null;   // fund vehicles (SPVs, LPs) aren't businesses to call
+  const clean = (v: string) => (/^n\/?a\b/i.test(v) ? "" : v);
   return {
-    external_id: accession, business_name: name, contact_name: [tag(person, "firstName"), tag(person, "lastName")].filter(Boolean).join(" "),
+    external_id: accession, business_name: name, contact_name: [clean(tag(person, "firstName")), clean(tag(person, "lastName"))].filter(Boolean).join(" "),
     title: tag(person, "relationship") || "Executive", phone: tag(issuer, "issuerPhoneNumber"), address: [tag(issuer, "street1"), tag(issuer, "street2")].filter(Boolean).join(", "),
     city: tag(issuer, "city"), state: tag(issuer, "stateOrCountry"), zip: tag(issuer, "zipCode").slice(0, 5),
-    data: { form: "D", industry: tag(xml, "industryGroupType"), amount_sold: amount, filed: tag(xml, "signatureDate"), trigger: `Raised money (Form D${amount && /^\d+$/.test(amount) ? `, $${Number(amount).toLocaleString()}` : ""})` },
+    data: { form: "D", industry, amount_sold: amount, filed: tag(xml, "signatureDate"), trigger: `Raised money (Form D${amount && /^\d+$/.test(amount) && Number(amount) > 0 ? `, $${Number(amount).toLocaleString()}` : ""})` },
   };
 }
 export async function formD(f: any): Promise<Lead[]> {
@@ -83,7 +86,7 @@ export async function formD(f: any): Promise<Lead[]> {
   const feed = await fetch("https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=D&company=&dateb=&owner=include&count=100&output=atom", { headers: secUA() });
   if (!feed.ok) return [];
   const atom = await feed.text();
-  const links = [...atom.matchAll(/<link[^>]+href="([^"]+-index\.htm)"/g)].map((m) => m[1]).slice(0, Math.min(Number(f.max) || 40, 60));
+  const links = [...atom.matchAll(/<link[^>]+href="([^"]+-index\.htm)"/g)].map((m) => m[1]).slice(0, Math.min((Number(f.max) || 40) * 2, 80));
   const out: Lead[] = [];
   for (const href of links) {
     const base = href.replace(/[^/]+-index\.htm$/, "");

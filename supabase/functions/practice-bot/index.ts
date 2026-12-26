@@ -14,9 +14,9 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const MANAGER = /owner|operations|lead|senior|manager|principal|cco|compliance/i;
 
-async function ai(messages: unknown[], max = 300): Promise<string> {
+async function ai(messages: unknown[], max = 300, json = false): Promise<string> {
   const r = await fetch(aiUrl(), { method: "POST", headers: { Authorization: `Bearer ${aiKey()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: aiModel("google/gemini-2.5-flash"), messages, max_tokens: max }) });
+    body: JSON.stringify({ model: aiModel("google/gemini-2.5-flash"), messages, max_tokens: max, ...(json ? { response_format: { type: "json_object" } } : {}) }) });
   if (!r.ok) throw new Error(`AI said ${r.status}`);
   const j = await r.json();
   return String(j?.choices?.[0]?.message?.content || "");
@@ -57,12 +57,14 @@ Deno.serve(async (req) => {
     if (body?.action === "turn") {
       const msgs = [{ role: "system", content: personaPrompt(sc) }, ...turns.map((t) => ({ role: t.role === "rep" ? "user" : "assistant", content: t.text }))];
       if (!turns.length) return json({ reply: sc.opener, left });
-      return json({ reply: (await ai(msgs, 160)).trim().slice(0, 600), left });
+      return json({ reply: (await ai(msgs, 1200)).trim().slice(0, 600), left });
     }
     if (body?.action === "score") {
       if (turns.filter((t) => t.role === "rep").length < 2) return json({ error: "Say a bit more before scoring" }, 400);
-      const score = readScore(await ai([{ role: "user", content: scorePrompt(sc, turns) }], 500));
-      if (!score) return json({ error: "Couldn't score that round. Try again." }, 502);
+      let raw = await ai([{ role: "user", content: scorePrompt(sc, turns) }], 4000, true);
+      let score = readScore(raw);
+      if (!score) { raw = await ai([{ role: "user", content: scorePrompt(sc, turns) + "\nReply with the JSON object only, no other text." }], 4000, true); score = readScore(raw); }
+      if (!score) { console.error("practice score unreadable", raw.slice(0, 400)); return json({ error: "Couldn't score that round. Try again." }, 502); }
       const { data: row, error } = await sb.from("firm_practice_sessions").insert({
         client_id: clientId, user_id: me.userId, rep_name: member?.full_name || null, scenario: sc.key, niche: sc.niche.join(","),
         transcript: turns, score, total: score.total, tip: score.tip, duration_sec: Number(body?.duration_sec) || null,

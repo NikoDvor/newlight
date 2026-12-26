@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   if (!rec.ok) return json({ error: `Twilio said ${rec.status}` }, 502);
   const audio = b64(await rec.arrayBuffer());
   const r = await fetch(aiUrl(), { method: "POST", headers: { Authorization: `Bearer ${aiKey()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: aiModel("google/gemini-2.5-flash"), max_tokens: 4000, messages: [{ role: "user", content: [{ type: "text", text: INTEL_PROMPT }, { type: "input_audio", input_audio: { data: audio, format: "mp3" } }] }] }) });
+    body: JSON.stringify({ model: aiModel("google/gemini-2.5-flash"), max_tokens: 16000, response_format: { type: "json_object" }, messages: [{ role: "user", content: [{ type: "text", text: INTEL_PROMPT }, { type: "input_audio", input_audio: { data: audio, format: "mp3" } }] }] }) });
   if (!r.ok) return json({ error: `AI said ${r.status}` }, 502);
   const intel = readIntel(String((await r.json())?.choices?.[0]?.message?.content || ""));
   if (!intel) return json({ error: "Couldn't read the AI answer" }, 502);
