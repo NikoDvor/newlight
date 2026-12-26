@@ -31,9 +31,10 @@ Deno.serve(async (req) => {
   ]);
   if (!m && !r) return json({ error: "You are not on this firm's team" }, 403);
   if (!twoStepApplies(s?.two_step_scope, { role: r?.role, position: m?.position })) return json({ ok: true, required: false });
-  const method: TwoStepMethod = s?.two_step_method === "sms" ? "sms" : "email";
   const email = String(u?.user?.email || m?.email || "");
   const phone = String(m?.phone || u?.user?.phone || "");
+  // Text codes need a phone number; someone without one gets the code by email instead of being locked out.
+  const method: TwoStepMethod = s?.two_step_method === "sms" && phone.replace(/\D/g, "").length >= 10 ? "sms" : "email";
 
   if (body?.action === "send") {
     const since = new Date(Date.now() - 3600_000).toISOString();

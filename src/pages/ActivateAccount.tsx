@@ -30,6 +30,10 @@ export default function ActivateAccount() {
   const [loading, setLoading] = useState(false);
   const [rqKey, setRqKey] = useState(RECOVERY_QUESTIONS[0].key);
   const [rqAnswer, setRqAnswer] = useState("");
+  // Dec 26 2026 (Niko): firm team members add their mobile number when they set up their account (used for
+  // two-step sign-in codes by text). Shown only to people who belong to a firm sub-account.
+  const [phone, setPhone] = useState("");
+  const [firmMember, setFirmMember] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [sessionChecked, setSessionChecked] = useState(false);
   const navigate = useNavigate();
@@ -68,8 +72,23 @@ export default function ActivateAccount() {
     }
   }, [sessionChecked, sessionReady, navigate]);
 
+  useEffect(() => {
+    if (!sessionReady) return;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("user_roles").select("role, client_id").eq("user_id", user.id);
+      setFirmMember(!!data?.some((r: any) => r.client_id && ["client_owner", "client_team"].includes(String(r.role))));
+    })().catch(() => {});
+  }, [sessionReady]);
+
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const digits = phone.replace(/\D/g, "");
+    if (firmMember && !(digits.length === 10 || (digits.length === 11 && digits.startsWith("1")))) {
+      toast.error("Enter your mobile number (10 digits)");
+      return;
+    }
     if (password !== confirmPassword) {
       toast.error("Passwords do not match");
       return;
@@ -85,6 +104,11 @@ export default function ActivateAccount() {
       toast.error(error.message);
       setLoading(false);
       return;
+    }
+
+    if (firmMember) {
+      const { error: pe } = await (supabase as any).rpc("firm_set_my_phone", { p_phone: phone });
+      if (pe) toast.error("Account created, but your phone number wasn't saved. Add it in your profile.");
     }
 
     if (rqAnswer.trim().length >= 2) {
@@ -272,6 +296,15 @@ export default function ActivateAccount() {
                 />
               </div>
             </div>
+
+            {firmMember && (
+              <div>
+                <label className="text-[11px] text-white/45 mb-1.5 block font-semibold tracking-wider uppercase">Mobile number</label>
+                <Input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(805) 555-1234" required
+                  className="bg-white/[0.04] border-white/[0.08] text-white placeholder:text-white/20 h-11" />
+                <p className="text-[11px] text-white/35 mt-1">Used for sign-in codes and account alerts. Never shared.</p>
+              </div>
+            )}
 
             <Button
               type="submit"
