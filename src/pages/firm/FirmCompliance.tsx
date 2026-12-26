@@ -1,5 +1,6 @@
 // Compliance Center (Dec 16 2026): approval queue, pre-approved library, disclosures, contact rules, reviews policy
 // and exam export. Nothing a firm publishes or sends should skip the queue; every decision is kept.
+import { DoneForYou } from "@/components/firm/DoneForYou";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { zipFiles } from "@/lib/zip";
 import { consentCsv, toCsv as csvOf } from "@/lib/firmDialerExtras";
@@ -301,6 +302,7 @@ export function Disclosures() {
   return (
     <div className="space-y-6">
       <NewLightHero title="Disclosures" subtitle="The disclaimers that go on approved content, by type. Fill in the brackets with your firm's details." />
+      <DoneForYou does="we fill in every disclosure from your Form ADV / CRS, licenses and carriers." you="your compliance lead checks them." />
       <SecLinksCard canEdit={me.decide} />
       <div className="space-y-3">
         {list.map((d, i) => (
@@ -378,6 +380,7 @@ export function ContactRules() {
   return (
     <div className="space-y-6">
       <NewLightHero title="Contact Rules" subtitle="Do-not-call, calling hours, licensed states and texting registration in one place. The Dialer checks these on every call." />
+      <DoneForYou does="we run the Do Not Call registry check every month, register your texting, and set calling hours and your phone numbers." you="your registry account login, entered with us on a call." />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
           <p className="text-sm font-semibold text-white">Calling hours and texting</p>

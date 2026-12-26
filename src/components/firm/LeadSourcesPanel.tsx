@@ -4,6 +4,7 @@
  * through firm_intake_add (dedupe within the firm, DNC check, round-robin to a salesperson) and is logged in
  * firm_lead_intake. Data: firm_intake_sources, firm_lead_intake, firm_intake_new_source / firm_intake_new_token (migration 0094).
  */
+import { DoneForYou } from "@/components/firm/DoneForYou";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Copy, Link2, Upload, Pause, Play, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
@@ -94,6 +95,7 @@ export function LeadSourcesPanel({ clientId, canManage }: { clientId: string; ca
   if (!canManage) return null;
   return (
     <div className="rounded-2xl border border-white/10 p-4 sm:p-5 space-y-4" style={card}>
+      <DoneForYou does="we make these links and install them in your ads, Zapier, Calendly and lead vendors." />
       <div>
         <p className="text-sm font-semibold text-white flex items-center gap-2"><Link2 className="h-4 w-4" /> Your lead sources</p>
         <p className="mt-1 text-[12px] text-white/55">Each source gets a private link. Paste it into Google Ads (lead form webhook), Zapier, Calendly, Typeform or your lead vendor. New leads land in the Dialer within seconds, assigned round-robin. Duplicates and Do Not Call numbers are caught; test leads are logged and never dialed.</p>

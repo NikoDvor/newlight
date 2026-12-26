@@ -38,6 +38,7 @@ import { pacificDay, rangeAt, type DayRange } from "@/lib/dayRange";
 import { TodoReminderBanner } from "@/components/todos/TodoReminderBanner";
 import { CommissionReview } from "@/components/service/CommissionReview";
 import { LookNotes } from "@/components/firm/LookNotes";
+import { FirmSetupBoard } from "@/components/service/FirmSetupBoard";
 import { getAccountScope } from "@/lib/accountScope";
 
 const db = supabase as any;
@@ -163,6 +164,7 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
       {/* Dec 18 2026: commission held for review before Stripe charges it */}
       <CommissionReview />
       {/* Dec 26 2026: firms' app look notes from Activation Meeting (4), waiting for NewLight to apply */}
+      {!getAccountScope() && <FirmSetupBoard />}
       {!getAccountScope() && <LookNotes />}
       {/* header actions */}
       <div className="flex flex-wrap items-center gap-2">

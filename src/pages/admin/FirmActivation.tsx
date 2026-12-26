@@ -264,6 +264,11 @@ export default function FirmActivation() {
         draft: { form_data: { firm4: s }, current_step: idx + 1 },
       } });
       if (ae) throw ae;
+      // Dec 26 2026 (done-for-you): each person's meeting room, set by NewLight here.
+      for (const r of s.team) {
+        const room = (r.room || "").trim(); const em = r.email.trim().toLowerCase();
+        if (room && /^https:\/\//i.test(room) && em) await db.from("firm_team_members").update({ meeting_room_url: room }).eq("client_id", id).ilike("email", em);
+      }
       // Dec 18 2026 (Niko): finishing Activation Meeting (4) always makes the firm a Won, live client — a no-charge win if
       // they never paid (src/lib/dealWon.ts). Paid deals are left as they are.
       if (!s.is_demo) {
@@ -606,6 +611,7 @@ export default function FirmActivation() {
                       <Input className={inputCls} placeholder="Licensed states" value={r.states} onChange={(e) => up({ states: e.target.value })} />
                       <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.pay_type} onChange={(e) => up({ pay_type: e.target.value })}>{PAY_TYPES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
                       <Input className={inputCls} placeholder="Amount (e.g. 40% split, $75/meeting)" value={r.pay_amount} onChange={(e) => up({ pay_amount: e.target.value })} />
+                      <Input className={inputCls} placeholder="Meeting room link (Zoom / Teams)" value={r.room || ""} onChange={(e) => up({ room: e.target.value })} />
                       <div className="flex gap-2"><Input className={inputCls} placeholder="Notes" value={r.notes} onChange={(e) => up({ notes: e.target.value })} />
                         <button onClick={() => set("team", s.team.filter((_, j) => j !== i))} className="text-white/30 hover:text-red-300"><Trash2 className="h-4 w-4" /></button></div>
                     </div>
@@ -650,6 +656,16 @@ export default function FirmActivation() {
               <Field label="What texts are for"><Input className={inputCls} placeholder="Meeting confirmations and reminders" value={s.text_use} onChange={(e) => set("text_use", e.target.value)} /></Field>
               <Field label="Quiet hours"><Input className={inputCls} value={s.quiet_hours} onChange={(e) => set("quiet_hours", e.target.value)} /></Field>
               <Field label="Email sending domain"><Input className={inputCls} placeholder="e.g. mail.theirfirm.com" value={s.email_domain} onChange={(e) => set("email_domain", e.target.value)} /></Field>
+              <Field label="Who adds the web address records (DNS)"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.dns_by} onChange={(e) => set("dns_by", e.target.value as any)}>
+                <option value="" className="bg-[hsl(220,35%,12%)]">Choose…</option>
+                <option value="newlight" className="bg-[hsl(220,35%,12%)]">NewLight adds them (they give us domain registrar access)</option>
+                <option value="their_it" className="bg-[hsl(220,35%,12%)]">Email the exact records to their IT person</option>
+              </select></Field>
+              {s.dns_by === "their_it" && <>
+                <Field label="Their IT person"><Input className={inputCls} placeholder="Name" value={s.dns_it_name} onChange={(e) => set("dns_it_name", e.target.value)} /></Field>
+                <Field label="IT person's email"><Input className={inputCls} placeholder="it@theirfirm.com" value={s.dns_it_email} onChange={(e) => set("dns_it_email", e.target.value)} /></Field>
+              </>}
+              {s.dns_by === "newlight" && <p className="text-[11px] text-white/45 sm:col-span-2">Add "Domain registrar" in the Account access table so NewLight gets the login invite.</p>}
               <Field label="CRM they use today"><Input className={inputCls} disabled value={s.current_crm || "Set in Business & compliance → Their software"} /></Field>
               <Field label="Import plan"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.crm_import} onChange={(e) => set("crm_import", e.target.value)}>{["", "Export received", "Firm will export (we sent instructions)", "Start fresh"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
               <Field label="Where their contacts' consent came from" wide><Input className={inputCls} value={s.consent_source} onChange={(e) => set("consent_source", e.target.value)} /></Field>

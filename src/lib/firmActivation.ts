@@ -8,7 +8,9 @@ import { starterPlaybook, type Playbook } from "@/lib/firmPlaybook";
 
 export type AccessStatus = "" | "requested" | "granted" | "na";
 export interface AccessRow { status: AccessStatus; by: string; date: string; note: string }
-export interface TeamRow { name: string; email: string; role: string; license: string; states: string; pay_type: string; pay_amount: string; notes: string }
+export interface TeamRow { name: string; email: string; role: string; license: string; states: string; pay_type: string; pay_amount: string; notes: string;
+  /** Dec 26 2026 (done-for-you): their own Zoom / Teams room, set here by NewLight so the rep never has to. */
+  room?: string }
 
 export const STEP1_ACCESS = ["Google Search Console", "Google Analytics (GA4)", "Google Business Profile", "LinkedIn company page", "Facebook / Instagram", "Domain registrar", "Website hosting / builder"];
 export const STEP2_ACCESS = ["Google Ads", "Meta Business (ads)", "LinkedIn Campaign Manager", "Call tracking"];
@@ -59,6 +61,8 @@ export interface Firm4State {
   app_name: string; login_text: string; app_domain: string;
   // Their wishes for the app's look (fonts, light/dark, layout…): NewLight staff apply them by hand later.
   look_notes: string; look_notes_done: boolean;
+  // Dec 26 2026 (Niko): who adds the web address records (DNS) for their email and app address.
+  dns_by: "" | "newlight" | "their_it"; dns_it_name: string; dns_it_email: string;
   // 3 · Get Found
   access1: Record<string, AccessRow>; target_cities: string; audiences: string; review_sites: string;
   // 4 · Ads
@@ -97,7 +101,7 @@ export function emptyFirm4(): Firm4State {
     business_name: "", legal_name: "", owner_name: "", owner_email: "", owner_phone: "", website: "", city: "", state: "", crd: "",
     firm_type: "", package: "", is_demo: false,
     registration: "", broker_dealer: "", license_states: "", aum_or_premium: "", clients_count: "", compliance_name: "", compliance_email: "",
-    approval_process: "", approval_days: "", archiving_vendor: "", adv_link: "", crs_link: "", disclosures: "", brand_colors: "", logo_url: "", app_name: "", login_text: "", app_domain: "", look_notes: "", look_notes_done: false,
+    approval_process: "", approval_days: "", archiving_vendor: "", adv_link: "", crs_link: "", disclosures: "", brand_colors: "", logo_url: "", app_name: "", login_text: "", app_domain: "", look_notes: "", look_notes_done: false, dns_by: "", dns_it_name: "", dns_it_email: "",
     access1: access(STEP1_ACCESS), target_cities: "", audiences: "", review_sites: "",
     access2: access(STEP2_ACCESS), ad_budget: "", ad_payer: "", approved_offers: "", landing_domain: "", lead_routing: "",
     team: [], payout_approver: "",

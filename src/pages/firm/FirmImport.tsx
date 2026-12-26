@@ -1,4 +1,5 @@
 import { CrmHubCard } from "@/components/firm/CrmHubCard";
+import { DoneForYou } from "@/components/firm/DoneForYou";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Upload, CheckCircle2 } from "lucide-react";
@@ -62,6 +63,7 @@ export default function FirmImport() {
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Bring your CRM" sub={`Move your ${words.clients.toLowerCase()} over from the CRM you use today. Nothing in your old CRM changes.`} />
+      <div className="mb-4"><DoneForYou does="we move your records over, set the nightly sync and connect your CRM." you="for Wealthbox, your own access token, pasted with us on a call." /></div>
       <div className="grid gap-2 sm:grid-cols-3 mb-4">
         {CRM_PROVIDERS.map((c) => (
           <button key={c.k} onClick={() => setProvider(c.k)} className={`text-left rounded-xl border p-3 backdrop-blur-xl ${provider === c.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,70%,22%,.9)]" : "bg-[hsla(218,42%,9%,.9)] border-white/10 hover:border-white/25"}`}>
