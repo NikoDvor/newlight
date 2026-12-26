@@ -226,7 +226,7 @@ function People({ members, roster, positions, teams, lastIn, canManage, isAdmin,
                       {extras ? <span className="ml-1.5 text-amber-200/80">· custom pages</span> : null}</p>
                   </div>
                   <div className="min-w-0 space-y-1.5">
-                    {canManage ? (
+                    {canManage && !isOwnerPosition(m.position) ? (
                       <select aria-label={`Position for ${who}`} value={m.position} onChange={(e) => up(m, { position: e.target.value }, `${who} is now ${e.target.value}`)} className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-xs text-white/85">
                         {!positions.includes(m.position) && <option value={m.position}>{m.position}</option>}
                         {positions.filter((p) => !isOwnerPosition(p) || isOwnerPosition(m.position)).map((p) => <option key={p} value={p}>{p}</option>)}
@@ -258,7 +258,7 @@ function People({ members, roster, positions, teams, lastIn, canManage, isAdmin,
                           <div className="absolute right-0 z-20 mt-1 w-56 overflow-hidden rounded-xl border border-white/10 py-1 text-xs shadow-2xl" style={{ background: "hsl(218 38% 13%)" }} onMouseLeave={() => setMenu(null)}>
                             <MenuItem onClick={() => { setMenu(null); setDlg({ kind: "pages", m }); }}>Extra or fewer pages…</MenuItem>
                             {m.status === "paused"
-                              ? <MenuItem onClick={() => { setMenu(null); up(m, { status: m.invited_at ? "active" : "added", paused_by: null }, `${who} can sign in again`); }}><Play className="mr-1.5 inline h-3 w-3" />Resume access</MenuItem>
+                              ? <MenuItem onClick={() => { setMenu(null); up(m, { status: m.user_id && lastIn[m.user_id] ? "active" : m.invited_at ? "invited" : "added", paused_by: null }, `${who} can sign in again`); }}><Play className="mr-1.5 inline h-3 w-3" />Resume access</MenuItem>
                               : m.status !== "added" && !isOwnerPosition(m.position) && <MenuItem onClick={() => { setMenu(null); setDlg({ kind: "pause", m }); }}><Pause className="mr-1.5 inline h-3 w-3" />Pause access (leave, holiday)…</MenuItem>}
                             {m.user_id && <MenuItem onClick={() => { setMenu(null); setDlg({ kind: "handoff", m }); }}>Hand their work to someone…</MenuItem>}
                             {canOwn && !isOwnerPosition(m.position) && m.user_id && m.status !== "paused" && <MenuItem onClick={() => { setMenu(null); setDlg({ kind: "owner", m }); }}>Make them the owner…</MenuItem>}

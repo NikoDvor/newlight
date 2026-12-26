@@ -74,7 +74,7 @@ function FirmTeams() {
   const stat = (l: string, v: number, tone = "") => <div className="rounded-xl border border-white/10 px-3 py-2" style={card}><p className={`text-lg font-bold ${tone || "text-white"}`}>{v}</p><p className="text-[10px] text-white/45">{l}</p></div>;
 
   const openFirm = (r: Row, path = "positions") => { try { sessionStorage.setItem("nl-firm-last", r.client_id); } catch { /* storage off */ } navigate(`/firm/${path}`); };
-  const setStatusFor = async (r: Row, s: "paused" | "active" | "added") => {
+  const setStatusFor = async (r: Row, s: "paused" | "active" | "added" | "invited") => {
     const { error } = await db.from("firm_team_members").update({ status: s, updated_at: new Date().toISOString() }).eq("id", r.id);
     if (error) toast.error(error.message); else { toast.success(s === "paused" ? `${r.full_name || r.email} paused` : `${r.full_name || r.email} can sign in again`); load(); }
   };
@@ -133,7 +133,7 @@ function FirmTeams() {
           </table>
         )}
       </div>
-      {open && <PersonDrawer r={open} onClose={() => setOpen(null)} onOpenFirm={() => openFirm(open)} onPause={() => setStatusFor(open, "paused")} onResume={() => setStatusFor(open, open.invited_at ? "active" : "added")} onResend={() => resend(open)} />}
+      {open && <PersonDrawer r={open} onClose={() => setOpen(null)} onOpenFirm={() => openFirm(open)} onPause={() => setStatusFor(open, "paused")} onResume={() => setStatusFor(open, open.lastIn ? "active" : open.invited_at ? "invited" as any : "added")} onResend={() => resend(open)} />}
     </div>
   );
 }
