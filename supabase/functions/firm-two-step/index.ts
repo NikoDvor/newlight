@@ -2,6 +2,8 @@
 // 6-digit code to the signed-in person (the firm picks email or text in its settings); { client_id, action: "verify",
 // code } checks it and marks THIS login session as verified for 12 hours (firm_two_step_sessions, keyed on the
 // token's session_id), which the database's "two-step sign-in" policies read. Rules in _shared/twoStepRules.ts.
+import { brandForClient } from "../_shared/firmBrandLookup.ts";
+import { brandedHtmlFromText } from "../_shared/emailBrand.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getCaller } from "../_shared/auth.ts";
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
@@ -48,11 +50,16 @@ Deno.serve(async (req) => {
       code_hash: await sha256(`${sessionId}:${code}`), expires_at: new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(),
     });
     if (error) return json({ error: error.message }, 500);
-    const { data: firm } = await sb.from("clients").select("business_name").eq("id", clientId).maybeSingle();
-    const name = firm?.business_name || "your firm";
+    // Dec 26 2026 (white label): the code comes in the firm's name, logo and color; never NewLight's.
+    const brand = await brandForClient(sb, clientId);
+    const name = brand?.name || "your firm";
+    const fromName = brand?.name || null;
     const r2 = method === "sms"
       ? await deliverSms({ to: dest, body: `${code} is your ${name} sign-in code. It expires in ${CODE_MINUTES} minutes. Don't share it.`, template: "firm-two-step", meta: { client_id: clientId } } as any)
-      : await deliverEmail({ to: dest, subject: `Your ${name} sign-in code: ${code}`, text: `${code} is your sign-in code for ${name} on NewLight.\n\nIt expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, change your password.`, template: "firm-two-step", meta: { client_id: clientId } });
+      : await (async () => {
+          const text = `${code} is your sign-in code for ${name}.\n\nIt expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, change your password.`;
+          return deliverEmail({ to: dest, subject: `Your ${name} sign-in code: ${code}`, text, html: brand ? brandedHtmlFromText(text, brand) : undefined, fromName, template: "firm-two-step", meta: { client_id: clientId } });
+        })();
     if (!r2?.ok) return json({ error: `Couldn't send the code (${r2?.detail || r2?.status || "send failed"})` }, 502);
     return json({ ok: true, required: true, sent_to: maskTo(dest, method), method });
   }

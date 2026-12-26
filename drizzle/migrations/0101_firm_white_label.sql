@@ -22,4 +22,4 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
   LIMIT 1
 $$;
 REVOKE ALL ON FUNCTION public.get_public_firm_login(text) FROM public;
-GRANT EXECUTE ON FUNCTION public.get_public_firm_login(text) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_public_firm_login(text) TO anon, authenticated, service_role;

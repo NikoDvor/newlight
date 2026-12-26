@@ -4,6 +4,8 @@ import { parseEmailWebhookPayload } from 'npm:@lovable.dev/email-js'
 import { WebhookError, verifyWebhookRequest } from 'npm:@lovable.dev/webhooks-js'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import { Webhook } from 'npm:standardwebhooks@1.0.0'
+import { brandHtml, brandText } from '../_shared/emailBrand.ts'
+import { brandForClient, brandForUser, type FirmEmailBrand } from '../_shared/firmBrandLookup.ts'
 import { SignupEmail } from '../_shared/email-templates/signup.tsx'
 import { InviteEmail } from '../_shared/email-templates/invite.tsx'
 import { MagicLinkEmail } from '../_shared/email-templates/magic-link.tsx'
@@ -70,7 +72,7 @@ async function lookupUserMetadata(email: string): Promise<Record<string, unknown
     const body = await res.json()
     const users: any[] = Array.isArray(body?.users) ? body.users : []
     const match = users.find((u) => (u?.email || '').toLowerCase() === email.toLowerCase())
-    return (match?.user_metadata as Record<string, unknown>) || {}
+    return { ...((match?.user_metadata as Record<string, unknown>) || {}), __user_id: match?.id || null }
   } catch (error) {
     console.warn('Invite metadata lookup errored', { message: error instanceof Error ? error.message : String(error) })
     return {}
@@ -324,10 +326,25 @@ async function renderAndQueue(payload: any, run_id: string): Promise<Response> {
   }
 
   // Render React Email to HTML and plain text
-  const html = await renderAsync(React.createElement(EmailTemplate, templateProps))
-  const text = await renderAsync(React.createElement(EmailTemplate, templateProps), {
+  let html = await renderAsync(React.createElement(EmailTemplate, templateProps))
+  let text = await renderAsync(React.createElement(EmailTemplate, templateProps), {
     plainText: true,
   })
+
+  // Dec 26 2026 (Niko, white label): a firm's people get the email in the firm's name, logo and color.
+  let firmBrand: FirmEmailBrand | null = null
+  try {
+    const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+    const meta = await lookupUserMetadata(payload.data.email)
+    firmBrand = meta.invited_client_id ? await brandForClient(db, String(meta.invited_client_id)) : await brandForUser(db, (meta.__user_id as string) || null)
+  } catch (e) {
+    console.warn('Firm brand lookup failed', { message: e instanceof Error ? e.message : String(e) })
+  }
+  if (firmBrand) {
+    html = brandHtml(html, firmBrand)
+    text = brandText(text, firmBrand)
+    subject = brandText(subject, firmBrand)
+  }
 
   // Enqueue email for async processing by the dispatcher (process-email-queue).
   const supabase = createClient(
@@ -351,7 +368,7 @@ async function renderAndQueue(payload: any, run_id: string): Promise<Response> {
       run_id,
       message_id: messageId,
       to: payload.data.email,
-      from: `${SITE_NAME} <noreply@${FROM_DOMAIN}>`,
+      from: `${(firmBrand?.name || SITE_NAME).replace(/["<>\r\n]/g, '')} <noreply@${FROM_DOMAIN}>`,
       sender_domain: SENDER_DOMAIN,
       subject,
       html,

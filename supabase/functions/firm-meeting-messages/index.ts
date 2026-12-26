@@ -10,6 +10,9 @@ import { cronAuthorized, getCaller } from "../_shared/auth.ts";
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 import { e164 } from "../_shared/meetingMessageRules.ts";
 import { firmFromAddress } from "../_shared/sendingDomain.ts";
+import { brandForClient } from "../_shared/firmBrandLookup.ts";
+import { brandedHtmlFromText } from "../_shared/emailBrand.ts";
+import { firmProspectInvite } from "../_shared/meetingIcs.ts";
 import { replyAddress } from "../_shared/inboundRules.ts";
 import { dueStep, fill, markFor, meetingLink, pickTemplate, subjectFor, textQuiet, type Step } from "../_shared/firmReminderRules.ts";
 
@@ -52,13 +55,15 @@ Deno.serve(async (req) => {
         sb.from("clients").select("business_name, is_demo").eq("id", firmId).maybeSingle(),
         sb.from("firm_compliance_settings").select("a2p_status, archive_email, reply_to_email, sender_name, sending_domain, sending_domain_status, sending_local").eq("client_id", firmId).maybeSingle(),
         sb.from("firm_marketing_approvals").select("title, kind, content, status, in_library, expires_at").eq("client_id", firmId).eq("status", "approved").eq("in_library", true),
-        sb.from("firm_bdr_calendar_events").select("id, user_id, lead_id, starts_at, created_at, attendance, reminder_24h_sent_at, reminder_3h_sent_at, reschedule_count, zoom_join_url, metadata")
+        sb.from("firm_bdr_calendar_events").select("id, user_id, lead_id, starts_at, ends_at, created_at, attendance, reminder_24h_sent_at, reminder_3h_sent_at, reschedule_count, zoom_join_url, metadata")
           .eq("client_id", firmId).not("lead_id", "is", null).gte("starts_at", now.toISOString()).lte("starts_at", new Date(now.getTime() + 21 * 86400000).toISOString()).limit(2000),
       ]);
       const due = (events || []).map((e: any) => ({ e, step: dueStep(e, now) })).filter((x: any) => x.step);
       if (!due.length) { report.push({ firm: firmId, due: 0 }); continue; }
       // Demo firms never message anyone.
       if (firm?.is_demo) { report.push({ firm: firmId, due: due.length, skipped: "demo firm" }); continue; }
+      // Dec 26 2026 (white label): emails in the firm's logo and color, with a calendar invite from the salesperson.
+      const brand = await brandForClient(sb, firmId);
       const leadIds = [...new Set(due.map((x: any) => x.e.lead_id))];
       const repIds = [...new Set(due.map((x: any) => x.e.user_id))];
       const [{ data: leads }, { data: reps }, { data: dnc }] = await Promise.all([
@@ -83,7 +88,9 @@ Deno.serve(async (req) => {
         const emailTpl = pickTemplate(lib || [], step, "email", now);
         if (emailTpl && l.email) {
           const text = fill(emailTpl.content!, vars);
-          const r = await deliverEmail({ to: l.email, subject: subjectFor(step, vars.firm), text, template: `firm-meeting-${step}`, meta: { client_id: firmId, event_id: e.id }, testContext: `${l.business_name} ${vars.firm}`,
+          const invite = firmProspectInvite({ eventId: e.id, step, startsAt: e.starts_at, endsAt: e.ends_at, firm: vars.firm, repName: rep.full_name, repEmail: settings?.reply_to_email || rep.email,
+            prospectEmail: l.email, prospectName: l.owner_name, joinUrl: vars.meeting_link || null, sequence: e.reschedule_count });
+          const r = await deliverEmail({ to: l.email, subject: subjectFor(step, vars.firm), text, html: brand ? brandedHtmlFromText(text, brand) : undefined, attachments: invite ? [invite] : undefined, template: `firm-meeting-${step}`, meta: { client_id: firmId, event_id: e.id }, testContext: `${l.business_name} ${vars.firm}`,
             fromName: settings?.sender_name || vars.firm, replyTo: replyAddress(e.id, Deno.env.get("RESEND_INBOUND_DOMAIN")) || settings?.reply_to_email || rep.email, archiveBcc: settings?.archive_email, fromAddress: firmFromAddress(settings) });
           any = any || r.ok;
         }

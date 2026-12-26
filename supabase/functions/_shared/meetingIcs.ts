@@ -25,6 +25,9 @@ export interface IcsArgs {
   /** Minutes before the start for a pop-up reminder (salesman invites). */
   alarmMinutes?: number;
   now?: Date;
+  /** White label (Dec 26 2026): a firm's invite is organized by its salesperson under the firm's name. */
+  organizerName?: string;
+  organizerEmail?: string;
 }
 
 export function icsEscape(v: string): string {
@@ -44,7 +47,7 @@ export function foldLine(line: string): string {
 export function buildIcs(a: IcsArgs): string {
   const method = a.method ?? "PUBLISH";
   const lines = [
-    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//NewLight//Booking//EN", "CALSCALE:GREGORIAN", `METHOD:${method}`,
+    "BEGIN:VCALENDAR", "VERSION:2.0", a.organizerName ? "PRODID:-//Calendar//Booking//EN" : "PRODID:-//NewLight//Booking//EN", "CALSCALE:GREGORIAN", `METHOD:${method}`,
     "BEGIN:VEVENT",
     `UID:${a.uid}`,
     `SEQUENCE:${Math.max(0, Math.floor(a.sequence ?? 0))}`,
@@ -57,7 +60,7 @@ export function buildIcs(a: IcsArgs): string {
   if (a.description) lines.push(`DESCRIPTION:${icsEscape(a.description)}`);
   if (a.location) lines.push(`LOCATION:${icsEscape(a.location)}`);
   if (a.attendeeEmail) {
-    lines.push(`ORGANIZER;CN=NewLight:mailto:${ICS_ORGANIZER}`);
+    lines.push(`ORGANIZER;CN=${icsEscape(a.organizerName || "NewLight")}:mailto:${a.organizerEmail || ICS_ORGANIZER}`);
     lines.push(`ATTENDEE;CN=${icsEscape(a.attendeeName || a.attendeeEmail)};ROLE=REQ-PARTICIPANT;PARTSTAT=ACCEPTED;RSVP=FALSE:mailto:${a.attendeeEmail}`);
   }
   if (a.alarmMinutes && method !== "CANCEL") {
@@ -127,4 +130,24 @@ export function repInvite(a: RepInviteArgs): { attachment: MailAttachment; uid: 
     attendeeEmail: a.repEmail, attendeeName: a.repName || undefined, alarmMinutes: 15, now: a.now,
   });
   return { attachment: icsAttachment(ics, method), uid, sequence, ics };
+}
+
+/** A firm prospect's calendar invite (Dec 26 2026, white label): organized by the firm's salesperson under the firm's
+ *  name, never NewLight's. Sent with the confirm / moved / cancelled emails; one UID per meeting, sequence =
+ *  reschedule_count so a move or cancel replaces the entry. Null for reminder steps. */
+export function firmProspectInvite(a: {
+  eventId: string; step: string; startsAt: string; endsAt?: string | null; firm: string; repName?: string | null; repEmail?: string | null;
+  prospectEmail: string; prospectName?: string | null; joinUrl?: string | null; sequence?: number | null; now?: Date;
+}): MailAttachment | null {
+  if (!["confirm", "moved", "cancelled"].includes(a.step) || !a.repEmail) return null;
+  const method: IcsMethod = a.step === "cancelled" ? "CANCEL" : "REQUEST";
+  const end = a.endsAt || new Date(new Date(a.startsAt).getTime() + 30 * 60000).toISOString();
+  const ics = buildIcs({
+    uid: `firm-${a.eventId}@calendar`, method, sequence: Math.max(0, a.sequence || 0) + (a.step === "cancelled" ? 1 : 0),
+    title: `${a.firm}${a.repName ? ` · Meeting with ${a.repName}` : " · Meeting"}`, startsAt: a.startsAt, endsAt: end,
+    description: a.joinUrl ? `Join: ${a.joinUrl}` : undefined, location: a.joinUrl || undefined,
+    attendeeEmail: a.prospectEmail, attendeeName: a.prospectName || undefined, alarmMinutes: 30, now: a.now,
+    organizerName: a.repName ? `${a.repName} · ${a.firm}` : a.firm, organizerEmail: a.repEmail,
+  });
+  return icsAttachment(ics, method);
 }

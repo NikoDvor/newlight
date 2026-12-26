@@ -138,7 +138,9 @@ Deno.serve(async (req) => {
         full_name: inviteeName,
         invited_role: role,
         invited_role_label: positionLabel || ROLE_LABEL[role] || "Team member",
-        invited_by_name: (me?.full_name || "The NewLight team").replace(/\s*\(.*?\)\s*$/, ""),
+        invited_by_name: (me?.full_name || (firmCaller ? "Your team" : "The NewLight team")).replace(/\s*\(.*?\)\s*$/, ""),
+        // Dec 26 2026 (white label): the invite email is sent in this firm's name and look.
+        ...(["client_owner", "client_team"].includes(String(role)) && client_id ? { invited_client_id: client_id } : {}),
         invited_at: new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + " PT",
       };
     };
