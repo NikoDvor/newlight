@@ -2881,6 +2881,7 @@ export type Database = {
         Row: {
           accent_color: string | null
           app_display_name: string | null
+          app_domain: string | null
           app_icon_url: string | null
           avatar_logo_url: string | null
           calendar_bullets: string | null
@@ -2927,6 +2928,7 @@ export type Database = {
         Insert: {
           accent_color?: string | null
           app_display_name?: string | null
+          app_domain?: string | null
           app_icon_url?: string | null
           avatar_logo_url?: string | null
           calendar_bullets?: string | null
@@ -2972,6 +2974,7 @@ export type Database = {
         Update: {
           accent_color?: string | null
           app_display_name?: string | null
+          app_domain?: string | null
           app_icon_url?: string | null
           avatar_logo_url?: string | null
           calendar_bullets?: string | null
@@ -22804,6 +22807,10 @@ export type Database = {
           name: string
           timezone: string
         }[]
+      }
+      get_public_firm_login: {
+        Args: { _slug_or_domain: string }
+        Returns: Json
       }
       growth_lead_funnel: {
         Args: { _client_id: string; _days?: number }
