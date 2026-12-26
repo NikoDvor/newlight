@@ -64,7 +64,8 @@ export async function sos(f: any): Promise<Lead[]> {
 // Each filing's primary_doc.xml has the issuer's address, phone and executives. Business numbers only.
 // SEC asks for a contact in the User-Agent: set the SEC_USER_AGENT secret (e.g. "NewLight <contact>").
 const secUA = () => ({ "User-Agent": (globalThis as any).Deno?.env?.get("SEC_USER_AGENT") || "NewLight lead finder" });
-const tag = (xml: string, name: string) => xml.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1]?.trim() || "";
+const unent = (v: string) => v.replace(/&amp;/g, "&").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const tag = (xml: string, name: string) => unent(xml.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1]?.trim() || "");
 export function parseFormD(xml: string, accession: string): Lead | null {
   const issuer = xml.match(/<primaryIssuer>[\s\S]*?<\/primaryIssuer>/)?.[0] || "";
   const name = tag(issuer, "entityName");
