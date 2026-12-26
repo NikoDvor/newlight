@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { getAccountScope } from "@/lib/accountScope";
 import { Award, CalendarDays, Clock, GraduationCap, Loader2, PhoneCall, Search, Target, Trophy, Video } from "lucide-react";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { PeriodBar, SalesmanProfileDialog } from "@/components/pipeline/SalesmanTrackingTable";
@@ -150,7 +151,7 @@ export default function AdminSalesPerformance() {
           {tile(PhoneCall, "Dials", perf ? team.dials.toLocaleString() : "…")}
           {tile(CalendarDays, "Days worked", perf ? String(team.days) : "…")}
           {tile(Clock, "Hours dialing", perf ? fmtH(team.hours) : "…")}
-          {tile(Target, "Quota days hit", perf ? String(team.hit) : "…")}
+          {!getAccountScope() && tile(Target, "Quota days hit", perf ? String(team.hit) : "…")}
           {tile(Video, "Booked", perf ? String(team.booked) : "…")}
           {tile(Video, "Held", perf ? String(team.held) : "…")}
           {tile(Trophy, "Closed", perf ? String(team.closed) : "…")}
@@ -170,7 +171,7 @@ export default function AdminSalesPerformance() {
                 <Avatar name={m.full_name} url={m.avatar_url ? urls[m.avatar_url] : null} size={36} />
                 <div className="min-w-0">
                   <p className="text-sm font-semibold text-white">{m.full_name}</p>
-                  <p className="text-[11px] text-white/45">{m.job_title || "Salesman"} · quota {goal} dials a day</p>
+                  <p className="text-[11px] text-white/45">{m.job_title || "Salesman"}{getAccountScope() ? "" : ` · quota ${goal} dials a day`}</p>
                 </div>
                 <button type="button" onClick={() => setOpen(m)} className="ml-auto px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs text-white">
                   Day by day & calls by hour
@@ -185,7 +186,7 @@ export default function AdminSalesPerformance() {
                       {tile(CalendarDays, "Days worked", String(p.daysWorked), "a day with a dial")}
                       {tile(Clock, "Hours dialing", fmtH(p.hours), "first → last dial, each day")}
                       {tile(Clock, "Dials per hour", p.activeHours ? String(Math.round(p.dials / p.activeHours)) : "—", `${p.activeHours} hour${p.activeHours === 1 ? "" : "s"} with dials`)}
-                      {tile(Target, "Quota days hit", `${p.quotaHit} / ${p.daysWorked}`, `${goal}+ dials in a day`, p.daysWorked ? (p.quotaHit === p.daysWorked ? "good" : p.quotaHit === 0 ? "bad" : undefined) : undefined)}
+                      {!getAccountScope() && tile(Target, "Quota days hit", `${p.quotaHit} / ${p.daysWorked}`, `${goal}+ dials in a day`, p.daysWorked ? (p.quotaHit === p.daysWorked ? "good" : p.quotaHit === 0 ? "bad" : undefined) : undefined)}
                       {tile(Award, "Call outcomes", String(p.outcomes), p.topOutcomes.length ? p.topOutcomes.map(([o, n]) => `${o} ${n}`).join(" · ") : "none logged")}
                     </div>
                   </div>
@@ -227,7 +228,7 @@ export default function AdminSalesPerformance() {
         })}
 
       {/* Moved here with Dialer Activity (Dec 10 2026): training + dialer data checks, run on demand. */}
-      <SystemHealthPanel />
+      {!getAccountScope() && <SystemHealthPanel />}
 
       {open && (
         <SalesmanProfileDialog man={open} initial={period} photo={open.avatar_url ? urls[open.avatar_url] : null}

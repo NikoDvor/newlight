@@ -16,7 +16,7 @@ export function NewLightHero({ title: rawTitle, subtitle: rawSubtitle, children 
   const subtitle = scope && rawSubtitle ? firmText(rawSubtitle, scope.firmType, scope.name, marketing) : rawSubtitle;
   return (
     <motion.div
-      className="relative overflow-hidden rounded-2xl mb-8"
+      className="relative overflow-hidden rounded-2xl mb-5"
       initial={{ opacity: 0, y: -12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, ease: [0.25, 0.1, 0.25, 1] }}
@@ -28,10 +28,10 @@ export function NewLightHero({ title: rawTitle, subtitle: rawSubtitle, children 
       <div className="absolute inset-0" style={{ background: "radial-gradient(ellipse 45% 70% at 88% 0%, hsla(211,96%,60%,.20), transparent 70%), radial-gradient(ellipse 35% 60% at 15% 100%, hsla(197,92%,68%,.13), transparent 70%)" }} />
 
       {/* Content */}
-      <div className="relative z-10 px-4 py-6 sm:px-10 sm:py-14 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
+      <div className="relative z-10 px-4 py-5 sm:px-8 sm:py-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4 sm:gap-6">
         <div className="space-y-2 sm:space-y-3">
           <motion.h1
-            className="text-2xl sm:text-4xl font-bold tracking-tight text-white"
+            className="text-2xl sm:text-3xl font-bold tracking-tight text-white"
             style={{ letterSpacing: "-0.03em" }}
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}

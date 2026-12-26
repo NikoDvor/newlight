@@ -40,6 +40,7 @@ const MeetingTextsOptIn = lazyP(() => import("./pages/MeetingTextsOptIn"));
 const Activation = lazyP(() => import("./pages/Activation"));
 const ResetPassword = lazyP(() => import("./pages/ResetPassword"));
 const FirmLogin = lazyP(() => import("./pages/FirmLogin"));
+const FirmReps = lazyP(() => import("./pages/firm/FirmReps"));
 const AccountSecurity = lazyP(() => import("./pages/AccountSecurity"));
 const MyProfilePage = lazyP(() => import("./pages/AccountSecurity").then(m => ({ default: m.MyProfilePage })));
 
@@ -58,7 +59,7 @@ const AdminFirmVault = lazyP(() => import("./pages/admin/AdminFirmVault"));
 const AdminAppHealth = lazyP(() => import("./pages/admin/AdminAppHealth"));
 const FirmBookingPublic = lazyP(() => import("./pages/FirmBookingPublic"));
 const AdminMonitoring = lazyP(() => import("./pages/admin/AdminMonitoring"));
-const AdminTeam = lazyP(() => import("./pages/admin/AdminTeam"));
+const AdminTeam = lazyP(() => import("./pages/admin/AdminTeamsHub"));
 const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
 const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
 const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
@@ -534,8 +535,8 @@ const App = () => {
                 <Route path="won-clients/:clientId" element={<AdminClientHub />} />
                 <Route path="staff-calendars" element={<AdminStaffCalendars />} />
                 <Route path="staff-calendars/:calendarId" element={<AdminStaffCalendarView />} />
-                <Route path="salesmen" element={<AdminSalesmen />} />
-                <Route path="salesmen/:userId" element={<AdminSalesmen />} />
+                <Route path="salesmen" element={<FirmReps />} />
+                <Route path="salesmen/:userId" element={<Navigate to="/firm/salesmen" replace />} />
                 <Route path="salesmen-performance" element={<AdminSalesPerformance />} />
                 <Route path="recordings" element={<AdminRecordings />} />
                 <Route path="outreach/:slug" element={<AdminOutreach />} />

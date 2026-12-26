@@ -17,7 +17,7 @@ import { AppTour } from "@/components/tour/AppTour";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
-import { firmPositions, isSalesperson, moduleForPath, positionHome } from "@/lib/firmModules";
+import { firmPositions, isSalesperson, moduleForPath, positionHome, setCustomAccess, type CustomPosition } from "@/lib/firmModules";
 import { DEMO_PKGS, demoLocked, getDemoPkg, pkgLabelOf, setDemoPkg, unlockedBy } from "@/lib/demoPackage";
 import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
@@ -82,7 +82,9 @@ export default function FirmAdminLayout() {
   // Whose access limits the app: a firm user's own position (Positions & Access), or for NewLight admins a
   // "View as" preview. The scope is set above, so this read is limited to the firm.
   const viewAs = useViewAs();
-  const positions = useMemo(() => firmPositions(firmType), [firmType]);
+  // Dec 26 2026: the firm's own positions and each person's extras (migration 0103) load into the access store.
+  const [accessVer, setAccessVer] = useState(0);
+  const positions = useMemo(() => firmPositions(firmType), [firmType, accessVer]); // eslint-disable-line react-hooks/exhaustive-deps
   // Dec 23 2026 (Niko): two-step sign-in by email or text code, only when the firm turned it on (owner only or
   // everyone; Form 4 or Settings → Team logins). NewLight staff are never asked. Idle sign-out goes with it.
   // Dec 26 2026 (Niko, white label): the firm's logo in the sidebar, its name/icon/color on the tab and the installed app.
@@ -111,15 +113,21 @@ export default function FirmAdminLayout() {
   useEffect(() => {
     if (!scope || !user?.email || !mfaOk) return;
     let live = true;
-    (supabase as any).from("firm_team_members").select("position, status, title, sells").ilike("email", user.email).neq("status", "removed").limit(1).maybeSingle()
-      .then(({ data }: any) => {
+    Promise.all([
+      (supabase as any).from("firm_team_members").select("*").ilike("email", user.email).neq("status", "removed").limit(1).maybeSingle(),
+      (supabase as any).from("firm_positions").select("*").order("sort"),
+    ]).then(([{ data }, { data: pos }]: any) => {
         if (!live) return;
+        setCustomAccess((pos || []) as CustomPosition[], data?.position && !isAdmin
+          ? { position: data.position, extra: data.extra_modules || [], removed: data.removed_modules || [] } : null);
+        setAccessVer((v) => v + 1);
         setMe({ firm: scope.clientId, position: data?.position || null, title: data?.title || null, sells: !!data?.sells });
         // Dec 22 2026: the first time an invited person opens the firm account, their status turns Active.
         if (data?.status === "invited") (supabase as any).rpc("firm_mark_me_active", { p_client_id: scope.clientId }).then(() => {}, () => {});
       });
     return () => { live = false; };
-  }, [scope, user?.email, mfaOk]);
+  }, [scope, user?.email, mfaOk, isAdmin]);
+  useEffect(() => () => setCustomAccess([], null), [scope?.clientId]);
   const myPosition = me && me.firm === firm?.id ? me.position : null;
   // A NewLight admin previewing a position sees it without the "works own leads" extra.
   const mySells = !!(me && me.firm === firm?.id && me.sells) && !(isAdmin && !!viewAs);
@@ -160,7 +168,7 @@ export default function FirmAdminLayout() {
   useEffect(() => { const on = (e: Event) => setDemoPkgState((e as CustomEvent).detail as PackageKey); window.addEventListener("nl-demo-pkg", on); return () => window.removeEventListener("nl-demo-pkg", on); }, []);
   const fullDemo = !!firm?.is_demo && [1, 2, 3].every((s) => steps.includes(s));
   const lockPkg: PackageKey | null = fullDemo && demoPkg !== "enterprise" ? demoPkg : null;
-  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg, mySells) : []), [firm, steps, firmType, position, lockPkg, mySells]);
+  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg, mySells) : []), [firm, steps, firmType, position, lockPkg, mySells, accessVer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isSessionLoading) return null;
   if (!user || !user.email_confirmed_at) return <Navigate to="/auth" replace />;
@@ -288,11 +296,11 @@ export default function FirmAdminLayout() {
               <Eye className="h-3.5 w-3.5 text-amber-300" />
               <span className="flex-1 min-w-[200px] text-white/85"><b>{salesmanDemo ? "View-only demo" : "Demo"}</b> of {firm.business_name.replace(/\s*·\s*\w[\w ]*\(Demo\)$/, "")}'s account, with sample clients.</span>
               {fullDemo && (
-                <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 p-0.5" role="tablist" aria-label="Show as package">
-                  <span className="px-1.5 text-white/55">Show as</span>
+                <span className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-white/15 p-0.5" role="tablist" aria-label="Show as package">
+                  <span className="hidden px-1.5 text-white/55 sm:inline">Show as</span>
                   {DEMO_PKGS.map((p) => (
                     <button key={p.k} type="button" onClick={() => { setDemoPkg(p.k); setDemoPkgState(p.k); }}
-                      className={`rounded-md px-2 py-0.5 font-semibold ${demoPkg === p.k ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>{p.l}</button>
+                      className={`whitespace-nowrap rounded-md px-2 py-0.5 font-semibold ${demoPkg === p.k ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>{p.l}</button>
                   ))}
                 </span>
               )}

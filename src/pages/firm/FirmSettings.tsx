@@ -116,7 +116,7 @@ function TeamLogins() {
         <H id="team">Team logins</H>
         <button onClick={() => navigate("/firm/positions")} className="text-xs font-semibold text-[hsl(var(--nl-neon))] hover:underline">Manage team & access →</button>
       </div>
-      <p className="mt-1 text-xs text-white/40">Everyone signs in with their own email at newlight-app.com. Passwords are never shown or shared; send a reset email instead.</p>
+      <p className="mt-1 text-xs text-white/40">Everyone signs in with their own email on your sign-in page (Settings → Branding has the link). Passwords are never shown or shared; send a reset email instead. Add people, change positions and pages in Team & Access.</p>
       {members === null ? <p className="mt-3 text-sm text-white/40">Loading…</p> : !members.length ? <p className="mt-3 text-sm text-white/60">No one on the team yet.</p> : (
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-sm">
@@ -167,7 +167,7 @@ function PlanCard() {
   useEffect(() => { db.from("clients").select("business_name, firm_type, service_package, primary_location, website_url, created_at").maybeSingle().then(({ data }: any) => setFirm(data)); }, []);
   const pkg = PACKAGES.find((p) => p.k === firm?.service_package);
   const rows: [string, string | null | undefined][] = [
-    ["Firm", firm?.business_name || scope.name], ["Firm type", TYPE[scope.firmType] || scope.firmType], ["Package", pkg ? `${pkg.l} · ${pkg.blurb}` : "—"],
+    ["Firm", firm?.business_name || scope.name], ["Firm type", TYPE[scope.firmType] || scope.firmType], ["Package", pkg ? `${pkg.l} · ${pkg.blurb.replace(/^Steps [0-9 +]+·\s*/, "")}` : "—"],
     ["Location", firm?.primary_location], ["Website", firm?.website_url],
   ];
   return (

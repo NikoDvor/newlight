@@ -241,27 +241,91 @@ const RULES: { test: RegExp; access: Access; why: string }[] = [
   { test: /marketing/i, access: ["insights", "statistics", ...MARKETING, "approvals", "library", "disclosures", "reviews-policy", "branding"], why: "Runs content and campaigns; submits for approval." },
   { test: /client service|customer service|service team|csr|csa|operations|admin|contracting|commissions/i, access: ["insights", "calendars", "forms", "training", "library", ...CLIENT_SIDE, "positions", "settings", "lead-sourcing"], why: "Keeps client files, paperwork and service moving." },
 ];
-/** What a position can open, and why. Unknown titles get the dashboard only. */
-export function positionAccess(position: string): { access: Access; why: string } {
+/** The built-in access for a position name. Unknown titles get the dashboard only. */
+export function builtinAccess(position: string): { access: Access; why: string } {
   const r = RULES.find((x) => x.test.test(position));
   return r ? { access: r.access, why: r.why } : { access: ["insights"], why: "Not mapped yet: dashboard only." };
 }
+
+// ── Custom access (Dec 26 2026, Niko: firms edit access and team layouts · migration 0103) ──
+// A firm's own positions (firm_positions) override the built-in ones by name; one person can get extra pages or have
+// pages taken away (firm_team_members.extra_modules / removed_modules). FirmAdminLayout loads them into this store
+// before the sidebar renders. Pure helpers tested in src/test/firmAccess.test.ts.
+export interface CustomPosition { id?: string; name: string; based_on?: string | null; modules?: string[] | null; home?: string | null;
+  nav_order?: string[] | null; own_leads_only?: boolean; manages_team?: boolean; sells?: boolean; archived?: boolean; sort?: number }
+export interface PersonAccess { position: string; extra: string[]; removed: string[] }
+let customStore: { positions: CustomPosition[]; hidden: string[]; hiddenRows: CustomPosition[]; person: PersonAccess | null } = { positions: [], hidden: [], hiddenRows: [], person: null };
+export function setCustomAccess(positions: CustomPosition[], person: PersonAccess | null) {
+  const hiddenRows = positions.filter((p) => p.archived);
+  customStore = { positions: positions.filter((p) => !p.archived), hidden: hiddenRows.map((p) => p.name.trim().toLowerCase()), hiddenRows, person };
+}
+export const customPositions = () => customStore.positions;
+export const customPerson = () => customStore.person;
+export const hiddenPositions = () => customStore.hiddenRows;
+const norm = (s: string) => s.trim().toLowerCase();
+export function customFor(position: string | null | undefined): CustomPosition | null {
+  if (!position) return null;
+  return customStore.positions.find((p) => norm(p.name) === norm(position)) || null;
+}
+
+/** What a position can open, and why: the firm's own version first, then the built-in one. */
+export function positionAccess(position: string): { access: Access; why: string } {
+  const c = customFor(position);
+  if (!c) return builtinAccess(position);
+  const base = builtinAccess(c.based_on || c.name);
+  if (!c.modules) return { access: base.access, why: base.why };
+  return { access: c.modules as ModuleKey[], why: `${c.modules.length} pages, set by your firm.` };
+}
+
+/** Apply one person's extras and removals on top of a position's access (all-access positions can only lose pages). */
+export function withPerson(access: Access, all: ModuleKey[], person: Pick<PersonAccess, "extra" | "removed"> | null): Access {
+  if (!person || (!person.extra.length && !person.removed.length)) return access;
+  const base = access === ALL_ACCESS ? all : access;
+  const out = new Set<ModuleKey>([...base, ...(person.extra as ModuleKey[])]);
+  person.removed.forEach((k) => out.delete(k as ModuleKey));
+  return [...out];
+}
 /** The firm type's positions, owner first. */
 export function firmPositions(firmType: FirmTypeKey): string[] {
+  const list = ROLES_BY_TYPE[firmType] || [];
+  const builtin = list.some((r) => /owner/i.test(r)) ? list : ["Owner / principal", ...list];
+  // Dec 26 2026: the firm's own positions after the built-in ones; a built-in it hid drops out (the owner never does).
+  const shown = builtin.filter((r) => /owner/i.test(r) || !customStore.hidden.includes(r.trim().toLowerCase()));
+  const extra = [...customStore.positions].sort((a, b) => (a.sort || 0) - (b.sort || 0)).map((p) => p.name)
+    .filter((n) => !shown.some((r) => r.trim().toLowerCase() === n.trim().toLowerCase()));
+  return [...shown, ...extra];
+}
+/** The built-in positions for a firm type (owner first), ignoring the firm's own. */
+export function builtinPositions(firmType: FirmTypeKey): string[] {
   const list = ROLES_BY_TYPE[firmType] || [];
   return list.some((r) => /owner/i.test(r)) ? list : ["Owner / principal", ...list];
 }
 
 /** The sidebar a firm sees: its package, then (optionally) one position's access. Empty groups drop out. */
 export function firmNav(firmType: FirmTypeKey, steps: number[], position?: string | null, sells = false): FirmGroup[] {
-  const access = position ? positionAccess(position).access : ALL_ACCESS;
+  const pos = position ? positionAccess(position).access : ALL_ACCESS;
+  const person = position && customStore.person && norm(customStore.person.position) === norm(position) ? customStore.person : null;
+  const access = person ? withPerson(pos, firmGroups(firmType).flatMap((g) => g.modules.map((m) => m.key)), person) : pos;
+  sells = sells || !!customFor(position)?.sells;
   // Dec 22 2026: "Works their own leads" adds the salesperson tools (My Work) to any position.
   const can = (x: FirmModule) => (sells && x.salesOnly) || (access === ALL_ACCESS ? !x.salesOnly : access.includes(x.key));
   const groups = firmGroups(firmType)
     .filter((g) => stepsAllow(g.steps, steps))
     .map((g) => ({ ...g, modules: g.modules.filter((x) => stepsAllow(x.steps, steps) && can(x)) }))
     .filter((g) => g.modules.length);
-  return position && isSalesperson(position) ? salesSidebar(groups) : groups;
+  const shaped = position && isSalesperson(position) ? salesSidebar(groups) : groups;
+  return pinFirst(shaped, customFor(position)?.nav_order || []);
+}
+
+/** Team layouts: a position's pinned pages go first, in its order, under "Pinned". */
+export function pinFirst(groups: FirmGroup[], order: string[]): FirmGroup[] {
+  if (!order.length) return groups;
+  const all = groups.flatMap((g) => g.modules);
+  const pinned = order.map((k) => all.find((m) => m.key === k)).filter(Boolean) as FirmModule[];
+  if (!pinned.length) return groups;
+  const keys = new Set(pinned.map((m) => m.key));
+  const rest = groups.map((g) => ({ ...g, modules: g.modules.filter((m) => !keys.has(m.key)) })).filter((g) => g.modules.length);
+  return [{ label: "Pinned", steps: "all" as StepRule, modules: pinned }, ...rest];
 }
 
 // Dec 24 2026 (Niko): a salesperson's sidebar in three sections instead of many one-item ones.
@@ -279,7 +343,7 @@ export function salesSidebar(groups: FirmGroup[]): FirmGroup[] {
 }
 
 /** Positions that work their own leads (My Work) instead of managing the firm's. */
-export const isSalesperson = (position: string | null | undefined) => !!position && /(sales rep|writing agent|producer|booker|assistant)/i.test(position);
+export const isSalesperson = (position: string | null | undefined) => !!position && (/(sales rep|writing agent|producer|booker|assistant)/i.test(position) || !!customFor(position)?.own_leads_only);
 
 /** Detail pages that open with a module. */
 const DETAIL: Record<string, ModuleKey> = { pipeline: "insights", deals: "prospects", meetings: "meeting-vault", "lead-organization": "lead-org", "staff-calendars": "calendars", salesmen: "salesmen", statistics: "statistics", "won-clients": "households", growth: "growth" };
@@ -308,6 +372,8 @@ export function pathAllowed(path: string, firmType: FirmTypeKey, steps: number[]
 /** Where a position lands when it opens the firm account (Dec 23 2026): salespeople and brokers on My Work, everyone else on the dashboard. */
 export function positionHome(position: string | null | undefined): string {
   if (!position) return "/firm";
+  const home = customFor(position)?.home;
+  if (home) return home.startsWith("/firm") ? home : `/firm/${home.replace(/^\//, "")}`;
   const a = positionAccess(position).access;
   return a !== ALL_ACCESS && a.includes("my-today") ? "/firm/my" : "/firm";
 }

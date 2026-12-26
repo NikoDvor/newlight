@@ -694,6 +694,13 @@
       "when": 1798021407865,
       "tag": "0102_firm_practice_vault",
       "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798021408865,
+      "tag": "0103_firm_team_access",
+      "breakpoints": true
     }
   ]
 }
