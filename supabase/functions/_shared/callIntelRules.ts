@@ -12,6 +12,11 @@ export const INTEL_PROMPT = `You are given the audio of a sales call made by a f
 {"transcript":"full transcript with REP: / PROSPECT: labels","summary":"3 short lines","outcome":"one of: booked, callback, interested, not now, not interested, gatekeeper, voicemail, wrong number, asked not to be called, other","next_step":"one line","gatekeeper":{"name":"","decision_maker":"","best_time":""} or null,"money":[{"what":"e.g. old 401(k), CD maturing, inheritance, business sale, policy renewal","amount":"only if said","when":"only if said"}],"objections":[{"objection":"","answer":"what the rep said","handled":true}],"opted_out":true if the prospect asked not to be called again}.
 Use only what was said on the call. Never invent amounts, names or dates.`;
 
+/** Same JSON as INTEL_PROMPT, from a transcript made first (the transcript has no speaker labels: work them out). */
+export function intelPromptFromTranscript(transcript: string): string {
+  return `${INTEL_PROMPT.replace("You are given the audio of a sales call made by a financial firm's rep. Transcribe it, then return ONLY JSON:", "Below is the transcript of a sales call made by a financial firm's rep (no speaker labels; work out who is the REP and who is the PROSPECT). Return ONLY JSON:")}\n\nTRANSCRIPT:\n${transcript.slice(0, 60_000)}`;
+}
+
 export function readIntel(raw: string): CallIntel | null {
   const m = String(raw || "").match(/\{[\s\S]*\}/);
   if (!m) return null;

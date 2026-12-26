@@ -17,3 +17,8 @@ export function aiKey(): string {
 export function aiModel(model: string): string {
   return (Deno.env.get("AI_MODEL") || "").trim() || model;
 }
+
+/** Dec 26 2026: speech-to-text on the same service (OpenAI-style /audio/transcriptions). Lovable's default model is
+ *  openai/gpt-4o-mini-transcribe (files up to 25 MB). AI_TRANSCRIBE_MODEL overrides it. */
+export function aiTranscribeUrl(): string { return aiUrl().replace(/\/chat\/completions$/, "/audio/transcriptions"); }
+export function aiTranscribeModel(): string { return (Deno.env.get("AI_TRANSCRIBE_MODEL") || "").trim() || "openai/gpt-4o-mini-transcribe"; }
