@@ -13,10 +13,14 @@ import { FirmSessionContext } from "@/lib/firmTeam";
 import { FirmLeadExtras, useFirmExtrasData } from "./FirmLeadExtras";
 import { FirmSpeedBoard } from "./FirmSpeedBoard";
 import { STATE_TILES, stateCounts, nextInSession, outcomeLoggedSince } from "@/lib/firmDialerExtras";
+import { rowFacts, openerFrom, raisedHandAt, isHandRaised, minutesAgo, promiseStatus, weekWins } from "@/lib/firmNiche";
+import { FirmBookScan } from "./FirmBookScan";
+import { BookOpen, Flame, Trophy } from "lucide-react";
+import { toast } from "sonner";
 
 const db = supabase as any;
 type AnyLead = Record<string, any> & { id: string };
-interface Outcome { lead_id: string | null; outcome: string; logged_at?: string | null }
+interface Outcome { lead_id: string | null; outcome: string; logged_at?: string | null; user_id?: string | null }
 
 const chipTone: Record<string, string> = { ok: "hsl(142,72%,55%)", warn: "hsl(38,95%,60%)", block: "hsl(0,85%,65%)" };
 
@@ -30,7 +34,9 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
   const [now, setNow] = useState(() => new Date());
   const session = useContext(FirmSessionContext);
   const extras = useFirmExtrasData();
-  const [view, setView] = useState<"list" | "map" | "team">("list");
+  const [view, setView] = useState<"list" | "map" | "team" | "book">("list");
+  const [booked, setBooked] = useState<Map<string, string>>(new Map());
+  const [team, setTeam] = useState<{ user_id: string; full_name: string }[]>([]);
   const [stateF, setStateF] = useState<string | null>(null);
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t); }, []);
 
@@ -41,6 +47,12 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
       .then(({ data }: any) => { setWin({ start: data?.calling_start, end: data?.calling_end }); setSpeed(Number(data?.dialer_settings?.speed_goal_minutes) || 5); }).catch(() => {});
     db.from("firm_dnc").select("phone_normalized").eq("client_id", scope.clientId).limit(5000)
       .then(({ data }: any) => setDnc(new Set((data || []).map((r: any) => String(r.phone_normalized || "").replace(/\D/g, "").slice(-10))))).catch(() => {});
+    // Dec 26 2026 (Wave 1): a lead who booked in the last 24h is a hand-raiser and jumps the line.
+    db.from("firm_bdr_calendar_events").select("lead_id, created_at").eq("client_id", scope.clientId).not("lead_id", "is", null)
+      .gte("created_at", new Date(Date.now() - 86_400_000).toISOString()).limit(500)
+      .then(({ data }: any) => { const m = new Map<string, string>(); for (const r of data || []) if (!m.has(r.lead_id) || m.get(r.lead_id)! < r.created_at) m.set(r.lead_id, r.created_at); setBooked(m); }).catch(() => {});
+    db.from("firm_team_members").select("user_id, full_name, status").eq("client_id", scope.clientId).not("user_id", "is", null)
+      .then(({ data }: any) => setTeam((data || []).filter((r: any) => r.status !== "removed"))).catch(() => {});
   }, [scope?.clientId]);
 
   const rows = useMemo(() => {
@@ -56,10 +68,14 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
       const contact = canContact({ channel: "call", state: l.state, now, attempts24h: day, dnc: isDnc, medicareCold, firmStart: win.start, firmEnd: win.end, mode: "enforce" });
       const score: ScoreResult = scoreLead(l as any, firmType, { now, attempts: os.length, lastOutcome: os[0]?.outcome, lastOutcomeAt: os[0]?.logged_at, dnc: isDnc, medicareCold, mailOnly });
       const inbound = /form|inbound|webhook|vendor|website|referral|campaign/i.test(`${l.lead_source || ""} ${l.source_type || ""}`) || l.contact_basis === "inquiry" || l.contact_basis === "consented";
-      const lane: Lane = laneOf({ score, createdAt: l.created_at, callbackAt: l.callback_at, callable: contact.level !== "block" && !mailOnly, inbound, touched: os.length > 0 }, now, speed);
-      return { lead: l, contact, score, lane, attempts: os.length, createdAt: l.created_at, callbackAt: l.callback_at, lastOutcome: os[0]?.outcome as string | undefined };
+      let lane: Lane = laneOf({ score, createdAt: l.created_at, callbackAt: l.callback_at, callable: contact.level !== "block" && !mailOnly, inbound, touched: os.length > 0 }, now, speed);
+      const raisedAt = raisedHandAt(l, booked.get(l.id) ? [{ created_at: booked.get(l.id)! }] : []);
+      const raised = isHandRaised(raisedAt, os[0]?.logged_at, now) && lane !== "blocked" && lane !== "later";
+      if (raised) lane = "now";
+      const promise = l.callback_at && lane !== "blocked" ? promiseStatus(l.callback_at, now) : null;
+      return { lead: l, contact, score, lane, attempts: os.length, createdAt: l.created_at, callbackAt: l.callback_at, lastOutcome: os[0]?.outcome as string | undefined, raisedAt: raised ? raisedAt : null, promise };
     });
-  }, [leads, outcomes, dnc, win, now, firmType, speed]);
+  }, [leads, outcomes, dnc, win, now, firmType, speed, booked]);
 
   const counts = useMemo(() => { const c: Record<Lane, number> = { now: 0, callback: 0, ready: 0, later: 0, blocked: 0 }; for (const r of rows) c[r.lane]++; return c; }, [rows]);
   const shown = useMemo(() => (stateF ? rows.filter((r) => String(r.lead.state || "").toUpperCase() === stateF) : rows), [rows, stateF]);
@@ -76,6 +92,16 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
   const curCount = curId ? countFor(curId) : 0;
   useEffect(() => { if (sess && curId && outcomeLoggedSince(curCount, sess.startCount)) advance(); }, [curCount]);
   const cur = curId ? rows.find((r) => r.lead.id === curId) : null;
+  const why = (r: (typeof rows)[number]) => (r.raisedAt ? `Raised hand ${minutesAgo(r.raisedAt, now)}` : r.promise && r.lane === "callback" ? r.promise.label : r.promise?.due ? r.promise.label : whyToday(r));
+  const facts = (l: AnyLead) => rowFacts(l, firmType).map((f) => f.value).join(" · ");
+  const wins = useMemo(() => weekWins(outcomes, now), [outcomes, now]);
+  const missed = useMemo(() => rows.filter((r) => r.promise?.missed), [rows]);
+  const giveTo = async (leadId: string, userId: string) => {
+    if (!scope?.clientId || !userId) return;
+    const { error } = await db.rpc("firm_reassign_leads", { _lead_ids: [leadId], _new_user: userId, p_client_id: scope.clientId });
+    if (error) toast.error(error.message); else toast.success("Handed to the backup rep");
+  };
+  const existingNames = useMemo(() => new Set(leads.map((l) => String(l.owner_name || l.business_name || "").toLowerCase())), [leads]);
   const b = brief ? rows.find((r) => r.lead.id === brief.id) : null;
   const briefing = b ? buildBriefing(b.lead, firmType, { score: b.score, contact: b.contact.reasons }) : null;
 
@@ -90,6 +116,7 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
           ))}
         </div>
         <div className="flex gap-1">
+          <button type="button" onClick={() => setView(view === "book" ? "list" : "book")} className={`rounded-md border px-2 py-0.5 text-[11px] ${view === "book" ? "border-white/30 text-white" : "border-white/10 text-white/55"}`}><BookOpen className="mr-1 inline h-3 w-3" />Book Scan</button>
           <button type="button" onClick={() => setView(view === "map" ? "list" : "map")} className={`rounded-md border px-2 py-0.5 text-[11px] ${view === "map" ? "border-white/30 text-white" : "border-white/10 text-white/55"}`}><MapIcon className="mr-1 inline h-3 w-3" />Map</button>
           {session.canManageTeam && <button type="button" onClick={() => setView(view === "team" ? "list" : "team")} className={`rounded-md border px-2 py-0.5 text-[11px] ${view === "team" ? "border-white/30 text-white" : "border-white/10 text-white/55"}`}><Gauge className="mr-1 inline h-3 w-3" />Team speed</button>}
         </div>
@@ -114,6 +141,32 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
           <p className="mt-1 text-[10.5px] text-white/40">{stateF ? <>Showing {stateF} only · <button type="button" className="underline" onClick={() => setStateF(null)}>show all</button></> : "Tap a state to see only its leads."}</p>
         </div>
       )}
+      {view === "book" && <FirmBookScan existingLeadNames={existingNames} />}
+      {view === "list" && (
+        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5 text-[11px] text-white/60">
+          <span className="flex items-center gap-1 font-semibold text-white/80"><Trophy className="h-3.5 w-3.5 text-[hsl(45,95%,60%)]" />Today</span>
+          <span>{wins.today.calls} calls · {wins.today.talked} talked · {wins.today.booked} booked</span>
+          {wins.today.personalBest && wins.today.calls >= 5 && <span className="text-[hsl(45,95%,65%)]">Personal best</span>}
+          {wins.streakDays > 1 && <span><Flame className="mr-0.5 inline h-3 w-3 text-[hsl(20,95%,60%)]" />{wins.streakDays}-day streak</span>}
+          <span className="ml-auto">This week: {wins.week.booked} booked{wins.lastWeek.booked || wins.week.booked ? ` (${wins.week.booked - wins.lastWeek.booked >= 0 ? "+" : ""}${wins.week.booked - wins.lastWeek.booked} vs last week)` : ""}{wins.week.rescued ? ` · ${wins.week.rescued} no-show rescued` : ""}</span>
+        </div>
+      )}
+      {view === "list" && session.canManageTeam && missed.length > 0 && (
+        <div className="mb-2 rounded-lg border border-[hsla(0,85%,60%,.35)] bg-[hsla(0,85%,60%,.06)] p-2">
+          <p className="text-[11px] font-semibold text-[hsl(0,85%,72%)]">{missed.length} missed callback promise{missed.length === 1 ? "" : "s"}</p>
+          <ul className="mt-1 space-y-1">
+            {missed.slice(0, 5).map((r) => (
+              <li key={r.lead.id} className="flex items-center gap-2 text-[12px] text-white/80">
+                <span className="min-w-0 flex-1 truncate">{r.lead.owner_name || r.lead.business_name} · <span className="text-white/50">{r.promise!.label}</span></span>
+                <select defaultValue="" onChange={(e) => giveTo(r.lead.id, e.target.value)} className="rounded border border-white/15 bg-transparent px-1 py-0.5 text-[11px] text-white/80">
+                  <option value="" disabled>Give to backup…</option>
+                  {team.filter((m) => m.user_id !== r.lead.user_id).map((m) => <option key={m.user_id} value={m.user_id} className="bg-[hsl(220,35%,9%)]">{m.full_name}</option>)}
+                </select>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {view === "list" && top.length > 0 && !sess && (
         <button type="button" onClick={startSession} className="mb-2 w-full rounded-md border border-[hsla(142,72%,50%,.4)] bg-[hsla(142,72%,50%,.08)] py-1.5 text-[12px] font-semibold text-[hsl(142,72%,65%)]"><Phone className="mr-1 inline h-3.5 w-3.5" /> Start calling Today's 10</button>
       )}
@@ -121,7 +174,8 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
         <div className="mb-3 rounded-lg border border-[hsla(142,72%,50%,.4)] bg-[hsla(142,72%,50%,.06)] p-2.5">
           <div className="flex items-center justify-between text-[11px] text-white/55"><span>Call {sess.idx + 1} of {sess.queue.length}</span><button type="button" onClick={() => setSess(null)} className="underline">End session</button></div>
           <p className="mt-1 text-sm font-semibold text-white">{cur.lead.owner_name || cur.lead.business_name}</p>
-          <p className="text-[12px] text-white/55">{whyToday(cur)}</p>
+          <p className="text-[12px] text-white/55">{why(cur)}</p>
+          {facts(cur.lead) && <p className="text-[11px] text-white/45">{facts(cur.lead)}</p>}
           <p className="mt-0.5 text-[11px]" style={{ color: chipTone[cur.contact.level] }}>{cur.contact.level === "ok" ? (cur.lane === "callback" ? "Call back" : "OK to call") : cur.contact.reasons.map(shortReason).join(" · ")}</p>
           <div className="mt-2 flex flex-wrap gap-1.5">
             {onCall && cur.contact.level !== "block" && <button type="button" onClick={() => onCall(cur.lead)} className="rounded-md bg-[hsl(142,72%,40%)] px-3 py-1.5 text-[12px] font-semibold text-white"><Phone className="mr-1 inline h-3.5 w-3.5" />Call</button>}
@@ -132,7 +186,7 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
           <p className="mt-1 text-[10.5px] text-white/40">Logging an outcome moves you to the next lead. One line at a time; leads outside calling hours are skipped.</p>
         </div>
       )}
-      {view === "team" && scope?.clientId ? <FirmSpeedBoard clientId={scope.clientId} goalMinutes={speed} /> : top.length === 0 ? (
+      {view === "book" ? null : view === "team" && scope?.clientId ? <FirmSpeedBoard clientId={scope.clientId} goalMinutes={speed} /> : top.length === 0 ? (
         <p className="py-3 text-center text-xs text-white/45">Nothing to call right now. New leads, due callbacks and your best leads show here first.</p>
       ) : (
         <ol className="divide-y divide-white/[0.06]">
@@ -141,7 +195,8 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
               <span className="w-5 text-right text-[11px] tabular-nums text-white/35">{i + 1}</span>
               <button type="button" onClick={() => onOpen(r.lead)} className="min-w-0 flex-1 text-left">
                 <span className="block truncate text-[13px] font-semibold text-white">{r.lead.owner_name || r.lead.business_name}</span>
-                <span className="block truncate text-[11px] text-white/50">{whyToday(r)}</span>
+                <span className={`block truncate text-[11px] ${r.raisedAt ? "text-[hsl(20,95%,65%)]" : r.promise?.missed ? "text-[hsl(0,85%,70%)]" : "text-white/50"}`}>{r.raisedAt && <Flame className="mr-0.5 inline h-3 w-3" />}{why(r)}</span>
+                {facts(r.lead) && <span className="block truncate text-[10.5px] text-white/40">{facts(r.lead)}</span>}
               </button>
               <span className="hidden sm:inline rounded-md px-1.5 py-0.5 text-[10px] font-semibold" style={{ color: chipTone[r.contact.level], background: "rgba(255,255,255,.04)" }} title={r.contact.reasons.join(" · ")}>
                 {r.contact.level === "ok" ? (r.lane === "callback" ? "Call back" : "Call now") : shortReason(r.contact.reasons[0])}
@@ -164,6 +219,8 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
               <p className="mt-2 text-sm font-semibold text-white">{briefing.header}</p>
               {b.score.reasons.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{b.score.reasons.map((x) => <span key={x} className="rounded-full bg-white/[0.06] px-2 py-0.5 text-[11px] text-white/75">{x}</span>)}</div>}
               {briefing.theirWords && <div className="mt-3 rounded-lg border border-white/10 bg-white/[0.03] p-2.5"><p className="text-[10px] font-bold uppercase tracking-wider text-white/45">In their words</p><p className="mt-1 text-[13px] text-white/85">{briefing.theirWords}</p></div>}
+              {openerFrom(b.lead, firmType) && <div className="mt-3 rounded-lg border border-[hsla(197,100%,60%,.3)] bg-[hsla(197,100%,60%,.06)] p-2.5"><p className="text-[10px] font-bold uppercase tracking-wider text-[hsl(197,100%,70%)]">Open with</p><p className="mt-1 text-[13px] text-white/85">{openerFrom(b.lead, firmType)}</p></div>}
+              {b.promise && <p className="mt-2 text-[12px] text-white/60">{b.promise.label}</p>}
               <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-[13px]">
                 {briefing.facts.map((f) => <Fragment key={f.label}><dt className="text-white/45">{f.label}</dt><dd className="text-white/90">{f.value}</dd></Fragment>)}
               </dl>

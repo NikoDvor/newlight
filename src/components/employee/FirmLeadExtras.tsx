@@ -1,6 +1,7 @@
 // Firm Dialer extras inside the pre-call briefing (Dec 23 2026, Niko · plan features #1, #2, #4, #7).
 // Rules: src/lib/firmDialerExtras.ts (tested). Follow-ups are drafted, scanned and opened in the rep's OWN mail app —
 // nothing is sent from here, so the email goes through the firm's supervised mailbox and archive.
+import { allowed, nicheOf } from "@/lib/firmNiche";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
@@ -49,7 +50,8 @@ export function useFirmExtrasData() {
 export function FirmLeadExtras({ lead, lastOutcome, data }: { lead: AnyLead; lastOutcome?: string | null; data: ReturnType<typeof useFirmExtrasData> }) {
   const scope = getAccountScope();
   const firmType = scope?.firmType || "ria";
-  const matches = useMemo(() => matchClients(lead as any, data.households, data.members), [lead, data.households, data.members]);
+  // Dec 26 2026: "your client works there" is off for Medicare and final-expense leads (niche matrix, src/lib/firmNiche.ts).
+  const matches = useMemo(() => (allowed("clientMatch", nicheOf(firmType, lead as any)) ? matchClients(lead as any, data.households, data.members) : []), [lead, data.households, data.members, firmType]);
   const [visit, setVisit] = useState<WebEvent[]>([]);
   useEffect(() => {
     setVisit([]);
