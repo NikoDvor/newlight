@@ -1,4 +1,7 @@
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
+import { BrandPreview, brandColorList } from "@/components/firm/BrandPreview";
+import { appDomainOk } from "@/lib/firmBrand";
+import { bareDomain } from "@/lib/siteHost";
 import { markWonNoCharge } from "@/lib/dealWon";
 import type { ModuleAccessLevel } from "@/lib/firmActivation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -281,9 +284,17 @@ export default function FirmActivation() {
       {
         const color = (s.brand_colors.match(/#[0-9a-f]{3,8}/i) || [])[0] || null;
         const { data: br } = await db.from("client_branding").select("id, company_name, calendar_logo_url, calendar_primary_color, logo_url, primary_color").eq("client_id", id).maybeSingle();
-        const fill = { company_name: br?.company_name || s.business_name || null, logo_url: br?.logo_url || s.logo_url || null, calendar_logo_url: br?.calendar_logo_url || s.logo_url || null,
+        const colors = brandColorList(s.brand_colors);
+        const fill: Record<string, unknown> = { company_name: br?.company_name || s.business_name || null, logo_url: br?.logo_url || s.logo_url || null, calendar_logo_url: br?.calendar_logo_url || s.logo_url || null,
           primary_color: br?.primary_color || color, calendar_primary_color: br?.calendar_primary_color || color };
-        if (br) await db.from("client_branding").update(fill).eq("id", br.id); else await db.from("client_branding").insert({ client_id: id, ...fill });
+        // Dec 26 2026 (white label): typed here = saved (Settings → Branding edits them later).
+        if (colors[1]) fill.secondary_color = colors[1];
+        if (s.app_name.trim()) fill.app_display_name = s.app_name.trim().slice(0, 40);
+        if (s.login_text.trim()) fill.login_branding_text = s.login_text.trim().slice(0, 300);
+        const dom = bareDomain(s.app_domain || "");
+        if (dom && appDomainOk(dom)) fill.app_domain = dom;
+        const { error: be } = br ? await db.from("client_branding").update(fill).eq("id", br.id) : await db.from("client_branding").insert({ client_id: id, ...fill });
+        if (be) toast.error(/app_domain|duplicate/.test(be.message) ? "Branding saved without the app address: another account already uses it." : `Branding not saved: ${be.message}`);
       }
       // Dec 23 2026: recruiter connections, daily load, dialing days and add-ons (src/lib/recruiterSettings.ts).
       if (s.firm_type === "recruiter") {
@@ -533,9 +544,13 @@ export default function FirmActivation() {
             <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Brand</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Brand colors"><Input className={inputCls} placeholder="#0B3D91, #F2A900" value={s.brand_colors} onChange={(e) => set("brand_colors", e.target.value)} /></Field>
-                <Field label="Logo link"><Input className={inputCls} value={s.logo_url} onChange={(e) => set("logo_url", e.target.value)} /></Field>
+                <Field label="Brand colors (main, second)"><Input className={inputCls} placeholder="#0B3D91, #F2A900" value={s.brand_colors} onChange={(e) => set("brand_colors", e.target.value)} /></Field>
+                <Field label="Logo link (https)"><Input className={inputCls} placeholder="https://…/logo.png" value={s.logo_url} onChange={(e) => set("logo_url", e.target.value)} /></Field>
+                <Field label="App name on their phone (optional)"><Input className={inputCls} placeholder={s.business_name || "Their firm name"} maxLength={40} value={s.app_name} onChange={(e) => set("app_name", e.target.value)} /></Field>
+                <Field label="Sign-in page message (optional)"><Input className={inputCls} placeholder="Sign in to your team account" maxLength={300} value={s.login_text} onChange={(e) => set("login_text", e.target.value)} /></Field>
+                <Field label="Their own app address (optional)"><Input className={inputCls} placeholder="app.theirfirm.com" value={s.app_domain} onChange={(e) => set("app_domain", e.target.value)} /></Field>
               </div>
+              <BrandPreview s={s} clientId={clientId} />
             </div>
           </div>
         )}

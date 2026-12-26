@@ -55,6 +55,8 @@ export interface Firm4State {
   registration: string; broker_dealer: string; license_states: string; aum_or_premium: string; clients_count: string;
   compliance_name: string; compliance_email: string; approval_process: string; approval_days: string; archiving_vendor: string;
   adv_link: string; crs_link: string; disclosures: string; brand_colors: string; logo_url: string;
+  // Dec 26 2026 (white label): what the firm's team sees on its own sign-in page and installed app.
+  app_name: string; login_text: string; app_domain: string;
   // 3 · Get Found
   access1: Record<string, AccessRow>; target_cities: string; audiences: string; review_sites: string;
   // 4 · Ads
@@ -93,7 +95,7 @@ export function emptyFirm4(): Firm4State {
     business_name: "", legal_name: "", owner_name: "", owner_email: "", owner_phone: "", website: "", city: "", state: "", crd: "",
     firm_type: "", package: "", is_demo: false,
     registration: "", broker_dealer: "", license_states: "", aum_or_premium: "", clients_count: "", compliance_name: "", compliance_email: "",
-    approval_process: "", approval_days: "", archiving_vendor: "", adv_link: "", crs_link: "", disclosures: "", brand_colors: "", logo_url: "",
+    approval_process: "", approval_days: "", archiving_vendor: "", adv_link: "", crs_link: "", disclosures: "", brand_colors: "", logo_url: "", app_name: "", login_text: "", app_domain: "",
     access1: access(STEP1_ACCESS), target_cities: "", audiences: "", review_sites: "",
     access2: access(STEP2_ACCESS), ad_budget: "", ad_payer: "", approved_offers: "", landing_domain: "", lead_routing: "",
     team: [], payout_approver: "",

@@ -42,3 +42,10 @@ it("accepts only a real firm app address", () => {
   expect(appDomainOk("app.newlight-app.com")).toBe(false);
   expect(appDomainOk("localhost")).toBe(false);
 });
+
+import { brandColorList, brandProblems } from "@/components/firm/BrandPreview";
+it("checks the Form 4 brand box", () => {
+  expect(brandColorList("#0B3D91, #F2A900, #fff")).toEqual(["#0B3D91", "#F2A900"]);
+  expect(brandProblems({ logo_url: "http://x.com/l.png", brand_colors: "blue", app_domain: "nope" })).toHaveLength(3);
+  expect(brandProblems({ logo_url: "https://x.com/l.png", brand_colors: "#0B3D91", app_domain: "app.cedar.com" })).toEqual([]);
+});
