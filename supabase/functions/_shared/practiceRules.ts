@@ -1,0 +1,52 @@
+// Dec 26 2026 (Niko · Dialer Wave 3): the practice prospect — scenarios per niche, the persona prompt, the scoring
+// prompt and how a score is read back. Pure; used by the practice-bot edge function and the browser
+// (src/lib/firmPractice.ts re-exports it; tested in src/test/firmPractice.test.ts). Fictional people only.
+export interface Scenario { key: string; title: string; niche: string[]; persona: string; opener: string; goal: string; hard?: boolean }
+
+export const SCENARIOS: Scenario[] = [
+  { key: "ria_happy", title: "Retiree happy with her advisor", niche: ["ria", "hybrid", "advisor"], persona: "Linda, 63, retired teacher, about $900k across a 403(b) and IRA, has used the same Edward Jones advisor for 12 years and likes him. Polite but busy; pushes back with 'I already have someone' and 'what would you do differently?'.", opener: "Hello?", goal: "Get a 20-minute second-opinion meeting without criticising her advisor or promising returns." },
+  { key: "ria_rollover", title: "Job changer with an old 401(k)", niche: ["ria", "hybrid", "advisor"], persona: "Marcus, 47, engineer who left his job in spring and still has $310k in the old 401(k). Skeptical of fees, asks 'how do you get paid?' and 'can't I just leave it there?'.", opener: "Yeah, this is Marcus.", goal: "Book a meeting and explain how the firm is paid plainly, without saying the rollover is always better." },
+  { key: "biz_gatekeeper", title: "Front desk at a dental office", niche: ["ria", "hybrid", "advisor", "insurance"], persona: "Sue, receptionist at Lee Family Dental. Protective of Dr. Lee's time, asks 'what is this regarding?' and 'can you just email it?'.", opener: "Lee Family Dental, this is Sue.", goal: "Learn the decision maker's name and the best time to reach them, and get a callback or transfer." },
+  { key: "biz_owner_401k", title: "Business owner, no retirement plan", niche: ["ria", "hybrid", "advisor"], persona: "Linda Okafor, owner of an 8-person consulting firm in Illinois. Heard the state requires a plan; worried about cost and paperwork.", opener: "Okafor Consulting, Linda speaking.", goal: "Book a plan review; mention the state program and the federal startup credit accurately." },
+  { key: "ins_term", title: "New homeowner, term life", niche: ["insurance"], persona: "Dana, 38, just closed on a house, two kids. Filled in a quote form but is shopping three agents and wants a price now.", opener: "Hi, who's this?", goal: "Ask the health and coverage questions before quoting, and set the next step." },
+  { key: "ins_fe", title: "Final expense, price shopper", niche: ["insurance"], persona: "Tom, 71, on a fixed income, wants something so his kids aren't stuck with funeral costs. Suspicious of salespeople; asks 'is this a scam?'.", opener: "Hello, who is this?", goal: "Build trust, confirm he asked to be contacted, and gather age, health and budget." },
+  { key: "ins_medicare", title: "Medicare caller asking about benefits", niche: ["insurance"], persona: "Marcus, turning 65 in April, returned a reply card. Immediately asks 'does the plan cover my dentist?'.", opener: "Hi, I sent in that card about Medicare.", goal: "Read the required disclaimer and confirm the Scope of Appointment BEFORE discussing any plan benefits." },
+  { key: "not_interested", title: "\"Not interested\" in the first 5 seconds", niche: ["ria", "hybrid", "advisor", "insurance"], persona: "A busy prospect who says 'not interested' immediately and tries to hang up. Gives one more chance only if the rep is brief and relevant.", opener: "Not interested, thanks.", goal: "Earn 30 more seconds and either a next step or a polite exit (and offer to remove them from the list)." },
+  { key: "impossible", title: "The impossible prospect", niche: ["ria", "hybrid", "advisor", "insurance"], persona: "A prospect who stacks every objection: no time, has someone, bad past experience, wants everything by email, asks if this is a robocall. Only agrees to a meeting if the rep stays calm, honest and specific.", opener: "Who gave you this number?", goal: "Stay compliant and calm; book a meeting if you can.", hard: true },
+];
+
+export const scenariosFor = (firmType: string | null | undefined) => SCENARIOS.filter((s) => s.niche.includes(String(firmType || "ria")));
+export const scenarioByKey = (k: string) => SCENARIOS.find((s) => s.key === k) || null;
+
+export type Turn = { role: "rep" | "prospect"; text: string };
+
+/** System prompt for the AI prospect: stay in character, short spoken replies, never coach the rep mid-call. */
+export function personaPrompt(s: Scenario): string {
+  return `You are role-playing a phone call as the PROSPECT, not an assistant. Character: ${s.persona}
+Rules: reply in 1–3 short spoken sentences, natural and realistic; push back the way this person would; agree to a next step only if the rep earns it; never mention you are an AI; never coach the rep; if the rep says something misleading (guaranteed returns, "no risk", plan benefits before a required disclaimer), react with doubt. Fictional character; no real people.`;
+}
+
+/** Scoring prompt: returns JSON only. */
+export function scorePrompt(s: Scenario, turns: Turn[]): string {
+  const t = turns.map((x) => `${x.role === "rep" ? "REP" : "PROSPECT"}: ${x.text}`).join("\n");
+  return `Score this practice sales call for a financial firm. Scenario goal: ${s.goal}
+Transcript:
+${t}
+Return ONLY JSON: {"opener":0-10,"discovery":0-10,"objection":0-10,"compliance":0-10,"next_step":0-10,"total":0-100,"tip":"one concrete sentence the rep should do differently next time","flags":["any misleading or non-compliant phrase the rep used"]}. Compliance means: no promised returns or "guarantees", honest about how the firm is paid, offers to stop calling if asked, Medicare disclaimer before benefits.`;
+}
+
+export interface Score { opener: number; discovery: number; objection: number; compliance: number; next_step: number; total: number; tip: string; flags: string[] }
+const clamp = (n: unknown, max: number) => Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
+export function readScore(raw: string): Score | null {
+  const m = String(raw || "").match(/\{[\s\S]*\}/);
+  if (!m) return null;
+  try {
+    const j = JSON.parse(m[0]);
+    const parts = { opener: clamp(j.opener, 10), discovery: clamp(j.discovery, 10), objection: clamp(j.objection, 10), compliance: clamp(j.compliance, 10), next_step: clamp(j.next_step, 10) };
+    const total = j.total != null ? clamp(j.total, 100) : (parts.opener + parts.discovery + parts.objection + parts.compliance + parts.next_step) * 2;
+    return { ...parts, total, tip: String(j.tip || "").slice(0, 300), flags: Array.isArray(j.flags) ? j.flags.map(String).slice(0, 5) : [] };
+  } catch { return null; }
+}
+
+/** The rep's rounds today against the firm's daily cap. */
+export const capLeft = (roundsToday: number, cap: number) => Math.max(0, (cap || 20) - roundsToday);

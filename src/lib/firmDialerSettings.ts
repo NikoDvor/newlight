@@ -18,6 +18,13 @@ export interface DialerSettings {
   record_calls: boolean;
   /** Dec 23 2026: calls from the browser (voice-call / voice-twiml) instead of the phone's own dialer. Needs a calling number. */
   in_app_calling?: boolean;
+  /** Dec 26 2026 (Niko): AI call notes (summary, gatekeeper, money mentioned, opt-outs) on recorded calls 30s+. Off until the firm turns it on. */
+  ai_recordings?: boolean;
+  /** Dec 26 2026 (Niko): AI practice prospect + Practice Vault. Off until the firm turns it on; rounds per rep per day. */
+  practice_bot?: boolean;
+  practice_daily_cap?: number;
+  /** Monthly spend per lead source (manager entry) for cost per client: { "SmartAsset": 1200 }. */
+  source_spend?: Record<string, number>;
   texting_allowed: boolean;
   texting?: import("./firmTexting").TextingSetup;
   medicare_gate: boolean;

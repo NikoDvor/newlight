@@ -687,6 +687,13 @@
       "when": 1798021348865,
       "tag": "0101_firm_white_label",
       "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798021407865,
+      "tag": "0102_firm_practice_vault",
+      "breakpoints": true
     }
   ]
 }

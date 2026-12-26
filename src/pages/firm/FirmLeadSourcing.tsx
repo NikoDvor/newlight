@@ -82,7 +82,7 @@ function RegistryPull({ onDone }: { onDone: () => void }) {
   const run = async (dry: boolean) => {
     if (!f.state) { toast.error("Pick a state"); return; }
     setBusy(true);
-    const filters = f.source === "npi" ? { state: f.state, city: f.city, specialty: f.specialty, zips: f.zips, max: Number(f.max) || 200, org_only: true } : { sos_state: f.state, city: f.city, max: Number(f.max) || 200 };
+    const filters = f.source === "npi" ? { state: f.state, city: f.city, specialty: f.specialty, zips: f.zips, max: Number(f.max) || 200, org_only: true } : f.source === "formd" ? { state: f.state, max: 40 } : { sos_state: f.state, city: f.city, max: Number(f.max) || 200 };
     const { data, error } = await supabase.functions.invoke("firm-lead-finder", { body: { source: f.source, filters, preview: dry } });
     setBusy(false);
     if (error || data?.error) { toast.error(data?.error || error?.message || "Search failed"); return; }
@@ -96,6 +96,7 @@ function RegistryPull({ onDone }: { onDone: () => void }) {
         <select className={input} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value, state: "" })}>
           <option value="npi">Doctors, dentists & clinics (CMS registry)</option>
           <option value="sos">New business filings (CO, CT)</option>
+          <option value="formd">Companies that just raised money (SEC Form D)</option>
         </select>
         {f.source === "sos"
           ? <select className={input} value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">State…</option>{SOS_STATES.map((s) => <option key={s}>{s}</option>)}</select>

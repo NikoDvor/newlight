@@ -4,7 +4,8 @@
 // Anything else is ignored. Rules in _shared/inboundRules.ts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { deliverEmail } from "../_shared/sendLog.ts";
-import { meetingFromAddresses, replyText, svixValid } from "../_shared/inboundRules.ts";
+import { meetingFromAddresses, replyText, svixValid, leadTokenFromAddresses, parseLeadEmail } from "../_shared/inboundRules.ts";
+import { normalizeIntake } from "../_shared/intakeRules.ts";
 
 const ok = (b: unknown = { ok: true }, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 
@@ -17,9 +18,24 @@ Deno.serve(async (req) => {
   const ev = JSON.parse(raw || "{}");
   if (ev?.type !== "email.received") return ok({ skipped: ev?.type || "unknown" });
 
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  // Dec 26 2026 (Niko): a vendor's lead email forwarded to leads+<source token>@… becomes a Dialer lead.
+  const leadToken = leadTokenFromAddresses([...(ev.data?.to || []), ...(ev.data?.cc || [])]);
+  if (leadToken) {
+    const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(leadToken)))).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { data: src } = await sb.from("firm_intake_sources").select("id, client_id, name, vendor, active").eq("token_hash", hash).maybeSingle();
+    if (!src?.active) return ok({ skipped: "unknown or paused lead source" });
+    const key = Deno.env.get("RESEND_API_KEY") || "";
+    const full = await fetch(`https://api.resend.com/emails/receiving/${ev.data?.email_id}`, { headers: { Authorization: `Bearer ${key}` } }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    const p = parseLeadEmail(String(full?.text || ""), String(full?.subject || ev.data?.subject || ""));
+    const n = normalizeIntake({ ...p, lead_id: ev.data?.email_id }, { vendor: src.vendor || src.name });
+    if (n.reject) return ok({ skipped: n.reject });
+    const { error } = await sb.rpc("firm_intake_add", { p_client_id: src.client_id, p_source_id: src.id, p_pipe: "email", p_lead: n.lead, p_raw: { subject: full?.subject || null, text: String(full?.text || "").slice(0, 20000) }, p_is_test: n.isTest });
+    if (error) return ok({ error: error.message }, 500);
+    return ok({ ok: true, lead: true });
+  }
   const meetingId = meetingFromAddresses([...(ev.data?.to || []), ...(ev.data?.cc || [])]);
   if (!meetingId) return ok({ skipped: "not a meeting reply" });
-  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const { data: e } = await sb.from("firm_bdr_calendar_events").select("id, client_id, lead_id, user_id").eq("id", meetingId).maybeSingle();
   if (!e?.lead_id || !e.client_id) return ok({ skipped: "meeting not found" });
 

@@ -59,3 +59,40 @@ export async function sos(f: any): Promise<Lead[]> {
   }));
 }
 
+
+// ── Dec 26 2026 (Niko · cold lists): companies that just raised money (SEC Form D), from EDGAR's latest-filings feed.
+// Each filing's primary_doc.xml has the issuer's address, phone and executives. Business numbers only.
+// SEC asks for a contact in the User-Agent: set the SEC_USER_AGENT secret (e.g. "NewLight <contact>").
+const secUA = () => ({ "User-Agent": (globalThis as any).Deno?.env?.get("SEC_USER_AGENT") || "NewLight lead finder" });
+const tag = (xml: string, name: string) => xml.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1]?.trim() || "";
+export function parseFormD(xml: string, accession: string): Lead | null {
+  const issuer = xml.match(/<primaryIssuer>[\s\S]*?<\/primaryIssuer>/)?.[0] || "";
+  const name = tag(issuer, "entityName");
+  if (!name) return null;
+  const person = xml.match(/<relatedPersonInfo>[\s\S]*?<\/relatedPersonInfo>/)?.[0] || "";
+  const amount = tag(xml, "totalAmountSold") || tag(xml, "totalOfferingAmount");
+  return {
+    external_id: accession, business_name: name, contact_name: [tag(person, "firstName"), tag(person, "lastName")].filter(Boolean).join(" "),
+    title: tag(person, "relationship") || "Executive", phone: tag(issuer, "issuerPhoneNumber"), address: [tag(issuer, "street1"), tag(issuer, "street2")].filter(Boolean).join(", "),
+    city: tag(issuer, "city"), state: tag(issuer, "stateOrCountry"), zip: tag(issuer, "zipCode").slice(0, 5),
+    data: { form: "D", industry: tag(xml, "industryGroupType"), amount_sold: amount, filed: tag(xml, "signatureDate"), trigger: `Raised money (Form D${amount && /^\d+$/.test(amount) ? `, $${Number(amount).toLocaleString()}` : ""})` },
+  };
+}
+export async function formD(f: any): Promise<Lead[]> {
+  const want = String(f.state || "").toUpperCase();
+  const feed = await fetch("https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=D&company=&dateb=&owner=include&count=100&output=atom", { headers: secUA() });
+  if (!feed.ok) return [];
+  const atom = await feed.text();
+  const links = [...atom.matchAll(/<link[^>]+href="([^"]+-index\.htm)"/g)].map((m) => m[1]).slice(0, Math.min(Number(f.max) || 40, 60));
+  const out: Lead[] = [];
+  for (const href of links) {
+    const base = href.replace(/[^/]+-index\.htm$/, "");
+    const acc = href.match(/(\d{10}-\d{2}-\d{6})/)?.[1] || href;
+    const r = await fetch(`${base}primary_doc.xml`, { headers: secUA() }).catch(() => null);
+    if (!r?.ok) continue;
+    const lead = parseFormD(await r.text(), acc);
+    if (lead && (!want || lead.state === want)) out.push(lead);
+    await new Promise((res) => setTimeout(res, 120));   // stay well under SEC's 10 requests a second
+  }
+  return out;
+}

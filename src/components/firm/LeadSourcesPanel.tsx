@@ -103,6 +103,7 @@ export function LeadSourcesPanel({ clientId, canManage }: { clientId: string; ca
         <div className="rounded-xl border border-emerald-400/30 bg-emerald-400/5 p-3">
           <p className="text-xs font-semibold text-emerald-200">Copy this link now — it's shown only once.</p>
           <div className="mt-2 flex gap-2"><input readOnly className={`${inp} flex-1 font-mono text-[11px]`} value={intakeUrl(fresh.token)} /><button onClick={() => copy(intakeUrl(fresh.token))} className="rounded-lg border border-white/15 px-3 text-xs text-white"><Copy className="h-3.5 w-3.5" /></button></div>
+          <p className="mt-2 text-[11px] text-white/60">Vendor only sends emails? Forward them to {import.meta.env.VITE_INBOUND_DOMAIN ? <span className="font-mono text-white/85">leads+{fresh.token}@{import.meta.env.VITE_INBOUND_DOMAIN}</span> : <>your private forwarding address (ask NewLight to turn it on)</>} and each one becomes a lead.</p>
           <p className="mt-2 text-[11px] text-white/50">Google Ads: Lead form → Lead delivery → Webhook URL = this link, Key = the key you entered below. Zapier: "Webhooks by Zapier → POST" to this link with the lead's fields.</p>
           <button onClick={() => setFresh(null)} className="mt-2 text-[11px] text-white/50 underline">Done</button>
         </div>

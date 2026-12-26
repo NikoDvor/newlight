@@ -130,7 +130,8 @@ export async function deliverSms(a: {
       const res = await fetch(`${twilioBase()}/Messages.json`, {
         method: "POST",
         headers: { ...twilioAuth(LOVABLE_API_KEY, TWILIO_API_KEY), "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ To: to, From: FROM_SMS, Body: a.body }),
+        // Dec 26 2026 (Niko): every text sent for a client firm ends with the STOP line.
+        body: new URLSearchParams({ To: to, From: FROM_SMS, Body: a.meta?.client_id && !/\bstop\b/i.test(a.body) ? `${a.body.trim()} Reply STOP to opt out.` : a.body }),
       });
       const body = await res.text().catch(() => "");
       if (!res.ok) {

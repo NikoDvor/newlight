@@ -31,6 +31,11 @@ Deno.serve(async (req) => {
       await sb.from("voice_calls").update({ status: st === "answered" ? "completed" : st, duration_sec: Number(f("DialCallDuration")) || 0, ended_at: new Date().toISOString() }).eq("id", id);
     } else {
       await sb.from("voice_calls").update({ recording_sid: f("RecordingSid") || null, recording_duration: Number(f("RecordingDuration")) || null }).eq("id", id);
+      // Dec 26 2026: AI call notes (call-intel decides whether the firm turned them on and the call was 30s+).
+      if (Number(f("RecordingDuration")) >= 30) {
+        const p = fetch(`${Deno.env.get("SUPABASE_URL")}/functions/v1/call-intel`, { method: "POST", headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`, "Content-Type": "application/json" }, body: JSON.stringify({ call_id: id }) }).catch(() => {});
+        (globalThis as any).EdgeRuntime?.waitUntil?.(p);
+      }
     }
     return xml(emptyTwiml());
   }

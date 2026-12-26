@@ -5,7 +5,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { getCaller, hasClientAccess } from "../_shared/auth.ts";
-import { npi, sos, digits } from "../_shared/firmLeadSources.ts";
+import { npi, sos, formD, digits } from "../_shared/firmLeadSources.ts";
 
 const json = (p: unknown, status = 200) => new Response(JSON.stringify(p), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
@@ -23,7 +23,7 @@ Deno.serve(async (req) => {
     const isRep = !!seat;
     if (!isRep && (isSalesman || !(await hasClientAccess(sb, caller.userId, clientId)))) return json({ error: "No access to this firm" }, 403);
     const source = String(body.source || "");
-    const leads = source === "npi" ? await npi(body.filters || {}) : source === "sos" ? await sos(body.filters || {}) : null;
+    const leads = source === "npi" ? await npi(body.filters || {}) : source === "sos" ? await sos(body.filters || {}) : source === "formd" ? await formD(body.filters || {}) : null;
     if (!leads) return json({ error: "Unknown source" }, 400);
     const srcKey = source === "sos" ? `sos_${String(body.filters?.sos_state || "").toLowerCase()}` : source;
     let clean = leads.filter((l) => l.external_id && l.business_name);

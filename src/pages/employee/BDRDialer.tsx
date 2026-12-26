@@ -25,6 +25,7 @@ import CallScript from "@/components/employee/CallScript";
 import { FirmCallScript } from "@/components/employee/FirmCallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
 import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, leadCallStats } from "@/lib/bdrOutcomes";
+import { afterFirmOutcome } from "@/lib/firmOutcomeHook";
 import { getAccountScope } from "@/lib/accountScope";
 import { TIER_LABEL } from "@/lib/signalLeads";
 import { LeadQuickSheet, type QuickLead } from "@/components/leadorg/LeadQuickSheet";
@@ -803,6 +804,11 @@ export default function BDRDialer() {
         setOutcomes(p => p.filter(o => o.id !== old.id));
       }
       if (!inbound && (def.label !== "Schedule Callback" || callbackAt)) setPendingCall(afterOutcome(pendingCall, lead.id));
+      // Dec 26 2026 (Niko · cold calling): in a firm account the outcome also schedules the next try (or a 90-day
+      // rest), unlocks texting on "OK to Text", and puts "Asked Not to Be Called" on the firm's Do Not Call list.
+      if (getAccountScope()?.clientId) afterFirmOutcome(lead as any, def.label, outcomes.filter(o => o.lead_id === lead.id).length + 1).then((patch) => {
+        if (patch) setLeads(prev => prev.map(l => l.id === lead.id ? { ...l, intake: patch } as any : l));
+      }).catch(() => {});
       // Stage only moves on form completion / lost meetings — dialer outcomes never change it.
       const pipelineStage = lead.pipeline_stage || "cold";
       // Logging an outcome never moves the lead to "dialed" — only the Mark Dialed switch does.

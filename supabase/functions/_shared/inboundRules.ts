@@ -39,3 +39,21 @@ export async function svixValid(secret: string, id: string, ts: string, body: st
   const want = btoa(String.fromCharCode(...mac));
   return sigHeader.split(" ").some((p) => p.split(",")[1] === want);
 }
+
+// ── Dec 26 2026 (Niko): lead-forwarding addresses. A vendor's lead email forwarded to
+// leads+<source token>@<RESEND_INBOUND_DOMAIN> becomes a lead through firm_intake_add (pipe "email"). ──
+export function leadTokenFromAddresses(addrs: unknown[]): string | null {
+  for (const a of addrs) { const m = String(a || "").toLowerCase().match(/leads\+(nlin_[0-9a-f]{40})@/); if (m) return m[1]; }
+  return null;
+}
+/** Pulls name, phone, email and the message out of a typical lead-notification email ("Name: …", "Phone: …"). */
+export function parseLeadEmail(text: string, subject = ""): { name?: string; phone?: string; email?: string; message?: string; state?: string; zip?: string } {
+  const t = String(text || "").replace(/\r/g, "");
+  const field = (...labels: string[]) => { for (const l of labels) { const m = t.match(new RegExp(`^\\s*${l}\\s*[:\\-]\\s*(.+)$`, "im")); if (m) return m[1].trim(); } return undefined; };
+  const first = field("first name"), last = field("last name");
+  const name = field("name", "full name", "contact name", "lead name", "customer") || [first, last].filter(Boolean).join(" ") || undefined;
+  const phone = field("phone", "phone number", "mobile", "cell", "telephone") || t.match(/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}/)?.[0];
+  const email = field("email", "e-mail", "email address") || t.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)?.[0];
+  const message = field("message", "comments", "notes", "question", "what can we help with") || (subject ? `Lead email: ${subject}` : undefined);
+  return { name, phone, email, message, state: field("state"), zip: field("zip", "zip code", "postal code") };
+}

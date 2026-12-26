@@ -61,6 +61,12 @@ export const PERSON_OUTCOMES: { label: string; objection: string | null; categor
   { label: "Didn't Answer", objection: null, category: "no_contact" },
   { label: "Left a Voicemail", objection: null, category: "no_contact" },
   { label: "Wrong Number", objection: null, category: "no_contact" },
+  // Dec 26 2026 (Niko · cold calling): front desk, wrong person, dead numbers and spoken opt-outs.
+  { label: "Gatekeeper", objection: "Gatekeeper", category: "no_contact" },
+  { label: "Didn't Get Past Gatekeeper", objection: null, category: "no_contact" },
+  { label: "Not the Decision Maker", objection: null, category: "no_contact" },
+  { label: "Disconnected Number", objection: null, category: "no_contact" },
+  { label: "Asked Not to Be Called", objection: null, category: "closed" },
   { label: "Not Now", objection: "Not Now", category: "objection" },
   { label: "Need to Think", objection: "Need to Think", category: "objection" },
   { label: "Need to Talk to Someone", objection: "Need to Talk to Someone", category: "objection" },
@@ -84,7 +90,7 @@ export function stageForOutcome(label: string, fallback?: string | null): "cold"
 /** Nobody picked up (the phone rang out or went to voicemail). */
 export const NOT_ANSWERED = new Set(["Didn't Answer", "Left a Voicemail"]);
 /** Didn't reach the owner or a decision maker (nobody picked up, or stopped at the front desk). */
-export const NO_CONNECT = new Set([...NOT_ANSWERED, "Gatekeeper", "Didn't Get Past Gatekeeper", "Wrong Number"]);
+export const NO_CONNECT = new Set([...NOT_ANSWERED, "Gatekeeper", "Didn't Get Past Gatekeeper", "Wrong Number", "Not the Decision Maker", "Disconnected Number"]);
 
 export interface LeadCallStats { calls: number; answered: number; talked: number; voicemails: number; inbound: number; lastCall: string | null }
 /** Outcomes logged within this many minutes of the one before belong to the same call (e.g. Gatekeeper → owner). */

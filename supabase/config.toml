@@ -72,3 +72,9 @@ project_id = "irvrmkshjcyabjubihmp"
 
 [functions.crm-hub]
   verify_jwt = false
+
+[functions.call-intel]
+verify_jwt = false
+
+[functions.practice-bot]
+verify_jwt = false
