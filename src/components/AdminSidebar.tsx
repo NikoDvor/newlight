@@ -89,9 +89,9 @@ export const adminGroups: NavGroup[] = [
 ];
 
 /** Optional overrides let a firm account reuse this sidebar (Dec 15 2026). With no props it is NewLight's admin. */
-export interface AdminSidebarProps { groups?: NavGroup[]; root?: string; brandTitle?: string; brandSubtitle?: string }
+export interface AdminSidebarProps { groups?: NavGroup[]; root?: string; brandTitle?: string; brandSubtitle?: string; brandLogo?: string | null }
 
-export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle = "NewLight", brandSubtitle = "Admin Portal" }: AdminSidebarProps = {}) {
+export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle = "NewLight", brandSubtitle = "Admin Portal", brandLogo = null }: AdminSidebarProps = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const { state, toggleSidebar } = useSidebar();
@@ -202,7 +202,16 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
 
       <SidebarHeader className="p-3 relative z-10">
         <div className="flex items-center justify-between px-2 py-1">
-          {!collapsed ? (
+          {brandLogo ? (
+            // Dec 26 2026: a firm's own logo replaces the NewLight mark (white label).
+            <div className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : ""}`}>
+              <img src={brandLogo} alt={brandTitle} className={collapsed ? "h-8 w-8 rounded-lg object-contain bg-white/5" : "h-8 max-w-[3.5rem] rounded-lg object-contain"} />
+              {!collapsed && <div className="min-w-0">
+                <span className="block max-w-[9rem] truncate font-bold text-[13px] tracking-tight text-white">{brandTitle}</span>
+                <span className="block text-[10px] text-white/40 font-medium">{brandSubtitle}</span>
+              </div>}
+            </div>
+          ) : !collapsed ? (
             <div className="flex items-center gap-2.5">
               <div className="h-8 w-8 rounded-xl flex items-center justify-center" style={{
                 background: "hsla(211,96%,60%,.2)",

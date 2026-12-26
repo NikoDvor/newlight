@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import { appName, cleanBrand, firmManifest, loginPath, safeHex } from "@/lib/firmBrand";
+
+describe("firm white label", () => {
+  it("keeps only safe images and colors", () => {
+    const b = cleanBrand({ firm_id: "f1", slug: "cedar", name: "Cedar Wealth", logo: "https://x.com/l.png", icon: "javascript:alert(1)", color: "red", accent: "#123456" })!;
+    expect(b.logo).toBe("https://x.com/l.png");
+    expect(b.icon).toBe("https://x.com/l.png");
+    expect(b.color).toBeNull();
+    expect(b.accent).toBe("#123456");
+    expect(cleanBrand({})).toBeNull();
+    expect(safeHex("#fff")).toBe("#fff");
+    expect(safeHex("blue")).toBe("#2563eb");
+  });
+  it("names the app and its sign-in page after the firm", () => {
+    const b = cleanBrand({ firm_id: "f1", slug: "cedar wealth", name: "Cedar Wealth Partners", app_name: "Cedar" })!;
+    expect(appName(b)).toBe("Cedar");
+    expect(loginPath(b)).toBe("/login/cedar%20wealth");
+    const m = firmManifest({ ...b, icon: "https://x.com/i.png" }, "https://app.cedar.com");
+    expect(m.start_url).toBe("https://app.cedar.com/login/cedar%20wealth");
+    expect(m.icons).toHaveLength(2);
+    expect(JSON.stringify(m)).not.toMatch(/NewLight/i);
+  });
+});
+
+import { whiteLabel } from "@/lib/firmBrand";
+describe("white-label words", () => {
+  it("never shows NewLight in a firm account", () => {
+    expect(whiteLabel("Content NewLight makes for you")).toBe("Content your marketing team makes for you");
+    expect(whiteLabel("NewLight finished 3 pieces")).toBe("Your marketing team finished 3 pieces");
+    expect(whiteLabel("AI helped write it: NewLight AI")).toBe("AI helped write it: AI");
+    expect(whiteLabel("In-app calling (NewLight staff)")).toBe("In-app calling (support team)");
+    expect(whiteLabel("Leads from NewLight channels")).toBe("Leads from our marketing channels");
+    expect(whiteLabel("Plain text")).toBe("Plain text");
+    for (const t of ["What NewLight did", "Powered by NewLight", "NewLight's work", "NEWLIGHT"]) expect(whiteLabel(t)).not.toMatch(/newlight/i);
+  });
+});
+
+import { appDomainOk } from "@/lib/firmBrand";
+it("accepts only a real firm app address", () => {
+  expect(appDomainOk("app.cedarwealth.com")).toBe(true);
+  expect(appDomainOk("app.newlight-app.com")).toBe(false);
+  expect(appDomainOk("localhost")).toBe(false);
+});

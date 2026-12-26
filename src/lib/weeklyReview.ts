@@ -12,6 +12,7 @@
  * firm's own cold calls are THEIR prospecting, never NewLight-brought. reviewPeriod / buildReview / reviewDoc are pure
  * (tested in src/test/weeklyReview.test.ts); loadReview fetches.
  */
+import { whiteLabel } from "@/lib/firmBrand";
 import { supabase } from "@/integrations/supabase/client";
 import { moduleTitle } from "@/lib/serviceOps";
 import { firmWords } from "@/lib/firmWorkspace";
@@ -231,8 +232,10 @@ export async function loadReview(o: { clientId: string; clientName: string; now?
 
 /* ---------------- the editable file ---------------- */
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
-export function reviewDoc(r: Review): string {
+/** Dec 26 2026 (white label): the file the client gets never names NewLight. */
+export function reviewDoc(r: Review): string { return whiteLabel(reviewDocRaw(r)); }
+function reviewDocRaw(r: Review): string {
   const head = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(r.title)}</title><style>body{font-family:Arial,sans-serif;font-size:11pt;color:#111}h1{font-size:20pt}h2{font-size:14pt;margin-top:16pt}td{border:1px solid #ccc;padding:4pt 6pt}</style></head><body>`;
   const sec = (s: ReviewSection) => `<h2>${s.n}. ${esc(s.title)}</h2>${s.stats.length ? `<table style="border-collapse:collapse;width:100%;margin:6pt 0">${s.stats.map((x) => `<tr><td>${esc(x.label)}</td><td><b>${esc(String(x.value))}</b></td><td style="color:#666">${x.prev != null ? `before: ${x.prev}` : ""}</td></tr>`).join("")}</table>` : ""}${s.lines.length ? `<ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}`;
-  return `${head}<h1>${esc(r.title)}</h1><p style="color:#555">${esc(r.period.label)}</p><p><i>Add a short note for the client here.</i></p>${r.sections.map(sec).join("")}<p style="color:#888;font-size:9pt;margin-top:24pt">Prepared by the NewLight service team.</p></body></html>`;
+  return `${head}<h1>${esc(r.title)}</h1><p style="color:#555">${esc(r.period.label)}</p><p><i>Add a short note for the client here.</i></p>${r.sections.map(sec).join("")}<p style="color:#888;font-size:9pt;margin-top:24pt">Prepared by your marketing team.</p></body></html>`;
 }

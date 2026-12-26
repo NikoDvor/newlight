@@ -12,7 +12,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WorkspaceProvider, useWorkspace } from "@/contexts/WorkspaceContext";
 import { PWAInstallProvider } from "@/hooks/usePWAInstall";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { useLocation } from "react-router-dom";
 
 // Speed (Dec 6): every page component remembers how to load itself, so the pages in your sidebar can be
@@ -38,6 +39,7 @@ const PaySign = lazyP(() => import("./pages/PaySign"));
 const MeetingTextsOptIn = lazyP(() => import("./pages/MeetingTextsOptIn"));
 const Activation = lazyP(() => import("./pages/Activation"));
 const ResetPassword = lazyP(() => import("./pages/ResetPassword"));
+const FirmLogin = lazyP(() => import("./pages/FirmLogin"));
 const AccountSecurity = lazyP(() => import("./pages/AccountSecurity"));
 const MyProfilePage = lazyP(() => import("./pages/AccountSecurity").then(m => ({ default: m.MyProfilePage })));
 
@@ -226,8 +228,19 @@ const ClientDomainSite = () => (
   </BrowserRouter>
 );
 
+// Dec 26 2026 (Niko, white label): a host that isn't NewLight's is either a firm's own app domain
+// (client_branding.app_domain → the whole app, "/" = the firm's sign-in page) or a client's website.
 const App = () => {
-  if (typeof window !== "undefined" && !isAppHost(window.location.hostname)) return <ClientDomainSite />;
+  const host = typeof window !== "undefined" ? window.location.hostname : "";
+  const foreign = !!host && !isAppHost(host);
+  const [firmHost, setFirmHost] = useState<boolean | null>(foreign ? null : false);
+  useEffect(() => {
+    if (!foreign) return;
+    (supabase as any).rpc("get_public_firm_login", { _slug_or_domain: host })
+      .then(({ data }: any) => setFirmHost(!!(data && data.firm_id)), () => setFirmHost(false));
+  }, [foreign, host]);
+  if (firmHost === null) return null;
+  if (foreign && !firmHost) return <ClientDomainSite />;
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
@@ -243,7 +256,8 @@ const App = () => {
               <Routes>
 
               {/* Public landing */}
-              <Route path="/" element={<SessionGate><Landing /></SessionGate>} />
+              <Route path="/" element={firmHost ? <FirmLogin slugOverride={host} /> : <SessionGate><Landing /></SessionGate>} />
+              <Route path="/login/:slug" element={<FirmLogin />} />
               <Route path="/install" element={<Install />} />
 
 

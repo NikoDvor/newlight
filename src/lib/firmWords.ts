@@ -1,4 +1,5 @@
 import { withRepWords, type RepWords } from "@/lib/firmWorkspace";
+import { whiteLabel } from "@/lib/firmBrand";
 // Firm accounts (Dec 16 2026): NewLight's own meeting-form names in shared sales pages ("Discovery Meeting (1) booked",
 // "waiting on Pay & Sign") read as plain steps for a firm. Applied to on-screen text only (never inputs).
 // NewLight Account (agency) keeps NewLight's words. Tested in src/test/firmWords.test.ts.
@@ -76,7 +77,7 @@ export function salesWords(text: string, firmType?: string | null): string {
 /** Keeps every text node under `root` in firm words while it is on screen. Returns a stop function.
  *  Dec 22 2026: `rep` also turns "Salesman / Salesmen" into the firm's word (Sales rep, Agent, BD rep). */
 export function watchFirmWords(root: HTMLElement, rep?: RepWords, firmType?: string | null): () => void {
-  const firmWords = (v: string) => { const t = salesWords(baseWords(v), firmType); return rep ? withRepWords(t, rep) : t; };
+  const firmWords = (v: string) => { const t = whiteLabel(salesWords(baseWords(v), firmType)); return rep ? withRepWords(t, rep) : t; };
   const fix = (n: Node) => {
     if (n.nodeType === Node.TEXT_NODE) {
       const v = n.nodeValue || "";

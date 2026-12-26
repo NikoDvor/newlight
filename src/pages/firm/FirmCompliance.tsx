@@ -715,7 +715,7 @@ export function ExamExport() {
     try {
       const files = [];
       for (const [k] of EXAM_ITEMS) { const [name, csv] = await build(k); files.push({ name: `${name}.csv`, data: csv }); }
-      files.push({ name: "README.txt", data: `${scope.name} records, ${from} to ${to}.\nExported ${new Date().toISOString()} from NewLight.\nEach CSV is one record type; times are UTC.\n` });
+      files.push({ name: "README.txt", data: `${scope.name} records, ${from} to ${to}.\nExported ${new Date().toISOString()}.\nEach CSV is one record type; times are UTC.\n` });
       save(`${base}-exam-records-${from}-to-${to}.zip`, new Blob([zipFiles(files) as BlobPart], { type: "application/zip" }));
     } catch (e) { toast.error("Export failed", { description: (e as Error).message }); } finally { setBusy(null); }
   };

@@ -9,6 +9,8 @@ import { Lock, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import newlightLogo from "@/assets/newlight-logo.jpg";
+import { useFirmBrand } from "@/hooks/useFirmBrand";
+import { FirmMark } from "@/components/firm/FirmMark";
 
 /**
  * First-time client account activation page.
@@ -38,6 +40,7 @@ export default function ActivateAccount() {
   const [sessionChecked, setSessionChecked] = useState(false);
   const navigate = useNavigate();
   const { setActiveClientId, setViewMode } = useWorkspace();
+  const firmBrand = useFirmBrand(); // Dec 26 2026: invites to a firm show the firm's logo, never NewLight's
 
   // Wait for Supabase to exchange the invite hash token for a session
   useEffect(() => {
@@ -159,12 +162,12 @@ export default function ActivateAccount() {
             "linear-gradient(135deg, hsl(218 35% 6%) 0%, hsl(220 42% 12%) 40%, hsl(215 50% 10%) 70%, hsl(218 35% 6%) 100%)",
         }}
       >
-        <img
+        {firmBrand ? <FirmMark brand={firmBrand} /> : <img
           src={newlightLogo}
           alt="NewLight"
           className="h-14 w-auto object-contain animate-pulse mb-4"
           style={{ filter: "drop-shadow(0 0 30px hsla(211,96%,56%,.4))" }}
-        />
+          />}
         <div className="flex items-center gap-2 text-white/40 text-sm">
           <Loader2 className="h-4 w-4 animate-spin" />
           Verifying your invite…
@@ -207,12 +210,12 @@ export default function ActivateAccount() {
             animate={{ scale: 1 }}
             transition={{ duration: 0.5 }}
           >
-            <img
+            {firmBrand ? <FirmMark brand={firmBrand} /> : <img
               src={newlightLogo}
               alt="NewLight"
               className="h-16 sm:h-20 w-auto object-contain relative z-10"
               style={{ filter: "drop-shadow(0 0 30px hsla(211,96%,56%,.4))" }}
-            />
+              />}
             <div className="absolute -inset-4 rounded-full" style={{
               background: "radial-gradient(circle, hsla(211,96%,60%,.12), transparent 70%)",
             }} />

@@ -680,6 +680,13 @@
       "when": 1798021347865,
       "tag": "0100_firm_set_my_phone",
       "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798021348865,
+      "tag": "0101_firm_white_label",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@
 // Posts and replies never go out from here: they are sent to the Compliance approval queue.
 import { annualSignOffs } from "@/lib/endorsementRules";
 import { monthReport, monthReportHtml } from "@/lib/firmMonthReport";
+import { currentBrand } from "@/lib/firmBrand";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { ModuleCompliancePanel } from "@/components/compliance/ModuleCompliancePanel";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -144,7 +145,7 @@ export function Results() {
     const { data: ev } = await db.from("firm_bdr_calendar_events").select("starts_at, attendance, lead_id").gte("starts_at", `${repMonth}-01`).lt("starts_at", end).not("lead_id", "is", null).limit(20000);
     const r = monthReport(repMonth, ev || [], leads, spend.rows);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([monthReportHtml(scopeR.name, r, winWord, costLabel)], { type: "text/html" }));
+    a.href = URL.createObjectURL(new Blob([monthReportHtml(scopeR.name, r, winWord, costLabel, currentBrand()?.firm_id === scopeR.clientId ? currentBrand()!.logo : null)], { type: "text/html" }));
     a.download = `${scopeR.name.replace(/[^\w]+/g, "-")}-results-${repMonth}.html`;
     a.click();
   };

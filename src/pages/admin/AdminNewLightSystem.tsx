@@ -16,6 +16,8 @@ const OnboardingCalendarDetail = lazy(() => import("./newlight/OnboardingCalenda
 const AgencyLiveActivity = lazy(() => import("./newlight/AgencyLiveActivity"));
 const NewLightNotifications = lazy(() => import("./newlight/NewLightNotifications"));
 const NewLightBranding = lazy(() => import("./newlight/NewLightBranding"));
+import { FirmAppAccess } from "@/components/firm/FirmAppAccess";
+import { getAccountScope } from "@/lib/accountScope";
 
 const loading = <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>;
 const card = "rounded-2xl border border-white/10 bg-white/[0.03] p-4";
@@ -139,7 +141,8 @@ export function AdminOnboardingCalendars() {
 export function AdminBranding() {
   return (
     <div className="space-y-4">
-      <NewLightHero title="Branding" subtitle="NewLight's logo, colors and app name" />
+      <NewLightHero title="Branding" subtitle={getAccountScope() ? `${getAccountScope()!.name}'s logo, colors and app name` : "NewLight's logo, colors and app name"} />
+      <FirmAppAccess />
       <Wrapped><NewLightBranding /></Wrapped>
     </div>
   );

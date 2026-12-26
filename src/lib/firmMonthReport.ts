@@ -29,7 +29,7 @@ const $ = (n: number | null) => (n == null ? "—" : `$${Math.round(n).toLocaleS
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
 /** A printable one-page report (opens in Word or a browser; Print → PDF). */
-export function monthReportHtml(firm: string, r: MonthReport, winWord: string, costLabel = "Cost per win"): string {
+export function monthReportHtml(firm: string, r: MonthReport, winWord: string, costLabel = "Cost per win", logo: string | null = null): string {
   const rows: [string, string][] = [
     ["New leads", String(r.leads)], ["Meetings booked", String(r.booked)], ["Meetings held", String(r.held)], ["No-shows", String(r.noShows)],
     ["Show rate", r.showRate == null ? "—" : `${Math.round(r.showRate * 100)}%`], [winWord, String(r.wins)],
@@ -37,6 +37,6 @@ export function monthReportHtml(firm: string, r: MonthReport, winWord: string, c
   ];
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(firm)} · ${r.month}</title>
 <style>body{font-family:Arial,sans-serif;max-width:640px;margin:40px auto;color:#111}h1{font-size:20px}td{padding:6px 10px;border-bottom:1px solid #ddd}td:last-child{text-align:right;font-weight:bold}p{color:#555;font-size:12px}</style></head>
-<body><h1>${esc(firm)}: monthly results, ${r.month}</h1><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
-<p>From the firm's own records in NewLight. Spend is what the firm entered under Results. Internal use; not for public advertising without compliance review.</p></body></html>`;
+<body>${logo && /^https:\/\//.test(logo) ? `<img src="${esc(logo)}" alt="" style="max-height:48px;margin-bottom:12px">` : ""}<h1>${esc(firm)}: monthly results, ${r.month}</h1><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join("")}</table>
+<p>From the firm's own records. Spend is what the firm entered under Results. Internal use; not for public advertising without compliance review.</p></body></html>`;
 }

@@ -121,7 +121,7 @@ ${r.topKeywords.length ? `<p><b>Search rankings</b></p>${list(r.topKeywords.map(
 ${r.ai.checks ? `<p><b>AI visibility:</b> named in ${r.ai.cited} of ${r.ai.checks} AI-assistant answers checked</p>` : ""}
 ${(o.weeks || []).map((w) => weekSection(w)).join("")}`;
   }
-  return `${head}${body}<p style="color:#888;font-size:9pt;margin-top:24pt">Prepared by the NewLight service team.</p></body></html>`;
+  return `${head}${body}<p style="color:#888;font-size:9pt;margin-top:24pt">Prepared by your marketing team.</p></body></html>`;
 }
 
 export function downloadDoc(html: string, filename: string) {

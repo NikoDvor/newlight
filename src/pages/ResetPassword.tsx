@@ -6,8 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Zap, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
+import { useFirmBrand } from "@/hooks/useFirmBrand";
+import { FirmMark } from "@/components/firm/FirmMark";
 
 export default function ResetPassword() {
+  const firmBrand = useFirmBrand(); // Dec 26 2026: a firm person resets in the firm's look
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<"recovery" | "force" | null>(null);
@@ -69,6 +72,7 @@ export default function ResetPassword() {
         className="w-full max-w-md relative z-10"
       >
         <div className="text-center mb-8">
+          {firmBrand ? <div className="mb-4 flex justify-center"><FirmMark brand={firmBrand} className="h-12" /></div> : (
           <div className="inline-flex items-center gap-2 mb-4">
             <div
               className="h-10 w-10 rounded-xl flex items-center justify-center"
@@ -80,6 +84,7 @@ export default function ResetPassword() {
             </div>
             <span className="text-2xl font-bold text-white tracking-tight">NewLight</span>
           </div>
+          )}
           <p className="text-sm text-white/60">{heading}</p>
           <p className="text-xs text-white/40 mt-1">{subtitle}</p>
         </div>

@@ -23,6 +23,7 @@ import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
 import { useIdleSignOut } from "@/components/firm/FirmMfa";
 import { TwoStepScreen, useTwoStep } from "@/components/firm/FirmTwoStep";
+import { applyBrand, cleanBrand, rememberBrand, resetBrand, type FirmBrand } from "@/lib/firmBrand";
 import { watchFirmWords } from "@/lib/firmWords";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { repWords } from "@/lib/firmWorkspace";
@@ -84,6 +85,20 @@ export default function FirmAdminLayout() {
   const positions = useMemo(() => firmPositions(firmType), [firmType]);
   // Dec 23 2026 (Niko): two-step sign-in by email or text code, only when the firm turned it on (owner only or
   // everyone; Form 4 or Settings → Team logins). NewLight staff are never asked. Idle sign-out goes with it.
+  // Dec 26 2026 (Niko, white label): the firm's logo in the sidebar, its name/icon/color on the tab and the installed app.
+  // Firm people's devices remember it so the sign-in pages open in the firm's look; staff devices don't.
+  const [brand, setBrand] = useState<FirmBrand | null>(null);
+  useEffect(() => {
+    if (!firm) return;
+    let live = true;
+    (supabase as any).rpc("get_public_firm_login", { _slug_or_domain: firm.id }).then(({ data }: any) => {
+      if (!live) return;
+      const b = cleanBrand(data);
+      setBrand(b); applyBrand(b);
+      if (b && !isAdmin) rememberBrand(b);
+    });
+    return () => { live = false; resetBrand(); };
+  }, [firm?.id, isAdmin]);
   const twoStep = useTwoStep(!isAdmin && firm ? firm.id : null, user?.id);
   const mfa = { state: twoStep.state };
   useIdleSignOut(twoStep.info.required, signOut);
@@ -199,7 +214,7 @@ export default function FirmAdminLayout() {
     <SidebarProvider>
       <NeuralBackground />
       <div className="nl-shell relative z-[1] min-h-screen flex w-full">
-        <AdminSidebar groups={groups} root="/firm" brandTitle={firm.business_name} brandSubtitle={`${typeLabel(firm.firm_type)} · ${pkgLabel(firm.service_package)}`} />
+        <AdminSidebar groups={groups} root="/firm" brandLogo={brand?.logo || null} brandTitle={brand?.name || firm.business_name} brandSubtitle={`${typeLabel(firm.firm_type)} · ${pkgLabel(firm.service_package)}`} />
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b relative z-10" style={{
             background: "hsla(218,42%,8%,.97)", backdropFilter: "blur(28px) saturate(1.6)",
