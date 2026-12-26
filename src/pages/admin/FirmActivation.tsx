@@ -1,5 +1,6 @@
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
 import { BrandPreview, brandColorList } from "@/components/firm/BrandPreview";
+import { BrandColorPicker } from "@/components/firm/BrandColorPicker";
 import { appDomainOk } from "@/lib/firmBrand";
 import { bareDomain } from "@/lib/siteHost";
 import { markWonNoCharge } from "@/lib/dealWon";
@@ -544,13 +545,19 @@ export default function FirmActivation() {
             <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Brand</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Brand colors (main, second)"><Input className={inputCls} placeholder="#0B3D91, #F2A900" value={s.brand_colors} onChange={(e) => set("brand_colors", e.target.value)} /></Field>
+                <BrandColorPicker value={s.brand_colors} onChange={(v) => set("brand_colors", v)} logoUrl={s.logo_url} />
                 <Field label="Logo link (https)"><Input className={inputCls} placeholder="https://…/logo.png" value={s.logo_url} onChange={(e) => set("logo_url", e.target.value)} /></Field>
                 <Field label="App name on their phone (optional)"><Input className={inputCls} placeholder={s.business_name || "Their firm name"} maxLength={40} value={s.app_name} onChange={(e) => set("app_name", e.target.value)} /></Field>
                 <Field label="Sign-in page message (optional)"><Input className={inputCls} placeholder="Sign in to your team account" maxLength={300} value={s.login_text} onChange={(e) => set("login_text", e.target.value)} /></Field>
                 <Field label="Their own app address (optional)"><Input className={inputCls} placeholder="app.theirfirm.com" value={s.app_domain} onChange={(e) => set("app_domain", e.target.value)} /></Field>
               </div>
               <BrandPreview s={s} clientId={clientId} />
+              <div className="mt-4">
+                <Field label="Notes on how they want the app to look (NewLight applies these by hand)">
+                  <textarea rows={3} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="e.g. Light background, our navy on the sidebar, rounder buttons, use our font (Montserrat), show our tagline on the sign-in page…" value={s.look_notes} onChange={(e) => { set("look_notes", e.target.value); if (s.look_notes_done) set("look_notes_done", false); }} />
+                </Field>
+                {s.look_notes.trim() && <p className="mt-1 text-[11px] text-white/45">Shows on NewLight's Branding page for this firm until someone marks it done.</p>}
+              </div>
             </div>
           </div>
         )}

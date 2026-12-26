@@ -17,6 +17,7 @@ const AgencyLiveActivity = lazy(() => import("./newlight/AgencyLiveActivity"));
 const NewLightNotifications = lazy(() => import("./newlight/NewLightNotifications"));
 const NewLightBranding = lazy(() => import("./newlight/NewLightBranding"));
 import { FirmAppAccess } from "@/components/firm/FirmAppAccess";
+import { LookNotes } from "@/components/firm/LookNotes";
 import { getAccountScope } from "@/lib/accountScope";
 
 const loading = <p className="py-10 text-center text-sm text-muted-foreground">Loading…</p>;
@@ -142,6 +143,7 @@ export function AdminBranding() {
   return (
     <div className="space-y-4">
       <NewLightHero title="Branding" subtitle={getAccountScope() ? `${getAccountScope()!.name}'s logo, colors and app name` : "NewLight's logo, colors and app name"} />
+      <LookNotes />
       <FirmAppAccess />
       <Wrapped><NewLightBranding /></Wrapped>
     </div>

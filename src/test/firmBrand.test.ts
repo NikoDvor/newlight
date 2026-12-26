@@ -49,3 +49,12 @@ it("checks the Form 4 brand box", () => {
   expect(brandProblems({ logo_url: "http://x.com/l.png", brand_colors: "blue", app_domain: "nope" })).toHaveLength(3);
   expect(brandProblems({ logo_url: "https://x.com/l.png", brand_colors: "#0B3D91", app_domain: "app.cedar.com" })).toEqual([]);
 });
+
+import { logoColors } from "@/components/firm/BrandColorPicker";
+it("reads a logo's main colors, skipping white and grey", () => {
+  const px = new Uint8ClampedArray(16 * 30);
+  for (let i = 0; i < px.length; i += 4) { const navy = i < 16 * 20; px.set(navy ? [11, 61, 145, 255] : [255, 255, 255, 255], i); }
+  const c = logoColors(px);
+  expect(c[0]).toBe("#0B3D91");
+  expect(c).not.toContain("#FFFFFF");
+});
