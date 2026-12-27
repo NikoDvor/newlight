@@ -243,7 +243,9 @@ export type Database = {
           impressions: number | null
           leads: number | null
           metric_date: string
+          platform: string | null
           roas: number | null
+          source: string
           spend_amount: number | null
         }
         ComputedFields: never
@@ -258,7 +260,9 @@ export type Database = {
           impressions?: number | null
           leads?: number | null
           metric_date?: string
+          platform?: string | null
           roas?: number | null
+          source?: string
           spend_amount?: number | null
         }
         Update: {
@@ -272,7 +276,9 @@ export type Database = {
           impressions?: number | null
           leads?: number | null
           metric_date?: string
+          platform?: string | null
           roas?: number | null
+          source?: string
           spend_amount?: number | null
         }
         Relationships: [
@@ -12635,6 +12641,22 @@ export type Database = {
           },
         ]
       }
+      nl_alert_marks: {
+        Row: {
+          at: string
+          key: string
+        }
+        ComputedFields: never
+        Insert: {
+          at?: string
+          key: string
+        }
+        Update: {
+          at?: string
+          key?: string
+        }
+        Relationships: []
+      }
       nl_attributed_revenue: {
         Row: {
           client_id: string | null
@@ -15363,6 +15385,40 @@ export type Database = {
           sponsor_name?: string
           state?: string | null
           zip?: string | null
+        }
+        Relationships: []
+      }
+      nl_pool_signals: {
+        Row: {
+          crd: string
+          created_at: string
+          detail: string
+          id: string
+          kind: string
+          pool_firm_id: string | null
+          signal_date: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          crd: string
+          created_at?: string
+          detail: string
+          id?: string
+          kind: string
+          pool_firm_id?: string | null
+          signal_date?: string
+          source?: string
+        }
+        Update: {
+          crd?: string
+          created_at?: string
+          detail?: string
+          id?: string
+          kind?: string
+          pool_firm_id?: string | null
+          signal_date?: string
+          source?: string
         }
         Relationships: []
       }
@@ -23470,6 +23526,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: number
       }
+      nl_pool_signal_add: { Args: { p_rows: Json }; Returns: Json }
       nl_pool_stats: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -23493,6 +23550,10 @@ export type Database = {
       nl_recovery_norm: { Args: { _a: string }; Returns: string }
       nl_recovery_question_for: { Args: { _email: string }; Returns: string }
       nl_recovery_user_id: { Args: { _email: string }; Returns: string }
+      nl_recruiter_pull_watch: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       nl_release_rep_assets: {
         Args: { p_rep: string; p_to: string }
         Returns: Json
