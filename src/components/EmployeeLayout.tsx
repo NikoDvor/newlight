@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 import AppTour from "@/components/tour/AppTour";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { getEmployeeRoute, getRoleBadge } from "@/lib/employeeRouting";
+import { getEmployeeRoute, getRoleBadge, getEmployeeExperience } from "@/lib/employeeRouting";
 import newlightLogo from "@/assets/newlight-logo.jpg";
 import { useClientManifest } from "@/hooks/useClientManifest";
 import { PWAInstallButton } from "@/components/PWAInstallButton";
@@ -20,7 +20,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { hasAdminBackup, restoreAdminSession } from "@/lib/impersonation";
 import { AdminImpersonationBar } from "@/components/AdminImpersonationBar";
 import PaperworkBanner from "@/components/employee/PaperworkBanner";
-import { SALES_TOP, SALES_GROUPS } from "@/lib/salesNav";
+import { staffNav } from "@/lib/salesNav";
 import { getStaffPreview, setStaffPreview, effectiveStaff } from "@/lib/staffPreview";
 
 type NavItem = { title: string; url: string; icon: any };
@@ -30,20 +30,22 @@ type NavItem = { title: string; url: string; icon: any };
  * GlobalModuleSearch. Rules: src/lib/salesNav.ts (tested).
  */
 const NAV_ICONS: Record<string, any> = {
-  "/employee": LayoutDashboard, "/employee/lead-organization": Users, "/employee/dialer": Phone,
+  "/employee": LayoutDashboard, "/employee/account-manager": LayoutDashboard, "/employee/support": LayoutDashboard, "/employee/lead-organization": Users, "/employee/dialer": Phone,
   "/employee/leads": ClipboardList, "/employee/lead-sourcing": Search, "/employee/outreach": MessageSquare, "/employee/posts": Linkedin,
   "/employee/calendar": CalendarDays, "/employee/forms-wizard": FileSignature, "/employee/calculator": Calculator, "/employee/demo": Presentation, "/employee/recordings": Film,
   "/employee/my-stats": Target, "/employee/todos": ListTodo, "/employee/training": GraduationCap, "/employee/paperwork": Award, "/employee/profile": UserCircle,
 };
-const TOP: NavItem[] = SALES_TOP.map((x) => ({ ...x, icon: NAV_ICONS[x.url] }));
-const DROPDOWNS: { label: string; items: NavItem[] }[] = SALES_GROUPS.map((g) => ({ label: g.label, items: g.items.map((x) => ({ ...x, icon: NAV_ICONS[x.url] })) }));
 const PROFILE: NavItem = { title: "My Profile", url: "/employee/profile", icon: UserCircle };
 
-function EmployeeSidebar() {
+function EmployeeSidebar({ offset }: { offset?: boolean }) {
   const location = useLocation();
   const { userRole, employeeProfile, isAdmin } = useWorkspace();
   const eff = effectiveStaff(isAdmin, userRole, employeeProfile?.job_title, getStaffPreview());
   const dashboardRoute = getEmployeeRoute(eff.role, eff.jobTitle) || "/employee/generic";
+  const nav = staffNav(getEmployeeExperience(eff.role, eff.jobTitle), dashboardRoute);
+  const withIcon = (x: { title: string; url: string }): NavItem => ({ ...x, icon: NAV_ICONS[x.url] || LayoutDashboard });
+  const TOP: NavItem[] = nav.top.map((x) => withIcon(x.url === dashboardRoute ? { ...x, url: "/employee" } : x));
+  const DROPDOWNS = nav.groups.map((g) => ({ label: g.label, items: g.items.map(withIcon) }));
   const urlOf = (item: NavItem) => (item.url === "/employee" ? dashboardRoute : item.url);
   const isActive = (item: NavItem) => {
     const url = urlOf(item);
@@ -70,7 +72,7 @@ function EmployeeSidebar() {
   );
 
   return (
-    <Sidebar collapsible="icon" className="border-r border-border/50">
+    <Sidebar collapsible="icon" className={`border-r border-border/50 ${offset ? "md:top-8 md:h-[calc(100svh-2rem)]" : ""}`}>
       <SidebarContent className="bg-background/95 flex flex-col">
         <SidebarGroup className="flex-1">
           <div className="px-3 py-4 flex items-center gap-2">
@@ -135,12 +137,12 @@ export function EmployeeLayout() {
       <div className={`relative z-[1] min-h-screen flex w-full text-foreground ${impersonating || eff.previewing ? "pt-8" : ""}`}>
         <AdminImpersonationBar />
         {eff.previewing && preview && (
-          <div className="fixed inset-x-0 top-0 z-50 flex h-8 items-center justify-center gap-3 bg-[hsl(211,96%,45%)] text-xs text-white">
+          <div className="fixed inset-x-0 top-0 z-[200] flex h-8 items-center gap-3 bg-[hsl(211,96%,45%)] px-4 text-xs text-white">
+            <button type="button" onClick={() => { setStaffPreview(null); navigate("/admin"); }} className="rounded-md bg-white/20 px-2 py-0.5 font-semibold hover:bg-white/30">← Back to Admin</button>
             <span>Previewing the <b>{preview.label}</b> view · pages show your admin data</span>
-            <button type="button" onClick={() => { setStaffPreview(null); navigate("/admin"); }} className="rounded-md bg-white/20 px-2 py-0.5 font-semibold hover:bg-white/30">Back to Admin</button>
           </div>
         )}
-        <EmployeeSidebar />
+        <EmployeeSidebar offset={impersonating || eff.previewing} />
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b border-border/60 bg-background relative z-10">
             <div className="flex items-center gap-3 min-w-0">

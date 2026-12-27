@@ -36,3 +36,16 @@ export const SALES_GROUPS: SalesNavGroup[] = [
 
 /** Which group a page sits in (for search labels). */
 export const salesGroupOf = (url: string) => SALES_GROUPS.find((g) => g.items.some((i) => url === i.url || url.startsWith(i.url + "/")))?.label || "Salesman Portal";
+
+/** Account Managers and Support don't sell: a short list of their own pages, no dropdowns. */
+export const OTHER_STAFF_TOP = (home: string): SalesNavItem[] => [
+  { title: "Dashboard", url: home },
+  { title: "My Calendar", url: "/employee/calendar" },
+  { title: "My To-do List", url: "/employee/todos" },
+  { title: "Training Center", url: "/employee/training" },
+  { title: "My Profile", url: "/employee/profile" },
+];
+/** The sidebar for a staff experience (bdr / sdr / generic = salesman). */
+export function staffNav(experience: string | null, home: string): { top: SalesNavItem[]; groups: SalesNavGroup[] } {
+  return experience === "account-manager" || experience === "support" ? { top: OTHER_STAFF_TOP(home), groups: [] } : { top: SALES_TOP, groups: SALES_GROUPS };
+}
