@@ -16,18 +16,21 @@ export const SALES_GROUPS: SalesNavGroup[] = [
     { title: "Text & LinkedIn", url: "/employee/outreach" },
     { title: "Post Library", url: "/employee/posts" },
   ] },
-  { label: "Meetings & Closing", items: [
+  { label: "Meetings", items: [
     { title: "My Calendar", url: "/employee/calendar" },
-    { title: "Forms (1–3)", url: "/employee/forms-wizard" },
-    { title: "Calculator", url: "/employee/calculator" },
     { title: "Demo", url: "/employee/demo" },
     { title: "My Recordings", url: "/employee/recordings" },
   ] },
-  { label: "My Progress", items: [
+  { label: "Closing & Results", items: [
+    { title: "Forms (1–3)", url: "/employee/forms-wizard" },
+    { title: "Calculator", url: "/employee/calculator" },
     { title: "My Stats", url: "/employee/my-stats" },
+  ] },
+  { label: "My Account", items: [
     { title: "My To-do List", url: "/employee/todos" },
     { title: "Training Center", url: "/employee/training" },
     { title: "My Paperwork & Pay", url: "/employee/paperwork" },
+    { title: "My Profile", url: "/employee/profile" },
   ] },
 ];
 

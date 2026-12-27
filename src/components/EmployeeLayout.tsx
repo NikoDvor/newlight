@@ -32,7 +32,7 @@ const NAV_ICONS: Record<string, any> = {
   "/employee": LayoutDashboard, "/employee/lead-organization": Users, "/employee/dialer": Phone,
   "/employee/leads": ClipboardList, "/employee/lead-sourcing": Search, "/employee/outreach": MessageSquare, "/employee/posts": Linkedin,
   "/employee/calendar": CalendarDays, "/employee/forms-wizard": FileSignature, "/employee/calculator": Calculator, "/employee/demo": Presentation, "/employee/recordings": Film,
-  "/employee/my-stats": Target, "/employee/todos": ListTodo, "/employee/training": GraduationCap, "/employee/paperwork": Award,
+  "/employee/my-stats": Target, "/employee/todos": ListTodo, "/employee/training": GraduationCap, "/employee/paperwork": Award, "/employee/profile": UserCircle,
 };
 const TOP: NavItem[] = SALES_TOP.map((x) => ({ ...x, icon: NAV_ICONS[x.url] }));
 const DROPDOWNS: { label: string; items: NavItem[] }[] = SALES_GROUPS.map((g) => ({ label: g.label, items: g.items.map((x) => ({ ...x, icon: NAV_ICONS[x.url] })) }));
@@ -94,11 +94,6 @@ function EmployeeSidebar() {
                 ))}
               </SidebarMenu>
             ))}
-          </SidebarGroupContent>
-        </SidebarGroup>
-        <SidebarGroup className="mt-auto border-t border-border/50">
-          <SidebarGroupContent>
-            <SidebarMenu><Item item={PROFILE} /></SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

@@ -48,14 +48,14 @@ describe("salesperson sidebar", () => {
     const g = firmNav("ria", [1, 2, 3], "Sales rep (licensed)");
     expect(g[0].ungrouped).toBe(true);
     expect(g[0].modules.map((m) => m.key)).toEqual(["my-today", "my-lead-org", "my-dialer"]);
-    expect(g.slice(1).map((x) => x.label)).toEqual(["My Work", "Clients & Meetings", "Tools & Rules"]);
+    expect(g.slice(1).map((x) => x.label)).toEqual(["Leads", "Meetings & Clients", "Closing & Results", "Training & Rules"]);
     for (const x of g.slice(1)) expect(x.modules.length).toBeGreaterThanOrEqual(2);
-    expect(g[3].modules.map((m) => m.key)).toContain("library");
+    expect(g[4].modules.map((m) => m.key)).toContain("library");
     const b = firmNav("advisor", [1, 2, 3], "Broker (registered rep / producer)");
-    expect(b.find((x) => x.label === "Clients & Meetings")!.modules.map((m) => m.key)).toContain("households");
+    expect(b.find((x) => x.label === "Meetings & Clients")!.modules.map((m) => m.key)).toContain("households");
     for (const t of ["insurance", "hybrid", "recruiter"] as const) for (const x of firmNav(t, [1, 2, 3], "Sales rep (licensed)").filter((x) => !x.ungrouped)) expect(x.modules.length).toBeGreaterThanOrEqual(2);
   });
   it("leaves other positions' sections alone", () => {
-    expect(firmNav("ria", [1, 2, 3], "Marketing").map((x) => x.label)).not.toContain("Tools & Rules");
+    expect(firmNav("ria", [1, 2, 3], "Marketing").map((x) => x.label)).not.toContain("Training & Rules");
   });
 });

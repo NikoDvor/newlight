@@ -336,10 +336,13 @@ export function salesSidebar(groups: FirmGroup[]): FirmGroup[] {
   const all = groups.flatMap((g) => g.modules);
   const top = SALES_TOP_KEYS.map((k) => all.find((m) => m.key === k)).filter(Boolean) as FirmModule[];
   const rest = all.filter((m) => !SALES_TOP_KEYS.includes(m.key));
+  const has = (keys: string[]) => (m: FirmModule) => keys.includes(m.key);
+  const LEADS = ["my-leads", "my-get-leads"], MEET = ["my-calendar", ...CLIENT_KEYS], CLOSE = ["forms", "my-stats"];
   const drops: FirmGroup[] = [
-    { label: "My Work", steps: "all" as StepRule, modules: rest.filter((m) => m.salesOnly && m.key !== "my-calendar") },
-    { label: "Clients & Meetings", steps: "all" as StepRule, modules: rest.filter((m) => m.key === "my-calendar" || (!m.salesOnly && CLIENT_KEYS.has(m.key))) },
-    { label: "Tools & Rules", steps: "all" as StepRule, modules: rest.filter((m) => !m.salesOnly && !CLIENT_KEYS.has(m.key)) },
+    { label: "Leads", steps: "all" as StepRule, modules: rest.filter(has(LEADS)) },
+    { label: "Meetings & Clients", steps: "all" as StepRule, modules: rest.filter(has(MEET)) },
+    { label: "Closing & Results", steps: "all" as StepRule, modules: rest.filter(has(CLOSE)) },
+    { label: "Training & Rules", steps: "all" as StepRule, modules: rest.filter((m) => ![...LEADS, ...MEET, ...CLOSE].includes(m.key)) },
   ].filter((g) => g.modules.length);
   const merged: FirmGroup[] = [];
   for (const g of drops) {
