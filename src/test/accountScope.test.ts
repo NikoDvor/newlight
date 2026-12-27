@@ -150,4 +150,38 @@ describe("installAccountScope on a real supabase-js client", () => {
     b.is("client_id", null).is("released_at", null).or("client_id.is.null,related_type.eq.bdr_lead");
     expect(calls).toEqual([["is", "released_at", null], ["or", `client_id.eq.${FIRM},related_type.eq.bdr_lead`, undefined]]);
   });
+  it("firm edge functions are allowed inside a firm, with the firm's id", async () => {
+    const { createClient } = await import("@supabase/supabase-js");
+    const { installAccountScope } = await import("@/lib/accountScope");
+    const sent: { url: string; body: any }[] = [];
+    const fetchSpy = async (url: any, init: any) => { sent.push({ url: String(url), body: init?.body ? JSON.parse(init.body) : null }); return new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }); };
+    const c: any = createClient("https://x.supabase.co", "anon", { global: { fetch: fetchSpy as any }, auth: { persistSession: false } });
+    installAccountScope(c);
+    setAccountScope(scope);
+    for (const f of ["firm-two-step", "voice-call", "practice-bot"]) await c.functions.invoke(f, { body: { action: "x" } });
+    const blocked = await c.functions.invoke("client-report-send", { body: {} });
+    setAccountScope(null);
+    expect(sent.map((x) => x.url.split("/").pop())).toEqual(["firm-two-step", "voice-call", "practice-bot"]);
+    expect(sent.every((x) => x.body.client_id === FIRM)).toBe(true);
+    expect(blocked.error?.message).toBe(NEWLIGHT_RUNS_IT);
+  });
+
+  it("firm functions reach the database inside a firm (Dec 26 2026 audit)", async () => {
+    const { createClient } = await import("@supabase/supabase-js");
+    const { installAccountScope } = await import("@/lib/accountScope");
+    const sent: { url: string; body: any }[] = [];
+    const fetchSpy = async (url: any, init: any) => { sent.push({ url: String(url), body: init?.body ? JSON.parse(init.body) : null }); return new Response("null", { status: 200, headers: { "Content-Type": "application/json" } }); };
+    const c: any = createClient("https://x.supabase.co", "anon", { global: { fetch: fetchSpy as any }, auth: { persistSession: false } });
+    installAccountScope(c);
+    setAccountScope(scope);
+    await c.rpc("firm_transfer_owner", { p_to_member: "m1", p_client_id: "someone-else" });
+    await c.rpc("firm_member_handoff", { p_member_id: "m1", p_to_user: "u2" });
+    await c.rpc("get_public_firm_login", { _slug_or_domain: FIRM });
+    await c.rpc("nl_text_send", { x: 1 });
+    setAccountScope(null);
+    const names = sent.map((x) => x.url.split("/").pop());
+    expect(names).toEqual(["firm_transfer_owner", "firm_member_handoff", "get_public_firm_login"]);
+    expect(sent[0].body.p_client_id).toBe(FIRM); // forced to the open firm
+    expect(sent[1].body).toEqual({ p_member_id: "m1", p_to_user: "u2" }); // untouched
+  });
 });

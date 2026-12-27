@@ -151,7 +151,8 @@ function TeamLogins() {
           <ul className="mt-1 space-y-0.5 text-[11px] text-white/55">
             {recent.map((r, i) => {
               const who = members?.find((m) => m.user_id === r.user_id);
-              return <li key={i}>{new Date(r.signed_in_at).toLocaleString()} · {who?.full_name || who?.email || "NewLight staff"} · {r.aal === "aal2" ? "two-step passed" : "password only"}</li>;
+              // Dec 26 2026: the marketing team's own visits are logged too (support access), shown as such.
+              return <li key={i}>{new Date(r.signed_in_at).toLocaleString()} · {who ? `${who.full_name || who.email} · ${r.aal === "aal2" ? "two-step passed" : "password only"}` : "Your marketing team · support access"}</li>;
             })}
           </ul>
         </div>

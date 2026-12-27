@@ -28,7 +28,9 @@ const TYPE_ICON: Record<string, typeof Bell> = {
 const linkFor = (n: any): string | null =>
   n.linked_type === "client" && n.linked_id ? `/admin/client-overview/${n.linked_id}`
   : n.linked_type === "nl_bdr_lead" && n.linked_id ? `/admin/lead-organization?lead=${n.linked_id}`
-  : n.linked_type === "pool_firm" || n.linked_type === "pool" ? "/admin/lead-organization" : null;
+  : n.linked_type === "pool_firm" || n.linked_type === "pool" ? "/admin/lead-organization"
+  : n.linked_type === "svc_work_item" ? "/admin/growth-advisor/today"
+  : n.linked_type === "svc_record" || n.linked_type === "svc_asset" ? "/admin/growth-advisor/compliance/approvals" : null;
 
 const TYPE_STYLE: Record<string, string> = {
   lead: "bg-blue-50 text-blue-600", review: "bg-amber-50 text-amber-600",
@@ -40,7 +42,8 @@ const TYPE_STYLE: Record<string, string> = {
 };
 
 export default function NewLightNotifications() {
-  const { activeClientId } = useWorkspace();
+  const { activeClientId, user } = useWorkspace();
+  const me = user?.id;
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
@@ -92,7 +95,8 @@ export default function NewLightNotifications() {
 
   const hasRealData = notifications.length > 0;
   const unreadCount = notifications.filter(n => !n.is_read).length;
-  const filtered = filter === "all" ? notifications : filter === "unread" ? notifications.filter(n => !n.is_read) : notifications.filter(n => n.type === filter);
+  const filtered = filter === "all" ? notifications : filter === "unread" ? notifications.filter(n => !n.is_read)
+    : filter === "mine" ? notifications.filter(n => n.recipient_user_id && n.recipient_user_id === me) : notifications.filter(n => n.type === filter);
 
   if (!activeClientId) {
     return (
@@ -135,7 +139,7 @@ export default function NewLightNotifications() {
 
       {/* Filter chips */}
       <div className="flex flex-wrap gap-1.5 mb-4">
-        {["all", "unread", "advizorpro", "win", "support", "compliance", "team", "lead", "calendar", "task", "integration", "system"].map(f => (
+        {["all", "unread", "mine", "advizorpro", "win", "support", "compliance", "team", "lead", "calendar", "task", "integration", "system"].map(f => (
           <button
             key={f}
             onClick={() => setFilter(f)}
@@ -143,7 +147,7 @@ export default function NewLightNotifications() {
               filter === f ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:bg-secondary/80"
             }`}
           >
-            {f === "all" ? "All" : f === "unread" ? `Unread (${unreadCount})` : f === "advizorpro" ? "AdvizorPro" : f === "win" ? "Client wins" : f}
+            {f === "all" ? "All" : f === "unread" ? `Unread (${unreadCount})` : f === "mine" ? "For me" : f === "advizorpro" ? "AdvizorPro" : f === "win" ? "Client wins" : f}
           </button>
         ))}
       </div>

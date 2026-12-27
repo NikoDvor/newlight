@@ -12,6 +12,7 @@ import NeuralBackground from "@/components/fx/NeuralBackground";
 import { DbDownBanner } from "@/components/DbDownBanner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import SupportButton from "@/components/support/SupportButton";
+import { FirmBell } from "@/components/firm/FirmBell";
 import FirmGetStarted from "@/components/firm/FirmGetStarted";
 import { AppTour } from "@/components/tour/AppTour";
 import { supabase } from "@/integrations/supabase/client";
@@ -105,10 +106,12 @@ export default function FirmAdminLayout() {
   const mfa = { state: twoStep.state };
   useIdleSignOut(twoStep.info.required, signOut);
   const mfaOk = mfa.state === "ok";
+  // Dec 26 2026: NewLight staff opening the account are logged too (support access), so the firm's sign-in record
+  // and exam export show every visit. Boards that measure the firm's own use count only its team members.
   useEffect(() => {
-    if (!mfaOk || !scope || !user || isAdmin) return;
+    if (!mfaOk || !scope || !user) return;
     (supabase as any).rpc("firm_log_login", { p_client_id: scope.clientId, p_user_agent: navigator.userAgent }).then(() => {}, () => {});
-  }, [mfaOk, scope, user, isAdmin]);
+  }, [mfaOk, scope, user]);
   const [me, setMe] = useState<{ firm: string; position: string | null; title: string | null; sells: boolean } | null>(null);
   useEffect(() => {
     if (!scope || !user?.email || !mfaOk) return;
@@ -254,6 +257,7 @@ export default function FirmAdminLayout() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              {scope && <FirmBell clientId={scope.clientId} userId={user?.id || null} managers={session.canManageTeam || isAdmin} />}
               {scope && <SupportButton />}
               {(isAdmin || (firms?.length || 0) > 1) && (
                 <DropdownMenu>

@@ -11,6 +11,8 @@ import { firmHealth, type FirmOverview } from "@/lib/firmHealth";
 import { firmSteps } from "@/lib/firmAdminNav";
 import { CAT_LABEL, timeline, timelineCsv, type ActivityItem, type Cat } from "@/lib/clientActivity";
 import { bestRows, usd0 } from "@/lib/adSpend";
+import { loadNlStaff, type NlStaff } from "@/lib/nlStaff";
+import { toast } from "sonner";
 
 const db = supabase as any;
 const box = "rounded-2xl border border-white/10 bg-white/[0.02] p-4";
@@ -38,6 +40,22 @@ export default function AdminClientOverview() {
   const [cat, setCat] = useState<Cat | "all">("all");
   const [q, setQ] = useState("");
   const [fresh, setFresh] = useState<string | null>(null);
+  const [staff, setStaff] = useState<NlStaff[]>([]);
+  const [owner, setOwner] = useState<{ set: string | null; checkin: string | null }>({ set: null, checkin: null });
+
+  // NewLight's owner for this account: picked here, else whoever runs their weekly check-in.
+  useEffect(() => {
+    loadNlStaff().then(setStaff);
+    Promise.all([
+      db.from("clients").select("nl_owner_id").eq("id", clientId).maybeSingle(),
+      db.from("bdr_calendar_events").select("user_id").eq("client_id", clientId).eq("meeting_kind", "service").order("starts_at", { ascending: false }).limit(1),
+    ]).then(([c, e]: any[]) => setOwner({ set: c.data?.nl_owner_id || null, checkin: e.data?.[0]?.user_id || null }));
+  }, [clientId]);
+  const saveOwner = async (id: string) => {
+    const { error } = await db.from("clients").update({ nl_owner_id: id || null }).eq("id", clientId);
+    if (error) { toast.error("Couldn't save the owner", { description: error.message }); return; }
+    setOwner((o) => ({ ...o, set: id || null })); toast.success(id ? "Owner saved · their alerts go to them" : "Owner cleared");
+  };
 
   useEffect(() => {
     db.rpc("admin_firm_overview").then(({ data }: any) => setFirm(((data || []) as FirmOverview[]).find((f) => f.id === clientId) || null));
@@ -58,20 +76,21 @@ export default function AdminClientOverview() {
 
   const loadHistory = useCallback(async () => {
     const [ch, lg, li, em, tm] = await Promise.all([
-      db.from("firm_change_log").select("changed_at, table_name, action, changed_by, row_id, before, after").eq("client_id", clientId).order("changed_at", { ascending: false }).limit(limit),
+      db.from("firm_change_log").select("changed_at, table_name, action, changed_by, row_id, before, after, internal").eq("client_id", clientId).order("changed_at", { ascending: false }).limit(limit),
       db.from("firm_login_log").select("signed_in_at, user_id").eq("client_id", clientId).order("signed_in_at", { ascending: false }).limit(Math.min(limit, 500)),
       db.from("firm_lead_intake").select("received_at, vendor, status, pipe").eq("client_id", clientId).order("received_at", { ascending: false }).limit(Math.min(limit, 500)),
       db.from("email_delivery_records").select("created_at, delivery_channel, email_subject, recipient_email, delivery_status").eq("client_id", clientId).order("created_at", { ascending: false }).limit(Math.min(limit, 500)),
       db.from("firm_team_members").select("user_id, full_name, email").eq("client_id", clientId),
     ]);
     const names: Record<string, string> = {};
+    for (const p of staff) names[p.user_id] = `${p.name} (NewLight)`;
     for (const m of (tm.data || []) as any[]) if (m.user_id) names[m.user_id] = m.full_name || m.email;
     const list = timeline(ch.data || [], {
-      logins: lg.data || [], intake: li.data || [],
+      logins: lg.data || [], intake: li.data || [], staff: new Set(staff.map((p) => p.user_id)),
       messages: ((em.data || []) as any[]).map((m) => ({ created_at: m.created_at, channel: m.delivery_channel === "sms" ? "sms" : "email", subject: m.email_subject, status: m.delivery_status })),
     }, names);
     setItems((prev) => { if (prev && list[0] && prev[0]?.at !== list[0].at) setFresh(list[0].at); return list; });
-  }, [clientId, limit]);
+  }, [clientId, limit, staff]);
 
   // Live: hear new change-log rows for this client right away; poll as a safety net.
   useEffect(() => {
@@ -103,6 +122,12 @@ export default function AdminClientOverview() {
             {firm && (firm.is_demo ? <span className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] font-normal text-white/45">demo</span>
               : <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 shadow-[0_0_12px_rgba(52,211,153,.35)]"><Radio className="h-3 w-3" />Live</span>)}
           </h1>
+          <label className="mt-1 flex items-center gap-1.5 text-[11px] text-white/50">NewLight owner
+            <select value={owner.set || ""} onChange={(e) => saveOwner(e.target.value)} className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-white">
+              <option value="">{owner.checkin ? `Check-in host · ${staff.find((p) => p.user_id === owner.checkin)?.name || "staff"}` : "Not set"}</option>
+              {staff.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+            </select>
+          </label>
           {health && <p className={`text-xs ${health.flag === "red" ? "text-red-300" : health.flag === "yellow" ? "text-amber-200" : "text-white/45"}`}>{health.reasons[0]?.text || "All clear"}{health.reasons.length > 1 ? ` · +${health.reasons.length - 1} more in AI Growth Advisor` : ""}</p>}
         </div>
         <div className="flex gap-2">
@@ -145,7 +170,7 @@ export default function AdminClientOverview() {
             {shown.map((i, n) => (
               <li key={`${i.at}-${n}`} className={`flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-xs ${i.at === fresh && n === 0 ? "bg-emerald-400/10" : "hover:bg-white/[0.03]"}`}>
                 <span className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${DOT[i.cat]}`} />
-                <div className="min-w-0 flex-1"><p className="text-white/85">{i.text}</p><p className="text-[10px] text-white/40">{fmt(i.at)} · {CAT_LABEL[i.cat]}{i.who ? ` · ${i.who}` : ""}</p></div>
+                <div className="min-w-0 flex-1"><p className="text-white/85">{i.text}{i.internal && <span className="ml-1.5 rounded border border-white/15 px-1 text-[9px] text-white/45" title="Only NewLight sees this; the firm's history and exam export leave it out">NewLight only</span>}</p><p className="text-[10px] text-white/40">{fmt(i.at)} · {CAT_LABEL[i.cat]}{i.who ? ` · ${i.who}` : ""}</p></div>
               </li>
             ))}
           </ol>

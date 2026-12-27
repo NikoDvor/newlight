@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 import { firmSteps } from "@/lib/firmAdminNav";
 import { complianceSummary, type ComplianceSummary } from "@/lib/firmComplianceBoard";
 
@@ -13,6 +14,8 @@ export function FirmComplianceBoard() {
   const navigate = useNavigate();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [demos, setDemos] = useState(false);
+  const [ver, setVer] = useState(0);
+  useLiveRefresh(() => setVer((v) => v + 1), ["firm_marketing_approvals"], { debounceMs: 5000, fallbackMs: 600_000 });
   useEffect(() => {
     (async () => {
       const { data: firms } = await db.from("clients").select("id, business_name, firm_type, service_package, is_demo, status").not("firm_type", "is", null).neq("firm_type", "agency").neq("status", "archived");
@@ -30,7 +33,7 @@ export function FirmComplianceBoard() {
         return { id: f.id, name: f.business_name, demo: !!f.is_demo, s, texting };
       }).sort((a: Row, b: Row) => b.s.issues.filter((i) => i.level === "red").length - a.s.issues.filter((i) => i.level === "red").length || b.s.issues.length - a.s.issues.length || a.name.localeCompare(b.name)));
     })();
-  }, []);
+  }, [ver]);
   const open = (id: string, to: string) => { try { sessionStorage.setItem("nl-firm-last", id); } catch { /* storage off */ } navigate(`/firm/${to}`); };
   const shown = (rows || []).filter((r) => demos || !r.demo);
   return (

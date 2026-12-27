@@ -7,7 +7,7 @@ import type { ChangeRow } from "@/lib/firmTeamEdit";
 export type Cat = "website" | "ads" | "content" | "sales" | "clients" | "compliance" | "team" | "billing" | "integrations" | "messages" | "account";
 export const CAT_LABEL: Record<Cat, string> = { website: "Website", ads: "Ads", content: "Content & social", sales: "Sales", clients: "Their clients", compliance: "Compliance",
   team: "Team", billing: "Billing & revenue", integrations: "Integrations", messages: "Emails & texts", account: "Account" };
-export interface ActivityItem { at: string; cat: Cat; text: string; who: string | null; table?: string }
+export interface ActivityItem { at: string; cat: Cat; text: string; who: string | null; table?: string; internal?: boolean }
 
 const T: Record<string, { cat: Cat; label: string; name: string[] }> = {
   website_sites: { cat: "website", label: "Website settings", name: ["site_name"] },
@@ -39,6 +39,36 @@ const T: Record<string, { cat: Cat; label: string; name: string[] }> = {
   nl_sales_teams: { cat: "team", label: "Sub-team", name: ["name"] },
   firm_crm_feeds: { cat: "integrations", label: "CRM feed", name: ["provider"] },
   firm_crm_connections: { cat: "integrations", label: "CRM connection", name: ["provider"] },
+  svc_work_items: { cat: "content", label: "Outreach work", name: ["title"] },
+  svc_assets: { cat: "content", label: "File", name: ["name"] },
+  svc_client_services: { cat: "account", label: "Service", name: ["module"] },
+  svc_client_plan: { cat: "account", label: "Plan", name: [] },
+  svc_connections: { cat: "integrations", label: "Connection", name: ["provider", "kind"] },
+  svc_metrics: { cat: "ads", label: "Numbers", name: ["metric", "module"] },
+  social_posts: { cat: "content", label: "Social post", name: ["title", "content"] },
+  social_accounts: { cat: "integrations", label: "Social account", name: ["platform"] },
+  seo_keywords: { cat: "website", label: "SEO keyword", name: ["keyword"] },
+  seo_issues: { cat: "website", label: "SEO issue", name: ["title"] },
+  website_content_blocks: { cat: "website", label: "Website section", name: ["block_type"] },
+  website_publish_snapshots: { cat: "website", label: "Website published", name: [] },
+  website_issues: { cat: "website", label: "Website issue", name: ["title"] },
+  website_page_reviews: { cat: "website", label: "Page review", name: [] },
+  document_envelopes: { cat: "billing", label: "Agreement", name: ["title"] },
+  client_agreements: { cat: "billing", label: "Agreement", name: ["title"] },
+  nl_billing_schedule: { cat: "billing", label: "Charge", name: ["label"] },
+  invoices: { cat: "billing", label: "Invoice", name: ["invoice_number"] },
+  subscriptions: { cat: "billing", label: "Subscription", name: ["plan_name"] },
+  client_setup_items: { cat: "account", label: "Setup item", name: ["title"] },
+  testimonials: { cat: "content", label: "Testimonial", name: ["author_name"] },
+  review_requests: { cat: "content", label: "Review request", name: [] },
+  ai_citation_queries: { cat: "website", label: "AI search question", name: ["query"] },
+  growth_actions: { cat: "account", label: "Growth action", name: ["title"] },
+  growth_strategies: { cat: "account", label: "Strategy", name: ["title"] },
+  growth_opportunities: { cat: "account", label: "Opportunity", name: ["title"] },
+  ad_recommendations: { cat: "ads", label: "Ad recommendation", name: ["title"] },
+  marketing_materials: { cat: "content", label: "Marketing piece", name: ["title"] },
+  client_vault_items: { cat: "account", label: "Vault item", name: ["title", "name"] },
+  bdr_calendar_events: { cat: "account", label: "Check-in", name: ["title"] },
 };
 const QUIET = new Set(["updated_at", "created_at", "last_activity_at", "synced_at", "last_synced_at", "attempts", "last_attempt_at", "position", "sort_order", "data"]);
 const FIELD: Record<string, string> = { publish_status: "publishing", status: "status", pipeline_stage: "stage", firm_step: "step", budget: "budget", spend: "spend",
@@ -64,17 +94,22 @@ export function describe(c: ChangeRow, names: Record<string, string> = {}): Acti
       text = `${label}: ${FIELD[k]} ${word(c.before?.[k])} → ${word(c.after?.[k])}`;
     } else text = changed.length ? `${label} edited (${changed.slice(0, 4).map((k) => FIELD[k] || k.replace(/_/g, " ")).join(", ")}${changed.length > 4 ? "…" : ""})` : `${label} saved`;
   }
-  return { at: c.changed_at, cat: meta.cat, text, who, table: c.table_name };
+  return { at: c.changed_at, cat: meta.cat, text, who, table: c.table_name, internal: !!(c as any).internal };
 }
 
 export interface ExtraEvents {
   logins?: { signed_in_at: string; user_id: string }[];
   intake?: { received_at: string; vendor?: string | null; status?: string | null; pipe?: string | null }[];
   messages?: { created_at: string; channel: string; subject?: string | null; to?: string | null; status?: string | null }[];
+  /** NewLight staff user ids: their visits read "opened the account (support access)". */
+  staff?: Set<string>;
 }
 export function timeline(changes: ChangeRow[], extra: ExtraEvents, names: Record<string, string> = {}): ActivityItem[] {
   const out = changes.map((c) => describe(c, names));
-  for (const l of extra.logins || []) out.push({ at: l.signed_in_at, cat: "team", text: `${names[l.user_id] || "Someone"} signed in`, who: names[l.user_id] || null });
+  for (const l of extra.logins || []) {
+    const staff = extra.staff?.has(l.user_id);
+    out.push({ at: l.signed_in_at, cat: staff ? "account" : "team", text: staff ? `${names[l.user_id] || "NewLight staff"} opened the account (support access)` : `${names[l.user_id] || "Someone"} signed in`, who: names[l.user_id] || null });
+  }
   for (const i of extra.intake || []) out.push({ at: i.received_at, cat: "sales", text: `New lead arrived${i.vendor ? ` from ${i.vendor}` : i.pipe ? ` (${i.pipe})` : ""}${i.status && i.status !== "added" ? ` · ${word(i.status)}` : ""}`, who: null });
   for (const m of extra.messages || []) out.push({ at: m.created_at, cat: "messages", text: `${m.channel === "sms" ? "Text" : "Email"} sent${m.subject ? `: ${m.subject}` : ""}${m.status && m.status !== "sent" ? ` (${m.status})` : ""}`, who: null });
   return out.sort((a, b) => b.at.localeCompare(a.at));

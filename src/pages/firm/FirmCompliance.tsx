@@ -676,7 +676,7 @@ export function ExamExport() {
       return ["form-answers", toCsv((data || []).map((r: any) => ({ ...r, answers: JSON.stringify(r.answers ?? {}) })), ["created_at", "form_id", "household_id", "lead_id", "contact_name", "email", "phone", "filled_by", "fill_method", "recording_ref", "agreed_at", "answers"])];
     }
     if (k === "changes") {
-      const { data } = await db.from("firm_change_log").select("changed_at, table_name, row_id, action, changed_by, before, after").gte("changed_at", from).lte("changed_at", end).order("changed_at").limit(50000);
+      const { data } = await db.from("firm_change_log").select("changed_at, table_name, row_id, action, changed_by, before, after").eq("internal", false).gte("changed_at", from).lte("changed_at", end).order("changed_at").limit(50000);
       return ["record-changes", toCsv((data || []).map((r: any) => ({ ...r, before: r.before ? JSON.stringify(r.before) : "", after: r.after ? JSON.stringify(r.after) : "" })), ["changed_at", "table_name", "row_id", "action", "changed_by", "before", "after"])];
     }
     if (k === "logins") {

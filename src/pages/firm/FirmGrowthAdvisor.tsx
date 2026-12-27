@@ -1,3 +1,4 @@
+import { TeamContact } from "@/components/firm/TeamContact";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, CalendarClock, CheckCheck, ClipboardCheck, Eye, Gauge, LayoutDashboard, PencilLine, Send, ShieldCheck, Sparkles, Target, Video } from "lucide-react";
@@ -101,6 +102,7 @@ export default function FirmGrowthAdvisor() {
       </div>
 
       {/* Dec 18 2026: Growth-only firms open here, not AI Insights, so they see what NewLight brought them here too. */}
+      {view === "overview" && getAccountScope() && <TeamContact clientId={getAccountScope()!.clientId} />}
       {view === "overview" && <ContributionSection />}
       {view === "overview" && <>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">

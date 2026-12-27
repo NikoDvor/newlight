@@ -6,12 +6,14 @@ import { useNavigate } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Circle, RefreshCw, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { firmAlerts, isPullDay, setupItems, setupProgress, type FirmAlert, type FirmFacts, type SetupItem } from "@/lib/firmSetupBoard";
 import { isSalesperson } from "@/lib/firmModules";
 
 const db = supabase as any;
 const DRAFT = "firm-form-4";
-interface Row { id: string; name: string; draftId: string | null; form: any; items: SetupItem[]; alerts: FirmAlert[]; facts: FirmFacts; itMail: string | null }
+interface Row { id: string; name: string; draftId: string | null; form: any; items: SetupItem[]; alerts: FirmAlert[]; facts: FirmFacts; itMail: string | null; owner: string | null }
 
 const by = <T,>(rows: T[] | null | undefined, key: (r: T) => string) => {
   const m = new Map<string, T[]>();
@@ -24,18 +26,20 @@ export function FirmSetupBoard() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const { user } = useWorkspace();
+  const [mine, setMine] = useState(false);
 
   const load = async () => {
     setBusy(true);
     const now = new Date();
     const since90 = new Date(now.getTime() - 90 * 86400000).toISOString();
     const since7 = new Date(now.getTime() - 7 * 86400000).toISOString();
-    const { data: firms } = await db.from("clients").select("id, business_name, firm_type, active_steps, is_demo, timezone").not("firm_type", "is", null).neq("firm_type", "agency");
+    const { data: firms } = await db.from("clients").select("id, business_name, firm_type, active_steps, is_demo, timezone, nl_owner_id").not("firm_type", "is", null).neq("firm_type", "agency");
     const live = (firms || []).filter((f: any) => !f.is_demo);
     const ids = live.map((f: any) => f.id);
     if (!ids.length) { setRows([]); setBusy(false); return; }
     const q = (t: string, cols: string, f?: (x: any) => any) => { let x = db.from(t).select(cols).in("client_id", ids); if (f) x = f(x); return x.limit(50000); };
-    const [br, team, logins, cals, appr, cs, leads, nums, srcs, feeds, chans, train, intake, mon, sup, calls, drafts, sponsors, rec, sig] = await Promise.all([
+    const [br, team, logins, cals, appr, cs, leads, nums, srcs, feeds, chans, train, intake, mon, sup, calls, drafts, sponsors, rec, sig, checkins] = await Promise.all([
       q("client_branding", "client_id, logo_url, dashboard_logo_url, app_domain"),
       q("firm_team_members", "client_id, full_name, user_id, invited_at, status, position, sells, meeting_room_url", (x) => x.neq("status", "removed")),
       q("firm_login_log", "client_id, user_id, signed_in_at", (x) => x.gte("signed_in_at", since90)),
@@ -55,6 +59,7 @@ export function FirmSetupBoard() {
       q("activation_drafts", "id, client_id, form_data", (x) => x.eq("draft_name", DRAFT)),
       db.from("nl_plan_sponsors").select("id", { count: "exact", head: true }),
       q("firm_recruiter_settings", "client_id, claude_pull_enabled, dialing_days"),
+      q("bdr_calendar_events", "client_id, user_id, starts_at", (x) => x.eq("meeting_kind", "service").order("starts_at", { ascending: false })),
       q("firm_lead_pool", "client_id, tier, created_at, last_signal_at, closed_reason, closed_at", (x) => x.eq("source", "signal").or(`created_at.gte.${new Date(now.getTime() - 86400000).toISOString()},closed_at.gte.${new Date(now.getTime() - 86400000).toISOString()},last_signal_at.gte.${new Date(now.getTime() - 86400000).toISOString().slice(0, 10)}`)),
     ]);
     const conns = await Promise.all(ids.map((id: string) => db.rpc("firm_crm_connection_status", { p_client_id: id }).then((r: any) => [id, r.data || []])));
@@ -81,11 +86,13 @@ export function FirmSetupBoard() {
       const errOf = (st: any) => (st && /error|fail|401|403|invalid|denied/i.test(String(st)) ? String(st) : null);
       const crmError = conn.map((c: any) => errOf(c.last_status)).find(Boolean) || fd.map((x: any) => errOf(x.last_status)).find(Boolean) || null;
       const ds = s.dialer_settings || {};
-      const lastSignIn = lg.map((x: any) => x.signed_in_at).sort().pop() || null;
+      // Only the firm's own people count: NewLight staff opening the account are logged too, but aren't the firm using it.
+      const teamIds = new Set(tm.map((m: any) => m.user_id).filter(Boolean));
+      const lastSignIn = lg.filter((x: any) => teamIds.has(x.user_id)).map((x: any) => x.signed_in_at).sort().pop() || null;
       const facts: FirmFacts = {
         firmType: f.firm_type, sells: (f.active_steps || []).includes(3), now,
         logo: !!(b.logo_url || b.dashboard_logo_url), teamTotal: tm.length, teamInvited: tm.filter((m: any) => m.user_id || m.invited_at).length,
-        teamSignedIn: signed.size, teamNeverSignedIn: tm.filter((m: any) => m.user_id && !signed.has(m.user_id) && m.invited_at && now.getTime() - new Date(m.invited_at).getTime() > 3 * 86400000).map((m: any) => m.full_name || "Someone"),
+        teamSignedIn: tm.filter((m: any) => m.user_id && signed.has(m.user_id)).length, teamNeverSignedIn: tm.filter((m: any) => m.user_id && !signed.has(m.user_id) && m.invited_at && now.getTime() - new Date(m.invited_at).getTime() > 3 * 86400000).map((m: any) => m.full_name || "Someone"),
         sellers: sellers.length, sellerCalendars: [...sellerIds].filter((u) => calUsers.has(u)).length, sellerRooms: sellers.filter((m: any) => m.meeting_room_url).length,
         approvedWording: ap.filter((x: any) => ["approved", "published"].includes(x.status) && x.in_library).length,
         dncCheckedOn: s.dnc_registry_checked_on || null, leads: (LD.get(f.id) || []).length,
@@ -114,13 +121,16 @@ export function FirmSetupBoard() {
       const itMail = form.dns_by === "their_it" && form.dns_it_email && recs.length
         ? `mailto:${encodeURIComponent(form.dns_it_email)}?subject=${encodeURIComponent(`DNS records for ${facts.emailDomain}`)}&body=${encodeURIComponent(`Hi ${form.dns_it_name || ""},\n\nPlease add these DNS records for ${facts.emailDomain} so ${f.business_name}'s meeting emails send from your own address:\n\n${recs.map((r: any) => `${r.type || r.record || ""}  ${r.name || ""}  ${r.value || ""}${r.priority ? `  (priority ${r.priority})` : ""}`).join("\n")}\n\nThank you.`)}`
         : null;
-      return { id: f.id, name: f.business_name, draftId: d?.id || null, form: d?.form_data || null, items: setupItems(facts), alerts: firmAlerts(facts), facts, itMail };
+      const host = ((checkins?.data || []) as any[]).find((x) => x.client_id === f.id && x.user_id)?.user_id || null;
+      return { id: f.id, name: f.business_name, draftId: d?.id || null, form: d?.form_data || null, items: setupItems(facts), alerts: firmAlerts(facts), facts, itMail, owner: f.nl_owner_id || host };
     });
     out.sort((a, b) => (b.alerts.filter((x) => x.level === "red").length - a.alerts.filter((x) => x.level === "red").length)
       || ((setupProgress(a.items).total - setupProgress(a.items).done) > 0 ? -1 : 1) - ((setupProgress(b.items).total - setupProgress(b.items).done) > 0 ? -1 : 1));
     setRows(out); setBusy(false);
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Live: firms' approvals, team, help requests and lead arrivals change the board within seconds (heavy reload, so debounced).
+  useLiveRefresh(() => { load(); }, ["firm_marketing_approvals", "firm_team_members", "support_requests", "firm_lead_intake", "firm_monitor_items"], { debounceMs: 8000, fallbackMs: 600_000 });
 
   const go = (firmId: string, to: string) => { try { sessionStorage.setItem("nl-firm-last", firmId); } catch { /* storage off */ } navigate(`/firm${to ? `/${to}` : ""}`); };
   const tick = async (r: Row, k: string, done: boolean) => {
@@ -135,6 +145,7 @@ export function FirmSetupBoard() {
 
   if (!rows) return null;
   if (!rows.length) return null;
+  const list = mine ? rows.filter((r) => r.owner === user?.id) : rows;
   const openSetup = rows.reduce((n, r) => n + (setupProgress(r.items).total - setupProgress(r.items).done), 0);
   const alertCount = rows.reduce((n, r) => n + r.alerts.length, 0);
   return (
@@ -143,10 +154,12 @@ export function FirmSetupBoard() {
         <Wrench className="h-4 w-4 text-sky-300" />
         <p className="text-sm font-semibold text-white">Firm setup & alerts</p>
         <span className="text-[11px] text-white/45">{openSetup} setup item{openSetup === 1 ? "" : "s"} for NewLight · {alertCount} alert{alertCount === 1 ? "" : "s"}</span>
-        <button onClick={load} title="Refresh" className="ml-auto rounded p-1 text-white/40 hover:text-white"><RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} /></button>
+        <label className="ml-auto inline-flex items-center gap-1 text-[11px] text-white/50"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />Only mine</label>
+        <button onClick={load} title="Refresh" className="rounded p-1 text-white/40 hover:text-white"><RefreshCw className={`h-3.5 w-3.5 ${busy ? "animate-spin" : ""}`} /></button>
       </div>
       <div className="space-y-1.5">
-        {rows.map((r) => {
+        {mine && !list.length && <p className="py-2 text-center text-xs text-white/45">No firms are yours yet. Set the NewLight owner on a Client Overview.</p>}
+        {list.map((r) => {
           const p = setupProgress(r.items); const isOpen = open === r.id;
           const red = r.alerts.some((a) => a.level === "red");
           return (

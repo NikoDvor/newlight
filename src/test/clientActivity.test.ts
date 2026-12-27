@@ -30,4 +30,9 @@ describe("client activity", () => {
     expect(t.map((i) => i.text)).toEqual(["Email sent: Hi, there", "Ann signed in", 'Do Not Call list "555" added', "New lead arrived from Zapier"]);
     expect(timelineCsv(t).split("\n")[1]).toContain('"Email sent: Hi, there"');
   });
+  it("NewLight staff visits read as support access", () => {
+    const t = timeline([], { logins: [{ signed_in_at: "2026-12-21T09:00:00Z", user_id: "s1" }], staff: new Set(["s1"]) }, { s1: "Jordan" });
+    expect(t[0].text).toBe("Jordan opened the account (support access)");
+    expect(t[0].cat).toBe("account");
+  });
 });

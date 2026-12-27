@@ -715,6 +715,13 @@
       "when": 1798337430626,
       "tag": "0105_client_overview_and_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798339589522,
+      "tag": "0106_admin_firm_link",
+      "breakpoints": true
     }
   ]
 }
