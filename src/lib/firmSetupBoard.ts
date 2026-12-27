@@ -23,6 +23,8 @@ export interface FirmFacts {
   // alerts
   approvalsWaitingOld: number; approvalsChanges: number; intakeReview: number; monitorOverdue: number; supportOpen: number;
   lastSignIn: string | null; dials7: number; leads7: number;
+  // recruiter accounts (AdvizorPro daily pull); optional so older callers still type-check
+  pullOn?: boolean; pullDayToday?: boolean; signals24h?: number; strong24h?: number; moved24h?: number;
 }
 
 const days = (a: string | null, now: Date) => (a ? (now.getTime() - new Date(a).getTime()) / 86400000 : Infinity);
@@ -73,7 +75,21 @@ export function firmAlerts(f: FirmFacts): FirmAlert[] {
   if (f.teamNeverSignedIn.length) a.push({ k: "logins", level: "amber", text: `Never signed in: ${f.teamNeverSignedIn.slice(0, 3).join(", ")}${f.teamNeverSignedIn.length > 3 ? ` +${f.teamNeverSignedIn.length - 3}` : ""}`, to: "positions" });
   if (f.sells && f.teamSignedIn > 0 && days(f.lastSignIn, f.now) > 7) a.push({ k: "quiet", level: "amber", text: "No one has signed in for a week", to: "" });
   if (f.sells && f.leads > 0 && f.dials7 === 0 && days(f.lastSignIn, f.now) <= 7) a.push({ k: "nodials", level: "amber", text: "No calls logged this week", to: "my/dialer" });
+  if (f.firmType === "recruiter" && f.pullOn) {
+    // The pull runs in the morning; only call it missing after noon so a slow morning isn't an alert.
+    if (f.pullDayToday && !f.signals24h && f.now.getHours() >= 12) a.push({ k: "pull", level: "red", text: "AdvizorPro pull brought nothing today", to: "my/get-leads" });
+    if (f.strong24h) a.push({ k: "strong", level: "amber", text: `${f.strong24h} strong signal lead${f.strong24h > 1 ? "s" : ""} (tier A) today`, to: "my/get-leads" });
+    if (f.moved24h) a.push({ k: "moved", level: "amber", text: `${f.moved24h} candidate${f.moved24h > 1 ? "s" : ""} moved firms`, to: "my/get-leads" });
+  }
   return a;
+}
+
+/** Is today one of the account's dialing days? (dialing_days like ["mon","tue"]; empty = Mon–Fri) */
+export function isPullDay(days: string[] | null | undefined, now: Date, tz = "America/Los_Angeles") {
+  let dow: string;
+  try { dow = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz }).format(now).toLowerCase(); } catch { dow = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][now.getDay()]; }
+  const list = days && days.length ? days.map((d) => d.toLowerCase().slice(0, 3)) : ["mon", "tue", "wed", "thu", "fri"];
+  return list.includes(dow.slice(0, 3));
 }
 
 export const setupProgress = (items: SetupItem[]) => {

@@ -304,7 +304,7 @@ export default function FirmAdminLayout() {
                   ))}
                 </span>
               )}
-              <button onClick={() => { setAccountScope(null); navigate(isAdmin ? "/admin/firm-workspaces" : "/employee/demo"); }} className="rounded-md border border-white/20 px-2.5 py-1 font-semibold text-white/80 hover:text-white">{isAdmin ? "Back to admin" : "Back to Demo"}</button>
+              <button onClick={() => { setAccountScope(null); navigate(isAdmin ? "/admin/clients" : "/employee/demo"); }} className="rounded-md border border-white/20 px-2.5 py-1 font-semibold text-white/80 hover:text-white">{isAdmin ? "Back to admin" : "Back to Demo"}</button>
             </div>
           )}
           <DbDownBanner />

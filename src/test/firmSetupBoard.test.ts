@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firmAlerts, setupItems, setupProgress, type FirmFacts } from "@/lib/firmSetupBoard";
+import { firmAlerts, isPullDay, setupItems, setupProgress, type FirmFacts } from "@/lib/firmSetupBoard";
 
 const now = new Date("2026-12-26T12:00:00Z");
 const base: FirmFacts = {
@@ -34,5 +34,20 @@ describe("done-for-you setup board", () => {
     expect(a.map((x) => x.k)).toEqual(expect.arrayContaining(["crm", "approvals", "logins", "nodials"]));
     expect(a.find((x) => x.k === "crm")?.level).toBe("red");
     expect(firmAlerts({ ...base, lastSignIn: "2026-12-01T00:00:00Z" }).map((x) => x.k)).toContain("quiet");
+  });
+  it("recruiter AdvizorPro alerts: nothing pulled, strong signals, candidate moved", () => {
+    const r = { ...base, firmType: "recruiter", pullOn: true, pullDayToday: true, now: new Date("2026-12-26T13:00:00"), signals24h: 0, strong24h: 0, moved24h: 0 };
+    expect(firmAlerts(r).find((x) => x.k === "pull")?.level).toBe("red");
+    expect(firmAlerts({ ...r, now: new Date("2026-12-26T09:00:00") }).some((x) => x.k === "pull")).toBe(false);
+    expect(firmAlerts({ ...r, pullDayToday: false }).some((x) => x.k === "pull")).toBe(false);
+    const k = firmAlerts({ ...r, signals24h: 4, strong24h: 2, moved24h: 1 }).map((x) => x.k);
+    expect(k).toEqual(expect.arrayContaining(["strong", "moved"]));
+    expect(k).not.toContain("pull");
+    expect(firmAlerts({ ...r, firmType: "ria" }).some((x) => x.k === "pull")).toBe(false);
+  });
+  it("pull days default to weekdays", () => {
+    expect(isPullDay(null, new Date("2026-12-26T20:00:00Z"))).toBe(false); // Saturday
+    expect(isPullDay(["sat"], new Date("2026-12-26T20:00:00Z"))).toBe(true);
+    expect(isPullDay([], new Date("2026-12-28T20:00:00Z"))).toBe(true);
   });
 });

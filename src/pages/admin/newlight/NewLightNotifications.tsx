@@ -11,8 +11,9 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Bell, Users, Star, Zap, CheckSquare, GitBranch,
-  MessageSquare, Calendar, Plug, Check, Trash2
+  MessageSquare, Calendar, Plug, Check, Trash2, Radar, Trophy, LifeBuoy, ShieldAlert, UserCog
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -21,15 +22,21 @@ import { toast } from "@/hooks/use-toast";
 const TYPE_ICON: Record<string, typeof Bell> = {
   lead: Users, review: Star, automation: Zap, task: CheckSquare,
   pipeline: GitBranch, chat: MessageSquare, calendar: Calendar,
-  integration: Plug, system: Bell,
+  integration: Plug, system: Bell, advizorpro: Radar, win: Trophy, support: LifeBuoy, compliance: ShieldAlert, team: UserCog,
 };
+// Dec 26 2026: alerts from inside client accounts open that account's Client Overview; AdvizorPro lead-pool alerts open the lead.
+const linkFor = (n: any): string | null =>
+  n.linked_type === "client" && n.linked_id ? `/admin/client-overview/${n.linked_id}`
+  : n.linked_type === "nl_bdr_lead" && n.linked_id ? `/admin/lead-organization?lead=${n.linked_id}`
+  : n.linked_type === "pool_firm" || n.linked_type === "pool" ? "/admin/lead-organization" : null;
 
 const TYPE_STYLE: Record<string, string> = {
   lead: "bg-blue-50 text-blue-600", review: "bg-amber-50 text-amber-600",
   automation: "bg-violet-50 text-violet-600", task: "bg-emerald-50 text-emerald-600",
   pipeline: "bg-cyan-50 text-cyan-600", chat: "bg-indigo-50 text-indigo-600",
   calendar: "bg-pink-50 text-pink-600", integration: "bg-orange-50 text-orange-600",
-  system: "bg-secondary text-muted-foreground",
+  system: "bg-secondary text-muted-foreground", advizorpro: "bg-sky-50 text-sky-600", win: "bg-emerald-50 text-emerald-600",
+  support: "bg-rose-50 text-rose-600", compliance: "bg-red-50 text-red-600", team: "bg-slate-100 text-slate-600",
 };
 
 export default function NewLightNotifications() {
@@ -37,6 +44,7 @@ export default function NewLightNotifications() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const navigate = useNavigate();
 
   const fetchNotifications = async () => {
     if (!activeClientId) { setLoading(false); return; }
@@ -127,7 +135,7 @@ export default function NewLightNotifications() {
 
       {/* Filter chips */}
       <div className="flex flex-wrap gap-1.5 mb-4">
-        {["all", "unread", "lead", "review", "calendar", "task", "chat", "integration", "system"].map(f => (
+        {["all", "unread", "advizorpro", "win", "support", "compliance", "team", "lead", "calendar", "task", "integration", "system"].map(f => (
           <button
             key={f}
             onClick={() => setFilter(f)}
@@ -135,7 +143,7 @@ export default function NewLightNotifications() {
               filter === f ? "bg-primary text-primary-foreground" : "bg-secondary text-muted-foreground hover:bg-secondary/80"
             }`}
           >
-            {f === "all" ? "All" : f === "unread" ? `Unread (${unreadCount})` : f}
+            {f === "all" ? "All" : f === "unread" ? `Unread (${unreadCount})` : f === "advizorpro" ? "AdvizorPro" : f === "win" ? "Client wins" : f}
           </button>
         ))}
       </div>
@@ -159,7 +167,7 @@ export default function NewLightNotifications() {
               return (
                 <motion.button
                   key={n.id}
-                  onClick={() => !n.is_read && markRead(n.id)}
+                  onClick={() => { if (!n.is_read) markRead(n.id); const to = linkFor(n); if (to) navigate(to); }}
                   className={`w-full text-left flex items-start gap-3 p-3 rounded-xl transition-colors ${
                     n.is_read ? "opacity-60" : "hover:bg-secondary/50"
                   }`}

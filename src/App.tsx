@@ -46,7 +46,8 @@ const MyProfilePage = lazyP(() => import("./pages/AccountSecurity").then(m => ({
 
 // Admin pages
 const AdminPipeline = lazyP(() => import("./pages/admin/AdminPipeline"));
-const AdminClients = lazyP(() => import("./pages/admin/AdminClients"));
+const AdminClients = lazyP(() => import("./pages/admin/AdminClientAccounts"));
+const AdminClientOverview = lazyP(() => import("./pages/admin/AdminClientOverview"));
 const AdminClientProfile = lazyP(() => import("./pages/admin/AdminClientProfile"));
 
 const AdminProvision = lazyP(() => import("./pages/admin/AdminProvision"));
@@ -55,7 +56,6 @@ const AdminAuditLogs = lazyP(() => import("./pages/admin/AdminAuditLogs"));
 const AdminTemplates = lazyP(() => import("./pages/admin/AdminTemplates"));
 const AdminSettings = lazyP(() => import("./pages/admin/AdminSettings"));
 const FirmSettings = lazyP(() => import("./pages/firm/FirmSettings"));
-const AdminFirmVault = lazyP(() => import("./pages/admin/AdminFirmVault"));
 const AdminAppHealth = lazyP(() => import("./pages/admin/AdminAppHealth"));
 const FirmBookingPublic = lazyP(() => import("./pages/FirmBookingPublic"));
 const AdminMonitoring = lazyP(() => import("./pages/admin/AdminMonitoring"));
@@ -346,7 +346,8 @@ const App = () => {
                 <Route path="templates" element={<AdminTemplates />} />
                 <Route path="packages" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="packages/:id" element={<Navigate to="/admin/packages-pricing" replace />} />
-                <Route path="firm-workspaces" element={<AdminFirmVault />} />
+                <Route path="firm-workspaces" element={<Navigate to="/admin/clients" replace />} />
+                <Route path="client-overview/:clientId" element={<AdminClientOverview />} />
                 <Route path="app-health" element={<AdminAppHealth />} />
                 <Route path="settings" element={<AdminSettings />} />
                 <Route path="reports" element={<Navigate to="/admin/statistics" replace />} />

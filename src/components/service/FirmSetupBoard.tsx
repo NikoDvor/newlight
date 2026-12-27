@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Circle, RefreshCw, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { firmAlerts, setupItems, setupProgress, type FirmAlert, type FirmFacts, type SetupItem } from "@/lib/firmSetupBoard";
+import { firmAlerts, isPullDay, setupItems, setupProgress, type FirmAlert, type FirmFacts, type SetupItem } from "@/lib/firmSetupBoard";
 import { isSalesperson } from "@/lib/firmModules";
 
 const db = supabase as any;
@@ -30,12 +30,12 @@ export function FirmSetupBoard() {
     const now = new Date();
     const since90 = new Date(now.getTime() - 90 * 86400000).toISOString();
     const since7 = new Date(now.getTime() - 7 * 86400000).toISOString();
-    const { data: firms } = await db.from("clients").select("id, business_name, firm_type, active_steps, is_demo").not("firm_type", "is", null).neq("firm_type", "agency");
+    const { data: firms } = await db.from("clients").select("id, business_name, firm_type, active_steps, is_demo, timezone").not("firm_type", "is", null).neq("firm_type", "agency");
     const live = (firms || []).filter((f: any) => !f.is_demo);
     const ids = live.map((f: any) => f.id);
     if (!ids.length) { setRows([]); setBusy(false); return; }
     const q = (t: string, cols: string, f?: (x: any) => any) => { let x = db.from(t).select(cols).in("client_id", ids); if (f) x = f(x); return x.limit(50000); };
-    const [br, team, logins, cals, appr, cs, leads, nums, srcs, feeds, chans, train, intake, mon, sup, calls, drafts, sponsors] = await Promise.all([
+    const [br, team, logins, cals, appr, cs, leads, nums, srcs, feeds, chans, train, intake, mon, sup, calls, drafts, sponsors, rec, sig] = await Promise.all([
       q("client_branding", "client_id, logo_url, dashboard_logo_url, app_domain"),
       q("firm_team_members", "client_id, full_name, user_id, invited_at, status, position, sells, meeting_room_url", (x) => x.neq("status", "removed")),
       q("firm_login_log", "client_id, user_id, signed_in_at", (x) => x.gte("signed_in_at", since90)),
@@ -54,6 +54,8 @@ export function FirmSetupBoard() {
       q("firm_bdr_call_outcomes", "client_id", (x) => x.gte("logged_at", since7)),
       q("activation_drafts", "id, client_id, form_data", (x) => x.eq("draft_name", DRAFT)),
       db.from("nl_plan_sponsors").select("id", { count: "exact", head: true }),
+      q("firm_recruiter_settings", "client_id, claude_pull_enabled, dialing_days"),
+      q("firm_lead_pool", "client_id, tier, created_at, last_signal_at, closed_reason, closed_at", (x) => x.eq("source", "signal").or(`created_at.gte.${new Date(now.getTime() - 86400000).toISOString()},closed_at.gte.${new Date(now.getTime() - 86400000).toISOString()},last_signal_at.gte.${new Date(now.getTime() - 86400000).toISOString().slice(0, 10)}`)),
     ]);
     const conns = await Promise.all(ids.map((id: string) => db.rpc("firm_crm_connection_status", { p_client_id: id }).then((r: any) => [id, r.data || []])));
     const C = new Map<string, any[]>(conns as any);
@@ -64,6 +66,8 @@ export function FirmSetupBoard() {
     const IN = by(intake.data, (r: any) => r.client_id), M = by(mon.data, (r: any) => r.client_id), SU = by(sup.data, (r: any) => r.client_id);
     const CA = by(calls.data, (r: any) => r.client_id), D = by(drafts.data, (r: any) => r.client_id);
     const feedLoaded = (sponsors.count || 0) > 0;
+    const RS = by(rec?.data, (r: any) => r.client_id), SG = by(sig?.data, (r: any) => r.client_id);
+    const day1 = now.getTime() - 86400000;
     const out: Row[] = live.map((f: any) => {
       const b: any = (B.get(f.id) || [])[0] || {}; const s: any = (S.get(f.id) || [])[0] || {};
       const d: any = (D.get(f.id) || [])[0]; const form = d?.form_data?.firm4 || {};
@@ -97,6 +101,13 @@ export function FirmSetupBoard() {
         approvalsChanges: ap.filter((x: any) => x.status === "changes_requested").length, intakeReview: (IN.get(f.id) || []).length,
         monitorOverdue: (M.get(f.id) || []).length, supportOpen: (SU.get(f.id) || []).length, lastSignIn,
         dials7: (CA.get(f.id) || []).length, leads7: (LD.get(f.id) || []).filter((x: any) => x.created_at >= since7).length,
+        ...(() => {
+          const r: any = (RS.get(f.id) || [])[0]; const g = SG.get(f.id) || [];
+          const fresh = g.filter((x: any) => new Date(x.created_at).getTime() >= day1 || (x.last_signal_at && new Date(`${x.last_signal_at}T23:59:59`).getTime() >= day1));
+          return { pullOn: !!r?.claude_pull_enabled, pullDayToday: isPullDay(r?.dialing_days, now, f.timezone || undefined), signals24h: fresh.length,
+            strong24h: fresh.filter((x: any) => x.tier === "A").length,
+            moved24h: g.filter((x: any) => x.closed_at && new Date(x.closed_at).getTime() >= day1 && /moved/i.test(x.closed_reason || "")).length };
+        })(),
       };
       // Item 5 option "email their IT person": one click opens the exact records in an email to them.
       const recs: any[] = Array.isArray(s.sending_domain_records) ? s.sending_domain_records : [];

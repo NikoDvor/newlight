@@ -55,9 +55,8 @@ export const adminGroups: NavGroup[] = [
     items: [
       { title: "Clients", description: "Every client's file: business, people, deal, payments with due-date timers, signed documents, meetings, contact history, app access.", url: "/admin/won-clients", icon: FileText },
       { title: "Billing", description: "Invoices, charges, subscriptions and contracts.", url: "/admin/billing", icon: Wallet },
-      { title: "Client Accounts", description: "Sub-accounts, the Prospects vault and the Archive.", url: "/admin/clients", icon: Users },
+      { title: "Client Accounts", description: "Client overview: every account with its numbers, ad spend and full live history. Plus workspaces, prospects and the archive.", url: "/admin/clients", icon: Users },
       // Dec 17 2026: Activation Meeting (4) (activation) lives in AI Insights → AI Growth Advisor.
-      { title: "Firm Workspaces", description: "Every firm account at a glance: health, sales, team, payments and compliance. Open any firm from here.", url: "/admin/firm-workspaces", icon: Building2 },
     ],
   },
   {
