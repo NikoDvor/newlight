@@ -351,14 +351,14 @@ function NotInPackage({ pkg, position, salesOnly, onHome }: { pkg: string; posit
   if (salesOnly && !position) return (
     <div className="mx-auto mt-16 max-w-md rounded-2xl border border-white/10 p-6 text-center" style={{ background: "hsla(218,42%,10%,.75)" }}>
       <p className="text-lg font-semibold text-white">A salesperson's page</p>
-      <p className="mt-2 text-sm text-white/55">My Work opens for sales positions, or anyone with "Also works own leads" on in Positions & Access. Use View as to preview it.</p>
+      <p className="mt-2 text-sm text-white/55">My Work opens for salespeople, or anyone with "Also works own leads" on in Team & Access. Use View as to preview it.</p>
       <button onClick={onHome} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Back to dashboard</button>
     </div>
   );
   return (
     <div className="mx-auto mt-16 max-w-md rounded-2xl border border-white/10 p-6 text-center" style={{ background: "hsla(218,42%,10%,.75)" }}>
       <p className="text-lg font-semibold text-white">{position ? "Not open to this position" : "Not in your package"}</p>
-      <p className="mt-2 text-sm text-white/55">{position === "No position yet" ? "Your account doesn't have a position yet. Ask your firm's owner or your NewLight contact." : position ? `${position} can't open this module. Change it in Positions & Access.` : `This module isn't part of ${pkg || "your package"}. Talk to your NewLight contact to add it.`}</p>
+      <p className="mt-2 text-sm text-white/55">{position === "No position yet" ? "Your account doesn't have a position yet. Ask your firm's owner or your NewLight contact." : position ? `${positionName(position, getAccountScope()?.firmType)} can't open this page. Change it in Team & Access.` : `This module isn't part of ${pkg || "your package"}. Talk to your NewLight contact to add it.`}</p>
       <button onClick={onHome} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Back to dashboard</button>
     </div>
   );

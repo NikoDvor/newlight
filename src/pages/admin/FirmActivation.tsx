@@ -176,6 +176,8 @@ export default function FirmActivation() {
         db.from("clients").select("*").eq("id", routeId).maybeSingle(),
         db.from("activation_drafts").select("id, form_data, draft_status").eq("client_id", routeId).eq("draft_name", DRAFT).maybeSingle(),
       ]);
+      // Dec 26 2026: a deleted or wrong firm address crashed the form (null client). Send them back instead.
+      if (!c) { toast.error("That firm account doesn't exist any more."); navigate("/admin/clients", { replace: true }); return; }
       const pd = !!c?.is_demo && c?.onboarding_stage === "prospect_demo";
       setProspectDemo(pd);
       if (d?.draft_status === "activated" && !c?.is_demo) { setActivated(true); setDoneMsg(`${c?.business_name || "This firm"} is live.`); }
