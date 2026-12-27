@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { firmWords } from "@/lib/firmWorkspace";
 import { ROLES_BY_TYPE } from "@/lib/firmActivation";
+import { REP_WORDS } from "@/lib/firmWorkspace";
 import type { FirmTypeKey } from "@/lib/subAccountPlan";
 
 /** "all" = every package; numbers = any of these steps; "enterprise" = steps 1, 2 and 3 together. */
@@ -313,7 +314,7 @@ export function firmNav(firmType: FirmTypeKey, steps: number[], position?: strin
     .filter((g) => stepsAllow(g.steps, steps))
     .map((g) => ({ ...g, modules: g.modules.filter((x) => stepsAllow(x.steps, steps) && can(x)) }))
     .filter((g) => g.modules.length);
-  const shaped = position && isSalesperson(position) ? salesSidebar(groups) : groups;
+  const shaped = position && isSalesperson(position) ? salesSidebar(groups) : position && isCompliancePosition(position) && !customFor(position)?.modules ? complianceSidebar(groups) : groups;
   return pinFirst(shaped, customFor(position)?.nav_order || []);
 }
 
@@ -353,6 +354,29 @@ export function salesSidebar(groups: FirmGroup[]): FirmGroup[] {
   return [...(top.length ? [{ label: "Dashboard", ungrouped: true, steps: "all" as StepRule, modules: top }] : []), ...merged];
 }
 
+// Dec 26 2026 (Niko): what a built-in position is called on screen. The firm's own positions keep their own names.
+const COMPLIANCE_NAME: Record<FirmTypeKey, string> = { ria: "Compliance (CCO)", advisor: "Compliance principal", hybrid: "Compliance (CCO)", insurance: "Compliance", recruiter: "Compliance / HR", agency: "Compliance" };
+export const isOwnerPosition = (p: string | null | undefined) => !!p && /owner/i.test(p);
+export const isCompliancePosition = (p: string | null | undefined) => !!p && /compliance|cco|supervising/i.test(p) && !customFor(p)?.sells;
+export function positionName(position: string | null | undefined, firmType: FirmTypeKey | string | null | undefined): string {
+  if (!position) return "";
+  if (customFor(position)) return position;
+  const t = ((firmType as FirmTypeKey) in COMPLIANCE_NAME ? firmType : "ria") as FirmTypeKey;
+  if (isOwnerPosition(position)) return "Owner";
+  if (isCompliancePosition(position)) return COMPLIANCE_NAME[t];
+  if (/sales rep|writing agent|producer|broker \(registered|business development/i.test(position)) return REP_WORDS[t].one;
+  return position;
+}
+
+// Dec 26 2026 (Niko): compliance people get one flat list, no dropdowns, in the order they work: approve, check the
+// records, keep the rules. Home is the Approval Queue.
+const COMPLIANCE_ORDER: ModuleKey[] = ["approvals", "exam-export", "contact-rules", "library", "disclosures", "reviews-policy", "text-linkedin", "meeting-vault", "recordings", "households", "statistics", "positions"];
+export function complianceSidebar(groups: FirmGroup[]): FirmGroup[] {
+  const all = groups.flatMap((g) => g.modules);
+  const ordered = [...COMPLIANCE_ORDER.map((k) => all.find((m) => m.key === k)).filter(Boolean) as FirmModule[], ...all.filter((m) => !COMPLIANCE_ORDER.includes(m.key) && m.key !== "insights")];
+  return ordered.length ? [{ label: "Compliance", ungrouped: true, steps: "all" as StepRule, modules: ordered }] : [];
+}
+
 /** Positions that work their own leads (My Work) instead of managing the firm's. */
 export const isSalesperson = (position: string | null | undefined) => !!position && (/(sales rep|writing agent|producer|booker|assistant)/i.test(position) || !!customFor(position)?.own_leads_only);
 
@@ -386,5 +410,6 @@ export function positionHome(position: string | null | undefined): string {
   const home = customFor(position)?.home;
   if (home) return home.startsWith("/firm") ? home : `/firm/${home.replace(/^\//, "")}`;
   const a = positionAccess(position).access;
+  if (isCompliancePosition(position) && a !== ALL_ACCESS && a.includes("approvals")) return "/firm/compliance/approvals";
   return a !== ALL_ACCESS && a.includes("my-today") ? "/firm/my" : "/firm";
 }

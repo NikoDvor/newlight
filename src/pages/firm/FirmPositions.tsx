@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
-import { ALL_ACCESS, customPerson, customPositions, hiddenPositions, firmPositions, isSalesperson, positionAccess, setCustomAccess, type CustomPosition } from "@/lib/firmModules";
+import { ALL_ACCESS, customPerson, customPositions, hiddenPositions, firmPositions, isSalesperson, positionAccess, setCustomAccess, type CustomPosition, positionName } from "@/lib/firmModules";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { inviteRoleFor, memberTitle, rosterNotAdded, useFirmSession, validEmail, type RosterPerson, type TeamMember } from "@/lib/firmTeam";
 import { repWords } from "@/lib/firmWorkspace";
@@ -190,7 +190,7 @@ function People({ members, roster, positions, teams, lastIn, canManage, isAdmin,
             <input className={input} placeholder="Mobile (for the invite text and sign-in codes)" type="tel" value={adding.phone || ""} onChange={(e) => setAdding({ ...adding, phone: e.target.value })} />
             <select className={input} value={adding.role || ""} onChange={(e) => setAdding({ ...adding, role: e.target.value })}>
               <option value="">Position…</option>
-              {positions.map((p) => <option key={p} value={p}>{p}</option>)}
+              {positions.map((p) => <option key={p} value={p}>{positionName(p, scope.firmType)}</option>)}
             </select>
             <input className={input} placeholder="Job title they use, e.g. Wealth advisor (optional)" value={adding.title || ""} onChange={(e) => setAdding({ ...adding, title: e.target.value })} />
             <input className={input} placeholder={scope.firmType === "insurance" ? "License number (optional)" : scope.firmType === "recruiter" ? "Licenses or certifications (optional)" : "CRD / licenses (optional)"} value={adding.license || ""} onChange={(e) => setAdding({ ...adding, license: e.target.value })} />
@@ -227,11 +227,11 @@ function People({ members, roster, positions, teams, lastIn, canManage, isAdmin,
                   </div>
                   <div className="min-w-0 space-y-1.5">
                     {canManage && !isOwnerPosition(m.position) ? (
-                      <select aria-label={`Position for ${who}`} value={m.position} onChange={(e) => up(m, { position: e.target.value }, `${who} is now ${e.target.value}`)} className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-xs text-white/85">
-                        {!positions.includes(m.position) && <option value={m.position}>{m.position}</option>}
+                      <select aria-label={`Position for ${who}`} value={m.position} onChange={(e) => up(m, { position: e.target.value }, `${who} is now ${positionName(e.target.value, scope.firmType)}`)} className="w-full rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-xs text-white/85">
+                        {!positions.includes(m.position) && <option value={m.position}>{positionName(m.position, scope.firmType)}</option>}
                         {positions.filter((p) => !isOwnerPosition(p) || isOwnerPosition(m.position)).map((p) => <option key={p} value={p}>{p}</option>)}
                       </select>
-                    ) : <span className="inline-block rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/75">{m.position}</span>}
+                    ) : <span className="inline-block rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/75">{positionName(m.position, scope.firmType)}</span>}
                     {canManage && <input aria-label={`Job title for ${who}`} defaultValue={m.title || ""} placeholder="Job title (optional)"
                       onBlur={(e) => { const v = e.target.value.trim(); if (v !== (m.title || "")) up(m, { title: v || null }, v ? `Title set to ${v}` : "Title cleared"); }}
                       className="w-full rounded-md border border-white/10 bg-white/[0.03] px-2 py-1 text-[11px] text-white/80 placeholder:text-white/30" />}
@@ -328,7 +328,7 @@ function PagesDialog({ m, onClose, onSave }: { m: TeamMember; onClose: () => voi
   };
   return (
     <Modal title={`Pages for ${m.full_name || m.email}`} onClose={onClose}>
-      <p className="mb-3 text-[11px] text-white/50">Starts from their position ({m.position}). Ticks here apply to this person only. <span className="text-amber-200/80">Amber</span> = different from the position.</p>
+      <p className="mb-3 text-[11px] text-white/50">Starts from their position ({positionName(m.position, scope.firmType)}). Ticks here apply to this person only. <span className="text-amber-200/80">Amber</span> = different from the position.</p>
       <div className="max-h-[55vh] space-y-3 overflow-y-auto pr-1">
         {groups.map((g) => (
           <div key={g.label}><p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-white/40">{g.label}</p>
@@ -364,7 +364,7 @@ function LeaveDialog({ kind, m, members, onClose, onDone }: { kind: "remove" | "
         <label className="mt-3 block text-[11px] text-white/55">Give their open leads and client tasks to
           <select className={`${input} mt-1`} value={backup} onChange={(e) => setBackup(e.target.value)}>
             {kind !== "handoff" && <option value="">Keep them where they are</option>}
-            {others.map((x) => <option key={x.user_id!} value={x.user_id!}>{x.full_name || x.email} · {x.position}</option>)}
+            {others.map((x) => <option key={x.user_id!} value={x.user_id!}>{x.full_name || x.email} · {positionName(x.position, getAccountScope()!.firmType)}</option>)}
           </select></label>
       )}
       <div className="mt-4 flex justify-end gap-2">
@@ -464,7 +464,7 @@ function Positions({ members, positions, canManage, isAdmin, viewAs, reload }: {
           {positions.map((p) => (
             <button key={p} onClick={() => { if (dirty && p !== sel) { toast.error("Save or undo your changes first"); return; } setSel(p); }}
               className={`flex w-full items-center justify-between gap-2 border-b border-white/5 px-3 py-2.5 text-left text-xs last:border-0 ${p === sel ? "bg-white/[0.08] text-white" : "text-white/70 hover:bg-white/[0.03]"}`}>
-              <span className="min-w-0 truncate">{p}{customPositions().some((c) => c.name.toLowerCase() === p.toLowerCase()) && <span className="ml-1.5 text-[9px] text-sky-300">edited</span>}</span>
+              <span className="min-w-0 truncate">{positionName(p, scope.firmType)}{customPositions().some((c) => c.name.toLowerCase() === p.toLowerCase()) && <span className="ml-1.5 text-[9px] text-sky-300">edited</span>}</span>
               <span className="shrink-0 text-[10px] text-white/40"><Users className="mr-0.5 inline h-3 w-3" />{people(p)}</span>
             </button>
           ))}

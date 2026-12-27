@@ -1,3 +1,4 @@
+import { positionName } from "@/lib/firmModules";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
 import { BrandPreview, brandColorList } from "@/components/firm/BrandPreview";
 import { BrandColorPicker } from "@/components/firm/BrandColorPicker";
@@ -606,7 +607,7 @@ export default function FirmActivation() {
                     <div className="grid gap-2 sm:grid-cols-4">
                       <Input className={inputCls} placeholder="Name" value={r.name} onChange={(e) => up({ name: e.target.value })} />
                       <Input className={inputCls} placeholder="Email" value={r.email} onChange={(e) => up({ email: e.target.value })} />
-                      <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.role} onChange={(e) => up({ role: e.target.value })}>{[...new Set([...rolesFor(s.firm_type), r.role].filter(Boolean))].map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
+                      <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.role} onChange={(e) => up({ role: e.target.value })}>{[...new Set([...rolesFor(s.firm_type), r.role].filter(Boolean))].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{positionName(o, s.firm_type)}</option>)}</select>
                       <Input className={inputCls} placeholder={s.firm_type === "insurance" ? "NPN / license #" : s.firm_type === "recruiter" ? "Licenses (if any)" : "CRD #"} value={r.license} onChange={(e) => up({ license: e.target.value })} />
                       <Input className={inputCls} placeholder="Licensed states" value={r.states} onChange={(e) => up({ states: e.target.value })} />
                       <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.pay_type} onChange={(e) => up({ pay_type: e.target.value })}>{PAY_TYPES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>

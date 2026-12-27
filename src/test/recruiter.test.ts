@@ -36,7 +36,7 @@ describe("Recruiter firm type", () => {
     expect(mods.find((m) => m.key === "accounts")?.title).toBe("Placements");
     expect(mods.find((m) => m.key === "crm-import")?.title).toBe("Bring your ATS");
     expect(firmGroups("recruiter").map((g) => g.label)).toContain("Recruiting");
-    expect(firmPositions("recruiter")).toContain("Recruiter");
+    expect(firmPositions("recruiter")).toContain("Business development (sales rep)");
     expect(positionAccess("Recruiter").access).toContain("households");
     expect(positionAccess("Business development (sales rep)").access).toContain("my-dialer");
   });

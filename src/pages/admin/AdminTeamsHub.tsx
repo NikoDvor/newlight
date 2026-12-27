@@ -1,3 +1,4 @@
+import { positionName } from "@/lib/firmModules";
 // Admin → Team & Access (Dec 26 2026, Niko: NewLight's admin sees all team stuff and tracks and stores everything).
 // Two tabs: Firm teams (every firm's people, positions, status, sign-ins and full change history, CSV) and
 // NewLight & platform users (the existing user manager). History comes from firm_change_log + firm_login_log
@@ -17,7 +18,7 @@ const input = "rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-
 const small = "rounded-lg border border-white/15 px-2.5 py-1.5 text-[11px] text-white/75 hover:text-white disabled:opacity-40";
 const download = (name: string, text: string) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" })); a.download = name; a.click(); URL.revokeObjectURL(a.href); };
 interface Firm { id: string; business_name: string; is_demo: boolean | null; firm_type: string }
-interface Row extends TeamMember { firm: string; firmDemo: boolean; lastIn: string | null; teamName: string | null }
+interface Row extends TeamMember { firm: string; firmType: string; firmDemo: boolean; lastIn: string | null; teamName: string | null }
 
 export default function AdminTeamsHub() {
   const [tab, setTab] = useState<"firms" | "newlight">("firms");
@@ -59,7 +60,7 @@ function FirmTeams() {
     const T = new Map(((t || []) as any[]).map((x) => [x.id, x.name]));
     setFirms((f || []) as Firm[]);
     setRows(((m || []) as TeamMember[]).filter((x) => F.has(x.client_id)).map((x) => ({
-      ...x, firm: F.get(x.client_id)!.business_name, firmDemo: !!F.get(x.client_id)!.is_demo,
+      ...x, firm: F.get(x.client_id)!.business_name, firmType: F.get(x.client_id)!.firm_type, firmDemo: !!F.get(x.client_id)!.is_demo,
       lastIn: x.user_id ? last.get(`${x.client_id}:${x.user_id}`) || null : null, teamName: x.team_id ? T.get(x.team_id) || null : null,
     })));
     setBusy(false);
@@ -120,7 +121,7 @@ function FirmTeams() {
                 <tr key={r.id} className="hover:bg-white/[0.02]">
                   <td className="px-3 py-2"><p className="text-white">{r.full_name || r.email}</p><p className="text-[10px] text-white/45">{r.email}{r.phone ? ` · ${r.phone}` : ""}</p></td>
                   <td className="px-3 py-2 text-white/70">{r.firm}{r.firmDemo && <span className="ml-1 text-[9px] text-white/35">demo</span>}</td>
-                  <td className="px-3 py-2 text-white/70">{r.position}{r.title ? <span className="block text-[10px] text-white/40">{r.title}</span> : null}{r.teamName ? <span className="block text-[10px] text-sky-200/70">{r.teamName}</span> : null}</td>
+                  <td className="px-3 py-2 text-white/70">{positionName(r.position, r.firmType)}{r.title ? <span className="block text-[10px] text-white/40">{r.title}</span> : null}{r.teamName ? <span className="block text-[10px] text-sky-200/70">{r.teamName}</span> : null}</td>
                   <td className="px-3 py-2 text-white/70">{statusWord(r.status)}</td>
                   <td className="px-3 py-2 text-white/55">{r.lastIn ? new Date(r.lastIn).toLocaleDateString() : "—"}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
@@ -155,7 +156,7 @@ function PersonDrawer({ r, onClose, onOpenFirm, onPause, onResume, onResend }: {
     <div className="fixed inset-0 z-50 flex justify-end bg-black/50" onClick={onClose}>
       <div className="h-full w-full max-w-md overflow-y-auto border-l border-white/10 p-5" style={{ background: "hsl(218 38% 10%)" }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-2">
-          <div><p className="text-base font-semibold text-white">{r.full_name || r.email}</p><p className="text-xs text-white/50">{r.position} · {r.firm}</p><p className="text-[11px] text-white/40">{r.email}{r.phone ? ` · ${r.phone}` : ""}</p></div>
+          <div><p className="text-base font-semibold text-white">{r.full_name || r.email}</p><p className="text-xs text-white/50">{positionName(r.position, r.firmType)} · {r.firm}</p><p className="text-[11px] text-white/40">{r.email}{r.phone ? ` · ${r.phone}` : ""}</p></div>
           <button onClick={onClose} aria-label="Close" className="text-white/50 hover:text-white"><X className="h-4 w-4" /></button>
         </div>
         <div className="mt-3 flex flex-wrap gap-1.5">

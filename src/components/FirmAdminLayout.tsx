@@ -18,7 +18,7 @@ import { AppTour } from "@/components/tour/AppTour";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
-import { firmPositions, isSalesperson, moduleForPath, positionHome, setCustomAccess, type CustomPosition } from "@/lib/firmModules";
+import { firmPositions, isSalesperson, moduleForPath, positionHome, setCustomAccess, type CustomPosition, positionName } from "@/lib/firmModules";
 import { DEMO_PKGS, demoLocked, getDemoPkg, pkgLabelOf, setDemoPkg, unlockedBy } from "@/lib/demoPackage";
 import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
@@ -245,7 +245,7 @@ export default function FirmAdminLayout() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" className={`flex max-w-[9rem] sm:max-w-[14rem] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${position ? "border-amber-400/40 text-amber-200" : "border-white/10 text-white/70 hover:text-white"}`}>
-                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{position || "View as"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
+                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{position ? positionName(position, firmType) : "View as"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
@@ -253,7 +253,7 @@ export default function FirmAdminLayout() {
                     <DropdownMenuItem onClick={() => { setViewAs(null); navigate("/firm"); }}>Everything (no position)</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     {/* Dec 23 2026: switching position lands on that position's home, not a page it can't open. */}
-                    {positions.map((p) => <DropdownMenuItem key={p} onClick={() => { setViewAs(p); navigate(positionHome(p)); }}>{p}</DropdownMenuItem>)}
+                    {positions.map((p) => <DropdownMenuItem key={p} onClick={() => { setViewAs(p); navigate(positionHome(p)); }}>{positionName(p, firmType)}</DropdownMenuItem>)}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}

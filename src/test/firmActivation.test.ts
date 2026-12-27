@@ -34,8 +34,9 @@ import { rolesFor, crmOptions, crmSync, emptyFirm4 as empty2, waitingItems as wa
 describe("firm roles, software and checklist (Dec 14)", () => {
   it("roles fit the firm type", () => {
     expect(rolesFor("insurance")).toContain("Writing agent (producer)");
-    expect(rolesFor("hybrid")).toContain("Broker-dealer supervising principal");
-    expect(rolesFor("ria")).toContain("Paraplanner");
+    // Dec 26 2026: owner, compliance and the salesperson only.
+    for (const t of ["ria", "advisor", "hybrid", "insurance", "recruiter", "agency"] as const) expect(rolesFor(t)).toHaveLength(3);
+    expect(rolesFor("advisor")).toContain("Compliance / supervising principal");
     expect(rolesFor("")).toEqual(rolesFor("ria"));
   });
   it("CRM list and sync level", () => {

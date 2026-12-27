@@ -15,12 +15,13 @@ export const TEMPLATE_KINDS: { k: TemplateKind; l: string; hint: string }[] = [
 /** What a firm calls its salespeople (Dec 22 2026, Niko): NewLight's "Salesman" reads as this in firm accounts. */
 export interface RepWords { one: string; many: string; oneLower: string; manyLower: string }
 export const REP_WORDS: Record<FirmTypeKey, RepWords> = {
-  ria: { one: "Sales rep", many: "Sales reps", oneLower: "sales rep", manyLower: "sales reps" },
-  advisor: { one: "Sales rep", many: "Sales reps", oneLower: "sales rep", manyLower: "sales reps" },
-  hybrid: { one: "Sales rep", many: "Sales reps", oneLower: "sales rep", manyLower: "sales reps" },
+  // Dec 26 2026 (Niko): the salesperson's name in each niche (same as positionName in src/lib/firmModules.ts).
+  ria: { one: "Advisor", many: "Advisors", oneLower: "advisor", manyLower: "advisors" },
+  advisor: { one: "Broker", many: "Brokers", oneLower: "broker", manyLower: "brokers" },
+  hybrid: { one: "Advisor", many: "Advisors", oneLower: "advisor", manyLower: "advisors" },
   insurance: { one: "Agent", many: "Agents", oneLower: "agent", manyLower: "agents" },
-  recruiter: { one: "BD rep", many: "BD reps", oneLower: "BD rep", manyLower: "BD reps" },
-  agency: { one: "Salesman", many: "Salesmen", oneLower: "salesman", manyLower: "salesmen" },
+  recruiter: { one: "Recruiter", many: "Recruiters", oneLower: "recruiter", manyLower: "recruiters" },
+  agency: { one: "Sales rep", many: "Sales reps", oneLower: "sales rep", manyLower: "sales reps" },
 };
 export const repWords = (t?: string | null): RepWords => REP_WORDS[(t as FirmTypeKey) in REP_WORDS ? (t as FirmTypeKey) : "ria"];
 /** "Salesman / Salesmen" → the firm's word, keeping capitals and possessives. */

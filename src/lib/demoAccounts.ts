@@ -1,3 +1,5 @@
+import { REP_WORDS } from "@/lib/firmWorkspace";
+import { salesPosition, compliancePosition } from "@/lib/firmActivation";
 // Dec 23 2026 (Niko): the workspace switcher lists one Enterprise demo per sub-account type.
 // Pure — tested in src/test/demoAccounts.test.ts.
 export const DEMO_TYPES = [
@@ -21,8 +23,7 @@ export function pickDemos<T extends { id: string; firm_type: string | null; sale
 
 /** The positions each demo can be opened as from the switcher: the salesperson, and for broker-dealer / hybrid firms the broker. */
 export function demoSeats(firmType: string): { label: string; position: string }[] {
-  const sales = firmType === "insurance" ? "Writing agent (producer)" : firmType === "recruiter" ? "Business development (sales rep)" : "Sales rep (licensed)";
-  const out = [{ label: firmType === "insurance" ? "Agent" : "Sales", position: sales }];
-  if (firmType === "advisor" || firmType === "hybrid") out.push({ label: "Broker", position: "Broker (registered rep / producer)" });
-  return out;
+  // Dec 26 2026: one button per built-in seat: the salesperson (by the niche's name) and compliance.
+  const t = (firmType in REP_WORDS ? firmType : "ria") as keyof typeof REP_WORDS;
+  return [{ label: REP_WORDS[t].one, position: salesPosition(t as any) }, { label: "Compliance", position: compliancePosition(t as any) }];
 }

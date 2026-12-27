@@ -19,8 +19,8 @@ import { positionHome, positionAccess, isSalesperson, firmPositions } from "@/li
 import { BROKER_ROLE } from "@/lib/firmActivation";
 describe("demo seats and the broker position", () => {
   it("offers sales everywhere and broker on broker-dealer and hybrid demos", () => {
-    expect(demoSeats("ria").map((s) => s.label)).toEqual(["Sales"]);
-    expect(demoSeats("advisor").map((s) => s.label)).toEqual(["Sales", "Broker"]);
+    expect(demoSeats("ria").map((s) => s.label)).toEqual(["Advisor", "Compliance"]);
+    expect(demoSeats("advisor").map((s) => s.label)).toEqual(["Broker", "Compliance"]);
     expect(demoSeats("hybrid").map((s) => s.position)).toContain(BROKER_ROLE);
     expect(demoSeats("insurance")[0].position).toBe("Writing agent (producer)");
   });
@@ -57,5 +57,28 @@ describe("salesperson sidebar", () => {
   });
   it("leaves other positions' sections alone", () => {
     expect(firmNav("ria", [1, 2, 3], "Marketing").map((x) => x.label)).not.toContain("Training & Rules");
+  });
+});
+
+import { positionName, positionHome } from "@/lib/firmModules";
+describe("niche names and the compliance layout (Dec 26 2026)", () => {
+  it("names the three built-in positions by niche", () => {
+    expect(positionName("Broker (registered rep / producer)", "advisor")).toBe("Broker");
+    expect(positionName("Sales rep (licensed)", "ria")).toBe("Advisor");
+    expect(positionName("Writing agent (producer)", "insurance")).toBe("Agent");
+    expect(positionName("Business development (sales rep)", "recruiter")).toBe("Recruiter");
+    expect(positionName("Agency owner / principal", "insurance")).toBe("Owner");
+    expect(positionName("Compliance / supervising principal", "advisor")).toBe("Compliance principal");
+    expect(positionName("Paraplanner", "ria")).toBe("Paraplanner");
+  });
+  it("gives compliance one flat list that opens on the Approval Queue", () => {
+    for (const t of ["ria", "advisor", "hybrid", "insurance", "recruiter"] as const) {
+      const pos = firmNav(t, [1, 2, 3], null).length && (t === "advisor" ? "Compliance / supervising principal" : t === "insurance" ? "Compliance" : t === "recruiter" ? "Compliance / HR" : "Chief compliance officer (CCO)");
+      const g = firmNav(t, [1, 2, 3], pos as string);
+      expect(g).toHaveLength(1);
+      expect(g[0].ungrouped).toBe(true);
+      expect(g[0].modules[0].key).toBe("approvals");
+      expect(positionHome(pos as string)).toBe("/firm/compliance/approvals");
+    }
   });
 });

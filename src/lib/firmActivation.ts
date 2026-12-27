@@ -16,17 +16,23 @@ export const STEP1_ACCESS = ["Google Search Console", "Google Analytics (GA4)", 
 export const STEP2_ACCESS = ["Google Ads", "Meta Business (ads)", "LinkedIn Campaign Manager", "Call tracking"];
 // Real job titles per firm type (research Dec 14 2026: Kitces team studies; insurance FMO/IMO hierarchy).
 export const BROKER_ROLE = "Broker (registered rep / producer)";
-const ADVISORY_ROLES = ["Lead / senior advisor", "Associate advisor", "Paraplanner", "Client service associate (CSA)", "Operations / admin", "Chief compliance officer (CCO)", "Marketing", "Sales rep (licensed)", "Booker / assistant (unlicensed)"];
+// Dec 26 2026 (Niko): for now every firm has three built-in positions: the sub-account owner, compliance and the
+// salesperson. Stored names keep the words the database's own-leads rule matches (private.firm_is_salesperson: "sales rep",
+// "writing agent", "producer"); on screen each shows the niche's own name (positionName in src/lib/firmModules.ts):
+// RIA Advisor, broker-dealer Broker, hybrid Advisor, insurance Agent, recruiter Recruiter. Older positions people
+// already hold keep working through builtinAccess.
 export const ROLES_BY_TYPE: Record<FirmTypeKey, string[]> = {
-  ria: ADVISORY_ROLES,
-  // Dec 23 2026 (Niko): broker-dealer and hybrid firms get a broker seat. "producer" in the name keeps it under the
-  // salesperson own-leads rule in the database (private.firm_is_salesperson) and in isSalesperson.
-  advisor: [...ADVISORY_ROLES.map((r) => r === "Chief compliance officer (CCO)" ? "Compliance / supervising principal" : r), BROKER_ROLE],
-  hybrid: [...ADVISORY_ROLES, "Broker-dealer supervising principal", BROKER_ROLE],
-  agency: ["Owner / principal", "Head of operations", "Sales rep (salesman)", "Service team", "Marketing"],
-  recruiter: ["Agency owner / principal", "Business development (sales rep)", "Recruiter", "Sourcer / researcher", "Account manager", "Recruiting coordinator", "Operations / admin", "Compliance / HR", "Marketing", "Booker / assistant (unlicensed)"],
-  insurance: ["Agency owner / principal", "Writing agent (producer)", "Customer service rep (CSR)", "Contracting & licensing admin", "Commissions admin", "Compliance", "Marketing", "Booker / assistant (unlicensed)"],
+  ria: ["Owner / principal", "Chief compliance officer (CCO)", "Sales rep (licensed)"],
+  advisor: ["Owner / principal", "Compliance / supervising principal", BROKER_ROLE],
+  hybrid: ["Owner / principal", "Chief compliance officer (CCO)", BROKER_ROLE],
+  insurance: ["Agency owner / principal", "Compliance", "Writing agent (producer)"],
+  recruiter: ["Agency owner / principal", "Compliance / HR", "Business development (sales rep)"],
+  agency: ["Owner / principal", "Compliance", "Sales rep (salesman)"],
 };
+/** The firm type's salesperson position (stored name). */
+export const salesPosition = (t: FirmTypeKey | "") => ROLES_BY_TYPE[t || "ria"][2];
+/** The firm type's compliance position (stored name). */
+export const compliancePosition = (t: FirmTypeKey | "") => ROLES_BY_TYPE[t || "ria"][1];
 export const rolesFor = (t: FirmTypeKey | "") => ROLES_BY_TYPE[t || "ria"];
 export const ROLES = rolesFor("ria");
 

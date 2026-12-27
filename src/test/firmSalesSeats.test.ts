@@ -12,9 +12,9 @@ const keys = (t: Parameters<typeof firmNav>[0], pos: string | null, sells = fals
 describe("firm sales seats (Dec 22 2026)", () => {
   it("calls salespeople by the firm's word", () => {
     expect(withRepWords("Salesmen Performance", repWords("insurance"))).toBe("Agents Performance");
-    expect(withRepWords("One file per salesman", repWords("ria"))).toBe("One file per sales rep");
-    expect(withRepWords("a salesman's leads", repWords("recruiter"))).toBe("a BD rep's leads");
-    expect(withRepWords("Salesmen", repWords("agency"))).toBe("Salesmen");
+    expect(withRepWords("One file per salesman", repWords("ria"))).toBe("One file per advisor");
+    expect(withRepWords("a salesman's leads", repWords("recruiter"))).toBe("a recruiter's leads");
+    expect(withRepWords("Salesmen", repWords("agency"))).toBe("Sales reps");
     expect(firmText("Salesman board", "insurance", "Summit")).toBe("Agent board");
     const titles = firmNavGroups("insurance", [1, 2, 3], null).flatMap((g) => g.items.map((i) => i.title));
     expect(titles).toContain("Agents");

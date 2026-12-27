@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { isSalesperson } from "@/lib/firmModules";
+import { positionName } from "@/lib/firmModules";
 import { repWords } from "@/lib/firmWorkspace";
 import { useFirmSession, type TeamMember } from "@/lib/firmTeam";
 
@@ -67,7 +68,7 @@ export default function FirmReps() {
               <div key={r.id} className="rounded-2xl border border-white/10 p-4" style={card}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0"><p className="truncate text-sm font-semibold text-white">{r.full_name || r.email}</p>
-                    <p className="truncate text-[11px] text-white/50">{r.title || r.position}{r.status !== "active" ? ` · ${r.status === "invited" ? "invited, not set up" : r.status === "paused" ? "paused" : "not invited"}` : ""}</p></div>
+                    <p className="truncate text-[11px] text-white/50">{r.title || positionName(r.position, scope.firmType)}{r.status !== "active" ? ` · ${r.status === "invited" ? "invited, not set up" : r.status === "paused" ? "paused" : "not invited"}` : ""}</p></div>
                   <span className="shrink-0 text-[10px] text-white/40">{r.lastIn ? `Signed in ${new Date(r.lastIn).toLocaleDateString()}` : "No sign-ins"}</span>
                 </div>
                 <div className="mt-3 grid grid-cols-3 gap-2 text-center">
