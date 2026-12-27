@@ -21,6 +21,7 @@ import { hasAdminBackup, restoreAdminSession } from "@/lib/impersonation";
 import { AdminImpersonationBar } from "@/components/AdminImpersonationBar";
 import PaperworkBanner from "@/components/employee/PaperworkBanner";
 import { SALES_TOP, SALES_GROUPS } from "@/lib/salesNav";
+import { getStaffPreview, setStaffPreview, effectiveStaff } from "@/lib/staffPreview";
 
 type NavItem = { title: string; url: string; icon: any };
 /**
@@ -40,8 +41,9 @@ const PROFILE: NavItem = { title: "My Profile", url: "/employee/profile", icon: 
 
 function EmployeeSidebar() {
   const location = useLocation();
-  const { userRole, employeeProfile } = useWorkspace();
-  const dashboardRoute = getEmployeeRoute(userRole, employeeProfile?.job_title) || "/employee/generic";
+  const { userRole, employeeProfile, isAdmin } = useWorkspace();
+  const eff = effectiveStaff(isAdmin, userRole, employeeProfile?.job_title, getStaffPreview());
+  const dashboardRoute = getEmployeeRoute(eff.role, eff.jobTitle) || "/employee/generic";
   const urlOf = (item: NavItem) => (item.url === "/employee" ? dashboardRoute : item.url);
   const isActive = (item: NavItem) => {
     const url = urlOf(item);
@@ -111,9 +113,12 @@ export function EmployeeLayout() {
   if (!user) return <Navigate to="/auth" replace />;
   if (!user.email_confirmed_at) return <Navigate to="/auth" replace />;
 
-  if (isAdmin) return <Navigate to="/admin" replace />;
+  // Dec 26 2026: admins see the portal only while previewing a staff view (Admin Portal → Staff views).
+  const preview = getStaffPreview();
+  if (isAdmin && !preview) return <Navigate to="/admin" replace />;
+  const eff = effectiveStaff(isAdmin, userRole, employeeProfile?.job_title, preview);
 
-  const employeeRoute = getEmployeeRoute(userRole, employeeProfile?.job_title);
+  const employeeRoute = getEmployeeRoute(eff.role, eff.jobTitle);
   if (!employeeRoute) return <Navigate to="/dashboard" replace />;
   if (location.pathname === "/employee") return <Navigate to={employeeRoute} replace />;
   // The Account Manager and Support dashboards belong to those roles only; a salesman goes to his own pipeline.
@@ -121,14 +126,20 @@ export function EmployeeLayout() {
   if (ROLE_HOMES.includes(location.pathname) && location.pathname !== employeeRoute) return <Navigate to={employeeRoute} replace />;
 
   const name = employeeProfile?.full_name || user.user_metadata?.full_name || user.email || "NewLight";
-  const badge = userRole === "support_staff" ? "Support" : getRoleBadge(employeeProfile?.job_title);
+  const badge = eff.role === "support_staff" ? "Support" : getRoleBadge(eff.jobTitle);
   const impersonating = hasAdminBackup();
 
   return (
     <SidebarProvider>
       <NeuralBackground />
-      <div className={`relative z-[1] min-h-screen flex w-full text-foreground ${impersonating ? "pt-8" : ""}`}>
+      <div className={`relative z-[1] min-h-screen flex w-full text-foreground ${impersonating || eff.previewing ? "pt-8" : ""}`}>
         <AdminImpersonationBar />
+        {eff.previewing && preview && (
+          <div className="fixed inset-x-0 top-0 z-50 flex h-8 items-center justify-center gap-3 bg-[hsl(211,96%,45%)] text-xs text-white">
+            <span>Previewing the <b>{preview.label}</b> view · pages show your admin data</span>
+            <button type="button" onClick={() => { setStaffPreview(null); navigate("/admin"); }} className="rounded-md bg-white/20 px-2 py-0.5 font-semibold hover:bg-white/30">Back to Admin</button>
+          </div>
+        )}
         <EmployeeSidebar />
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b border-border/60 bg-background relative z-10">

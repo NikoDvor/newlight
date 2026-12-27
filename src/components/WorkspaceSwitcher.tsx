@@ -10,6 +10,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { DEMO_TYPES, pickDemos, demoLabel, demoSeats } from "@/lib/demoAccounts";
 import { setViewAs } from "@/lib/firmViewAs";
 import { positionHome } from "@/lib/firmModules";
+import { STAFF_VIEWS, setStaffPreview, getStaffPreview } from "@/lib/staffPreview";
+import { UserCircle } from "lucide-react";
 
 interface ClientItem {
   id: string;
@@ -50,8 +52,11 @@ export function WorkspaceSwitcher() {
   }, [demos, search]);
 
   const isAdminView = location.pathname.startsWith("/admin");
+  const preview = location.pathname.startsWith("/employee") ? getStaffPreview() : null;
+  const openStaffView = (key: string, home: string) => { setStaffPreview(key); setViewMode("admin"); setActiveClientId(null); navigate(home); };
 
   const handleAdminSwitch = () => {
+    setStaffPreview(null);
     setViewMode("admin");
     setActiveClientId(null);
     navigate("/admin");
@@ -83,7 +88,12 @@ export function WorkspaceSwitcher() {
           background: "hsla(211,96%,60%,.12)",
           border: "1px solid hsla(211,96%,60%,.15)"
         }}>
-          {isAdminView ? (
+          {preview ? (
+            <>
+              <UserCircle className="h-3.5 w-3.5 text-[hsl(var(--nl-sky))]" />
+              <span className="text-white/80">{preview.label} view</span>
+            </>
+          ) : isAdminView ? (
             <>
               <Shield className="h-3.5 w-3.5 text-[hsl(var(--nl-neon))]" />
               <span className="text-white/80">Admin Portal</span>
@@ -110,6 +120,16 @@ export function WorkspaceSwitcher() {
           <Shield className="h-3.5 w-3.5 text-[hsl(var(--nl-neon))]" />
           Admin Portal
         </DropdownMenuItem>
+        {/* Dec 26 2026 (Niko): every NewLight staff member's default view, previewed without logging in as anyone. */}
+        <DropdownMenuSeparator className="bg-white/10" />
+        <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Staff views</DropdownMenuLabel>
+        {STAFF_VIEWS.map((v) => (
+          <DropdownMenuItem key={v.key} onClick={() => openStaffView(v.key, v.home)}
+            className={`gap-2 cursor-pointer text-white/80 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white ${preview?.key === v.key ? "bg-[hsla(211,96%,60%,.12)]" : ""}`}>
+            <UserCircle className="h-3.5 w-3.5 text-[hsl(var(--nl-sky))]" />
+            <span className="flex flex-col leading-tight"><span>{v.label}</span><span className="text-[10px] text-white/40">{v.note}</span></span>
+          </DropdownMenuItem>
+        ))}
         <DropdownMenuSeparator className="bg-white/10" />
         <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Client Workspaces</DropdownMenuLabel>
         <div className="px-2 pb-2">
