@@ -18,7 +18,7 @@ const b64 = (u: Uint8Array) => { let s = ""; for (let i = 0; i < u.length; i += 
 
 async function transcribe(mp3: Uint8Array): Promise<{ text?: string; error?: string }> {
   const fd = new FormData();
-  fd.append("file", new Blob([mp3], { type: "audio/mpeg" }), "call.mp3");
+  fd.append("file", new Blob([mp3 as BlobPart], { type: "audio/mpeg" }), "call.mp3");
   fd.append("model", aiTranscribeModel());
   fd.append("response_format", "json");
   const r = await fetch(aiTranscribeUrl(), { method: "POST", headers: { Authorization: `Bearer ${aiKey()}` }, body: fd }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }) as any);
