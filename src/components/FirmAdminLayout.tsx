@@ -1,3 +1,4 @@
+import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
 // Firm account (Dec 15 2026 restart): NewLight's admin layout, sidebar and pages, limited to one firm.
 // The firm's package · Activation Meeting (4) decides which admin modules show; its firm type decides the wording.
 // Data scoping is done once, in src/lib/accountScope.ts — pages render only after the scope is set.
@@ -332,7 +333,7 @@ export default function FirmAdminLayout() {
                             </div>
                           </div>
                         </div>
-                      ) : <Outlet key={firm.id} />}
+                      ) : <PageErrorBoundary><Outlet key={firm.id} /></PageErrorBoundary>}
                     </FirmSessionContext.Provider></QueryClientProvider>
                   : (!isAdmin && me === null) ? null
                   : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} salesOnly={!!moduleForPath(location.pathname, firmType)?.salesOnly} onHome={() => navigate(positionHome(position))} />

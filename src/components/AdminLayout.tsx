@@ -1,3 +1,4 @@
+import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSalesmanHome } from "@/components/SalesmanGuard";
 import { AdminSidebar } from "@/components/AdminSidebar";
@@ -95,7 +96,7 @@ export function AdminLayout() {
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
                 <PWAInstallBanner appName="NewLight" />
 
-                <Outlet />
+                <PageErrorBoundary><Outlet /></PageErrorBoundary>
               </div>
           </main>
         </div>

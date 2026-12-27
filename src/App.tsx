@@ -29,7 +29,7 @@ function lazyP<T extends React.ComponentType<any>>(factory: () => Promise<{ defa
 const AdminLayout = lazyP(() => import("@/components/AdminLayout").then(m => ({ default: m.AdminLayout })));
 const EmployeeLayout = lazyP(() => import("@/components/EmployeeLayout").then(m => ({ default: m.EmployeeLayout })));
 import { ClientFlagGate } from "@/components/ClientFlagGate";
-import { ChunkErrorBoundary } from "@/components/ChunkErrorBoundary";
+import { PageErrorBoundary as RootErrorBoundary } from "@/components/ChunkErrorBoundary";
 
 // Pages
 const PipelineGuide = lazyP(() => import("./pages/PipelineGuide"));
@@ -252,7 +252,7 @@ const App = () => {
             <PWAInstallProvider>
               <PWAUpdateBanner />
               <RoutePreloader />
-              <ChunkErrorBoundary>
+              <RootErrorBoundary>
               <Suspense fallback={<RouteFallback />}>
               <Routes>
 
@@ -564,7 +564,7 @@ const App = () => {
               <Route path="*" element={<NotFound />} />
               </Routes>
               </Suspense>
-              </ChunkErrorBoundary>
+              </RootErrorBoundary>
             </PWAInstallProvider>
           </WorkspaceProvider>
         </BrowserRouter>

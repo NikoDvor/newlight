@@ -1,3 +1,4 @@
+import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
 import { useEffect, useState } from "react";
 import { Outlet, Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
 import { ChevronRight, ListTodo, Linkedin, LayoutDashboard, Presentation, Calculator, FileSignature, Film, Award, BarChart3, CalendarDays, CheckCircle2, ClipboardList, Footprints, GraduationCap, KeyRound, Lock, LogOut, Mail, MapPin, MessageSquare, Phone, Search, Target, UserCircle, Users, Zap } from "lucide-react";
@@ -194,7 +195,7 @@ export function EmployeeLayout() {
                 <PWAInstallBanner />
                 <PaperworkBanner />
 
-                <Outlet />
+                <PageErrorBoundary><Outlet /></PageErrorBoundary>
               </div>
           </main>
         </div>

@@ -536,12 +536,13 @@ function DncRegistryCard({ canEdit }: { canEdit: boolean }) {
     db.from("firm_compliance_settings").select("dnc_registry_san, dnc_registry_checked_on, calls_businesses_only").maybeSingle()
       .then(({ data }: any) => setV({ san: data?.dnc_registry_san || "", checked: data?.dnc_registry_checked_on || "", bizOnly: !!data?.calls_businesses_only }));
   }, []);
+  // Dec 26 2026: every hook sits above the early return (a hook after it crashed Contact Rules, React #310).
+  const [up, setUp] = useState<{ done: number; total: number } | null>(null);
   if (!v) return null;
   const fresh = registryFresh(v.checked);
   const days = v.checked ? Math.floor((Date.now() - new Date(`${v.checked}T12:00:00Z`).getTime()) / 86400000) : null;
   // Dec 23 2026: upload the registry's number files (area codes you call). Every number lands on the firm's
   // do-not-call list, which the Dialer, the lead pool and the signal-lead import all skip; the check date becomes today.
-  const [up, setUp] = useState<{ done: number; total: number } | null>(null);
   const uploadRegistry = async (files: FileList | null) => {
     if (!files?.length) return;
     const nums = new Set<string>();

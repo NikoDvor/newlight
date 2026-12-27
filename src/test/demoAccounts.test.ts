@@ -60,7 +60,7 @@ describe("salesperson sidebar", () => {
   });
 });
 
-import { positionName, positionHome } from "@/lib/firmModules";
+import { positionName } from "@/lib/firmModules";
 describe("niche names and the compliance layout (Dec 26 2026)", () => {
   it("names the three built-in positions by niche", () => {
     expect(positionName("Broker (registered rep / producer)", "advisor")).toBe("Broker");
