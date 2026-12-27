@@ -19,7 +19,7 @@ import type { PackageKey } from "@/lib/packages";
 interface Step { route: string; target?: string; title: string; body: string; pkg?: PackageKey }
 
 export const APP_TOUR: Step[] = [
-  { route: "/employee/generic", title: "Welcome to your app", body: "This is My Pipeline — home. Everything you need today starts here. Tap Next to walk through every screen." },
+  { route: "/employee/generic", title: "Welcome to your app", body: "This is your Dashboard — home. Everything you need today starts here. Tap Next to walk through every screen." },
   { route: "/employee/generic", target: '[data-tour="why"]', title: "Your goal, every day", body: "Your countdown and today's quote from Training Module 9. Only you can see them." },
   { route: "/employee/generic", target: '[data-tour="today"]', title: "Today strip", body: "Meetings today, outcomes overdue, Form 1s and Onboarding Preps (2) this week, Pay & Signs waiting, wins this month. Tap any tile." },
   { route: "/employee/generic", target: '[data-tour="board"]', title: "Your board", body: "Every lead by stage: Cold → Warm → Hot → Won. Red flags tell you what needs you. Tap a lead to open its profile." },

@@ -20,41 +20,22 @@ import { supabase } from "@/integrations/supabase/client";
 import { hasAdminBackup, restoreAdminSession } from "@/lib/impersonation";
 import { AdminImpersonationBar } from "@/components/AdminImpersonationBar";
 import PaperworkBanner from "@/components/employee/PaperworkBanner";
+import { SALES_TOP, SALES_GROUPS } from "@/lib/salesNav";
 
 type NavItem = { title: string; url: string; icon: any };
 /**
- * Salesman sidebar (Dec 9 2026, Niko): three pages on top with no dropdown, four dropdowns, My Profile pinned
- * to the bottom. Email was removed (its route still redirects to the Dialer).
+ * Salesman sidebar (Dec 26 2026, Niko): Dashboard, Lead Organization and Dialer always visible on top, then three
+ * dropdowns of 4–5 pages each (no one-page dropdowns), My Profile pinned to the bottom. Same groups in
+ * GlobalModuleSearch. Rules: src/lib/salesNav.ts (tested).
  */
-const TOP: NavItem[] = [
-  { title: "My Pipeline", url: "/employee", icon: BarChart3 },
-  { title: "Lead Organization", url: "/employee/lead-organization", icon: LayoutDashboard },
-  // Dec 17 2026: the forms wizard, Discovery Meeting (1) → Onboarding Prep (2) → Pay & Sign (3).
-  { title: "Forms (1–3)", url: "/employee/forms-wizard", icon: FileSignature },
-  { title: "My Stats", url: "/employee/my-stats", icon: Target },
-  { title: "My To-do List", url: "/employee/todos", icon: ListTodo },
-];
-const DROPDOWNS: { label: string; items: NavItem[] }[] = [
-  { label: "Leads", items: [
-    { title: "My Leads", url: "/employee/leads", icon: ClipboardList },
-    { title: "Lead Sourcing", url: "/employee/lead-sourcing", icon: Search },
-  ] },
-  { label: "Outreach", items: [
-    { title: "Dialer", url: "/employee/dialer", icon: Phone },
-    { title: "Text & LinkedIn", url: "/employee/outreach", icon: MessageSquare },
-    { title: "Post Library", url: "/employee/posts", icon: Linkedin },
-  ] },
-  { label: "Onboarding", items: [
-    { title: "Training Center", url: "/employee/training", icon: GraduationCap },
-    { title: "My Paperwork & Pay", url: "/employee/paperwork", icon: FileSignature },
-  ] },
-  { label: "Meetings", items: [
-    { title: "Calculator", url: "/employee/calculator", icon: Calculator },
-    { title: "Demo", url: "/employee/demo", icon: Presentation },
-    { title: "My Recordings", url: "/employee/recordings", icon: Film },
-    { title: "My Calendar", url: "/employee/calendar", icon: CalendarDays },
-  ] },
-];
+const NAV_ICONS: Record<string, any> = {
+  "/employee": LayoutDashboard, "/employee/lead-organization": Users, "/employee/dialer": Phone,
+  "/employee/leads": ClipboardList, "/employee/lead-sourcing": Search, "/employee/outreach": MessageSquare, "/employee/posts": Linkedin,
+  "/employee/calendar": CalendarDays, "/employee/forms-wizard": FileSignature, "/employee/calculator": Calculator, "/employee/demo": Presentation, "/employee/recordings": Film,
+  "/employee/my-stats": Target, "/employee/todos": ListTodo, "/employee/training": GraduationCap, "/employee/paperwork": Award,
+};
+const TOP: NavItem[] = SALES_TOP.map((x) => ({ ...x, icon: NAV_ICONS[x.url] }));
+const DROPDOWNS: { label: string; items: NavItem[] }[] = SALES_GROUPS.map((g) => ({ label: g.label, items: g.items.map((x) => ({ ...x, icon: NAV_ICONS[x.url] })) }));
 const PROFILE: NavItem = { title: "My Profile", url: "/employee/profile", icon: UserCircle };
 
 function EmployeeSidebar() {

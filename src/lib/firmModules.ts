@@ -102,7 +102,7 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
     ] },
     // A salesperson's own work: NewLight's salesman pages, run on the firm's copies and their own leads.
     { label: "My Work", steps: [3], modules: [
-      { ...m("my-today", "my", "My Pipeline", "Your day: callbacks due, meetings today and your numbers.", Sun, [3], true), salesOnly: true },
+      { ...m("my-today", "my", "Dashboard", "Your day: callbacks due, meetings today and your numbers.", Sun, [3], true), salesOnly: true },
       { ...m("my-leads", "my/leads", "My Leads", "Every lead you own, by stage.", ListChecks, [3], true), salesOnly: true },
       { ...m("my-get-leads", "my/get-leads", "Get Leads", "Claim leads from your firm's pool into your list.", Download, [3], true), salesOnly: true },
       { ...m("my-dialer", "my/dialer", "Dialer", "Your call list, with calling hours and do-not-call checked.", Phone, [3], true), salesOnly: true },
@@ -328,18 +328,26 @@ export function pinFirst(groups: FirmGroup[], order: string[]): FirmGroup[] {
   return [{ label: "Pinned", steps: "all" as StepRule, modules: pinned }, ...rest];
 }
 
-// Dec 24 2026 (Niko): a salesperson's sidebar in three sections instead of many one-item ones.
+// Dec 26 2026 (Niko): a salesperson's sidebar — Dashboard, Lead Organization and Dialer always visible on top, then
+// dropdowns of related pages. A dropdown never holds a single page: a lone page joins the dropdown before it.
 const CLIENT_KEYS = new Set<string>(["households", "accounts", "health", "referrals", "meeting-vault", "recordings", "calendars", "prospects"]);
+const SALES_TOP_KEYS: ModuleKey[] = ["my-today", "my-lead-org", "my-dialer"];
 export function salesSidebar(groups: FirmGroup[]): FirmGroup[] {
   const all = groups.flatMap((g) => g.modules);
-  const mine = all.filter((m) => m.salesOnly);
-  const clients = all.filter((m) => !m.salesOnly && CLIENT_KEYS.has(m.key));
-  const tools = all.filter((m) => !m.salesOnly && !CLIENT_KEYS.has(m.key));
-  return [
-    { label: "My Work", steps: "all" as StepRule, modules: mine },
-    { label: "Clients", steps: "all" as StepRule, modules: clients },
-    { label: "Tools & rules", steps: "all" as StepRule, modules: tools },
+  const top = SALES_TOP_KEYS.map((k) => all.find((m) => m.key === k)).filter(Boolean) as FirmModule[];
+  const rest = all.filter((m) => !SALES_TOP_KEYS.includes(m.key));
+  const drops: FirmGroup[] = [
+    { label: "My Work", steps: "all" as StepRule, modules: rest.filter((m) => m.salesOnly && m.key !== "my-calendar") },
+    { label: "Clients & Meetings", steps: "all" as StepRule, modules: rest.filter((m) => m.key === "my-calendar" || (!m.salesOnly && CLIENT_KEYS.has(m.key))) },
+    { label: "Tools & Rules", steps: "all" as StepRule, modules: rest.filter((m) => !m.salesOnly && !CLIENT_KEYS.has(m.key)) },
   ].filter((g) => g.modules.length);
+  const merged: FirmGroup[] = [];
+  for (const g of drops) {
+    if (g.modules.length === 1 && merged.length) merged[merged.length - 1].modules.push(...g.modules);
+    else merged.push({ ...g, modules: [...g.modules] });
+  }
+  if (merged.length > 1 && merged[0].modules.length === 1) { merged[1].modules.unshift(...merged[0].modules); merged.shift(); }
+  return [...(top.length ? [{ label: "Dashboard", ungrouped: true, steps: "all" as StepRule, modules: top }] : []), ...merged];
 }
 
 /** Positions that work their own leads (My Work) instead of managing the firm's. */

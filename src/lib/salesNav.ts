@@ -1,0 +1,35 @@
+// NewLight salesman sidebar (Dec 26 2026, Niko): three pages always visible, then dropdowns of related pages.
+// A dropdown never holds a single page (two at the very least, ideally three or more).
+export interface SalesNavItem { title: string; url: string }
+export interface SalesNavGroup { label: string; items: SalesNavItem[] }
+
+export const SALES_TOP: SalesNavItem[] = [
+  { title: "Dashboard", url: "/employee" },
+  { title: "Lead Organization", url: "/employee/lead-organization" },
+  { title: "Dialer", url: "/employee/dialer" },
+];
+
+export const SALES_GROUPS: SalesNavGroup[] = [
+  { label: "Leads & Outreach", items: [
+    { title: "My Leads", url: "/employee/leads" },
+    { title: "Lead Sourcing", url: "/employee/lead-sourcing" },
+    { title: "Text & LinkedIn", url: "/employee/outreach" },
+    { title: "Post Library", url: "/employee/posts" },
+  ] },
+  { label: "Meetings & Closing", items: [
+    { title: "My Calendar", url: "/employee/calendar" },
+    { title: "Forms (1–3)", url: "/employee/forms-wizard" },
+    { title: "Calculator", url: "/employee/calculator" },
+    { title: "Demo", url: "/employee/demo" },
+    { title: "My Recordings", url: "/employee/recordings" },
+  ] },
+  { label: "My Progress", items: [
+    { title: "My Stats", url: "/employee/my-stats" },
+    { title: "My To-do List", url: "/employee/todos" },
+    { title: "Training Center", url: "/employee/training" },
+    { title: "My Paperwork & Pay", url: "/employee/paperwork" },
+  ] },
+];
+
+/** Which group a page sits in (for search labels). */
+export const salesGroupOf = (url: string) => SALES_GROUPS.find((g) => g.items.some((i) => url === i.url || url.startsWith(i.url + "/")))?.label || "Salesman Portal";
