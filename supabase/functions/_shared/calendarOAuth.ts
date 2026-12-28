@@ -2,7 +2,7 @@
 // src/test/calendarOAuth.test.ts. Two ways:
 //   out: the person's app meetings are written into their own calendar (created, moved, cancelled);
 //   in:  their busy times are read every 15 minutes and block their booking links (times only, never titles).
-// Keys come from GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET and MS_CLIENT_ID / MS_CLIENT_SECRET (edge secrets).
+// Keys come from GOOGLE_CALENDAR_CLIENT_ID / GOOGLE_CALENDAR_CLIENT_SECRET (Dec 28: GOOGLE_CLIENT_* belong to Search Console's older client) and MS_CLIENT_ID / MS_CLIENT_SECRET (edge secrets).
 
 export type Provider = "google" | "microsoft";
 export const PROVIDERS: Provider[] = ["google", "microsoft"];

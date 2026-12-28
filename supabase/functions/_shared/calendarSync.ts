@@ -5,7 +5,7 @@ import { PROVIDERS, TOKEN_URL, tokenBody, googleBusy, microsoftBusy, eventBody, 
 // Google needs the return address on a domain we own: the app page /oauth/calendar hands code + state to calendar-oauth.
 export const REDIRECT = `${Deno.env.get("APP_URL") || "https://newlight-app.com"}/oauth/calendar`;
 export function creds(p: Provider): { clientId: string; clientSecret: string } | null {
-  const id = Deno.env.get(p === "google" ? "GOOGLE_CLIENT_ID" : "MS_CLIENT_ID"), sec = Deno.env.get(p === "google" ? "GOOGLE_CLIENT_SECRET" : "MS_CLIENT_SECRET");
+  const id = Deno.env.get(p === "google" ? "GOOGLE_CALENDAR_CLIENT_ID" : "MS_CLIENT_ID"), sec = Deno.env.get(p === "google" ? "GOOGLE_CALENDAR_CLIENT_SECRET" : "MS_CLIENT_SECRET");
   return id && sec ? { clientId: id, clientSecret: sec } : null;
 }
 export const configured = () => PROVIDERS.filter((p) => !!creds(p));
