@@ -14290,6 +14290,34 @@ export type Database = {
         }
         Relationships: []
       }
+      nl_isolation_runs: {
+        Row: {
+          checked_tables: number
+          id: string
+          leaks: NonNullable<Json>
+          ok: boolean
+          people: NonNullable<Json>
+          ran_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          checked_tables?: number
+          id?: string
+          leaks?: NonNullable<Json>
+          ok?: boolean
+          people?: NonNullable<Json>
+          ran_at?: string
+        }
+        Update: {
+          checked_tables?: number
+          id?: string
+          leaks?: NonNullable<Json>
+          ok?: boolean
+          people?: NonNullable<Json>
+          ran_at?: string
+        }
+        Relationships: []
+      }
       nl_lead_auto_pull_log: {
         Row: {
           channel: string
@@ -22800,6 +22828,10 @@ export type Database = {
         Returns: Json
       }
       firm_intake_new_token: { Args: { p_source_id: string }; Returns: string }
+      firm_log_data_export: {
+        Args: { p_client_id: string; p_rows: number; p_tables: number }
+        Returns: undefined
+      }
       firm_log_login: {
         Args: { p_client_id: string; p_user_agent?: string }
         Returns: undefined
@@ -23617,6 +23649,10 @@ export type Database = {
       }
       nl_rest_days: { Args: { _reason: string }; Returns: number }
       nl_revenue_overview: { Args: Record<PropertyKey, never>; Returns: Json }
+      nl_run_isolation_check: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       nl_set_recovery_question: {
         Args: { _answer: string; _key: string }
         Returns: undefined
