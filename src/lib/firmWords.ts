@@ -65,7 +65,9 @@ export function salesWords(text: string, firmType?: string | null): string {
     .replace(/\bFirst meeting\b/g, w.first).replace(/\bfirst meeting\b/g, low(w.first))
     .replace(/\bPAID (&|\+|AND) SIGNED\b/g, w.won.toUpperCase())
     .replace(/\b[Pp]aid (&|\+|and) [Ss]igned\b/g, (m) => (m[0] === "P" ? w.won : low(w.won)))
-    .replace(/\b(waiting (on|to) )?signed agreement\b/g, (_m, pre) => `${pre || ""}${low(w.wonShort)}`)
+    // Dec 28 2026: "waiting to signed" read wrong; it is "waiting to be signed / issued / opened".
+    .replace(/\bwaiting (on|to) signed agreement\b/g, `waiting to be ${low(w.wonShort)}`)
+    .replace(/\bsigned agreement\b/g, low(w.wonShort))
     .replace(/\bAgreements waiting\b/g, `Waiting to be ${low(w.wonShort)}`)
     .replace(/\bAgreement waiting\b/g, `Waiting to be ${low(w.wonShort)}`)
     .replace(/\bCLOSING\b/g, w.second.toUpperCase()).replace(/\bClosing\b/g, cap(w.second)).replace(/\bclosing stage\b/g, `${low(w.second)} stage`)

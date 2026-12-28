@@ -91,6 +91,8 @@ export function whiteLabel(text: string): string {
     .replace(/\bNewLight staff\b/g, "the support team")
     .replace(/\bNewLight service team\b/g, "service team")
     .replace(/\bNewLight channels\b/g, "our marketing channels")
+    // Dec 28 2026: "traced to a NewLight channel" read "a your marketing team channel".
+    .replace(/\ba NewLight channel\b/g, "a channel your marketing team runs")
     .replace(/\bNewLight's\b/g, (m, off, s) => `${team(m, off, s)}'s`)
     .replace(/\bNEWLIGHT\b/g, "")
     .replace(/\bNewLight\b/g, team)

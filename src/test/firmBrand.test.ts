@@ -73,3 +73,9 @@ describe("firm landing page — get the app", () => {
     expect(teamAppLink({ slug: "clark", firm_id: "f1", domain: "newlight-app.com" }, "https://newlight-app.com")).toBe("https://newlight-app.com/login/clark");
   });
 });
+
+describe("a NewLight channel (Dec 28)", () => {
+  it("reads as the marketing team's channel", () => {
+    expect(whiteLabel("Only what's traced to a NewLight channel counts here.")).toBe("Only what's traced to a channel your marketing team runs counts here.");
+  });
+});

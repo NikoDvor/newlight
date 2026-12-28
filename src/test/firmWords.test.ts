@@ -27,7 +27,8 @@ describe("firm-type sales words", () => {
     expect(salesWords("Cold steps 1–3", "ria")).toBe("Cold");
     expect(salesWords("Second meeting done — closing stage", "ria")).toBe("Plan meeting done — plan meeting stage");
     expect(salesWords("Paid & signed", "insurance")).toBe("Policy issued");
-    expect(salesWords("waiting to signed agreement", "insurance")).toBe("waiting to issued");
+    expect(salesWords("waiting to signed agreement", "insurance")).toBe("waiting to be issued");
+    expect(salesWords("waiting to signed agreement", "ria")).toBe("waiting to be signed");
     expect(salesWords("Agreements waiting", "advisor")).toBe("Waiting to be opened");
     expect(salesWords("PAID + SIGNED → ACTIVATED", "ria")).toBe("AGREEMENT SIGNED → ONBOARDED");
     expect(salesWords("Discovery show rate", "insurance")).toBe("Needs analysis show rate");
