@@ -3,7 +3,7 @@ import { encryptPayload, newVapidKeys, vapidAuth, b64u, unb64u, pushBody } from 
 
 const enc = new TextEncoder();
 const cat = (...p: Uint8Array[]) => { const o = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of p) { o.set(x, i); i += x.length; } return o; };
-const hmac = async (k: Uint8Array, d: Uint8Array) => new Uint8Array(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", k, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), d));
+const hmac = async (k: Uint8Array, d: Uint8Array) => new Uint8Array(await crypto.subtle.sign("HMAC", await crypto.subtle.importKey("raw", k as BufferSource, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]), d as BufferSource));
 
 describe("web push (Dec 28 2026)", () => {
   it("encrypts so the browser can decrypt it (RFC 8291 round trip)", async () => {
