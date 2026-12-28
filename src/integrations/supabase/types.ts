@@ -23116,6 +23116,7 @@ export type Database = {
           visitors: number
         }[]
       }
+      is_newlight_staff_user: { Args: { p_user: string }; Returns: boolean }
       leads_needing_demo: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -23865,6 +23866,13 @@ export type Database = {
         }[]
       }
       set_my_avatar: { Args: { _url: string }; Returns: undefined }
+      staff_two_step_status: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          required: boolean
+          verified: boolean
+        }[]
+      }
       svc_client_decide: {
         Args: {
           p_client_id?: string
