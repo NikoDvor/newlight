@@ -132,6 +132,7 @@ const MessageTemplates = lazyP(() => import("./pages/MessageTemplates"));
 const PublicSite = lazyP(() => import("./pages/PublicSite"));
 
 const Landing = lazyP(() => import("./pages/Landing"));
+const PrivacyPolicy = lazyP(() => import("./pages/PrivacyPolicy"));
 const Install = lazyP(() => import("./pages/Install"));
 const ActivateAccount = lazyP(() => import("./pages/ActivateAccount"));
 const AppDownload = lazyP(() => import("./pages/AppDownload"));
@@ -261,6 +262,7 @@ const App = () => {
 
               {/* Public landing */}
               <Route path="/" element={firmHost ? <FirmLogin slugOverride={host} /> : <SessionGate><Landing /></SessionGate>} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/login/:slug" element={<FirmLogin />} />
               <Route path="/install" element={<Install />} />
 

@@ -6,6 +6,7 @@ import { busyBlocks } from "../_shared/icsBusy.ts";
 import { feedUrlOk } from "../_shared/crmFeedRules.ts";
 import { getCaller, cronAuthorized } from "../_shared/auth.ts";
 import { withErrorLog } from "../_shared/edgeErrors.ts";
+import { syncConnection } from "../_shared/calendarSync.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -48,5 +49,9 @@ Deno.serve(withErrorLog("calendar-busy-sync", async (req) => {
   if (error) throw new Error(`calendar_busy_targets: ${error.message}`);
   let n = 0;
   for (const r of (rows || []) as { user_id: string; busy_url: string }[]) { await syncOne(sb, r.user_id, r.busy_url); n++; }
-  return json({ ok: true, synced: n });
+  // Dec 28 2026: Connect Calendar (Google / Microsoft) — meetings out, busy times in.
+  const { data: conns } = await sb.from("calendar_connections").select("*").neq("status", "reconnect");
+  let c2 = 0;
+  for (const c of conns || []) { try { await syncConnection(sb, c); c2++; } catch { /* status saved on the row */ } }
+  return json({ ok: true, synced: n, connected: c2 });
 }));

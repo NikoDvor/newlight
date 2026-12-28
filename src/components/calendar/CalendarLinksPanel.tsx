@@ -25,6 +25,32 @@ export function CalendarLinksPanel() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  // Dec 28 2026: live sync (Connect Calendar) — shown once Google / Microsoft keys are set on the server.
+  const [avail, setAvail] = useState<string[]>([]);
+  const [conns, setConns] = useState<{ provider: string; account_email: string | null; status: string; last_error: string | null; last_sync_at: string | null }[]>([]);
+  const loadConns = useCallback(async () => {
+    const [{ data: st }, { data: cs }] = await Promise.all([db.functions.invoke("calendar-oauth", { body: { action: "status" } }), db.rpc("my_calendar_connections")]);
+    setAvail(st?.available || []); setConns(cs || []);
+  }, []);
+  useEffect(() => {
+    loadConns();
+    const q = new URLSearchParams(window.location.search); const r = q.get("calendar");
+    if (r) {
+      const words: Record<string, string> = { connected: "Calendar connected. Your meetings go in and busy times come back every 15 minutes.", cancelled: "Connecting was cancelled.", expired: "That took too long. Try again.", failed: "Couldn't connect. Try again.", "not-set-up": "That calendar isn't switched on yet." };
+      toast({ title: words[r] || "Calendar", variant: r === "connected" ? undefined : "destructive" });
+      q.delete("calendar"); history.replaceState(null, "", window.location.pathname + (q.toString() ? `?${q}` : ""));
+    }
+  }, [loadConns]);
+  const connect = async (provider: string) => {
+    const { data, error } = await db.functions.invoke("calendar-oauth", { body: { action: "start", provider, return_to: window.location.pathname } });
+    if (error || !data?.url) { toast({ title: "Couldn't start", description: data?.error || error?.message, variant: "destructive" }); return; }
+    window.location.href = data.url;
+  };
+  const disconnect = async (provider: string) => {
+    if (!confirm("Disconnect this calendar? Meetings already added stay in it.")) return;
+    await db.rpc("calendar_disconnect", { p_provider: provider }); loadConns();
+  };
+
   const newFeed = async () => {
     if (st?.has_feed && !confirm("Make a new link? The old one stops working, so re-add the new one in your calendar.")) return;
     const { data, error } = await db.rpc("calendar_new_feed");
@@ -50,6 +76,25 @@ export function CalendarLinksPanel() {
   return (
     <section className="space-y-3">
       <div className="text-xs uppercase tracking-wider text-white/50 font-semibold">Your own calendar</div>
+      {avail.length > 0 && (
+        <div className="space-y-1.5 rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
+          <p className="text-sm text-white/85">Connect your calendar (live)</p>
+          <p className="text-[11px] text-white/45">Best option: your meetings appear in your calendar right away, and your busy times block bookings within 15 minutes.</p>
+          {(["google", "microsoft"] as const).filter((p) => avail.includes(p)).map((p) => {
+            const c = conns.find((x) => x.provider === p);
+            const name = p === "google" ? "Google Calendar" : "Outlook / Microsoft 365";
+            return (
+              <div key={p} className="flex flex-wrap items-center gap-2 text-xs">
+                {c ? <>
+                  <span className={c.status === "active" ? "text-emerald-300" : "text-amber-300"}>{name}: {c.account_email || "connected"}{c.status !== "active" ? ` · ${c.last_error || "needs attention"}` : ""}</span>
+                  {c.status !== "active" && <button type="button" onClick={() => connect(p)} className="rounded-md border border-white/15 px-2 py-1 font-semibold text-white/85">Reconnect</button>}
+                  <button type="button" onClick={() => disconnect(p)} className="text-white/45 underline">Disconnect</button>
+                </> : <button type="button" onClick={() => connect(p)} className="rounded-md border border-white/15 px-3 py-1.5 font-semibold text-white/85 hover:bg-white/5">Connect {name}</button>}
+              </div>
+            );
+          })}
+        </div>
+      )}
       <div className="space-y-1.5">
         <p className="text-sm text-white/85">Add your meetings to your calendar</p>
         <p className="text-[11px] text-white/45">A private link your Google, Outlook or Apple calendar subscribes to. New and moved meetings show up there within a few hours (Google can take up to a day).</p>

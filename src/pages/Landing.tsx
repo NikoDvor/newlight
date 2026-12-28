@@ -398,7 +398,7 @@ export default function Landing() {
         style={{ zIndex: 10, borderTop: `1px solid ${BORDER_TINT}` }}
       >
         <p className="text-[11px]" style={{ color: FG_SOFT }}>
-          © NewLight Marketing · (805) 836-3557 · team@newlightgen.com
+          © NewLight Marketing · (805) 836-3557 · team@newlightgen.com · <a href="/privacy" className="underline">Privacy Policy</a>
         </p>
       </footer>
     </div>
