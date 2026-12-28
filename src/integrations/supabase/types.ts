@@ -7933,27 +7933,33 @@ export type Database = {
       firm_dnc: {
         Row: {
           added_by: string | null
+          channel: string | null
           client_id: string
           created_at: string
+          email_normalized: string | null
           id: string
-          phone_normalized: string
+          phone_normalized: string | null
           reason: string | null
         }
         ComputedFields: never
         Insert: {
           added_by?: string | null
+          channel?: string | null
           client_id: string
           created_at?: string
+          email_normalized?: string | null
           id?: string
-          phone_normalized: string
+          phone_normalized?: string | null
           reason?: string | null
         }
         Update: {
           added_by?: string | null
+          channel?: string | null
           client_id?: string
           created_at?: string
+          email_normalized?: string | null
           id?: string
-          phone_normalized?: string
+          phone_normalized?: string | null
           reason?: string | null
         }
         Relationships: [
@@ -22757,6 +22763,10 @@ export type Database = {
         Args: { p_client_id: string; p_count?: number }
         Returns: number
       }
+      firm_contact_block: {
+        Args: { p_client_id: string; p_email: string; p_phone: string }
+        Returns: string
+      }
       firm_crm_connection_status: {
         Args: { p_client_id: string }
         Returns: {
@@ -22885,6 +22895,11 @@ export type Database = {
           title: string
         }[]
       }
+      firm_optout_email: {
+        Args: { p_client_id: string; p_email: string }
+        Returns: boolean
+      }
+      firm_optout_from_stop: { Args: { p_phone: string }; Returns: number }
       firm_pool_autopilot_run: {
         Args: Record<PropertyKey, never>
         Returns: number
