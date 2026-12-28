@@ -22,7 +22,13 @@ export function findTarget(find: string | undefined): HTMLElement | null {
   if (!find) return null;
   const main = (document.querySelector("main") || document.body) as HTMLElement;
   const visible = (el: Element | null): el is HTMLElement => !!el && (el as HTMLElement).offsetParent !== null;
-  if (find === "h1") { const h = main.querySelector("h1"); return visible(h) ? h : null; }
+  if (find === "h1") {
+    // The page's title: an h1, else the first big heading (some pages style a div as their title).
+    const h = main.querySelector("h1");
+    if (visible(h)) return h;
+    const big = [...main.querySelectorAll<HTMLElement>("h2,[class*='text-2xl'],[class*='text-3xl']")].find((x) => visible(x) && (x.textContent || "").trim().length > 1);
+    return big || null;
+  }
   if (/^[#[.]/.test(find)) { const el = document.querySelector(find); return visible(el) ? el : null; }
   // Walk text nodes only (fast even on pages with thousands of rows) and keep the shortest match.
   const want = find.toLowerCase();
@@ -154,7 +160,7 @@ export function GuideTour({ portal, isStaff }: { portal: Portal; isStaff: boolea
       if (el) {
         el.scrollIntoView({ block: "center", behavior: "smooth" });
         [300, 700, 1300, 2200, 3200, 4500].forEach((ms) => setTimeout(() => measure(true), ms));
-      } else if (tries++ < 22) setTimeout(look, 200);
+      } else if (tries++ < 40) setTimeout(look, 200); // slow pages: keep looking for ~8 seconds
     };
     look();
     const onMove = () => measure(false);

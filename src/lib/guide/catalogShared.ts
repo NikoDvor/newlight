@@ -91,8 +91,21 @@ export const SHARED: GuideEntry[] = [
     keywords: ["recordings", "video", "transcript", "coaching"],
   },
   {
-    paths: ["/admin/branding", "/firm/branding"],
-    summary: "Your logo, colors and app name, and (for firms) the one link your team uses to sign in and install the app.",
+    paths: ["/admin/branding"],
+    summary: "NewLight's logo, colors and app name, plus every firm's branding requests waiting to be made.",
+    steps: [
+      { find: "Identity", title: "Name and colors", body: "Company and display name, colors, logos and the app icon. Live Preview shows how it looks." },
+      { find: "Live Preview", title: "Live preview", body: "See the changes before you save them." },
+    ],
+    qa: [
+      { q: "Where are firms' branding requests?", a: "System → Branding: the Branding requests list (also on AI Growth Advisor → Today).", k: ["branding request", "look notes", "logo request"] },
+      { q: "How do I change NewLight's logo?", a: "System → Branding → Logos.", k: ["logo", "colors", "brand"] },
+    ],
+    keywords: ["branding", "logo", "colors", "app name"],
+  },
+  {
+    paths: ["/firm/branding"],
+    summary: "Your logo, colors and app name, and the one link your team uses to sign in and install the app.",
     steps: [
       { find: "Your team app", title: "Your team app link", body: "One link: your own page with your logo where your team signs in or adds the app to their phone. Text it, email it or put it behind a button on your website." },
       { find: "Request a branding change", title: "Ask for a change", body: "Want a new headline on your sign-in page, other colors or a new logo? Send it here and it gets made for you." },
@@ -102,6 +115,7 @@ export const SHARED: GuideEntry[] = [
       { q: "How do I change our logo?", a: "Branding → Logos, or Request a branding change.", k: ["logo", "colors", "brand", "icon"], step: 3 },
       { q: "What link do I send my team?", a: "Branding → Your team app: sign in and get the app from one link.", k: ["team link", "sign in link", "login link", "install app", "download app"], step: 1 },
       { q: "How do people install the app?", a: "Send them the link from Branding → Your team app; the page has a one-tap install (or the iPhone steps).", k: ["install", "download", "phone app", "home screen"], step: 1 },
+      { q: "How do I ask for a design change?", a: "Branding → Request a branding change.", k: ["request change", "design change", "look", "sign in page"], step: 2 },
     ],
     keywords: ["branding", "logo", "colors", "app name", "install"],
   },
