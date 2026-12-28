@@ -2,7 +2,8 @@
 // Rules and request shapes: _shared/calendarOAuth.ts (tested).
 import { PROVIDERS, TOKEN_URL, tokenBody, googleBusy, microsoftBusy, eventBody, eventHash, pushStep, eventUrl, type Provider, type AppEvent } from "./calendarOAuth.ts";
 
-export const REDIRECT = `${Deno.env.get("SUPABASE_URL")}/functions/v1/calendar-oauth`;
+// Google needs the return address on a domain we own: the app page /oauth/calendar hands code + state to calendar-oauth.
+export const REDIRECT = `${Deno.env.get("APP_URL") || "https://newlight-app.com"}/oauth/calendar`;
 export function creds(p: Provider): { clientId: string; clientSecret: string } | null {
   const id = Deno.env.get(p === "google" ? "GOOGLE_CLIENT_ID" : "MS_CLIENT_ID"), sec = Deno.env.get(p === "google" ? "GOOGLE_CLIENT_SECRET" : "MS_CLIENT_SECRET");
   return id && sec ? { clientId: id, clientSecret: sec } : null;
