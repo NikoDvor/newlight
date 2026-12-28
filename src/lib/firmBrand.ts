@@ -116,3 +116,16 @@ export function resetBrand() {
 
 /** A firm's own app address: a real host name, never one of NewLight's. */
 export const appDomainOk = (d: string) => /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(d) && !/newlight/i.test(d);
+
+/** Dec 28 2026 (Niko): which "Get the app" help the firm's landing page shows on this device. */
+export type InstallMode = "hidden" | "button" | "ios" | "other";
+export function installMode(d: { installed: boolean; canInstall: boolean; ios: boolean; inApp?: boolean }): InstallMode {
+  if (d.installed) return "hidden";
+  if (d.canInstall) return "button";
+  if (d.ios) return "ios";
+  return "other";
+}
+/** The one link a firm sends its team: sign-in + get-the-app page. Own domain when set, else /login/<slug>. */
+export function teamAppLink(b: Pick<FirmBrand, "slug" | "firm_id" | "domain">, origin: string): string {
+  return b.domain && appDomainOk(b.domain) ? `https://${b.domain}` : `${origin}${loginPath(b)}`;
+}

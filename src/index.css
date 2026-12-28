@@ -1446,3 +1446,17 @@
    together on phones. Zero specificity, so any padding class on a cell still wins. */
 :where(.firm-shell) :where(th, td) { padding-left: 0.6rem; }
 :where(.firm-shell) :where(th:first-child, td:first-child) { padding-left: 0; }
+
+/* Dec 28 2026 (Niko): glass sidebar — the 3D breathing background shows through the empty part of the sidebar on
+   desktop, with no edge line. Menu items keep a dark tint behind them (.nl-sidebar-tint) that fades out below the last
+   item, so the more of the sidebar is empty, the more background shows. Mobile keeps the solid drawer. */
+@media (min-width: 768px) {
+  .nl-glass-sidebar,
+  .nl-glass-sidebar.group-data-\[side\=left\]\:border-r { border-right-width: 0 !important; box-shadow: none !important; }
+  .nl-glass-sidebar [data-sidebar="sidebar"]:not([data-mobile]) { background: transparent !important; }
+  .nl-sidebar-solid { background: hsla(220, 40%, 7%, .9); }
+  .nl-sidebar-tint {
+    background: linear-gradient(180deg, hsla(220, 40%, 7%, .9) 0, hsla(220, 40%, 7%, .9) calc(100% - 64px), hsla(220, 40%, 7%, 0) 100%);
+    padding-bottom: 64px;
+  }
+}

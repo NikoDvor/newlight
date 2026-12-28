@@ -560,11 +560,18 @@ export default function FirmActivation() {
                 <Field label="Their own app address (optional)"><Input className={inputCls} placeholder="app.theirfirm.com" value={s.app_domain} onChange={(e) => set("app_domain", e.target.value)} /></Field>
               </div>
               <BrandPreview s={s} clientId={clientId} />
-              <div className="mt-4">
-                <Field label="Notes on how they want the app to look (NewLight applies these by hand)">
-                  <textarea rows={3} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="e.g. Light background, our navy on the sidebar, rounder buttons, use our font (Montserrat), show our tagline on the sign-in page…" value={s.look_notes} onChange={(e) => { set("look_notes", e.target.value); if (s.look_notes_done) set("look_notes_done", false); }} />
+              <div className="mt-4 space-y-3">
+                <p className="text-xs font-semibold text-white/80">Branding requests (NewLight applies these by hand)</p>
+                <Field label="Sign-in & landing page — welcome headline, short line, background or photo">
+                  <textarea rows={2} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="e.g. Headline 'Welcome to the Clark team', our office photo behind it, keep it dark…" value={s.landing_notes || ""} onChange={(e) => { set("landing_notes", e.target.value); if (s.look_notes_done) set("look_notes_done", false); }} />
                 </Field>
-                {s.look_notes.trim() && <p className="mt-1 text-[11px] text-white/45">Shows on NewLight's Branding page for this firm until someone marks it done.</p>}
+                <Field label="App look — colors, sidebar, buttons, fonts">
+                  <textarea rows={2} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="e.g. Light background, our navy on the sidebar, rounder buttons, use our font (Montserrat)…" value={s.look_notes} onChange={(e) => { set("look_notes", e.target.value); if (s.look_notes_done) set("look_notes_done", false); }} />
+                </Field>
+                <Field label="Something else">
+                  <textarea rows={2} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="Anything else about how their app should look" value={s.other_brand_notes || ""} onChange={(e) => { set("other_brand_notes", e.target.value); if (s.look_notes_done) set("look_notes_done", false); }} />
+                </Field>
+                {(s.look_notes.trim() || (s.landing_notes || "").trim() || (s.other_brand_notes || "").trim()) && <p className="text-[11px] text-white/45">Shows on NewLight's Branding page and at the top of AI Growth Advisor → Today until someone marks it done. Public page words stay factual — no performance claims or testimonials.</p>}
               </div>
             </div>
           </div>

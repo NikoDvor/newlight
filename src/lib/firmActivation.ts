@@ -66,7 +66,7 @@ export interface Firm4State {
   // Dec 26 2026 (white label): what the firm's team sees on its own sign-in page and installed app.
   app_name: string; login_text: string; app_domain: string;
   // Their wishes for the app's look (fonts, light/dark, layout…): NewLight staff apply them by hand later.
-  look_notes: string; look_notes_done: boolean;
+  look_notes: string; look_notes_done: boolean; landing_notes: string; other_brand_notes: string;
   // Dec 26 2026 (Niko): who adds the web address records (DNS) for their email and app address.
   dns_by: "" | "newlight" | "their_it"; dns_it_name: string; dns_it_email: string;
   // 3 · Get Found
@@ -107,7 +107,7 @@ export function emptyFirm4(): Firm4State {
     business_name: "", legal_name: "", owner_name: "", owner_email: "", owner_phone: "", website: "", city: "", state: "", crd: "",
     firm_type: "", package: "", is_demo: false,
     registration: "", broker_dealer: "", license_states: "", aum_or_premium: "", clients_count: "", compliance_name: "", compliance_email: "",
-    approval_process: "", approval_days: "", archiving_vendor: "", adv_link: "", crs_link: "", disclosures: "", brand_colors: "", logo_url: "", app_name: "", login_text: "", app_domain: "", look_notes: "", look_notes_done: false, dns_by: "", dns_it_name: "", dns_it_email: "",
+    approval_process: "", approval_days: "", archiving_vendor: "", adv_link: "", crs_link: "", disclosures: "", brand_colors: "", logo_url: "", app_name: "", login_text: "", app_domain: "", look_notes: "", look_notes_done: false, landing_notes: "", other_brand_notes: "", dns_by: "", dns_it_name: "", dns_it_email: "",
     access1: access(STEP1_ACCESS), target_cities: "", audiences: "", review_sites: "",
     access2: access(STEP2_ACCESS), ad_budget: "", ad_payer: "", approved_offers: "", landing_domain: "", lead_routing: "",
     team: [], payout_approver: "",

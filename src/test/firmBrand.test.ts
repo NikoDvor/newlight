@@ -58,3 +58,18 @@ it("reads a logo's main colors, skipping white and grey", () => {
   expect(c[0]).toBe("#0B3D91");
   expect(c).not.toContain("#FFFFFF");
 });
+
+import { installMode, teamAppLink } from "@/lib/firmBrand";
+describe("firm landing page — get the app", () => {
+  it("picks the right install help", () => {
+    expect(installMode({ installed: true, canInstall: true, ios: false })).toBe("hidden");
+    expect(installMode({ installed: false, canInstall: true, ios: false })).toBe("button");
+    expect(installMode({ installed: false, canInstall: false, ios: true })).toBe("ios");
+    expect(installMode({ installed: false, canInstall: false, ios: false })).toBe("other");
+  });
+  it("sends the firm's own address when set, else its /login link", () => {
+    expect(teamAppLink({ slug: "clark", firm_id: "f1", domain: "app.clarkwealth.com" }, "https://newlight-app.com")).toBe("https://app.clarkwealth.com");
+    expect(teamAppLink({ slug: "clark", firm_id: "f1", domain: null }, "https://newlight-app.com")).toBe("https://newlight-app.com/login/clark");
+    expect(teamAppLink({ slug: "clark", firm_id: "f1", domain: "newlight-app.com" }, "https://newlight-app.com")).toBe("https://newlight-app.com/login/clark");
+  });
+});

@@ -88,9 +88,11 @@ export const adminGroups: NavGroup[] = [
 ];
 
 /** Optional overrides let a firm account reuse this sidebar (Dec 15 2026). With no props it is NewLight's admin. */
-export interface AdminSidebarProps { groups?: NavGroup[]; root?: string; brandTitle?: string; brandSubtitle?: string; brandLogo?: string | null }
+export interface AdminSidebarProps { groups?: NavGroup[]; root?: string; brandTitle?: string; brandSubtitle?: string; brandLogo?: string | null; brandColor?: string | null }
 
-export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle = "NewLight", brandSubtitle = "Admin Portal", brandLogo = null }: AdminSidebarProps = {}) {
+export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle = "NewLight", brandSubtitle = "Admin Portal", brandLogo = null, brandColor = null }: AdminSidebarProps = {}) {
+  // Glow color for the see-through part of the sidebar: the firm's brand color, else NewLight blue (hex only).
+  const glow = brandColor && /^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : "#3b9cff";
   const location = useLocation();
   const navigate = useNavigate();
   const { state, toggleSidebar } = useSidebar();
@@ -191,15 +193,16 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
   };
 
   return (
-    <Sidebar collapsible="icon" className="border-r-0 overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none" style={{
+    <Sidebar collapsible="icon" className="nl-glass-sidebar border-r-0 overflow-hidden">
+      {/* Mobile drawer keeps the solid look; on desktop the 3D background shows through (index.css .nl-glass-sidebar). */}
+      <div className="absolute inset-0 pointer-events-none md:hidden" style={{
         background: "linear-gradient(170deg, hsl(218 30% 14%) 0%, hsl(220 35% 10%) 50%, hsl(222 40% 8%) 100%)"
       }} />
-      <div className="absolute top-0 left-0 right-0 h-40 pointer-events-none opacity-30" style={{
-        background: "radial-gradient(ellipse at 50% 0%, hsla(211,96%,60%,.4), transparent 70%)"
+      <div className="absolute inset-x-0 bottom-0 h-1/2 pointer-events-none hidden md:block" style={{
+        background: `radial-gradient(ellipse 120% 70% at 50% 100%, ${glow}26, transparent 70%)`
       }} />
 
-      <SidebarHeader className="p-3 relative z-10">
+      <SidebarHeader className="nl-sidebar-solid p-3 relative z-10">
         <div className="flex items-center justify-between px-2 py-1">
           {brandLogo ? (
             // Dec 26 2026: a firm's own logo replaces the NewLight mark (white label).
@@ -235,7 +238,7 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
       </SidebarHeader>
 
       <SidebarContent className="px-2 relative z-10 overflow-y-auto max-h-screen overscroll-contain">
-        {groups.map(renderGroup)}
+        <div className="nl-sidebar-tint">{groups.map(renderGroup)}</div>
       </SidebarContent>
 
       {/* Footer (Dec 10 2026, Jordan): Settings gear bottom-left, collapse arrow bottom-right — icons only.

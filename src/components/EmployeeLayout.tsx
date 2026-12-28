@@ -74,9 +74,10 @@ function EmployeeSidebar({ offset }: { offset?: boolean }) {
   );
 
   return (
-    <Sidebar collapsible="icon" className={`border-r border-border/50 ${offset ? "md:top-8 md:h-[calc(100svh-2rem)]" : ""}`}>
-      <SidebarContent className="bg-background/95 flex flex-col">
-        <SidebarGroup className="flex-1">
+    <Sidebar collapsible="icon" className={`nl-glass-sidebar border-r border-border/50 ${offset ? "md:top-8 md:h-[calc(100svh-2rem)]" : ""}`}>
+      <SidebarContent className="bg-background/95 md:bg-transparent flex flex-col">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-1/2 md:block" style={{ background: "radial-gradient(ellipse 120% 70% at 50% 100%, #3b9cff26, transparent 70%)" }} />
+        <SidebarGroup className="nl-sidebar-tint relative">
           <div className="px-3 py-4 flex items-center gap-2">
             <img src={newlightLogo} alt="NewLight" className="h-7 w-auto object-contain" />
             <span className="text-xs font-bold text-foreground/80 group-data-[collapsible=icon]:hidden">Employee Portal</span>

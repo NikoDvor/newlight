@@ -232,7 +232,7 @@ export default function FirmAdminLayout() {
     <SidebarProvider>
       <NeuralBackground />
       <div className="nl-shell relative z-[1] min-h-screen flex w-full">
-        <AdminSidebar groups={groups} root="/firm" brandLogo={brand?.logo || null} brandTitle={brand?.name || firm.business_name} brandSubtitle={`${typeLabel(firm.firm_type)} · ${pkgLabel(firm.service_package)}`} />
+        <AdminSidebar groups={groups} root="/firm" brandColor={brand?.color || null} brandLogo={brand?.logo || null} brandTitle={brand?.name || firm.business_name} brandSubtitle={`${typeLabel(firm.firm_type)} · ${pkgLabel(firm.service_package)}`} />
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b relative z-10" style={{
             background: "hsla(218,42%,8%,.97)", backdropFilter: "blur(28px) saturate(1.6)",

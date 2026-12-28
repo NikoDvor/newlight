@@ -103,7 +103,7 @@ export function FirmSetupBoard() {
         autopilotOn: !!(ds.autopilot && (ds.autopilot.on || ds.autopilot.enabled)), sponsorFeedLoaded: feedLoaded,
         emailDomain: String(form.email_domain || s.sending_domain || ""), sendingStatus: s.sending_domain_status || null,
         dnsBy: String(form.dns_by || ""), dnsItEmail: String(form.dns_it_email || ""), appDomain: String(b.app_domain || ""),
-        lookNotesOpen: !!String(form.look_notes || "").trim() && !form.look_notes_done, manualDone: form.setup_done || {},
+        lookNotesOpen: !!(String(form.look_notes || "") + String(form.landing_notes || "") + String(form.other_brand_notes || "")).trim() && !form.look_notes_done, manualDone: form.setup_done || {},
         approvalsWaitingOld: ap.filter((x: any) => x.status === "in_review" && x.submitted_at && now.getTime() - new Date(x.submitted_at).getTime() > 2 * 86400000).length,
         approvalsChanges: ap.filter((x: any) => x.status === "changes_requested").length, intakeReview: (IN.get(f.id) || []).length,
         monitorOverdue: (M.get(f.id) || []).length, supportOpen: (SU.get(f.id) || []).length, lastSignIn,
