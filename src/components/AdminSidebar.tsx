@@ -174,13 +174,11 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
         {!collapsed && (
           <button
             onClick={() => toggleGroup(group.label)}
-            className={`group/gh flex items-center gap-2.5 w-full rounded-xl px-3 py-2.5 min-h-[44px] text-[11.5px] font-semibold uppercase tracking-[0.14em] transition-colors ${isOpen ? "text-white/80" : "text-white/55 hover:text-white/80 hover:bg-white/[0.05]"}`}
+            className={`group/gh flex items-center gap-2 w-full rounded-xl px-3 py-2.5 min-h-[44px] text-[13px] font-semibold transition-all duration-200 ${isOpen ? "text-white" : "text-white/60 hover:text-white hover:bg-white/[0.08]"}`}
           >
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] ring-1 ring-white/10 group-hover/gh:bg-[hsla(211,96%,60%,.15)]">
-              <GIcon className="h-4 w-4 text-[hsl(var(--nl-neon))]" />
-            </span>
+            <GIcon className="h-4 w-4 shrink-0 transition-all duration-200 group-hover/gh:drop-shadow-[0_0_5px_hsla(211,96%,60%,.4)] group-hover/gh:scale-110" />
             <span className="flex-1 text-left">{group.label}</span>
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${isOpen ? "" : "-rotate-90"}`} />
+            <ChevronDown className={`h-3.5 w-3.5 text-white/40 transition-transform duration-200 ${isOpen ? "" : "-rotate-90"}`} />
           </button>
         )}
         {(collapsed || isOpen) && (

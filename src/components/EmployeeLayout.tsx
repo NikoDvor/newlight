@@ -90,8 +90,8 @@ function EmployeeSidebar({ offset }: { offset?: boolean }) {
                 <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
                   {(() => { const GIcon = groupIcon(g.label, g.items[0]?.icon); return (
                   <button type="button" onClick={() => setOpen((o) => ({ ...o, [g.label]: !o[g.label] }))} aria-expanded={!!open[g.label]}
-                    className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] hover:bg-white/[0.05] hover:text-foreground ${open[g.label] ? "text-foreground/85" : "text-muted-foreground"}`}>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] ring-1 ring-white/10"><GIcon className="h-4 w-4 text-[hsl(var(--nl-neon))]" /></span>
+                    className={`flex h-10 w-full items-center gap-2 rounded-md px-2 text-[14px] font-medium hover:bg-white/[0.05] hover:text-foreground ${open[g.label] ? "text-foreground" : "text-muted-foreground"}`}>
+                    <GIcon className="h-[18px] w-[18px] shrink-0" />
                     <span className="flex-1 text-left">{g.label}</span>
                     <ChevronRight className={`h-3.5 w-3.5 transition-transform ${open[g.label] ? "rotate-90" : ""}`} />
                   </button>); })()}
