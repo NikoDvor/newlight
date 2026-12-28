@@ -128,8 +128,8 @@ export const SALES: GuideEntry[] = [
     paths: ["/employee/training"], title: "Training Center",
     summary: "Get certified to sell: your path through the modules, quizzes and badges.",
     steps: [
-      { find: "// Your path", title: "Your path", body: "The modules in order. Start here, then work down." },
-      { find: "// Badges", title: "Badges", body: "Earned as you finish modules and quizzes." },
+      { find: "Start here", title: "Your path", body: "The modules in order. Start here, then work down." },
+      { find: "First Step", title: "Badges", body: "Earned as you finish modules and quizzes." },
     ],
     qa: [{ q: "Where is training?", a: "My Account → Training Center.", k: ["training", "learn", "course", "certified", "modules"] }],
     keywords: ["training", "certification", "modules", "quiz"],
