@@ -107,7 +107,7 @@ export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
 export const isWriteRpc = (fn: string) =>
   /^(nl_|firm_|admin_)?(save|delete|log|mark|update|set|activate|submit|send|create|claim|reassign|approve|book|assign)_/.test(fn) ||
   /_(save|delete|end|skip|countersign|import|pull|pull_now|move|assign|refresh_status|offboard_assets|reactivation)$/.test(fn);
-export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["calendar-busy-sync", "invite-user", "firm-lead-finder", "nl-billing", "studio-ai", "compliance-ai-review", "site-compliance-crawl",
+export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["calendar-busy-sync", "push-send", "invite-user", "firm-lead-finder", "nl-billing", "studio-ai", "compliance-ai-review", "site-compliance-crawl",
   // Dec 26 2026 audit: firm functions called from inside a firm account (each checks the caller's access to client_id itself).
   // Before this the two-step screen, in-app calling, practice rounds and CRM / sending-domain setup were refused inside firms.
   "firm-two-step", "voice-call", "voice-setup", "practice-bot", "firm-crm-connect", "firm-crm-feed-sync", "firm-sending-domain", "crm-hub"]);

@@ -1,3 +1,4 @@
+import { PushToggle } from "@/components/PushToggle";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CalendarDays, Loader2 } from "lucide-react";
@@ -155,6 +156,7 @@ export function AdminNotifications() {
   return (
     <div className="space-y-4">
       <NewLightHero title="Notifications" subtitle="NewLight's alerts and the team's live lead activity" />
+      <div className="flex justify-end"><PushToggle /></div>
       <Wrapped><NewLightNotifications /></Wrapped>
       <h2 className="text-sm font-semibold text-white pt-2">Live feed · what the team is doing on leads</h2>
       <Wrapped><AgencyLiveActivity /></Wrapped>

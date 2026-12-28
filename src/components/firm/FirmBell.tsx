@@ -1,3 +1,4 @@
+import { PushToggle } from "@/components/PushToggle";
 // The firm's own bell (Dec 26 2026, Niko: everything between NewLight and the sub-accounts). Shows what the marketing
 // team sends the firm — content waiting for approval, content live, work done, reports sent, help replies — live.
 // Rows: notifications with the firm's client_id; recipient null = the firm's managers, a user id = that person.
@@ -48,6 +49,7 @@ export function FirmBell({ clientId, userId, managers }: { clientId: string; use
           <div className="absolute right-0 z-50 mt-2 w-[min(92vw,360px)] overflow-hidden rounded-xl border border-white/10 shadow-2xl" style={{ background: "hsl(218,42%,10%)" }}>
             <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
               <p className="text-xs font-semibold text-white">Notifications</p>
+              <PushToggle compact />
               {unread > 0 && <button onClick={() => mark(rows.filter((r) => !r.is_read).map((r) => r.id))} className="inline-flex items-center gap-1 text-[11px] text-white/55 hover:text-white"><CheckCheck className="h-3 w-3" />Mark all read</button>}
             </div>
             <div className="max-h-[420px] overflow-y-auto">
