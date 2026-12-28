@@ -24,14 +24,20 @@ export function findTarget(find: string | undefined): HTMLElement | null {
   const visible = (el: Element | null): el is HTMLElement => !!el && (el as HTMLElement).offsetParent !== null;
   if (find === "h1") { const h = main.querySelector("h1"); return visible(h) ? h : null; }
   if (/^[#[.]/.test(find)) { const el = document.querySelector(find); return visible(el) ? el : null; }
+  // Walk text nodes only (fast even on pages with thousands of rows) and keep the shortest match.
   const want = find.toLowerCase();
-  let best: HTMLElement | null = null, bestLen = 1e9;
-  for (const el of main.querySelectorAll<HTMLElement>("h1,h2,h3,h4,p,span,div,button,[role=tab],label,th,a,li")) {
-    if (el.offsetParent === null) continue;
-    const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent || "").join("").trim().toLowerCase();
-    const t = own || (el.children.length <= 2 ? (el.innerText || "").trim().toLowerCase() : "");
-    if (!t || !t.startsWith(want) || t.length > want.length + 80) continue;
-    if (t.length < bestLen) { best = el; bestLen = t.length; }
+  let best: HTMLElement | null = null, bestLen = 1e9, seen = 0;
+  const walker = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+  for (let n = walker.nextNode(); n && seen < 6000; n = walker.nextNode()) {
+    seen++;
+    const raw = n.nodeValue;
+    if (!raw || raw.length < want.length) continue;
+    const t = raw.trim().toLowerCase();
+    if (!t.startsWith(want) || t.length > want.length + 80 || t.length >= bestLen) continue;
+    const el = n.parentElement;
+    if (!el || el.offsetParent === null) continue;
+    best = el; bestLen = t.length;
+    if (t.length === want.length) break;
   }
   if (!best) return null;
   if (best.closest("button,[role=tab],a")) return best.closest("button,[role=tab],a") as HTMLElement;
@@ -133,19 +139,25 @@ export function GuideTour({ portal, isStaff }: { portal: Portal; isStaff: boolea
   useLayoutEffect(() => {
     setRect(null);
     if (!step || location.pathname !== step.route) return;
-    let cancelled = false, tries = 0, el: HTMLElement | null = null, tabbed = false;
-    const measure = () => { if (!cancelled && el) { const r = el.getBoundingClientRect(); if (r.width && r.height) setRect({ top: r.top, left: r.left, width: r.width, height: r.height }); } };
+    let cancelled = false, tries = 0, el: HTMLElement | null = null, tabbed = false, rescrolls = 0;
+    // Pages keep loading after the spot is found (things above it grow), so bring it back into view when it moves off.
+    const measure = (fix = false) => {
+      if (cancelled || !el) return;
+      let r = el.getBoundingClientRect();
+      if (fix && rescrolls < 4 && (r.top < 64 || r.bottom > window.innerHeight - 24)) { rescrolls++; el.scrollIntoView({ block: "center" }); r = el.getBoundingClientRect(); }
+      if (r.width && r.height) setRect({ top: r.top, left: r.left, width: r.width, height: r.height });
+    };
     const look = () => {
       if (cancelled) return;
       if (step.tab && !tabbed && tries > 2) { openTab(step.tab); tabbed = true; }
       el = findTarget(step.find);
       if (el) {
         el.scrollIntoView({ block: "center", behavior: "smooth" });
-        [300, 700, 1300, 2200].forEach((ms) => setTimeout(measure, ms));
+        [300, 700, 1300, 2200, 3200, 4500].forEach((ms) => setTimeout(() => measure(true), ms));
       } else if (tries++ < 22) setTimeout(look, 200);
     };
     look();
-    const onMove = () => measure();
+    const onMove = () => measure(false);
     window.addEventListener("resize", onMove);
     const main = document.querySelector("main");
     main?.addEventListener("scroll", onMove, { passive: true });
