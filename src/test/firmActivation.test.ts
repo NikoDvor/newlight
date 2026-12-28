@@ -60,3 +60,18 @@ describe("firm roles, software and checklist (Dec 14)", () => {
     expect(f.package).toBe("enterprise");
   });
 });
+
+import { firmTimezone } from "@/lib/firmActivation";
+describe("firm time zone at activation", () => {
+  it("uses the firm's state, not NewLight's Pacific default", () => {
+    expect(firmTimezone("MA", "America/Los_Angeles")).toBe("America/New_York");
+    expect(firmTimezone("Massachusetts", null)).toBe("America/New_York");
+    expect(firmTimezone("TX", null)).toBe("America/Chicago");
+    expect(firmTimezone("CA", "America/Los_Angeles")).toBe("America/Los_Angeles");
+  });
+  it("keeps a zone someone set on purpose, and falls back when the state is unknown", () => {
+    expect(firmTimezone("MA", "America/Denver")).toBe("America/Denver");
+    expect(firmTimezone("", null)).toBe("America/Los_Angeles");
+    expect(firmTimezone("Ontario", "America/Los_Angeles")).toBe("America/Los_Angeles");
+  });
+});

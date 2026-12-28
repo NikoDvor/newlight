@@ -5,6 +5,7 @@ import { formTemplate, type FormField, type FormKind } from "@/lib/firmForms";
 import { PACKAGES, type FirmTypeKey, type PackageKey } from "@/lib/subAccountPlan";
 import { emptyRecruiterSetup, recruiterWaiting, type RecruiterSetup } from "@/lib/recruiterSettings";
 import { starterPlaybook, type Playbook } from "@/lib/firmPlaybook";
+import { tzForState } from "@/lib/outreach";
 
 export type AccessStatus = "" | "requested" | "granted" | "na";
 export interface AccessRow { status: AccessStatus; by: string; date: string; note: string }
@@ -190,4 +191,24 @@ export function prefillFirm4(s: Firm4State, src: { client?: any; lead?: any; dea
   next.is_demo = s.is_demo || !!c.is_demo;
   if (d.client_is_finra_member && !s.registration) next.registration = "Broker-dealer affiliated (FINRA member)";
   return next;
+}
+
+// Dec 28 2026 (scan): a firm's calendar took NewLight's default zone (Pacific) — a Boston firm's 9–5 opened 12–8 PM
+// Eastern. Activation now picks the zone from the firm's state (code or full name); a zone someone set on purpose
+// (anything but the Pacific default) is kept.
+const STATE_NAMES: Record<string, string> = {
+  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO", connecticut: "CT", delaware: "DE",
+  "district of columbia": "DC", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA",
+  kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD", massachusetts: "MA", michigan: "MI", minnesota: "MN",
+  mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ",
+  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR",
+  pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT",
+  vermont: "VT", virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+};
+export function firmTimezone(state: string | null | undefined, current: string | null | undefined): string {
+  if (current && current !== "America/Los_Angeles") return current;
+  const raw = (state || "").trim();
+  if (!raw) return current || "America/Los_Angeles";
+  const code = raw.length === 2 ? raw.toUpperCase() : STATE_NAMES[raw.toLowerCase()] || "";
+  return code ? tzForState(code) : current || "America/Los_Angeles";
 }

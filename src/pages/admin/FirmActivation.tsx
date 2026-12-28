@@ -25,7 +25,7 @@ import { PlaybookEditor } from "@/components/firm/PlaybookEditor";
 import { starterPlaybook, normalizePlaybook } from "@/lib/firmPlaybook";
 import {
   emptyFirm4, stagesFor, stepsForPackage, waitingItems, prefillFirm4, payWarning, templatesFor, formsFor,
-  rolesFor, crmOptions, crmSync, PAY_TYPES, type Firm4State, type AccessRow, type StageId, type TeamRow,
+  rolesFor, crmOptions, crmSync, PAY_TYPES, firmTimezone, type Firm4State, type AccessRow, type StageId, type TeamRow,
 } from "@/lib/firmActivation";
 import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER_DOCS } from "@/lib/firmDemoSeed";
 import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
@@ -208,7 +208,7 @@ export default function FirmActivation() {
     let slug = slugBase;
     for (let n = 2; n < 60; n++) { const { data } = await db.from("clients").select("id").eq("workspace_slug", slug).maybeSingle(); if (!data) break; slug = `${slugBase}-${n}`; }
     const { data, error } = await db.from("clients").insert({
-      business_name: s.business_name, workspace_slug: slug, timezone: "America/Los_Angeles", service_package: s.package, active_steps: steps,
+      business_name: s.business_name, workspace_slug: slug, timezone: firmTimezone(s.state, null), service_package: s.package, active_steps: steps,
       firm_type: s.firm_type, is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null,
       website_url: s.website || null, industry: "Financial services", primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, status: "provisioning",
     }).select("id").single();
@@ -346,7 +346,11 @@ export default function FirmActivation() {
       let seeded = "";
       if (s.is_demo && s.firm_type) seeded = await seedDemo(id, s);
       if (!s.is_demo) {
-        const { data: cRow } = await db.from("clients").select("timezone").eq("id", id).maybeSingle();
+        const { data: cRow0 } = await db.from("clients").select("timezone").eq("id", id).maybeSingle();
+        // The firm's own zone (from its state), not NewLight's Pacific default — calendars and calling hours follow it.
+        const tz = firmTimezone(s.state, cRow0?.timezone);
+        if (tz !== cRow0?.timezone) await db.from("clients").update({ timezone: tz }).eq("id", id);
+        const cRow = { timezone: tz };
         const ownerRole = rolesFor(s.firm_type).find((r) => /owner/i.test(r)) || "Owner / principal";
         setReport(await goLive({
           clientId: id, ownerName: s.owner_name.trim(), ownerEmail: s.owner_email, ownerPhone: s.owner_phone, ownerRole,
