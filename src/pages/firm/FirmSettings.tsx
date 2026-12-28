@@ -252,10 +252,10 @@ function TwoStepSetting() {
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-white/70">
       <span className="font-semibold text-white/80">Two-step sign-in:</span>
-      <select className={sel} value={v.scope} onChange={(e) => save({ ...v, scope: e.target.value })}>
-        <option value="none" className="bg-slate-900">Off</option><option value="owner" className="bg-slate-900">Sub-account owner only</option><option value="all" className="bg-slate-900">Every employee</option>
+      <select className={sel} value={v.scope === "all" ? "all" : "owner"} onChange={(e) => save({ ...v, scope: e.target.value })}>
+        <option value="owner" className="bg-slate-900">Owner and managers (always on)</option><option value="all" className="bg-slate-900">Every employee</option>
       </select>
-      <select className={sel} disabled={v.scope === "none"} value={v.method} onChange={(e) => save({ ...v, method: e.target.value })}>
+      <select className={sel} value={v.method} onChange={(e) => save({ ...v, method: e.target.value })}>
         <option value="email" className="bg-slate-900">Code by email</option><option value="sms" className="bg-slate-900">Code by text message</option>
       </select>
     </div>

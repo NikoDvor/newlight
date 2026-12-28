@@ -24,7 +24,7 @@ import { DEMO_PKGS, demoLocked, getDemoPkg, pkgLabelOf, setDemoPkg, unlockedBy }
 import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
 import { useIdleSignOut } from "@/components/firm/FirmMfa";
-import { TwoStepScreen, useTwoStep } from "@/components/firm/FirmTwoStep";
+import { TwoStepScreen, useStaffTwoStep, useTwoStep } from "@/components/firm/FirmTwoStep";
 import { applyBrand, cleanBrand, rememberBrand, resetBrand, type FirmBrand } from "@/lib/firmBrand";
 import { watchFirmWords } from "@/lib/firmWords";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
@@ -104,6 +104,7 @@ export default function FirmAdminLayout() {
     return () => { live = false; resetBrand(); };
   }, [firm?.id, isAdmin]);
   const twoStep = useTwoStep(!isAdmin && firm ? firm.id : null, user?.id);
+  const staffStep = useStaffTwoStep(isAdmin, user?.id);
   const mfa = { state: twoStep.state };
   useIdleSignOut(twoStep.info.required, signOut);
   const mfaOk = mfa.state === "ok";
@@ -209,6 +210,11 @@ export default function FirmAdminLayout() {
     );
   }
 
+  // Dec 28 2026: NewLight staff opening a firm directly pass the same staff code first (12-hour session).
+  if (isAdmin && staffStep.state !== "ok") {
+    if (staffStep.state === "checking") return null;
+    return <><NeuralBackground /><div className="relative z-[1]"><TwoStepScreen staff clientId={null} method="email" onDone={() => void staffStep.recheck()} onSignOut={() => void signOut()} /></div></>;
+  }
   if (twoStep.state !== "ok") {
     if (twoStep.state === "checking") return null;
     return <><NeuralBackground /><div className="relative z-[1]"><TwoStepScreen clientId={firm!.id} method={twoStep.info.method} onDone={() => void twoStep.recheck()} onSignOut={() => void signOut()} /></div></>;

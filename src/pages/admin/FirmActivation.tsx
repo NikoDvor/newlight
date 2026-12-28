@@ -318,7 +318,7 @@ export default function FirmActivation() {
       }
       // Dec 23 2026: two-step sign-in choice → firm_compliance_settings (read by firm-two-step and the database policies).
       {
-        const { error: te } = await db.from("firm_compliance_settings").upsert({ client_id: id, two_step_scope: s.two_step_scope || "none", two_step_method: s.two_step_method || "email" }, { onConflict: "client_id" });
+        const { error: te } = await db.from("firm_compliance_settings").upsert({ client_id: id, two_step_scope: s.two_step_scope === "all" ? "all" : "owner", two_step_method: s.two_step_method || "email" }, { onConflict: "client_id" });
         if (te) toast.error(`Two-step setting not saved: ${te.message}`);
       }
       // Dec 23 2026: the firm Dialer's settings → firm_compliance_settings (hours now; the full JSON once dialer_settings exists).
@@ -681,10 +681,10 @@ export default function FirmActivation() {
               <p className="text-sm font-bold text-white">Two-step sign-in</p>
               <p className="mt-1 text-xs text-white/50">A 6-digit code sent by email or text at each sign-in. Most firms' compliance rules expect it for anyone who can see client information.</p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                <Field label="Who needs it"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.two_step_scope || "none"} onChange={(e) => set("two_step_scope", e.target.value as any)}>{SCOPES.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">{o.l}</option>)}</select></Field>
-                <Field label="How the code is sent"><select disabled={(s.two_step_scope || "none") === "none"} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.two_step_method || "email"} onChange={(e) => set("two_step_method", e.target.value as any)}>{METHODS.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">{o.l}</option>)}</select></Field>
+                <Field label="Who needs it"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.two_step_scope === "all" ? "all" : "owner"} onChange={(e) => set("two_step_scope", e.target.value as any)}>{SCOPES.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">{o.l}</option>)}</select></Field>
+                <Field label="How the code is sent"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.two_step_method || "email"} onChange={(e) => set("two_step_method", e.target.value as any)}>{METHODS.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">{o.l}</option>)}</select></Field>
               </div>
-              {s.two_step_method === "sms" && (s.two_step_scope || "none") !== "none" && <p className="mt-2 text-[11px] text-white/45">Everyone it applies to needs a mobile number on their team profile.</p>}
+              {s.two_step_method === "sms" && <p className="mt-2 text-[11px] text-white/45">Everyone it applies to needs a mobile number on their team profile.</p>}
             </div>
           </div>
         )}

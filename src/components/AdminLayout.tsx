@@ -1,3 +1,4 @@
+import { StaffTwoStepGate } from "@/components/firm/FirmTwoStep";
 import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSalesmanHome } from "@/components/SalesmanGuard";
@@ -41,6 +42,7 @@ export function AdminLayout() {
   }
 
   return (
+    <StaffTwoStepGate enabled userId={user?.id} signOut={() => void signOut()}>
     <SidebarProvider>
       <NeuralBackground />
       <div className="nl-shell relative z-[1] min-h-screen flex w-full">
@@ -102,5 +104,6 @@ export function AdminLayout() {
         </div>
       </div>
     </SidebarProvider>
+    </StaffTwoStepGate>
   );
 }

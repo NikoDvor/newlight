@@ -2,7 +2,7 @@
 // or Settings → Team logins): sub-account owner only, or every employee. The code goes to the person's email or phone,
 // whichever the firm picked; no authenticator app or QR code. Server: firm-two-step + firm_two_step_status; the
 // database's "two-step sign-in" policies read the verified session (migration 0097).
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { cleanCode, codeReady } from "@/lib/mfa";
@@ -26,7 +26,8 @@ export function useTwoStep(clientId: string | null | undefined, userId: string |
   return { state, info, recheck: check };
 }
 
-export function TwoStepScreen({ clientId, method, onDone, onSignOut }: { clientId: string; method: string | null; onDone: () => void; onSignOut: () => void }) {
+export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = false }: { clientId: string | null; method: string | null; onDone: () => void; onSignOut: () => void; staff?: boolean }) {
+  const who = staff ? { staff: true } : { client_id: clientId };
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,18 +36,18 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut }: { clientI
 
   const send = useCallback(async () => {
     setBusy(true); setErr(null);
-    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { client_id: clientId, action: "send" } });
+    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "send" } });
     setBusy(false);
     if (error || data?.error) { setErr(data?.error || "Couldn't send the code. Try again."); return; }
     if (data?.required === false) { onDone(); return; }
     setSentTo(data?.sent_to || null);
-  }, [clientId, onDone]);
+  }, [clientId, onDone, staff]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!sentOnce.current) { sentOnce.current = true; send(); } }, [send]);
 
   const verify = async () => {
     if (!codeReady(code)) return;
     setBusy(true); setErr(null);
-    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { client_id: clientId, action: "verify", code: cleanCode(code) } });
+    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "verify", code: cleanCode(code) } });
     setBusy(false);
     if (error || data?.error) { setErr(data?.error || "That code didn't work."); setCode(""); return; }
     onDone();
@@ -71,4 +72,25 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut }: { clientI
       </div>
     </div>
   );
+}
+
+/** Dec 28 2026 (Niko): NewLight staff need an emailed code before the admin or staff portal opens (12-hour session). */
+export function useStaffTwoStep(enabled: boolean, userId: string | null | undefined) {
+  const [state, setState] = useState<State>(enabled ? "checking" : "ok");
+  const check = useCallback(async () => {
+    if (!enabled || !userId) { setState("ok"); return; }
+    const { data, error } = await db.rpc("staff_two_step_status");
+    if (error) { setState("ok"); return; } // the status call itself failing must not lock the team out
+    const row = Array.isArray(data) ? data[0] : data;
+    setState(row?.required && !row?.verified ? "needed" : "ok");
+  }, [enabled, userId]);
+  useEffect(() => { check(); }, [check]);
+  return { state, recheck: check };
+}
+
+export function StaffTwoStepGate({ enabled, userId, signOut, children }: { enabled: boolean; userId: string | null | undefined; signOut: () => void; children: ReactNode }) {
+  const g = useStaffTwoStep(enabled, userId);
+  if (g.state === "ok") return <>{children}</>;
+  if (g.state === "checking") return null;
+  return <TwoStepScreen staff clientId={null} method="email" onDone={() => void g.recheck()} onSignOut={signOut} />;
 }

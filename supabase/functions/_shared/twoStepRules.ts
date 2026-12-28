@@ -5,9 +5,9 @@
 
 export type TwoStepScope = "none" | "owner" | "all";
 export type TwoStepMethod = "email" | "sms";
+// Dec 28 2026 (Niko): no "off" any more; owners and managers always need it.
 export const SCOPES: { k: TwoStepScope; l: string }[] = [
-  { k: "none", l: "Off" },
-  { k: "owner", l: "Sub-account owner only" },
+  { k: "owner", l: "Owner and managers (always on)" },
   { k: "all", l: "Every employee" },
 ];
 export const METHODS: { k: TwoStepMethod; l: string }[] = [
@@ -21,10 +21,10 @@ export const MAX_SENDS_PER_HOUR = 5;
 export const SESSION_HOURS = 12;
 
 /** Does this person need the code? Owners are the client_owner role or the "owner" position. */
-export function twoStepApplies(scope: string | null | undefined, p: { role?: string | null; position?: string | null }): boolean {
-  if (scope === "all") return true;
-  if (scope === "owner") return p.role === "client_owner" || /^owner$/i.test(String(p.position || "").trim());
-  return false;
+/** Dec 28 2026 (Niko): owners and the firm's managers always need it; "all" adds everyone else. */
+export function twoStepApplies(scope: string | null | undefined, p: { role?: string | null; position?: string | null; manager?: boolean }): boolean {
+  if (p.role === "client_owner" || /^owner$/i.test(String(p.position || "").trim()) || p.manager) return true;
+  return scope === "all";
 }
 
 /** A 6-digit code from a random source (crypto.getRandomValues in the function). */

@@ -1,3 +1,4 @@
+import { StaffTwoStepGate } from "@/components/firm/FirmTwoStep";
 import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
 import { useEffect, useState } from "react";
 import { Outlet, Navigate, NavLink, useLocation, useNavigate } from "react-router-dom";
@@ -133,6 +134,7 @@ export function EmployeeLayout() {
   const impersonating = hasAdminBackup();
 
   return (
+    <StaffTwoStepGate enabled={!impersonating} userId={user?.id} signOut={() => void signOut()}>
     <SidebarProvider>
       <NeuralBackground />
       <div className={`relative z-[1] min-h-screen flex w-full text-foreground ${impersonating || eff.previewing ? "pt-8" : ""}`}>
@@ -201,5 +203,6 @@ export function EmployeeLayout() {
         </div>
       </div>
     </SidebarProvider>
+    </StaffTwoStepGate>
   );
 }

@@ -3,7 +3,9 @@ import { codeUsable, jwtSessionId, makeCode, maskTo, sha256, twoStepApplies } fr
 
 describe("two-step by email or text", () => {
   it("applies by the firm's choice", () => {
-    expect(twoStepApplies("none", { role: "client_owner" })).toBe(false);
+    expect(twoStepApplies("none", { role: "client_owner" })).toBe(true); // Dec 28: owners always
+    expect(twoStepApplies("none", { role: "client_team", position: "Compliance", manager: true })).toBe(true);
+    expect(twoStepApplies("none", { role: "client_team", position: "Sales rep" })).toBe(false);
     expect(twoStepApplies("owner", { role: "client_owner" })).toBe(true);
     expect(twoStepApplies("owner", { role: "client_team", position: "Owner" })).toBe(true);
     expect(twoStepApplies("owner", { role: "client_team", position: "Salesperson" })).toBe(false);
