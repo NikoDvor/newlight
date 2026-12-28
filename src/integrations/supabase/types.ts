@@ -2117,6 +2117,7 @@ export type Database = {
         Row: {
           ends_at: string
           id: number
+          source: string
           starts_at: string
           user_id: string
         }
@@ -2124,13 +2125,86 @@ export type Database = {
         Insert: {
           ends_at: string
           id?: number
+          source?: string
           starts_at: string
           user_id: string
         }
         Update: {
           ends_at?: string
           id?: number
+          source?: string
           starts_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      calendar_connections: {
+        Row: {
+          access_expires_at: string | null
+          access_token: string | null
+          account_email: string | null
+          created_at: string
+          id: string
+          last_error: string | null
+          last_sync_at: string | null
+          provider: string
+          refresh_token: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          access_expires_at?: string | null
+          access_token?: string | null
+          account_email?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          last_sync_at?: string | null
+          provider: string
+          refresh_token: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          access_expires_at?: string | null
+          access_token?: string | null
+          account_email?: string | null
+          created_at?: string
+          id?: string
+          last_error?: string | null
+          last_sync_at?: string | null
+          provider?: string
+          refresh_token?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      calendar_event_pushes: {
+        Row: {
+          event_id: string
+          external_id: string | null
+          provider: string
+          pushed_hash: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          external_id?: string | null
+          provider: string
+          pushed_hash?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          event_id?: string
+          external_id?: string | null
+          provider?: string
+          pushed_hash?: string | null
+          updated_at?: string
           user_id?: string
         }
         Relationships: []
@@ -2342,6 +2416,31 @@ export type Database = {
           busy_url?: string | null
           feed_token_hash?: string | null
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      calendar_oauth_states: {
+        Row: {
+          created_at: string
+          provider: string
+          return_to: string | null
+          state_hash: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          provider: string
+          return_to?: string | null
+          state_hash: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          provider?: string
+          return_to?: string | null
+          state_hash?: string
           user_id?: string
         }
         Relationships: []
@@ -22812,6 +22911,10 @@ export type Database = {
         Args: { p_blocks: Json; p_error: string; p_user: string }
         Returns: undefined
       }
+      calendar_busy_replace_source: {
+        Args: { p_blocks: Json; p_source: string; p_user: string }
+        Returns: undefined
+      }
       calendar_busy_targets: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -22819,6 +22922,7 @@ export type Database = {
           user_id: string
         }[]
       }
+      calendar_disconnect: { Args: { p_provider: string }; Returns: undefined }
       calendar_feed_events: {
         Args: { p_token_hash: string }
         Returns: {
@@ -22832,6 +22936,17 @@ export type Database = {
         }[]
       }
       calendar_new_feed: { Args: Record<PropertyKey, never>; Returns: string }
+      calendar_push_events: {
+        Args: { p_user: string }
+        Returns: {
+          cancelled: boolean
+          ends_at: string
+          id: string
+          join_url: string
+          starts_at: string
+          title: string
+        }[]
+      }
       calendar_set_busy_url: { Args: { p_url: string }; Returns: undefined }
       check_and_increment_public_booking_upload: {
         Args: Record<PropertyKey, never>
@@ -23307,6 +23422,16 @@ export type Database = {
           source_queue: string
         }
         Returns: number
+      }
+      my_calendar_connections: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          account_email: string
+          last_error: string
+          last_sync_at: string
+          provider: string
+          status: string
+        }[]
       }
       my_calendar_link: {
         Args: Record<PropertyKey, never>
