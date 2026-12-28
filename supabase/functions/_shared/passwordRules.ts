@@ -17,5 +17,7 @@ export function passwordChecks(pw: string) {
 export function passwordProblem(pw: string): string | null {
   const missing = passwordChecks(pw).filter((c) => !c.ok);
   if (!missing.length) return null;
-  return `Password needs ${missing.map((c) => ({ length: "at least 8 characters", number: "a number", special: "a special character (like ! @ # $)" } as Record<string, string>)[c.key]).join(", ")}.`;
+  const words = missing.map((c) => ({ length: "at least 8 characters", number: "a number", special: "a special character (like ! @ # $)" } as Record<string, string>)[c.key]);
+  const list = words.length > 1 ? `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}` : words[0];
+  return `Password needs ${list}.`;
 }
