@@ -4233,6 +4233,7 @@ export type Database = {
           is_demo: boolean
           last_handoff_sent_at: string | null
           legal_business_name: string | null
+          nl_owner_id: string | null
           notes: string | null
           notification_channel: string
           notification_fallback_channel: string
@@ -4296,6 +4297,7 @@ export type Database = {
           is_demo?: boolean
           last_handoff_sent_at?: string | null
           legal_business_name?: string | null
+          nl_owner_id?: string | null
           notes?: string | null
           notification_channel?: string
           notification_fallback_channel?: string
@@ -4358,6 +4360,7 @@ export type Database = {
           is_demo?: boolean
           last_handoff_sent_at?: string | null
           legal_business_name?: string | null
+          nl_owner_id?: string | null
           notes?: string | null
           notification_channel?: string
           notification_fallback_channel?: string
@@ -7128,6 +7131,7 @@ export type Database = {
           changed_by: string | null
           client_id: string
           id: number
+          internal: boolean
           row_id: string | null
           table_name: string
         }
@@ -7140,6 +7144,7 @@ export type Database = {
           changed_by?: string | null
           client_id: string
           id?: never
+          internal?: boolean
           row_id?: string | null
           table_name: string
         }
@@ -7151,6 +7156,7 @@ export type Database = {
           changed_by?: string | null
           client_id?: string
           id?: never
+          internal?: boolean
           row_id?: string | null
           table_name?: string
         }
@@ -22940,6 +22946,7 @@ export type Database = {
       }
       firm_signal_new_key: { Args: { p_client_id: string }; Returns: string }
       firm_signal_summary: { Args: { p_client_id: string }; Returns: Json }
+      firm_team_contact: { Args: { p_client_id: string }; Returns: Json }
       firm_team_logins: {
         Args: { p_client_id: string }
         Returns: {
