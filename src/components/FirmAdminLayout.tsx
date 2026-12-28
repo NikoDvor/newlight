@@ -16,6 +16,8 @@ import SupportButton from "@/components/support/SupportButton";
 import { FirmBell } from "@/components/firm/FirmBell";
 import FirmGetStarted from "@/components/firm/FirmGetStarted";
 import { AppTour } from "@/components/tour/AppTour";
+import { GuideTour } from "@/components/guide/GuideTour";
+import { GuideSearch } from "@/components/guide/GuideSearch";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
@@ -263,6 +265,7 @@ export default function FirmAdminLayout() {
               </div>
             </div>
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+              <GuideSearch variant="admin" />
               {isAdmin && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -335,6 +338,8 @@ export default function FirmAdminLayout() {
           )}
           <DbDownBanner />
           <AppTour />
+          {/* Opens by itself on a firm person's first sign-in; never for NewLight staff or demos. */}
+          <GuideTour portal="firm" isStaff={isAdmin || !(me && me.firm === firm.id)} />
           <main ref={mainRef} className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
               {scope && (

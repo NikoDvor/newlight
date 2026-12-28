@@ -1,3 +1,4 @@
+import { TourButton } from "@/components/guide/GuideTour";
 import { VoiceSetupPanel } from "@/components/admin/VoiceSetupPanel";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -102,6 +103,7 @@ export default function AdminSettings() {
                 className="border-white/10 text-white hover:bg-white/10 gap-2">
                 <Play className="h-4 w-4" /> Replay Admin Intro
               </Button>
+              <TourButton portal="admin" />
             </div>
           </CardContent>
         </Card>

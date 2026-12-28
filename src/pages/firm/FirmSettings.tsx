@@ -1,6 +1,7 @@
 // Firm Settings (Dec 16 2026): what NewLight's admin Settings has, in the firm's words, plus what a firm needs:
 // next payment with a live countdown and the full billing plan, the package, and the team's logins.
 // Logins show status only (never passwords): send an invite or a password-reset email from here.
+import { TourButton } from "@/components/guide/GuideTour";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -220,6 +221,11 @@ export default function FirmSettings() {
             </Card>
           </motion.div>
         ))}
+      </div>
+      <div className={box} style={boxBg}>
+        <p className="text-sm font-semibold text-white">App tour</p>
+        <p className="mt-0.5 mb-3 text-xs text-white/50">Walk through every page you can open, chapter by chapter. It picks up where you left off.</p>
+        <TourButton portal="firm" />
       </div>
       {canManageTeam && (
         <section className="space-y-3">

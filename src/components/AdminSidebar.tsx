@@ -7,7 +7,8 @@ import {
   SidebarMenu, SidebarMenuItem, SidebarMenuButton,
   SidebarHeader, SidebarFooter
 } from "@/components/ui/sidebar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { navPagesFrom, setGuideNav } from "@/lib/guide/store";
 import { Building2, Calculator, Film, Lock, Presentation } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
 import { groupIcon } from "@/lib/navGroupIcons";
@@ -98,6 +99,8 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
   const navigate = useNavigate();
   const { state, toggleSidebar } = useSidebar();
   const collapsed = state === "collapsed";
+  // The app tour and the header search read the pages this person's sidebar shows (src/lib/guide).
+  useEffect(() => { setGuideNav(root === "/firm" ? "firm" : "admin", navPagesFrom(groups), brandTitle); }, [groups, root, brandTitle]);
 
 
   const isActive = (path: string) => {

@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import NeuralBackground from "@/components/fx/NeuralBackground";
 import AppTour from "@/components/tour/AppTour";
+import { GuideTour } from "@/components/guide/GuideTour";
+import { GuideSearch } from "@/components/guide/GuideSearch";
+import { navPagesFrom, setGuideNav } from "@/lib/guide/store";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { getEmployeeRoute, getRoleBadge, getEmployeeExperience } from "@/lib/employeeRouting";
 import newlightLogo from "@/assets/newlight-logo.jpg";
@@ -17,7 +20,6 @@ import { PWAInstallButton } from "@/components/PWAInstallButton";
 import { CheckForUpdatesButton } from "@/components/CheckForUpdatesButton";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
 
-import { GlobalModuleSearch } from "@/components/GlobalModuleSearch";
 import { EmployeeBell } from "@/components/employee/EmployeeBell";
 import { supabase } from "@/integrations/supabase/client";
 import { hasAdminBackup, restoreAdminSession } from "@/lib/impersonation";
@@ -49,6 +51,7 @@ function EmployeeSidebar({ offset }: { offset?: boolean }) {
   const withIcon = (x: { title: string; url: string }): NavItem => ({ ...x, icon: NAV_ICONS[x.url] || LayoutDashboard });
   const TOP: NavItem[] = nav.top.map((x) => withIcon(x.url === dashboardRoute ? { ...x, url: "/employee" } : x));
   const DROPDOWNS = nav.groups.map((g) => ({ label: g.label, items: g.items.map(withIcon) }));
+  useEffect(() => { setGuideNav("employee", navPagesFrom([{ label: "Start here", ungrouped: true, items: TOP }, ...DROPDOWNS]), "your sales portal"); });
   const urlOf = (item: NavItem) => (item.url === "/employee" ? dashboardRoute : item.url);
   const isActive = (item: NavItem) => {
     const url = urlOf(item);
@@ -166,7 +169,7 @@ export function EmployeeLayout() {
                 <PWAInstallButton />
                 <CheckForUpdatesButton />
               </div>
-              <GlobalModuleSearch variant="employee" />
+              <GuideSearch variant="employee" />
               <EmployeeBell />
               <div className="hidden sm:flex flex-col items-end leading-tight">
                 <span className="text-xs font-semibold text-foreground/80 max-w-40 truncate">{name}</span>
@@ -197,6 +200,7 @@ export function EmployeeLayout() {
           </header>
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative">
             <AppTour />
+            <GuideTour portal="employee" isStaff />
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1">
                 <PWAInstallBanner />
                 <PaperworkBanner />

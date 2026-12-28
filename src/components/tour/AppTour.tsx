@@ -60,7 +60,9 @@ export const DEMO_TOUR: Step[] = [
   { route: "/firm/sales-pipeline", pkg: "growth", title: "Growth package", body: "With Growth only, the sales pipeline locks instead. Enterprise unlocks everything." },
   { route: "/firm", pkg: "enterprise", title: "Back to Enterprise", body: "Everything unlocked. Pick a package any time from the bar at the top of the demo." },
 ];
-const TOURS: Record<string, Step[]> = { app: APP_TOUR, admin: ADMIN_TOUR, demo: DEMO_TOUR };
+// Dec 28 2026: ?tour=app / ?tour=admin now open the full guide tour (src/components/guide/GuideTour.tsx); this engine
+// only runs the salesman's Demo tour (package switching).
+const TOURS: Record<string, Step[]> = { demo: DEMO_TOUR };
 
 type Rect = { top: number; left: number; width: number; height: number };
 

@@ -1,4 +1,5 @@
 import { CalendarLinksPanel } from "@/components/calendar/CalendarLinksPanel";
+import { TourButton } from "@/components/guide/GuideTour";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -25,6 +26,7 @@ export function MyProfilePage() {
   return (
     <div className="space-y-5 p-1">
       <h1 className="text-2xl font-bold text-foreground">My Profile</h1>
+      <div className="rounded-xl border border-white/10 p-4"><p className="mb-2 text-sm font-semibold text-foreground">App tour</p><p className="mb-3 text-xs text-muted-foreground">Walk through every page of your portal, chapter by chapter.</p><TourButton portal="employee" /></div>
       <MyPhotoCard />
       <ZoomConnectCard />
       {/* Dec 28 2026: calendar links here too (same panel as My calendar → Settings). */}

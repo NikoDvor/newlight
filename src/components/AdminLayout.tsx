@@ -17,7 +17,8 @@ import { CheckForUpdatesButton } from "@/components/CheckForUpdatesButton";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
 import { AppTour } from "@/components/tour/AppTour";
 
-import { GlobalModuleSearch } from "@/components/GlobalModuleSearch";
+import { GuideSearch } from "@/components/guide/GuideSearch";
+import { GuideTour } from "@/components/guide/GuideTour";
 
 export function AdminLayout() {
   const location = useLocation();
@@ -74,7 +75,7 @@ export function AdminLayout() {
                 <PWAInstallButton />
                 <CheckForUpdatesButton />
               </div>
-              <GlobalModuleSearch variant="admin" />
+              <GuideSearch variant="admin" />
               <AdminBell />
               {/* Account menu: My account + Sign out (Sign out left the sidebar footer, Dec 10 2026). */}
               <DropdownMenu>
@@ -96,6 +97,7 @@ export function AdminLayout() {
           </header>
           {/* outside the per-page key so a tour survives moving between pages */}
           <AppTour />
+          <GuideTour portal="admin" isStaff />
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
                 <PWAInstallBanner appName="NewLight" />
