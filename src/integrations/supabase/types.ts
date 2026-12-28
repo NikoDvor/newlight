@@ -10071,6 +10071,7 @@ export type Database = {
       firm_team_members: {
         Row: {
           backup_user_id: string | null
+          calendar_ics_url: string | null
           client_id: string
           created_at: string
           email: string
@@ -10098,6 +10099,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           backup_user_id?: string | null
+          calendar_ics_url?: string | null
           client_id: string
           created_at?: string
           email: string
@@ -10124,6 +10126,7 @@ export type Database = {
         }
         Update: {
           backup_user_id?: string | null
+          calendar_ics_url?: string | null
           client_id?: string
           created_at?: string
           email?: string
