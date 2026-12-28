@@ -1,3 +1,5 @@
+import { cleanCalendarLink } from "@/lib/calendarLinkHelp";
+import { CalendarLinkHelp } from "@/components/calendar/CalendarLinkHelp";
 // Team & Access (Dec 15 2026; rebuilt Dec 26 2026, Niko: firms customise and edit access and team layouts, and every
 // change is kept · migration 0103). Four tabs: People (add, invite, title, position, team, pause, extra pages, hand off,
 // remove, hand over ownership), Positions & pages (the firm's own positions: pages, home page, pinned order, own-leads,
@@ -139,13 +141,14 @@ function People({ members, roster, positions, teams, lastIn, canManage, isAdmin,
     if (error) { toast.error(/status_check|team_id|extra_modules/.test(error.message) ? "This needs the latest database update. Try again in a minute." : error.message); return false; }
     toast.success(done); reload(); return true;
   };
-  const save = async (p: RosterPerson & { title?: string; sells?: boolean }) => {
+  const save = async (p: RosterPerson & { title?: string; sells?: boolean; calendar?: string }) => {
     const email = (p.email || "").trim();
     if (!validEmail(email)) { toast.error("Enter a valid email"); return; }
+    if ((p.calendar || "").trim() && !cleanCalendarLink(p.calendar)) { toast.error("The calendar link must start with https:// or webcal://"); return; }
     if (!p.role) { toast.error("Pick a position"); return; }
     setBusy("add");
     const { error } = await db.from("firm_team_members").insert({ full_name: (p.name || "").trim() || null, email, phone: (p.phone || "").trim() || null, position: p.role, license: p.license || null, states: p.states || null,
-      title: (p.title || "").trim() || null, sells: !isSalesperson(p.role) && !!p.sells });
+      title: (p.title || "").trim() || null, sells: !isSalesperson(p.role) && !!p.sells, calendar_ics_url: cleanCalendarLink(p.calendar) });
     setBusy(null);
     if (error) { toast.error(/duplicate|unique/i.test(error.message) ? "That email is already on the team" : error.message); return; }
     toast.success(`${p.name || email} added as ${p.role}`); setAdding(null); reload();
@@ -195,6 +198,11 @@ function People({ members, roster, positions, teams, lastIn, canManage, isAdmin,
             <input className={input} placeholder="Job title they use, e.g. Wealth advisor (optional)" value={adding.title || ""} onChange={(e) => setAdding({ ...adding, title: e.target.value })} />
             <input className={input} placeholder={scope.firmType === "insurance" ? "License number (optional)" : scope.firmType === "recruiter" ? "Licenses or certifications (optional)" : "CRD / licenses (optional)"} value={adding.license || ""} onChange={(e) => setAdding({ ...adding, license: e.target.value })} />
             <input className={input} placeholder="Licensed states, e.g. CA, TX (optional)" value={adding.states || ""} onChange={(e) => setAdding({ ...adding, states: e.target.value })} />
+            <div className="sm:col-span-2">
+              <input className={input} placeholder="Their calendar link (Google / Outlook / iCloud, optional)" value={(adding as any).calendar || ""} onChange={(e) => setAdding({ ...adding, calendar: e.target.value } as any)} />
+              <p className="mt-1 text-[11px] text-white/40">Their busy times will block their booking links as soon as they sign in. They can change it later in My calendar.</p>
+              <CalendarLinkHelp className="mt-1" />
+            </div>
           </div>
           {adding.role && <p className="mt-3 text-xs text-white/50">{adding.role}: {positionAccess(adding.role).why}{isSalesperson(adding.role) ? ` Shows as a ${rw.oneLower} on the sales board and works only their own leads.` : ""}</p>}
           {adding.role && !isSalesperson(adding.role) && (

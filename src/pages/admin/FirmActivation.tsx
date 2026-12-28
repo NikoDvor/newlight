@@ -1,3 +1,5 @@
+import { cleanCalendarLink } from "@/lib/calendarLinkHelp";
+import { CalendarLinkHelp } from "@/components/calendar/CalendarLinkHelp";
 import { positionName } from "@/lib/firmModules";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
 import { BrandPreview, brandColorList } from "@/components/firm/BrandPreview";
@@ -271,6 +273,9 @@ export default function FirmActivation() {
       for (const r of s.team) {
         const room = (r.room || "").trim(); const em = r.email.trim().toLowerCase();
         if (room && /^https:\/\//i.test(room) && em) await db.from("firm_team_members").update({ meeting_room_url: room }).eq("client_id", id).ilike("email", em);
+        // Dec 28 2026: their calendar link — becomes their busy-times link when they log in (migration 0112).
+        const cal = cleanCalendarLink(r.calendar);
+        if (cal && em) await db.from("firm_team_members").update({ calendar_ics_url: cal }).eq("client_id", id).ilike("email", em);
       }
       // Dec 18 2026 (Niko): finishing Activation Meeting (4) always makes the firm a Won, live client — a no-charge win if
       // they never paid (src/lib/dealWon.ts). Paid deals are left as they are.
@@ -622,10 +627,13 @@ export default function FirmActivation() {
                       <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.pay_type} onChange={(e) => up({ pay_type: e.target.value })}>{PAY_TYPES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
                       <Input className={inputCls} placeholder="Amount (e.g. 40% split, $75/meeting)" value={r.pay_amount} onChange={(e) => up({ pay_amount: e.target.value })} />
                       <Input className={inputCls} placeholder="Meeting room link (Zoom / Teams)" value={r.room || ""} onChange={(e) => up({ room: e.target.value })} />
+                      <Input className={inputCls} placeholder="Calendar link (Google / Outlook / iCloud .ics)" value={r.calendar || ""} onChange={(e) => up({ calendar: e.target.value })} />
                       <div className="flex gap-2"><Input className={inputCls} placeholder="Notes" value={r.notes} onChange={(e) => up({ notes: e.target.value })} />
                         <button onClick={() => set("team", s.team.filter((_, j) => j !== i))} className="text-white/30 hover:text-red-300"><Trash2 className="h-4 w-4" /></button></div>
                     </div>
                     {warn && <p className="mt-2 flex items-start gap-1.5 text-[11px] text-amber-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {warn}</p>}
+                    {r.calendar && !cleanCalendarLink(r.calendar) && <p className="mt-2 text-[11px] text-amber-300">That calendar link isn't an https:// or webcal:// address.</p>}
+                    {i === 0 && <CalendarLinkHelp className="mt-2" />}
                   </div>
                 );
               })}

@@ -1,3 +1,4 @@
+import { CalendarLinksPanel } from "@/components/calendar/CalendarLinksPanel";
 import { Link, Navigate } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
@@ -26,6 +27,8 @@ export function MyProfilePage() {
       <h1 className="text-2xl font-bold text-foreground">My Profile</h1>
       <MyPhotoCard />
       <ZoomConnectCard />
+      {/* Dec 28 2026: calendar links here too (same panel as My calendar → Settings). */}
+      <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><CalendarLinksPanel /></div>
       <AccountPanel />
     </div>
   );

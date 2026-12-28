@@ -10,7 +10,9 @@ export type AccessStatus = "" | "requested" | "granted" | "na";
 export interface AccessRow { status: AccessStatus; by: string; date: string; note: string }
 export interface TeamRow { name: string; email: string; role: string; license: string; states: string; pay_type: string; pay_amount: string; notes: string;
   /** Dec 26 2026 (done-for-you): their own Zoom / Teams room, set here by NewLight so the rep never has to. */
-  room?: string }
+  room?: string;
+  /** Dec 28 2026: their calendar's private iCal link — busy times block their booking links once they log in. */
+  calendar?: string }
 
 export const STEP1_ACCESS = ["Google Search Console", "Google Analytics (GA4)", "Google Business Profile", "LinkedIn company page", "Facebook / Instagram", "Domain registrar", "Website hosting / builder"];
 export const STEP2_ACCESS = ["Google Ads", "Meta Business (ads)", "LinkedIn Campaign Manager", "Call tracking"];

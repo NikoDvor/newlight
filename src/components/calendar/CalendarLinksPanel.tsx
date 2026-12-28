@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
+import { CalendarLinkHelp } from "@/components/calendar/CalendarLinkHelp";
 
 /**
  * Calendar links (Dec 28 2026, Niko · Day 3) — no Google/Microsoft app needed.
@@ -60,7 +61,8 @@ export function CalendarLinksPanel() {
       </div>
       <div className="space-y-1.5">
         <p className="text-sm text-white/85">Block your busy times</p>
-        <p className="text-[11px] text-white/45">Paste your calendar's private link. Google: Settings → your calendar → "Secret address in iCal format". Outlook: Settings → Calendar → Shared calendars → Publish → ICS. Only the times are read, never what the events are.</p>
+        <p className="text-[11px] text-white/45">Paste your calendar's private link. Only the times are read, never what the events are.</p>
+        <CalendarLinkHelp />
         <div className="flex gap-2">
           <Input value={busy} onChange={(e) => setBusy(e.target.value)} placeholder="https://…/basic.ics" className="bg-white/5 border-white/10 text-white h-9 flex-1 text-xs" />
           <button type="button" onClick={saveBusy} disabled={working} className="rounded-md border border-white/15 px-3 text-xs font-semibold text-white/85 hover:bg-white/5 disabled:opacity-40">{working ? "Saving…" : "Save"}</button>
