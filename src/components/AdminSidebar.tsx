@@ -10,6 +10,7 @@ import {
 import { useState } from "react";
 import { Building2, Calculator, Film, Lock, Presentation } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
+import { groupIcon } from "@/lib/navGroupIcons";
 
 const outreachItem = (m: (typeof OUTREACH_MODULES)[number]): NavItem => ({ title: m.title, description: m.description, url: `/admin/outreach/${m.slug}`, icon: m.icon });
 // The two steps on newlightgen.com. Each module is where the team runs that service for every client.
@@ -128,7 +129,7 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
           asChild
           isActive={active}
           tooltip={collapsed ? item.title : undefined}
-          className={`h-auto min-h-12 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200 group ${
+          className={`h-auto min-h-[52px] px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 group ${
             active
               ? "text-white font-semibold"
               : "text-white/60 hover:text-white hover:bg-white/[0.08]"
@@ -139,15 +140,15 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
           } : undefined}
         >
           <Link to={item.url} className={`items-start ${item.locked ? "opacity-45" : ""}`}>
-            <item.icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 transition-all duration-200 ${
+            <item.icon className={`mt-0.5 h-4 w-4 shrink-0 transition-all duration-200 ${
               active
                 ? "drop-shadow-[0_0_6px_hsla(211,96%,60%,.7)]"
                 : "group-hover:drop-shadow-[0_0_5px_hsla(211,96%,60%,.4)] group-hover:scale-110"
             }`} />
             {!collapsed && (
               <span className="min-w-0">
-                <span className="flex items-center gap-1 text-[12px] font-semibold leading-4">{item.title}{item.locked && <Lock className="h-3 w-3 text-amber-300" />}</span>
-                <span className="mt-0.5 block whitespace-normal text-[10px] font-normal leading-4 text-white/40">{item.description}</span>
+                <span className="flex items-center gap-1 text-[13px] font-semibold leading-5">{item.title}{item.locked && <Lock className="h-3 w-3 text-amber-300" />}</span>
+                <span className="mt-0.5 block whitespace-normal text-[11px] font-normal leading-[15px] text-white/45">{item.description}</span>
               </span>
             )}
           </Link>
@@ -159,23 +160,27 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
   const renderGroup = (group: NavGroup) => {
     if (group.ungrouped) {
       return (
-        <SidebarGroup key={group.label} className="py-0.5">
+        <SidebarGroup key={group.label} className="py-1">
           <SidebarGroupContent>
-            <SidebarMenu>{group.items.map(renderItem)}</SidebarMenu>
+            <SidebarMenu className="gap-1">{group.items.map(renderItem)}</SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       );
     }
     const isOpen = openGroups[group.label] ?? false;
+    const GIcon = groupIcon(group.label, group.items[0]?.icon || group.sections?.[0]?.items[0]?.icon);
     return (
-      <SidebarGroup key={group.label} className="py-0.5">
+      <SidebarGroup key={group.label} className="py-1">
         {!collapsed && (
           <button
             onClick={() => toggleGroup(group.label)}
-            className="flex items-center justify-between w-full px-3 py-2.5 md:py-1.5 min-h-[44px] md:min-h-0 text-[10px] font-semibold uppercase tracking-widest text-white/40 hover:text-white/60 transition-colors"
+            className={`group/gh flex items-center gap-2.5 w-full rounded-xl px-3 py-2.5 min-h-[44px] text-[11.5px] font-semibold uppercase tracking-[0.14em] transition-colors ${isOpen ? "text-white/80" : "text-white/55 hover:text-white/80 hover:bg-white/[0.05]"}`}
           >
-            <span>{group.label}</span>
-            <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${isOpen ? "" : "-rotate-90"}`} />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] ring-1 ring-white/10 group-hover/gh:bg-[hsla(211,96%,60%,.15)]">
+              <GIcon className="h-4 w-4 text-[hsl(var(--nl-neon))]" />
+            </span>
+            <span className="flex-1 text-left">{group.label}</span>
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${isOpen ? "" : "-rotate-90"}`} />
           </button>
         )}
         {(collapsed || isOpen) && (
@@ -185,7 +190,7 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
                 {!collapsed && <p className="px-3 pb-1 pt-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/70">{sec.label}</p>}
                 <SidebarMenu>{sec.items.map(renderItem)}</SidebarMenu>
               </div>
-            )) : <SidebarMenu>{group.items.map(renderItem)}</SidebarMenu>}
+            )) : <SidebarMenu className="gap-1">{group.items.map(renderItem)}</SidebarMenu>}
           </SidebarGroupContent>
         )}
       </SidebarGroup>

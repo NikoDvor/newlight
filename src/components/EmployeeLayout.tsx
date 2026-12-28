@@ -11,6 +11,7 @@ import AppTour from "@/components/tour/AppTour";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { getEmployeeRoute, getRoleBadge, getEmployeeExperience } from "@/lib/employeeRouting";
 import newlightLogo from "@/assets/newlight-logo.jpg";
+import { groupIcon } from "@/lib/navGroupIcons";
 import { useClientManifest } from "@/hooks/useClientManifest";
 import { PWAInstallButton } from "@/components/PWAInstallButton";
 import { CheckForUpdatesButton } from "@/components/CheckForUpdatesButton";
@@ -65,8 +66,8 @@ function EmployeeSidebar({ offset }: { offset?: boolean }) {
   const Item = ({ item, indent }: { item: NavItem; indent?: boolean }) => (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={isActive(item)} tooltip={item.title}>
-        <NavLink to={urlOf(item)} className={`text-muted-foreground hover:text-foreground ${indent ? "pl-4" : ""}`}>
-          <item.icon className="h-4 w-4" />
+        <NavLink to={urlOf(item)} className={`h-10 text-[14px] text-muted-foreground hover:text-foreground ${indent ? "pl-4" : ""}`}>
+          <item.icon className="h-[18px] w-[18px]" />
           <span>{item.title}</span>
         </NavLink>
       </SidebarMenuButton>
@@ -83,15 +84,17 @@ function EmployeeSidebar({ offset }: { offset?: boolean }) {
             <span className="text-xs font-bold text-foreground/80 group-data-[collapsible=icon]:hidden">Employee Portal</span>
           </div>
           <SidebarGroupContent>
-            <SidebarMenu>{TOP.map((item) => <Item key={item.title} item={item} />)}</SidebarMenu>
+            <SidebarMenu className="gap-1">{TOP.map((item) => <Item key={item.title} item={item} />)}</SidebarMenu>
             {DROPDOWNS.map((g) => (
-              <SidebarMenu key={g.label} className="mt-1">
+              <SidebarMenu key={g.label} className="mt-2 gap-1">
                 <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
+                  {(() => { const GIcon = groupIcon(g.label, g.items[0]?.icon); return (
                   <button type="button" onClick={() => setOpen((o) => ({ ...o, [g.label]: !o[g.label] }))} aria-expanded={!!open[g.label]}
-                    className="flex w-full items-center justify-between px-3 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground hover:text-foreground">
-                    {g.label}
+                    className={`flex w-full items-center gap-2.5 rounded-xl px-2 py-2 text-[11.5px] font-semibold uppercase tracking-[0.14em] hover:bg-white/[0.05] hover:text-foreground ${open[g.label] ? "text-foreground/85" : "text-muted-foreground"}`}>
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] ring-1 ring-white/10"><GIcon className="h-4 w-4 text-[hsl(var(--nl-neon))]" /></span>
+                    <span className="flex-1 text-left">{g.label}</span>
                     <ChevronRight className={`h-3.5 w-3.5 transition-transform ${open[g.label] ? "rotate-90" : ""}`} />
-                  </button>
+                  </button>); })()}
                 </SidebarMenuItem>
                 {/* Collapsed (icon) sidebar: always show every icon so nothing is hidden behind a closed dropdown. */}
                 {g.items.map((item) => (
