@@ -17,6 +17,7 @@ import { countdown, nextPayment } from "@/lib/firmBilling";
 import { ClientPlan } from "@/components/packages/PlanAccount";
 import { useFirmPlan, useNow } from "@/components/firm/FirmPayment";
 import { calendarForInvitee } from "@/lib/firmGoLive";
+import { FirmDataExport } from "@/components/firm/FirmDataExport";
 
 const db = supabase as any;
 const TYPE: Record<string, string> = { ria: "RIA", advisor: "Advisor (broker-dealer)", hybrid: "Hybrid", insurance: "Insurance", recruiter: "Recruiter", agency: "Marketing agency" };
@@ -229,6 +230,7 @@ export default function FirmSettings() {
       )}
       <PlanCard />
       {canManageTeam && <TeamLogins />}
+      {canManageTeam && <FirmDataExport />}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   PROVIDER_INFO, fromHousehold, fromLead, toHubspot, toPipedrive, toWealthbox, toWebhook, hubspotRow, pipedriveRow,
   planPush, fingerprint, safeHttpsUrl, cleanDomain, type Canonical, type Provider,
 } from "../_shared/crmHub.ts";
+import { withErrorLog } from "../_shared/edgeErrors.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-cron-secret" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -125,7 +126,7 @@ async function runQueue(sb: any, clientId?: string) {
   return { sent, failed, items: (items || []).length };
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withErrorLog("crm-hub", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json().catch(() => ({}));
@@ -207,4 +208,4 @@ Deno.serve(async (req) => {
     return json({ ok: true, sent: out, read });
   }
   return json({ error: "Unknown action" }, 400);
-});
+}));

@@ -6,12 +6,13 @@
 // Errors: 4xx = don't retry (bad token / bad body), 5xx = retry (Google's webhook spec).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { normalizeIntake, formToObject } from "../_shared/intakeRules.ts";
+import { withErrorLog } from "../_shared/edgeErrors.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-intake-token" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const sha256 = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 
-Deno.serve(async (req) => {
+Deno.serve(withErrorLog("firm-lead-intake", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const url = new URL(req.url);
@@ -36,4 +37,4 @@ Deno.serve(async (req) => {
   const { data, error } = await sb.rpc("firm_intake_add", { p_client_id: src.client_id, p_source_id: src.id, p_pipe: "webhook", p_lead: n.lead, p_raw: body, p_is_test: n.isTest });
   if (error) { console.error("[firm-lead-intake]", error.message); return json({ error: "Couldn't save the lead. Try again." }, 500); }
   return json({ ok: true, ...data });
-});
+}));

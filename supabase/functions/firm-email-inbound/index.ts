@@ -6,10 +6,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { deliverEmail } from "../_shared/sendLog.ts";
 import { meetingFromAddresses, replyText, svixValid, leadTokenFromAddresses, parseLeadEmail } from "../_shared/inboundRules.ts";
 import { normalizeIntake } from "../_shared/intakeRules.ts";
+import { withErrorLog } from "../_shared/edgeErrors.ts";
 
 const ok = (b: unknown = { ok: true }, status = 200) => new Response(JSON.stringify(b), { status, headers: { "Content-Type": "application/json" } });
 
-Deno.serve(async (req) => {
+Deno.serve(withErrorLog("firm-email-inbound", async (req) => {
   if (req.method !== "POST") return ok({ error: "POST only" }, 405);
   const raw = await req.text();
   const secret = Deno.env.get("RESEND_WEBHOOK_SECRET") || "";
@@ -59,4 +60,4 @@ Deno.serve(async (req) => {
   const { data: rep } = await sb.from("firm_team_members").select("email").eq("client_id", e.client_id).eq("user_id", e.user_id).maybeSingle();
   if (rep?.email && !ne) await deliverEmail({ to: rep.email, subject: `Reply from ${from}: ${subject}`, text: `${text}\n\n(Saved on the lead's notes in NewLight.)`, template: "firm-email-reply-forward", meta: { client_id: e.client_id, event_id: e.id }, replyTo: from });
   return ok();
-});
+}));

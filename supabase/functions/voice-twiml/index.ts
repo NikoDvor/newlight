@@ -7,11 +7,12 @@
 //   step=rec       recording finished → recording sid and length
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { dialTwiml, sayTwiml, emptyTwiml, RECORDING_NOTICE } from "../_shared/voiceToken.ts";
+import { withErrorLog } from "../_shared/edgeErrors.ts";
 
 const xml = (s: string) => new Response(s, { headers: { "Content-Type": "text/xml" } });
 const sha256 = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 
-Deno.serve(async (req) => {
+Deno.serve(withErrorLog("voice-twiml", async (req) => {
   if (req.method !== "POST") return xml(emptyTwiml());
   const url = new URL(req.url);
   const step = url.searchParams.get("step") || "";
@@ -54,4 +55,4 @@ Deno.serve(async (req) => {
     actionUrl: `${self}?step=done&${q}`, recordingUrl: `${self}?step=rec&${q}`,
     noticeUrl: c.record ? `${self}?step=notice` : null,
   }));
-});
+}));

@@ -8,6 +8,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getCaller } from "../_shared/auth.ts";
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
 import { CODE_MINUTES, MAX_SENDS_PER_HOUR, SESSION_HOURS, codeUsable, jwtSessionId, makeCode, maskTo, sha256, twoStepApplies, type TwoStepMethod } from "../_shared/twoStepRules.ts";
+import { withErrorLog } from "../_shared/edgeErrors.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -15,7 +16,7 @@ const corsHeaders = {
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-Deno.serve(async (req) => {
+Deno.serve(withErrorLog("firm-two-step", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const c = await getCaller(req, sb);
@@ -79,4 +80,4 @@ Deno.serve(async (req) => {
     return json({ ok: true, verified: true });
   }
   return json({ error: "Unknown action" }, 400);
-});
+}));

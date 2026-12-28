@@ -82,7 +82,8 @@ export const SERVICE_TABLES: ReadonlySet<string> = new Set<string>(["svc_client_
 export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_claim_signal_leads", "firm_signal_summary", "firm_signal_new_key", "firm_team_logins", "firm_log_login", "firm_sent_messages", "firm_reset_mfa", "firm_set_my_room", "firm_close_step", "firm_crm_connection_status", "firm_two_step_status", "log_app_error", "svc_client_decide", "svc_client_review", "firm_mark_me_active",
   // Dec 26 2026 audit: firm functions the firm screens call that were missing here, so inside a firm they silently did nothing.
   "firm_activation_status", "firm_autopilot_preview", "firm_crm_hub_status", "firm_intake_add", "firm_intake_new_source", "firm_my_checkins",
-  "firm_set_autopilot", "firm_transfer_owner", "firm_team_contact", "voice_status_for_me", "firm_reassign_leads"]);
+  "firm_set_autopilot", "firm_transfer_owner", "firm_team_contact", "voice_status_for_me", "firm_reassign_leads",
+  "firm_log_data_export"]);
 /** Firm-safe functions that take their own arguments (no p_client_id): passed through unchanged. Each checks access itself. */
 export const FIRM_RPCS_AS_IS: ReadonlySet<string> = new Set<string>(["firm_member_handoff", "firm_intake_new_token", "firm_set_my_phone",
   "firm_form_public", "firm_form_submit", "firm_public_book", "get_public_firm_login", "get_public_firm_branding", "get_public_firm_calendar",

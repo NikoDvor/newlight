@@ -35,4 +35,7 @@ describe("client activity", () => {
     expect(t[0].text).toBe("Jordan opened the account (support access)");
     expect(t[0].cat).toBe("account");
   });
+  it("full data export reads plainly", () => {
+    expect(say(row({ table_name: "data_export", action: "export", after: { tables: 40, rows: 1234 } })).text).toBe("Downloaded all their data (40 tables, 1,234 rows)");
+  });
 });

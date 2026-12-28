@@ -722,6 +722,13 @@
       "when": 1798339589522,
       "tag": "0106_admin_firm_link",
       "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798478294697,
+      "tag": "0107_isolation_check",
+      "breakpoints": true
     }
   ]
 }

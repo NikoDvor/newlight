@@ -11,6 +11,7 @@ import { voiceAccessToken, e164 } from "../_shared/voiceToken.ts";
 import { canContact } from "../_shared/voiceRules.ts";
 import { consentNeed } from "../_shared/recordingConsent.ts";
 import { twilioBase, twilioAuth, twilioKeys } from "../_shared/twilioGateway.ts";
+import { withErrorLog } from "../_shared/edgeErrors.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -18,7 +19,7 @@ const hex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)))
 const sha256 = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 const SALES_ROLES = ["admin", "operator", "marketing_staff"];
 
-Deno.serve(async (req) => {
+Deno.serve(withErrorLog("voice-call", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const me = await getCaller(req, sb);
@@ -120,4 +121,4 @@ Deno.serve(async (req) => {
   }
 
   return json({ error: "Unknown action" }, 400);
-});
+}));

@@ -78,3 +78,6 @@ verify_jwt = false
 
 [functions.practice-bot]
 verify_jwt = false
+
+[functions.health]
+verify_jwt = false

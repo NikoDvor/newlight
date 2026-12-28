@@ -69,6 +69,7 @@ const T: Record<string, { cat: Cat; label: string; name: string[] }> = {
   marketing_materials: { cat: "content", label: "Marketing piece", name: ["title"] },
   client_vault_items: { cat: "account", label: "Vault item", name: ["title", "name"] },
   bdr_calendar_events: { cat: "account", label: "Check-in", name: ["title"] },
+  data_export: { cat: "account", label: "Full data export", name: [] },
 };
 const QUIET = new Set(["updated_at", "created_at", "last_activity_at", "synced_at", "last_synced_at", "attempts", "last_attempt_at", "position", "sort_order", "data"]);
 const FIELD: Record<string, string> = { publish_status: "publishing", status: "status", pipeline_stage: "stage", firm_step: "step", budget: "budget", spend: "spend",
@@ -83,7 +84,8 @@ export function describe(c: ChangeRow, names: Record<string, string> = {}): Acti
   const label = nm ? `${meta.label} "${String(nm).slice(0, 80)}"` : meta.label;
   const who = c.changed_by ? names[c.changed_by] || "NewLight staff" : null;
   let text: string;
-  if (c.action === "insert") text = c.table_name === "svc_records" ? `${label} proposed${row.status ? ` (${word(row.status)})` : ""}` : `${label} added`;
+  if (c.action === "export") text = `Downloaded all their data (${row.tables ?? "?"} tables, ${Number(row.rows ?? 0).toLocaleString()} rows)`;
+  else if (c.action === "insert") text = c.table_name === "svc_records" ? `${label} proposed${row.status ? ` (${word(row.status)})` : ""}` : `${label} added`;
   else if (c.action === "delete") text = `${label} deleted`;
   else {
     const changed = Object.keys({ ...(c.before || {}), ...(c.after || {}) }).filter((k) => !QUIET.has(k) && JSON.stringify(c.before?.[k] ?? null) !== JSON.stringify(c.after?.[k] ?? null));
