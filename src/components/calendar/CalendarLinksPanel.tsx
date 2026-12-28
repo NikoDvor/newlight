@@ -46,6 +46,16 @@ export function CalendarLinksPanel() {
     if (error || !data?.url) { toast({ title: "Couldn't start", description: data?.error || error?.message, variant: "destructive" }); return; }
     window.location.href = data.url;
   };
+  // Dec 28 2026: "Sync now" — sends meetings and reads busy times right away instead of waiting for the 15-minute run.
+  const [syncing, setSyncing] = useState(false);
+  const syncNow = async () => {
+    setSyncing(true);
+    try {
+      const { data, error } = await db.functions.invoke("calendar-oauth", { body: { action: "sync" } });
+      if (error || !data?.ok) toast({ title: "Couldn't sync", description: "Try again in a minute, or reconnect.", variant: "destructive" });
+      else toast({ title: "Calendar synced", description: "Meetings sent and busy times updated." });
+    } finally { setSyncing(false); loadConns(); load(); }
+  };
   const disconnect = async (provider: string) => {
     if (!confirm("Disconnect this calendar? Meetings already added stay in it.")) return;
     await db.rpc("calendar_disconnect", { p_provider: provider }); loadConns();
@@ -88,7 +98,9 @@ export function CalendarLinksPanel() {
                 {c ? <>
                   <span className={c.status === "active" ? "text-emerald-300" : "text-amber-300"}>{name}: {c.account_email || "connected"}{c.status !== "active" ? ` · ${c.last_error || "needs attention"}` : ""}</span>
                   {c.status !== "active" && <button type="button" onClick={() => connect(p)} className="rounded-md border border-white/15 px-2 py-1 font-semibold text-white/85">Reconnect</button>}
+                  {c.status === "active" && <button type="button" disabled={syncing} onClick={syncNow} className="rounded-md border border-white/15 px-2 py-1 font-semibold text-white/85 disabled:opacity-50">{syncing ? "Syncing…" : "Sync now"}</button>}
                   <button type="button" onClick={() => disconnect(p)} className="text-white/45 underline">Disconnect</button>
+                  {c.last_sync_at && <span className="w-full text-[11px] text-white/40">Last synced {new Date(c.last_sync_at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>}
                 </> : <button type="button" onClick={() => connect(p)} className="rounded-md border border-white/15 px-3 py-1.5 font-semibold text-white/85 hover:bg-white/5">Connect {name}</button>}
               </div>
             );
@@ -114,7 +126,7 @@ export function CalendarLinksPanel() {
         </div>
         {st?.busy_url && (st.busy_error
           ? <p className="text-[11px] text-rose-300">{st.busy_error}</p>
-          : <p className="text-[11px] text-emerald-300/80">{st.busy_count} busy times blocked{synced ? ` · checked ${synced}` : ""} · re-checked every hour</p>)}
+          : <p className="text-[11px] text-emerald-300/80">{st.busy_count} busy times blocked{synced ? ` · checked ${synced}` : ""} · re-checked every 15 minutes</p>)}
       </div>
     </section>
   );
