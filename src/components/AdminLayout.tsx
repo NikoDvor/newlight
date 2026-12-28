@@ -49,6 +49,7 @@ export function AdminLayout() {
       <div className="nl-shell relative z-[1] min-h-screen flex w-full">
         <AdminSidebar />
         <div className="flex-1 flex flex-col min-w-0">
+          <AdminHealthAlerts />
           <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b relative z-10" style={{
             background: "hsla(218,42%,8%,.97)",
             backdropFilter: "blur(28px) saturate(1.6)",
@@ -93,7 +94,6 @@ export function AdminLayout() {
               </DropdownMenu>
             </div>
           </header>
-          <AdminHealthAlerts />
           {/* outside the per-page key so a tour survives moving between pages */}
           <AppTour />
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">

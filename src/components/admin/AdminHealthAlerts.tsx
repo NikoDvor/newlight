@@ -25,13 +25,13 @@ export function AdminHealthAlerts() {
   };
   return (
     <>
-      <button type="button" onClick={() => setOpen(top)}
-        className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold sm:px-6 ${crit ? "bg-[hsl(0,72%,42%)] text-white" : "bg-[hsl(38,92%,45%)] text-black"}`}>
-        <AlertTriangle className="h-4 w-4 shrink-0" />
-        <span className="uppercase tracking-wider">{crit ? "Critical" : "Warning"}</span>
-        <span className="min-w-0 truncate font-medium">{top.title}</span>
-        {alerts.length > 1 && <span className="shrink-0 rounded-full bg-black/25 px-2 py-0.5 text-[10px]">+{alerts.length - 1} more</span>}
-        <span className="ml-auto shrink-0 rounded-md bg-black/20 px-2 py-0.5">What to do →</span>
+      <button type="button" onClick={() => setOpen(top)} title="See what happened and how to fix it"
+        className={`sticky top-0 z-30 flex h-7 w-full shrink-0 items-center gap-2 px-3 text-left text-[11px] leading-none sm:px-6 ${crit ? "bg-[hsl(0,72%,42%)] text-white" : "bg-[hsl(38,92%,45%)] text-black"}`}>
+        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+        <span className="font-bold uppercase tracking-wider">{crit ? "Critical" : "Warning"}</span>
+        <span className="min-w-0 truncate">{top.title}</span>
+        {alerts.length > 1 && <span className="shrink-0 rounded-full bg-black/25 px-1.5 py-0.5 text-[10px]">+{alerts.length - 1}</span>}
+        <span className="ml-auto shrink-0 font-semibold underline underline-offset-2">What to do</span>
       </button>
       {open && (
         <div className="fixed inset-0 z-[300] flex items-start justify-center bg-black/60 p-4 pt-16" onClick={() => setOpen(null)}>
