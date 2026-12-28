@@ -1,3 +1,4 @@
+import { passwordProblem } from "../_shared/passwordRules.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { targetIsPrivileged } from "../_shared/privileged.ts";
 
@@ -75,7 +76,7 @@ Deno.serve(async (req) => {
       if (!isAdmin) return json({ error: "Only admins can set passwords" }, 403);
       if (!target_user_id) return json({ error: "target_user_id required" }, 400);
       const pw = String(body.password || "");
-      if (pw.length < 8) return json({ error: "Password must be at least 8 characters" }, 400);
+      { const bad = passwordProblem(pw); if (bad) return json({ error: bad }, 400); }
       const { error } = await admin.auth.admin.updateUserById(target_user_id, { password: pw, email_confirm: true });
       if (error) return json({ error: error.message }, 400);
       return json({ ok: true });

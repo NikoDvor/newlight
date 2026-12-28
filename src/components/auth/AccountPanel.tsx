@@ -1,3 +1,5 @@
+import { PasswordRules } from "@/components/auth/PasswordRules";
+import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -67,7 +69,7 @@ function PasswordForm() {
   const [m, setM] = useState<{ t: "ok" | "err"; text: string } | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setM(null);
-    if (pw.length < 8) return setM({ t: "err", text: "Password must be at least 8 characters." });
+    { const bad = passwordProblem(pw); if (bad) return setM({ t: "err", text: bad }); }
     if (pw !== pw2) return setM({ t: "err", text: "The two passwords don't match." });
     setBusy(true);
     if (!(await hasSession())) { setBusy(false); return setM({ t: "err", text: SESSION_MSG }); }
@@ -78,7 +80,8 @@ function PasswordForm() {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password (8+ characters)" autoComplete="new-password" required className={cls} style={inputStyle} />
+      <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" autoComplete="new-password" required className={cls} style={inputStyle} />
+      {pw && <PasswordRules value={pw} />}
       <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="Confirm new password" autoComplete="new-password" required className={cls} style={inputStyle} />
       <button type="submit" disabled={busy} className="btn-gradient w-full h-11 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-70">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Change password"}

@@ -1,3 +1,4 @@
+import { passwordProblem } from "../_shared/passwordRules.ts";
 // Account recovery without email: one typed security question (exact match). Public function (verify_jwt = false in config.toml).
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
@@ -35,7 +36,7 @@ Deno.serve(async (req) => {
       const answer = String(body.answer || "");
       const newPassword = String(body.new_password || "");
       if (!email || !answer) return json({ error: "Enter your email and answer" }, 400);
-      if (newPassword.length < 8) return json({ error: "Password must be at least 8 characters" }, 400);
+      { const bad = passwordProblem(newPassword); if (bad) return json({ error: bad }, 400); }
       const { data: check, error } = await admin.rpc("nl_recovery_check", { _email: email, _answer: answer });
       if (error) return json({ error: "Something went wrong. Try again." }, 500);
       if (check?.status !== "ok") return json({ status: check?.status || "wrong", seconds: check?.seconds ?? null });

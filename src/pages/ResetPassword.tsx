@@ -1,3 +1,5 @@
+import { PasswordRules } from "@/components/auth/PasswordRules";
+import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -36,6 +38,7 @@ export default function ResetPassword() {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    { const bad = passwordProblem(password); if (bad) { toast.error(bad); return; } }
     setLoading(true);
     const { error } = await supabase.auth.updateUser({
       password,
@@ -111,6 +114,7 @@ export default function ResetPassword() {
                   className="pl-9 bg-white/[0.06] border-white/10 text-white placeholder:text-white/25 h-11"
                 />
               </div>
+              <PasswordRules value={password} />
             </div>
             <Button
               type="submit"

@@ -1,3 +1,4 @@
+import { passwordProblem } from "../_shared/passwordRules.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { targetIsPrivileged, securityAudit } from "../_shared/privileged.ts";
 
@@ -82,7 +83,7 @@ Deno.serve(async (req) => {
       return json({ error: "Full name, email, and temporary password are required" }, 400);
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json({ error: "Invalid email address" }, 400);
-    if (temporaryPassword.length < 8) return json({ error: "Temporary password must be at least 8 characters" }, 400);
+    { const bad = passwordProblem(temporaryPassword); if (bad) return json({ error: bad }, 400); }
     if (!ROLE_PRESETS.has(rolePreset)) return json({ error: "Invalid role preset" }, 400);
     // Only admins may create admin or operator (service_manager) users.
     if ((rolePreset === "admin" || rolePreset === "service_manager") && !callerIsAdmin) {
