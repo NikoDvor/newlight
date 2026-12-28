@@ -2,11 +2,13 @@
  * The team's day is the Pacific day (Dec 9 2026). Everything that says "today" or "this week" on the sales side
  * uses these, so a viewer in another time zone sees the same numbers.
  */
+import { dtf } from "@/lib/intlCache";
+
 const TZ = "America/Los_Angeles";
 
 /** Pacific wall-clock parts for an instant. */
 export function pt(d: Date) {
-  const p = new Intl.DateTimeFormat("en-US", { timeZone: TZ, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" })
+  const p = dtf("en-US", { timeZone: TZ, hour12: false, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", weekday: "short" })
     .formatToParts(d).reduce((a: any, x) => { a[x.type] = x.value; return a; }, {});
   return { y: +p.year, m: +p.month, d: +p.day, hh: +p.hour % 24, mm: +p.minute, dow: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(p.weekday) };
 }

@@ -28,3 +28,19 @@ describe("endorsement and rating checklist", () => {
     expect(signOffDone("2025-12-31T00:00:00Z", new Date("2026-12-23"))).toBe(false);
   });
 });
+
+import { endorsementNeeds as needs2 } from "@/lib/endorsementRules";
+describe("testimonial wording (scan fix)", () => {
+  it("plain posts about reviews of your plan don't need the testimonial checklist", () => {
+    expect(needs2("social", "Year-end is a good time to review your retirement contributions.").testimonial).toBe(false);
+    expect(needs2("social", "Book your annual review before the holidays.").testimonial).toBe(false);
+    expect(needs2("email", "Our CFO said the market was volatile this year.").testimonial).toBe(false);
+  });
+  it("real testimonials still do", () => {
+    expect(needs2("social", "Read our Google reviews!").testimonial).toBe(true);
+    expect(needs2("social", "A client story from the Harper family").testimonial).toBe(true);
+    expect(needs2("social", "Five-star reviews from our clients").testimonial).toBe(true);
+    expect(needs2("social", "“They made retirement feel simple and calm for us,” says Ellen").testimonial).toBe(true);
+    expect(needs2("review", "anything").testimonial).toBe(true);
+  });
+});
