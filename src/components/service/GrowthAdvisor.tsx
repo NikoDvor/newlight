@@ -1,3 +1,4 @@
+import { HealthCheckTodo } from "@/components/todos/HealthCheckTodo";
 // AI Insights → AI Growth Advisor (Dec 17 2026): where NewLight tracks every client's services. The work itself is
 // done in Outreach (one module per service); this page is the overview and operations:
 //   Activations    paid & signed clients waiting for Activation Meeting (4), activation meetings in progress, prospect demos.
@@ -223,7 +224,7 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
               "Today's service tasks" box: admins can open or add to anyone's list). */}
           <ServiceDashboard hideServiceCards range={range}
             underPriority={<IssuesQueue clientIds={rows.map((r) => r.c.id)} name={name} onOpenView={go} />}
-            tasksSlot={<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[hsl(152,70%,60%)]"><ListTodo className="h-3.5 w-3.5" />My to-do list</p><TodoBoard compact range={range} /></div>} />
+            tasksSlot={<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[hsl(152,70%,60%)]"><ListTodo className="h-3.5 w-3.5" />My to-do list</p><HealthCheckTodo /><TodoBoard compact range={range} /></div>} />
         </div>} />}
 
       {/* Compliance (Dec 17 2026): the guide, the checker, banned terms, disclosures and the compliance log. */}

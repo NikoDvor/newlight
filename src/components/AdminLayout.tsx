@@ -1,3 +1,4 @@
+import { AdminHealthAlerts } from "@/components/admin/AdminHealthAlerts";
 import { StaffTwoStepGate } from "@/components/firm/FirmTwoStep";
 import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
@@ -92,6 +93,7 @@ export function AdminLayout() {
               </DropdownMenu>
             </div>
           </header>
+          <AdminHealthAlerts />
           {/* outside the per-page key so a tour survives moving between pages */}
           <AppTour />
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
