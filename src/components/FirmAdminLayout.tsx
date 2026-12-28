@@ -44,7 +44,22 @@ export default function FirmAdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [firms, setFirms] = useState<FirmRow[] | null>(null);
-  const [firmId, setFirmId] = useState<string | null>(() => { try { return sessionStorage.getItem(LAST); } catch { return null; } });
+  // Dec 28 2026: /firm?open=<firm id>[&as=<position>] opens a firm directly (staff links, walkthroughs); access is still
+  // decided by the database, so a link to a firm you can't open shows nothing.
+  const [firmId, setFirmId] = useState<string | null>(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const open = q.get("open");
+      if (open && /^[0-9a-f-]{36}$/i.test(open)) {
+        sessionStorage.setItem(LAST, open);
+        if (q.has("as")) setViewAs(q.get("as") || null);
+        q.delete("open"); q.delete("as");
+        history.replaceState(null, "", window.location.pathname + (q.toString() ? `?${q}` : ""));
+        return open;
+      }
+      return sessionStorage.getItem(LAST);
+    } catch { return null; }
+  });
 
   // The firm list is read once on arrival, before a firm is open (scope is null until firms load).
   // RLS limits non-admins to their own firm.
