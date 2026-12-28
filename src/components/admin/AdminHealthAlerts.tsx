@@ -25,11 +25,13 @@ export function AdminHealthAlerts() {
   };
   return (
     <>
+      <style>{`@keyframes nlHealthGlow{0%,50%,100%{box-shadow:0 0 0 0 hsla(0,90%,55%,0)}25%{box-shadow:0 0 16px 4px hsla(0,90%,55%,.85)}}`}</style>
       <button type="button" onClick={() => setOpen(top)} title="See what happened and how to fix it"
-        className={`sticky top-0 z-30 flex h-7 w-full shrink-0 items-center gap-2 px-3 text-left text-[11px] leading-none sm:px-6 ${crit ? "bg-[hsl(0,72%,42%)] text-white" : "bg-[hsl(38,92%,45%)] text-black"}`}>
-        <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+        className="sticky top-0 z-30 flex h-9 w-full shrink-0 items-center gap-2 bg-[hsl(0,78%,45%)] px-3 text-left text-xs leading-none text-white motion-reduce:!animate-none sm:px-6"
+        style={{ animation: "nlHealthGlow 2s ease-in-out infinite" }}>
+        <AlertTriangle className="h-4 w-4 shrink-0" />
         <span className="font-bold uppercase tracking-wider">{crit ? "Critical" : "Warning"}</span>
-        <span className="min-w-0 truncate">{top.title}</span>
+        <span className="min-w-0 truncate font-medium">{top.title}</span>
         {alerts.length > 1 && <span className="shrink-0 rounded-full bg-black/25 px-1.5 py-0.5 text-[10px]">+{alerts.length - 1}</span>}
         <span className="ml-auto shrink-0 font-semibold underline underline-offset-2">What to do</span>
       </button>
