@@ -2113,6 +2113,28 @@ export type Database = {
           },
         ]
       }
+      calendar_busy: {
+        Row: {
+          ends_at: string
+          id: number
+          starts_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at: string
+          id?: number
+          starts_at: string
+          user_id: string
+        }
+        Update: {
+          ends_at?: string
+          id?: number
+          starts_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       calendar_events: {
         Row: {
           assigned_user: string | null
@@ -2292,6 +2314,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      calendar_links: {
+        Row: {
+          busy_count: number
+          busy_error: string | null
+          busy_synced_at: string | null
+          busy_url: string | null
+          feed_token_hash: string | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          busy_count?: number
+          busy_error?: string | null
+          busy_synced_at?: string | null
+          busy_url?: string | null
+          feed_token_hash?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          busy_count?: number
+          busy_error?: string | null
+          busy_synced_at?: string | null
+          busy_url?: string | null
+          feed_token_hash?: string | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       calendar_reminder_rules: {
         Row: {
@@ -15538,6 +15591,28 @@ export type Database = {
           },
         ]
       }
+      nl_push_config: {
+        Row: {
+          created_at: string
+          id: number
+          private_jwk: NonNullable<Json>
+          public_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: number
+          private_jwk: NonNullable<Json>
+          public_key: string
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          private_jwk?: NonNullable<Json>
+          public_key?: string
+        }
+        Relationships: []
+      }
       nl_removed_salesmen: {
         Row: {
           email: string | null
@@ -18526,6 +18601,43 @@ export type Database = {
         Update: {
           bucket_window?: string
           count?: number
+        }
+        Relationships: []
+      }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          failures: number
+          id: string
+          last_ok_at: string | null
+          p256dh: string
+          user_agent: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          failures?: number
+          id?: string
+          last_ok_at?: string | null
+          p256dh: string
+          user_agent?: string | null
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          failures?: number
+          id?: string
+          last_ok_at?: string | null
+          p256dh?: string
+          user_agent?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -22693,6 +22805,31 @@ export type Database = {
         Args: { _source: string }
         Returns: string
       }
+      calendar_busy_replace: {
+        Args: { p_blocks: Json; p_error: string; p_user: string }
+        Returns: undefined
+      }
+      calendar_busy_targets: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          busy_url: string
+          user_id: string
+        }[]
+      }
+      calendar_feed_events: {
+        Args: { p_token_hash: string }
+        Returns: {
+          ends_at: string
+          id: string
+          join_url: string
+          kind: string
+          starts_at: string
+          title: string
+          updated_at: string
+        }[]
+      }
+      calendar_new_feed: { Args: Record<PropertyKey, never>; Returns: string }
+      calendar_set_busy_url: { Args: { p_url: string }; Returns: undefined }
       check_and_increment_public_booking_upload: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -23167,6 +23304,16 @@ export type Database = {
           source_queue: string
         }
         Returns: number
+      }
+      my_calendar_link: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          busy_count: number
+          busy_error: string
+          busy_synced_at: string
+          busy_url: string
+          has_feed: boolean
+        }[]
       }
       my_firm_rep_seats: {
         Args: Record<PropertyKey, never>
@@ -23820,6 +23967,22 @@ export type Database = {
         }[]
       }
       published_site_client: { Args: { p_slug: string }; Returns: string }
+      push_subscription_failed: {
+        Args: { p_endpoint: string }
+        Returns: undefined
+      }
+      push_targets: {
+        Args: { p_notification: string }
+        Returns: {
+          auth: string
+          endpoint: string
+          message: string
+          p256dh: string
+          title: string
+          url: string
+          user_id: string
+        }[]
+      }
       read_email_batch: {
         Args: { batch_size: number; queue_name: string; vt: number }
         Returns: {
