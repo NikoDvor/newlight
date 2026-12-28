@@ -17,3 +17,9 @@ export function suppressReason(channel: "email" | "sms", to: string, content: st
   if (test && !/@newlightgen\.com$/i.test(to.trim())) return `test data (${TEST_MARKER}): email only goes to newlightgen.com addresses`;
   return null;
 }
+
+/** Dec 28 2026: a firm's message to a prospect or client (not to its own staff): checked against the firm's
+ *  do-not-contact list and, for email, given an unsubscribe link. Sign-in codes, invites and reports are not. */
+export function isProspectSend(template: string, meta?: Record<string, unknown>): boolean {
+  return /^[0-9a-f-]{36}$/i.test(String(meta?.client_id ?? "")) && /^firm-(meeting|outreach)-/.test(template);
+}

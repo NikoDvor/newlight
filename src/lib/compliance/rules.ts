@@ -568,7 +568,7 @@ export const RULES: Rule[] = [
   { id: "INS-MEDICARE-COLD", cat: "insurance", sev: "review", label: "Medicare / Medicare Advantage marketing",
     patterns: [W("medicare advantage", "medicare supplement", "medigap", "part d plan", "aep", "annual enrollment period", "turning 65")],
     regimes: ["insurance"], cites: ["1320b-10", "NAIC-23"],
-    why: "Medicare marketing has its own CMS rules (no cold contact, required disclaimers, 48-hour scope-of-appointment). Make sure the CMS marketing rules are followed.",
+    why: "Medicare marketing has its own CMS rules (no cold contact, the TPMO disclaimer said before benefits, a Scope of Appointment before the sales meeting, recordings kept 6 years). Make sure the CMS marketing rules are followed.",
     fix: "Include the CMS-required disclaimer and route to a compliance officer.", example: "Turning 65? Get the best Medicare Advantage plan" },
 
   // ───────────── 14. Retirement & seniors ─────────────

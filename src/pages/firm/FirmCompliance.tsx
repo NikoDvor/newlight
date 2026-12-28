@@ -357,13 +357,13 @@ function SecLinksCard({ canEdit }: { canEdit: boolean }) {
 export function ContactRules() {
   const me = useMe();
   const { s, save } = useSettings();
-  const [dnc, setDnc] = useState<{ id: string; phone_normalized: string; reason: string | null; created_at: string }[] | null>(null);
+  const [dnc, setDnc] = useState<{ id: string; phone_normalized: string | null; email_normalized: string | null; channel: string | null; reason: string | null; created_at: string }[] | null>(null);
   const [team, setTeam] = useState<{ full_name: string | null; email: string; position: string; states: string | null }[]>([]);
   const [add, setAdd] = useState("");
   const [hours, setHours] = useState({ start: "08:00", end: "21:00", a2p: "" });
   const load = useCallback(async () => {
     const [{ data: d }, { data: t }] = await Promise.all([
-      db.from("firm_dnc").select("id, phone_normalized, reason, created_at").order("created_at", { ascending: false }).limit(2000),
+      db.from("firm_dnc").select("id, phone_normalized, email_normalized, channel, reason, created_at").order("created_at", { ascending: false }).limit(2000),
       db.from("firm_team_members").select("full_name, email, position, states").neq("status", "removed"),
     ]);
     setDnc(d || []); setTeam(t || []);
@@ -371,11 +371,21 @@ export function ContactRules() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (s) setHours({ start: s.calling_start, end: s.calling_end, a2p: s.a2p_status || "" }); }, [s]);
   const addNumbers = async () => {
-    const nums = [...new Set(add.split(/[\n,;]+/).map((x) => normalizePhone(x)).filter((x) => x.length === 10))];
-    if (!nums.length) { toast.error("Enter 10-digit numbers"); return; }
-    const { error } = await db.from("firm_dnc").upsert(nums.map((n) => ({ phone_normalized: n, reason: "Added in Contact Rules", added_by: me.uid })), { onConflict: "client_id,phone_normalized", ignoreDuplicates: true });
-    if (error) { toast.error(error.message); return; }
-    toast.success(`${nums.length} number${nums.length === 1 ? "" : "s"} on do-not-call`); setAdd(""); load();
+    const parts = add.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+    const nums = [...new Set(parts.filter((x) => !x.includes("@")).map((x) => normalizePhone(x)).filter((x) => x.length === 10))];
+    const mails = [...new Set(parts.filter((x) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x)).map((x) => x.toLowerCase()))];
+    if (!nums.length && !mails.length) { toast.error("Enter 10-digit numbers or email addresses"); return; }
+    if (nums.length) {
+      const { error } = await db.from("firm_dnc").upsert(nums.map((n) => ({ phone_normalized: n, reason: "Added in Contact Rules", channel: "manual", added_by: me.uid })), { onConflict: "client_id,phone_normalized", ignoreDuplicates: true });
+      if (error) { toast.error(error.message); return; }
+    }
+    const have = new Set((dnc || []).map((d) => d.email_normalized).filter(Boolean));
+    const newMails = mails.filter((m) => !have.has(m));
+    if (newMails.length) {
+      const { error } = await db.from("firm_dnc").insert(newMails.map((m) => ({ email_normalized: m, reason: "Added in Contact Rules", channel: "manual", added_by: me.uid })));
+      if (error) { toast.error(error.message); return; }
+    }
+    toast.success(`${nums.length + mails.length} added: no calls, texts or emails`); setAdd(""); load();
   };
   return (
     <div className="space-y-6">
@@ -384,7 +394,7 @@ export function ContactRules() {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
           <p className="text-sm font-semibold text-white">Calling hours and texting</p>
-          <p className="mt-1 text-xs text-white/45">In the called person's time zone. Federal rules allow 8 AM to 9 PM; FL, OK and MD end at 8 PM.</p>
+          <p className="mt-1 text-xs text-white/45">In the called person's time zone. Federal rules allow 8 AM to 9 PM; the Dialer also applies each state's stricter hours, Sunday and holiday bans, and 3 calls per person per 24 hours.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="text-[11px] text-white/50">Start<input type="time" className={input} disabled={!me.decide} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></label>
             <label className="text-[11px] text-white/50">End<input type="time" className={input} disabled={!me.decide} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></label>
@@ -412,14 +422,15 @@ export function ContactRules() {
       <SendingDomainCard />
       <VoiceSetupPanel clientId={getAccountScope()!.clientId} title="In-app calling (NewLight staff)" />
       <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
-        <p className="text-sm font-semibold text-white">Do-not-call list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
+        <p className="text-sm font-semibold text-white">Do-not-contact list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
+        <p className="mt-1 text-xs text-white/45">One list for calls, texts and email. A STOP reply, an email unsubscribe or "don't call me" on a call adds the person here, with their other numbers and addresses.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <textarea className={`${input} min-h-[60px] max-w-md`} placeholder="Paste numbers, one per line" value={add} onChange={(e) => setAdd(e.target.value)} />
-          <button onClick={addNumbers} className="self-start rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Add to do-not-call</button>
+          <textarea className={`${input} min-h-[60px] max-w-md`} placeholder="Paste numbers or emails, one per line" value={add} onChange={(e) => setAdd(e.target.value)} />
+          <button onClick={addNumbers} className="self-start rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Add to do-not-contact</button>
         </div>
         <div className="mt-3 max-h-72 overflow-auto">
           {(dnc || []).slice(0, 300).map((d) => (
-            <div key={d.id} className="flex justify-between border-t border-white/5 py-1.5 text-xs text-white/65"><span>({d.phone_normalized.slice(0, 3)}) {d.phone_normalized.slice(3, 6)}-{d.phone_normalized.slice(6)}</span><span className="text-white/40">{d.reason || ""} · {new Date(d.created_at).toLocaleDateString()}</span></div>
+            <div key={d.id} className="flex justify-between border-t border-white/5 py-1.5 text-xs text-white/65"><span>{d.phone_normalized ? `(${d.phone_normalized.slice(0, 3)}) ${d.phone_normalized.slice(3, 6)}-${d.phone_normalized.slice(6)}` : d.email_normalized}</span><span className="text-white/40">{d.reason || ""} · {new Date(d.created_at).toLocaleDateString()}</span></div>
           ))}
         </div>
       </div>
@@ -701,8 +712,8 @@ export function ExamExport() {
       return ["lead-arrivals-and-consent", consentCsv(data || [])];
     }
     if (k === "dnc") {
-      const { data } = await db.from("firm_dnc").select("phone_normalized, reason, created_at").order("created_at");
-      return ["do-not-call", toCsv(data || [], ["phone_normalized", "reason", "created_at"])];
+      const { data } = await db.from("firm_dnc").select("phone_normalized, email_normalized, channel, reason, created_at").order("created_at");
+      return ["do-not-contact", toCsv(data || [], ["phone_normalized", "email_normalized", "channel", "reason", "created_at"])];
     }
     const { data } = await db.from("firm_team_members").select("full_name, email, position, license, states, status, invited_at, created_at");
     return ["team-and-access", toCsv(data || [], ["full_name", "email", "position", "license", "states", "status", "invited_at", "created_at"])];

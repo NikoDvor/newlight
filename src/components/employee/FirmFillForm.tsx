@@ -106,7 +106,7 @@ export default function FirmFillForm({ leadId, name, email, phone }: { leadId: s
                 </label>
                 {(method === "recorded_call" || method === "video_meeting") && <label className="block text-xs">Recording (link or call ID){form.kind === "soa" ? " *" : ""}<input className={input} value={rec} onChange={(e) => setRec(e.target.value)} /></label>}
                 {form.kind === "soa" && <label className="block text-xs">When they agreed *<input type="datetime-local" className={input} value={agreedAt} onChange={(e) => setAgreedAt(e.target.value)} /></label>}
-                {form.kind === "soa" && <p className="text-[11px] text-muted-foreground">Medicare: the beneficiary (or their authorized representative) must agree themselves, before the sales meeting. Keep the recording; CMS expects SOAs kept 10 years.</p>}
+                {form.kind === "soa" && <p className="text-[11px] text-muted-foreground">Medicare: the beneficiary (or their authorized representative) must agree themselves, before the sales meeting. Keep the recording 6 years (CMS, from Oct 1 2026; a transcript can stand in for years 4–6).</p>}
               </div>
               <div className="flex gap-2">
                 <Button disabled={busy} onClick={save}>{busy ? "Saving…" : "Save"}</Button>

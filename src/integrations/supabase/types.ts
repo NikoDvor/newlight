@@ -7933,23 +7933,29 @@ export type Database = {
       firm_dnc: {
         Row: {
           added_by: string | null
+          channel: string | null
           client_id: string
           created_at: string
+          email_normalized: string | null
           id: string
-          phone_normalized: string
+          phone_normalized: string | null
           reason: string | null
         }
         ComputedFields: never
         Insert: {
           added_by?: string | null
+          channel?: string | null
+          email_normalized?: string | null
           client_id: string
           created_at?: string
           id?: string
-          phone_normalized: string
+          phone_normalized?: string | null
           reason?: string | null
         }
         Update: {
           added_by?: string | null
+          channel?: string | null
+          email_normalized?: string | null
           client_id?: string
           created_at?: string
           id?: string

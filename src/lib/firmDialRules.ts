@@ -1,7 +1,7 @@
 // Firm dialer compliance (Dec 14 2026). Pure; tested in src/test/firmDialRules.test.ts.
 // Federal: calls 8am–9pm in the called person's local time; consumers must be scrubbed against the national
 // registry (copy no older than 31 days) and the firm's own DNC list; no cold contact with Medicare beneficiaries.
-// Stricter states: FL, OK, MD end at 8pm; FL, MD, NJ, OK cap 3 calls per 24h on the same subject.
+// Stricter states: see supabase/functions/_shared/stateCallRules.ts (hours, Sunday/holiday bans, 3 per 24h everywhere).
 // Not legal advice: firms' compliance teams can tighten these.
 
 export const STATE_TZ: Record<string, string> = {
@@ -16,8 +16,9 @@ export const STATE_TZ: Record<string, string> = {
   SC: "America/New_York", SD: "America/Chicago", TN: "America/Chicago", TX: "America/Chicago", UT: "America/Denver",
   VT: "America/New_York", VA: "America/New_York", WA: "America/Los_Angeles", WV: "America/New_York", WI: "America/Chicago", WY: "America/Denver",
 };
-const END_8PM = new Set(["FL", "OK", "MD"]);
-const CAP_3 = new Set(["FL", "MD", "NJ", "OK"]);
+// Dec 28 2026: hours, Sunday/holiday bans and caps come from the one state table (stateCallRules.ts).
+import { stateDayWindow, stateCap } from "../../supabase/functions/_shared/stateCallRules";
+const clock = (m: number) => { const h = Math.floor(m / 60), mm = m % 60; return `${((h + 11) % 12) + 1}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h >= 12 ? "PM" : "AM"}`; };
 
 export const normalizePhone = (p?: string | null) => {
   const d = (p || "").replace(/\D/g, "");
@@ -43,8 +44,11 @@ export function canDial(x: DialCheckInput): DialCheck {
   const now = x.now || new Date();
   const st = (x.state || "").toUpperCase();
   const reasons: string[] = [];
-  const end = END_8PM.has(st) ? 20 : 21;
-  const window = `8 AM – ${end === 20 ? "8" : "9"} PM their time`;
+  const tz = STATE_TZ[st];
+  const ymd = tz ? new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(now) : now.toISOString().slice(0, 10);
+  const wd = tz ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "short" }).format(now)) : now.getDay();
+  const span = stateDayWindow(st, wd, ymd, now);
+  const window = span ? `${clock(span[0])} – ${clock(span[1])} their time` : "no sales calls today in their state";
   if (normalizePhone(x.phone).length !== 10) reasons.push("No valid phone number");
   if (x.onFirmDnc) reasons.push("On your do-not-call list");
   if (x.medicare && !x.consentSource) reasons.push("Medicare: no cold calls without their request");
@@ -54,8 +58,9 @@ export function canDial(x: DialCheckInput): DialCheck {
   }
   const h = localHour(st, now);
   if (h == null) reasons.push("Unknown state: can't confirm their local time");
-  else if (h < 8 || h >= end) reasons.push(`Outside calling hours (${window})`);
-  if (CAP_3.has(st) && x.callsLast24h >= 3) reasons.push(`${st} limits calls to 3 in 24 hours`);
+  else if (!span) reasons.push(`${st} allows no sales calls today (Sunday or holiday)`);
+  else if (h * 60 < span[0] || h * 60 >= span[1]) reasons.push(`Outside calling hours (${window})`);
+  if (x.callsLast24h >= stateCap(st)) reasons.push(`Limit of ${stateCap(st)} calls in 24 hours`);
   return { ok: reasons.length === 0, reasons, window };
 }
 

@@ -26,7 +26,8 @@ describe("firm dial rules", () => {
     expect(canDial({ ...base, state: "TX", medicare: true, now: noon }).reasons.join()).toMatch(/Medicare/);
     expect(canDial({ ...base, state: "TX", onFirmDnc: true, now: noon }).ok).toBe(false);
     expect(canDial({ ...base, state: "NJ", callsLast24h: 3, now: noon }).ok).toBe(false);
-    expect(canDial({ ...base, state: "TX", callsLast24h: 3, now: noon }).ok).toBe(true);
+    expect(canDial({ ...base, state: "TX", callsLast24h: 3, now: noon }).ok).toBe(false); // 3 per 24h everywhere (Dec 28 2026)
+    expect(canDial({ ...base, state: "TX", callsLast24h: 2, now: noon }).ok).toBe(true);
   });
   it("normalizes phones", () => { expect(normalizePhone("+1 (512) 555-0101")).toBe("5125550101"); });
   it("scores reps", () => {

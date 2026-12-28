@@ -31,6 +31,9 @@ Deno.serve(withErrorLog("twilio-sms-inbound", async (req) => {
     const word = String(msg.body || "").trim().toUpperCase().replace(/[^A-Z]/g, "");
     if (msg.direction === "inbound" && msg.to === OUR_NUMBER && STOP_WORDS.has(word)) {
       await recordOptOut(String(msg.from || ""), "stop_reply", `Replied ${word}`);
+      // Dec 28 2026: every firm that texted this number puts it on its do-not-contact list (calls and email too).
+      const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (url && key) await fetch(`${url}/rest/v1/rpc/firm_optout_from_stop`, { method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_phone: String(msg.from || "") }) }).catch(() => {});
       console.log(`[twilio-sms-inbound] opt-out recorded for a number ending ${String(msg.from || "").slice(-4)}`);
     }
     return twiml();

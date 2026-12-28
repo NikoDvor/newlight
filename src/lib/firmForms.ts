@@ -243,7 +243,7 @@ export function missingRequired(fields: FormField[], answers: Record<string, unk
 
 // Medicare Scope of Appointment (Dec 23 2026, Phase 3): insurance firms selling Medicare send this before the sales
 // meeting ({form_link} in the approved confirmation). CMS: the beneficiary chooses the product types to discuss;
-// signed SOAs are kept 10 years. No 48-hour wait for 2027 plan years. Kept apart from FormKind so activation's
+// signed SOAs and sales-call recordings are kept 6 years (CY2027 rule, from Oct 1 2026). No 48-hour wait for 2027 plan years. Kept apart from FormKind so activation's
 // three standard forms stay as they are.
 export type AnyFormKind = FormKind | "soa";
 export const SOA_KIND = { k: "soa" as const, l: "Medicare Scope of Appointment", hint: "Signed before a Medicare sales meeting: the plan types the person agrees to discuss." };

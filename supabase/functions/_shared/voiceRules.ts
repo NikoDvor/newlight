@@ -3,6 +3,8 @@
 // Sources: claude/research-4-calling-texting-infrastructure-2026-12-23.md and
 // claude/advizorpro-compliance-build-strategy-2026-12-23.md. Not legal advice; the strictest common rule wins.
 
+import { stateDayWindow } from "./stateCallRules.ts";
+
 /** Main time zone per state (first-pass; area code or ZIP can refine later). */
 export const STATE_TZ: Record<string, string> = {
   AL: "America/Chicago", AK: "America/Anchorage", AZ: "America/Phoenix", AR: "America/Chicago", CA: "America/Los_Angeles",
@@ -18,22 +20,21 @@ export const STATE_TZ: Record<string, string> = {
   WY: "America/Denver", PR: "America/Puerto_Rico",
 };
 
-/** Max contact attempts per number per 24 hours across calls and texts (FL/OK/MD rule, used everywhere). */
+/** Max contact attempts per number per 24 hours across calls and texts (FL/OK/MD/AZ/NY/OR rule, used everywhere). */
 export const MAX_ATTEMPTS_24H = 3;
+export { STATE_RULES, stateDayWindow, federalHolidays } from "./stateCallRules.ts";
 
 export interface Window { start: number; end: number } // minutes after local midnight
 const H = (h: number, m = 0) => h * 60 + m;
 /** Default window: 8am–8pm the lead's local time (strictest common state rule). */
 export const DEFAULT_WINDOW: Window = { start: H(8), end: H(20) };
 
-/** The strictest window for a state on a given weekday (0 = Sunday). Texas: noon–9pm on Sunday. */
-export function stateWindow(state: string | null | undefined, weekday: number, base: Window = DEFAULT_WINDOW): Window {
-  const st = (state || "").toUpperCase();
-  let w = { ...base };
-  if (st === "TX") w = { start: Math.max(w.start, weekday === 0 ? H(12) : H(9)), end: Math.min(w.end, H(21)) };
-  if (["FL", "OK", "MD", "AL", "LA", "MS", "TN", "WA"].includes(st)) w = { start: Math.max(w.start, H(8)), end: Math.min(w.end, H(20)) };
-  if (["CT", "NV"].includes(st)) w = { start: Math.max(w.start, H(9)), end: Math.min(w.end, H(20)) };
-  return w;
+/** The strictest window for a state on a given day (0 = Sunday; ymd = their local date, for holiday bans).
+ *  State table: _shared/stateCallRules.ts (Dec 28 2026). A closed day returns start === end. */
+export function stateWindow(state: string | null | undefined, weekday: number, base: Window = DEFAULT_WINDOW, ymd?: string, now = new Date()): Window {
+  const span = stateDayWindow(state, weekday, ymd, now);
+  if (!span) return { start: base.start, end: base.start };
+  return { start: Math.max(base.start, span[0]), end: Math.min(base.end, span[1]) };
 }
 
 /** Parse "09:00" / "9:00 AM" style text into minutes; null if unreadable. */
@@ -51,14 +52,14 @@ export function parseClock(t: string | null | undefined): number | null {
 export function localParts(state: string | null | undefined, now: Date) {
   const tz = STATE_TZ[(state || "").toUpperCase()];
   try {
-    const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: false, weekday: "short" });
+    const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", hour12: false, weekday: "short", year: "numeric", month: "2-digit", day: "2-digit" });
     const parts = Object.fromEntries(f.formatToParts(now).map((p) => [p.type, p.value]));
     const hour = Number(parts.hour) % 24; const minute = Number(parts.minute);
     const wd = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(parts.weekday);
     const label = new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(now);
-    return { minutes: hour * 60 + minute, weekday: wd < 0 ? now.getDay() : wd, label, known: !!tz };
+    return { minutes: hour * 60 + minute, weekday: wd < 0 ? now.getDay() : wd, label, known: !!tz, ymd: `${parts.year}-${parts.month}-${parts.day}` };
   } catch {
-    return { minutes: now.getHours() * 60 + now.getMinutes(), weekday: now.getDay(), label: now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), known: false };
+    return { minutes: now.getHours() * 60 + now.getMinutes(), weekday: now.getDay(), label: now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }), known: false, ymd: now.toISOString().slice(0, 10) };
   }
 }
 
@@ -104,9 +105,12 @@ export function canContact(i: ContactInput): ContactCheck {
 
   const fs = parseClock(i.firmStart), fe = parseClock(i.firmEnd);
   const base: Window = { start: Math.max(DEFAULT_WINDOW.start, fs ?? 0), end: Math.min(DEFAULT_WINDOW.end, fe ?? 24 * 60) };
-  const w = stateWindow(i.state, lp.weekday, base);
+  const w = stateWindow(i.state, lp.weekday, base, lp.ymd, now);
   let nextOpen: string | undefined;
-  if (lp.minutes < w.start || lp.minutes >= w.end) {
+  if (w.start >= w.end) {
+    nextOpen = "the next allowed day";
+    soft(`${(i.state || "").toUpperCase()} allows no sales calls today (Sunday or holiday)`);
+  } else if (lp.minutes < w.start || lp.minutes >= w.end) {
     nextOpen = `${fmt(w.start)} their time`;
     soft(`Outside calling hours (${fmt(w.start)}–${fmt(w.end)} their time)`);
   }
