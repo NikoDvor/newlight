@@ -31,3 +31,14 @@ describe("two-step by email or text", () => {
     expect(await sha256("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
 });
+
+import { signInLink } from "../../supabase/functions/_shared/twoStepRules";
+describe("sign-in link in the code email (Dec 28 2026)", () => {
+  it("only https app addresses, own paths, code in the fragment", () => {
+    expect(signInLink("https://newlight-app.com", "/admin", "123456")).toBe("https://newlight-app.com/admin#nl2step=123456");
+    expect(signInLink("http://newlight-app.com", "/admin", "123456")).toBeNull();
+    expect(signInLink("https://newlight-app.com", "//evil.com", "123456")).toBe("https://newlight-app.com/#nl2step=123456");
+    expect(signInLink("https://newlight-app.com", "/a", "12ab56")).toBeNull();
+    expect(signInLink(undefined, "/a", "123456")).toBeNull();
+  });
+});

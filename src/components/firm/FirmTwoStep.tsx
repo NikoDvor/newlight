@@ -29,7 +29,8 @@ export function useTwoStep(clientId: string | null | undefined, userId: string |
 export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = false }: { clientId: string | null; method: string | null; onDone: () => void; onSignOut: () => void; staff?: boolean }) {
   const who = staff ? { staff: true } : { client_id: clientId };
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const [code, setCode] = useState("");
+  // A "Sign me in" link from the code email (captured in main.tsx) fills the code and signs in.
+  const [code, setCode] = useState(() => { try { const c = sessionStorage.getItem("nl2step-code") || ""; sessionStorage.removeItem("nl2step-code"); return cleanCode(c); } catch { return ""; } });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const sentOnce = useRef(false);
@@ -39,7 +40,7 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = fal
 
   const send = useCallback(async () => {
     setBusy(true); setErr(null);
-    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "send" } });
+    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "send", origin: window.location.origin, return_path: window.location.pathname } });
     setBusy(false);
     if (error || data?.error) { setErr(data?.error || "Couldn't send the code. Try again."); return; }
     if (data?.required === false) { onDone(); return; }
@@ -49,6 +50,7 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = fal
   useEffect(() => {
     if (sentOnce.current) return;
     sentOnce.current = true;
+    if (codeReady(code)) return; // came from the email link: nothing to send
     try {
       const prev = JSON.parse(localStorage.getItem(sentKey) || "null");
       if (prev && Date.now() - prev.at < 9 * 60_000) { setSentTo(prev.to || "your inbox"); return; }

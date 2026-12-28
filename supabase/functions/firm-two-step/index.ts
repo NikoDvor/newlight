@@ -7,7 +7,7 @@ import { brandedHtmlFromText } from "../_shared/emailBrand.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getCaller } from "../_shared/auth.ts";
 import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
-import { CODE_MINUTES, MAX_SENDS_PER_HOUR, SESSION_HOURS, codeUsable, jwtSessionId, makeCode, maskTo, sha256, twoStepApplies, type TwoStepMethod } from "../_shared/twoStepRules.ts";
+import { CODE_MINUTES, MAX_SENDS_PER_HOUR, SESSION_HOURS, codeUsable, jwtSessionId, makeCode, maskTo, sha256, twoStepApplies, type TwoStepMethod, signInLink } from "../_shared/twoStepRules.ts";
 import { withErrorLog } from "../_shared/edgeErrors.ts";
 
 const corsHeaders = {
@@ -34,7 +34,8 @@ async function staffStep(sb: any, userId: string, sessionId: string, body: any):
       code_hash: await sha256(`${sessionId}:${code}`), expires_at: new Date(Date.now() + CODE_MINUTES * 60_000).toISOString(),
     });
     if (error) return json({ error: error.message }, 500);
-    const text = `${code} is your NewLight sign-in code.\n\nIt expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, change your password and tell Niko.`;
+    const link = signInLink(body?.origin, body?.return_path, code);
+    const text = `${code} is your NewLight sign-in code.${link ? `\n\nOr tap to sign in on this device: ${link}` : ""}\n\nIt expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, change your password and tell Niko.`;
     const r2 = await deliverEmail({ to: email, subject: `Your NewLight sign-in code: ${code}`, text, template: "staff-two-step", meta: {} } as any);
     if (!r2?.ok) return json({ error: `Couldn't send the code (${r2?.detail || r2?.status || "send failed"})` }, 502);
     return json({ ok: true, required: true, sent_to: maskTo(email, "email"), method: "email" });
@@ -103,7 +104,8 @@ Deno.serve(withErrorLog("firm-two-step", async (req) => {
     const r2 = method === "sms"
       ? await deliverSms({ to: dest, body: `${code} is your ${name} sign-in code. It expires in ${CODE_MINUTES} minutes. Don't share it.`, template: "firm-two-step", meta: { client_id: clientId } } as any)
       : await (async () => {
-          const text = `${code} is your sign-in code for ${name}.\n\nIt expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, change your password.`;
+          const link = signInLink(body?.origin, body?.return_path, code);
+          const text = `${code} is your sign-in code for ${name}.${link ? `\n\nOr tap to sign in on this device: ${link}` : ""}\n\nIt expires in ${CODE_MINUTES} minutes. If you didn't try to sign in, change your password.`;
           return deliverEmail({ to: dest, subject: `Your ${name} sign-in code: ${code}`, text, html: brand ? brandedHtmlFromText(text, brand) : undefined, fromName, template: "firm-two-step", meta: { client_id: clientId } });
         })();
     if (!r2?.ok) return json({ error: `Couldn't send the code (${r2?.detail || r2?.status || "send failed"})` }, 502);

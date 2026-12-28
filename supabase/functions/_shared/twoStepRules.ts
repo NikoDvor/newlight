@@ -57,3 +57,14 @@ export function jwtSessionId(jwt: string | null | undefined): string | null {
     return typeof json.session_id === "string" ? json.session_id : null;
   } catch { return null; }
 }
+
+/** Dec 28 2026 (Niko): the code email carries a "Sign me in" link that opens the app with the code filled in.
+ *  Only https app addresses; the path must be the app's own; the code rides in the #fragment (never sent to a server). */
+export function signInLink(origin: unknown, path: unknown, code: string): string | null {
+  let o: URL;
+  try { o = new URL(String(origin || "")); } catch { return null; }
+  if (o.protocol !== "https:" || o.username || o.password || !/\.[a-z]{2,}$/i.test(o.hostname)) return null;
+  const p = typeof path === "string" && !path.startsWith("//") && /^\/[\w\-/.]*$/.test(path) && path.length < 200 ? path : "/";
+  if (!/^\d{6}$/.test(code)) return null;
+  return `${o.origin}${p}#nl2step=${code}`;
+}
