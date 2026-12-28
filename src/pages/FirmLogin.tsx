@@ -71,16 +71,16 @@ export default function FirmLogin({ slugOverride }: { slugOverride?: string }) {
   const mode = installed ? "hidden" : installMode({ installed: pwa.isInstalled, canInstall: pwa.canInstall, ios: pwa.isIOS });
   const getApp = mode === "hidden" ? null : (
     <div className="w-full max-w-sm rounded-2xl border border-white/10 bg-[#0f172a]/80 p-5 text-white shadow-xl backdrop-blur">
-      <p className="flex items-center gap-2 text-sm font-semibold"><Smartphone className="h-4 w-4" style={{ color }} /> Get the {name} app</p>
+      <p className="flex items-center gap-2 text-sm font-semibold"><Smartphone className="h-4 w-4 shrink-0" style={{ color }} /> Get the app</p>
       {mode === "button" && (<>
         <p className="mt-1 text-xs text-white/55">Add it to your phone or computer — it opens like any other app, right to this sign-in.</p>
-        <button type="button" onClick={async () => { if (await pwa.install()) setInstalled(true); }} className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md text-sm font-semibold text-white" style={{ background: color }}><Download className="h-4 w-4" /> Install {name}</button>
+        <button type="button" onClick={async () => { if (await pwa.install()) setInstalled(true); }} className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-md text-sm font-semibold text-white" style={{ background: color }}><Download className="h-4 w-4" /> Install the app</button>
       </>)}
       {mode === "ios" && (
         <ol className="mt-2 space-y-1.5 text-xs text-white/75">
           <li className="flex items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold">1</span> In Safari, tap <Share className="inline h-3.5 w-3.5" /> Share at the bottom</li>
           <li className="flex items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold">2</span> Tap <PlusSquare className="inline h-3.5 w-3.5" /> Add to Home Screen</li>
-          <li className="flex items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold">3</span> Tap Add — {name} is on your home screen</li>
+          <li className="flex items-center gap-2"><span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold">3</span> Tap Add — it's on your home screen</li>
         </ol>
       )}
       {mode === "other" && <p className="mt-1 text-xs text-white/55">On a phone, open this link and add it to your home screen. On a computer, open it in Chrome or Edge and use Install in the address bar — or just bookmark it.</p>}
