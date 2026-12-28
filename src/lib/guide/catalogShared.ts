@@ -23,7 +23,7 @@ export const SHARED: GuideEntry[] = [
     keywords: ["numbers", "reports", "metrics", "kpi", "close rate", "funnel"],
   },
   {
-    paths: ["/admin/lead-organization", "/firm/lead-organization", "/employee/lead-organization", "/firm/my/lead-organization"],
+    paths: ["/admin/lead-organization", "/firm/lead-organization"],
     summary: "Your game plan for the day: who to call, which meetings need an outcome, which deals are about to slip, and every lead by stage.",
     steps: [
       { find: "Today's game plan", title: "Today's game plan", body: "The calls and follow-ups to make today, in order. Work this list top to bottom." },
@@ -37,6 +37,24 @@ export const SHARED: GuideEntry[] = [
     qa: [
       { q: "Who should I call today?", a: "Lead Organization → Today's game plan, then the Dialer.", k: ["call today", "next call", "what to do"], step: 1 },
       { q: "How do I move leads to another salesman?", a: "Lead Organization → Reassign (managers).", k: ["reassign", "transfer leads", "give leads"], step: 7 },
+      { q: "Where are leads about to be released?", a: "Lead Organization → Don't let these slip.", k: ["released", "expiring", "slip"], step: 3 },
+      { q: "How do I import a list of leads?", a: "Lead Organization → Import, or My Leads → Import.", k: ["import", "upload", "csv"] },
+    ],
+    keywords: ["leads", "follow ups", "game plan", "territories", "pipeline"],
+  },
+  {
+    paths: ["/employee/lead-organization", "/firm/my/lead-organization"],
+    summary: "Your game plan for the day: who to call, which meetings need an outcome, which of your deals are about to slip, and every lead you own by stage.",
+    steps: [
+      { find: "Today's game plan", title: "Today's game plan", body: "The calls and follow-ups to make today, in order. Work this list top to bottom." },
+      { find: "Up next", title: "Up next", body: "What's coming after today's list, so nothing is a surprise." },
+      { find: "Don't let these slip", title: "Don't let these slip", body: "Meetings with no outcome logged, no-shows to rebook, replies waiting on you and hot deals with no next step." },
+      { find: "Commission on the line", title: "Commission on the line", body: "The money in deals that are close, so you can see what's worth chasing first." },
+      { find: "When calls connect", title: "When calls connect", body: "The hours and days your calls get answered most. Plan your dialing around it." },
+      { find: "Overview", title: "The views", body: "Overview, Pipeline, All leads, Meetings, Follow-ups and Dead leads: the same leads, sorted for the job you're doing." },
+    ],
+    qa: [
+      { q: "Who should I call today?", a: "Lead Organization → Today's game plan, then the Dialer.", k: ["call today", "next call", "what to do"], step: 1 },
       { q: "Where are leads about to be released?", a: "Lead Organization → Don't let these slip.", k: ["released", "expiring", "slip"], step: 3 },
       { q: "How do I import a list of leads?", a: "Lead Organization → Import, or My Leads → Import.", k: ["import", "upload", "csv"] },
     ],
@@ -120,7 +138,7 @@ export const SHARED: GuideEntry[] = [
     keywords: ["branding", "logo", "colors", "app name", "install"],
   },
   {
-    paths: ["/admin/outreach/*", "/firm/outreach/*", "/firm/get-found/*"],
+    paths: ["/admin/outreach/*"],
     summary: "One marketing service: what's being done, what's late or waiting, the results, and every piece waiting for compliance approval.",
     steps: [
       { find: "Outreach ·", title: "Which step this is", body: "Step One gets the firm found; Step Two fills the calendar. This service belongs to one of them." },
@@ -132,6 +150,21 @@ export const SHARED: GuideEntry[] = [
     qa: [
       { q: "Where do I approve marketing content?", a: "Each service's Content Vault, or Compliance → Approval Queue for firms.", k: ["approve", "content", "post", "ad"], step: 4 },
       { q: "What's late on our marketing?", a: "Open the service; At a glance shows anything late or waiting.", k: ["late", "waiting", "marketing status"], step: 2 },
+    ],
+    keywords: ["marketing", "outreach", "seo", "website", "ads", "social", "landing pages", "funnels"],
+  },
+  {
+    paths: ["/firm/outreach/*", "/firm/get-found/*"],
+    summary: "One marketing service: what's being done, what's late or waiting, the results, and every piece waiting for compliance approval.",
+    steps: [
+      { find: "Outreach ·", title: "Which step this is", body: "Step One gets the firm found; Step Two fills the calendar. This service belongs to one of them." },
+      { find: "studio", title: "The studio", body: "Where the work itself gets done and tracked, stage by stage." },
+      { find: "Content Vault", title: "Content Vault", body: "Every draft for this service and where it is: Fix, Pending check, Checked ✓, Firm approved, Approved ✓✓. Nothing goes public without both approvals." },
+      { find: "Compliance check", title: "Compliance check", body: "Scan drafts against the marketing rules before they're sent for approval." },
+    ],
+    qa: [
+      { q: "Where do I approve marketing content?", a: "Each service's Content Vault, or Compliance → Approval Queue for firms.", k: ["approve", "content", "post", "ad"], step: 3 },
+      { q: "What's late on our marketing?", a: "AI Growth Advisor → Waiting on you and Late.", k: ["late", "waiting", "marketing status"] },
     ],
     keywords: ["marketing", "outreach", "seo", "website", "ads", "social", "landing pages", "funnels"],
   },

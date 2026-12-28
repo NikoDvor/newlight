@@ -87,10 +87,9 @@ export const FIRM: GuideEntry[] = [
     paths: ["/firm/clients/households"],
     summary: "Every client's file: people, accounts, meetings, documents and contact history.",
     steps: [
-      { find: "Add household", title: "Add one", body: "Add a client by hand, or bring them in from your CRM." },
-      { find: "Clients", title: "Clients, prospects, former", body: "Switch between current clients, prospects and former ones." },
+      { find: "Clients", title: "Clients, prospects, former", body: "Switch between current clients, prospects and former ones. Open any row for the full file." },
     ],
-    qa: [{ q: "How do I add a client?", a: "Clients → Add, or Bring your CRM to import them all.", k: ["add client", "new client", "add household"], step: 1 }],
+    qa: [{ q: "How do I add a client?", a: "Clients → Add (owners and managers), or Bring your CRM to import them all.", k: ["add client", "new client", "add household"] }],
     keywords: ["clients", "households", "files", "contacts"],
   },
   {
@@ -163,11 +162,8 @@ export const FIRM: GuideEntry[] = [
   {
     paths: ["/firm/training"], title: "Training",
     summary: "Your firm's process, scripts and rules, learned before the first call, with sign-offs by position.",
-    steps: [
-      { find: "Add training", title: "Add training", body: "Add your own lessons and the rules each position signs off on." },
-      { find: "Add 2026 sign-offs", title: "Sign-offs", body: "The yearly compliance sign-offs each position needs." },
-    ],
-    qa: [{ q: "How do I add training for my team?", a: "Team → Training → Add training.", k: ["training", "onboard team", "sign off", "scripts"] }],
+    steps: [{ find: "h1", title: "Lessons and sign-offs", body: "Owners and managers add the lessons and the yearly rules each position signs off on; everyone else works through them here." }],
+    qa: [{ q: "How do I add training for my team?", a: "Team → Training → Add training (owners and managers).", k: ["training", "onboard team", "sign off", "scripts"] }],
     keywords: ["training", "sign-offs", "scripts"],
   },
   // ── Compliance ────────────────────────────────────────────────────────────────

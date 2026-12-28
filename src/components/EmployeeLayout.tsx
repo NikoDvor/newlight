@@ -51,7 +51,8 @@ function EmployeeSidebar({ offset }: { offset?: boolean }) {
   const withIcon = (x: { title: string; url: string }): NavItem => ({ ...x, icon: NAV_ICONS[x.url] || LayoutDashboard });
   const TOP: NavItem[] = nav.top.map((x) => withIcon(x.url === dashboardRoute ? { ...x, url: "/employee" } : x));
   const DROPDOWNS = nav.groups.map((g) => ({ label: g.label, items: g.items.map(withIcon) }));
-  useEffect(() => { setGuideNav("employee", navPagesFrom([{ label: "Start here", ungrouped: true, items: TOP }, ...DROPDOWNS]), "your sales portal"); });
+  // The tour uses the dashboard's real address: "/employee" itself redirects and remounts this layout (losing the tour).
+  useEffect(() => { setGuideNav("employee", navPagesFrom([{ label: "Start here", ungrouped: true, items: TOP.map((x) => (x.url === "/employee" ? { ...x, url: dashboardRoute } : x)) }, ...DROPDOWNS]), "your sales portal"); });
   const urlOf = (item: NavItem) => (item.url === "/employee" ? dashboardRoute : item.url);
   const isActive = (item: NavItem) => {
     const url = urlOf(item);
