@@ -33,6 +33,9 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = fal
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const sentOnce = useRef(false);
+  const box = useRef<HTMLInputElement>(null);
+  // Dec 28 2026: a code sent in the last 9 minutes is still good — a new tab or reload doesn't send another.
+  const sentKey = `nl-2step-sent:${staff ? "staff" : clientId || ""}`;
 
   const send = useCallback(async () => {
     setBusy(true); setErr(null);
@@ -41,17 +44,32 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = fal
     if (error || data?.error) { setErr(data?.error || "Couldn't send the code. Try again."); return; }
     if (data?.required === false) { onDone(); return; }
     setSentTo(data?.sent_to || null);
+    try { localStorage.setItem(sentKey, JSON.stringify({ at: Date.now(), to: data?.sent_to || null })); } catch { /* private mode */ }
   }, [clientId, onDone, staff]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!sentOnce.current) { sentOnce.current = true; send(); } }, [send]);
+  useEffect(() => {
+    if (sentOnce.current) return;
+    sentOnce.current = true;
+    try {
+      const prev = JSON.parse(localStorage.getItem(sentKey) || "null");
+      if (prev && Date.now() - prev.at < 9 * 60_000) { setSentTo(prev.to || "your inbox"); return; }
+    } catch { /* ignore */ }
+    send();
+  }, [send, sentKey]);
 
   const verify = async () => {
-    if (!codeReady(code)) return;
+    // Reads the box itself too, so a code filled in by a password manager or the phone's autofill always counts.
+    const value = cleanCode(box.current?.value || code);
+    if (!codeReady(value)) { setErr("Enter the 6-digit code from the email."); return; }
     setBusy(true); setErr(null);
-    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "verify", code: cleanCode(code) } });
+    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "verify", code: value } });
     setBusy(false);
     if (error || data?.error) { setErr(data?.error || "That code didn't work."); setCode(""); return; }
+    try { localStorage.removeItem(sentKey); } catch { /* ignore */ }
     onDone();
   };
+  // Signs in by itself once all 6 digits are in.
+  const tried = useRef("");
+  useEffect(() => { if (codeReady(code) && tried.current !== code && !busy) { tried.current = code; verify(); } }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const how = method === "sms" ? "text message" : "email";
   return (
@@ -59,13 +77,13 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = fal
       <div className="w-full max-w-sm rounded-2xl border border-white/10 p-6 text-white" style={{ background: "hsla(218,42%,10%,.92)" }}>
         <div className="mb-4 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-[hsl(197,92%,68%)]" /><h1 className="text-lg font-semibold">Two-step sign-in</h1></div>
         <p className="text-sm text-white/70">{sentTo ? `We sent a 6-digit code by ${how} to ${sentTo}. Enter it below.` : busy ? `Sending a code by ${how}…` : `We'll send a 6-digit code by ${how}.`}</p>
-        <input inputMode="numeric" autoComplete="one-time-code" aria-label="6-digit code" placeholder="123456" value={code}
-          onChange={(e) => setCode(cleanCode(e.target.value))} onKeyDown={(e) => e.key === "Enter" && verify()}
+        <input ref={box} inputMode="numeric" autoComplete="one-time-code" aria-label="6-digit code" placeholder="123456" value={code}
+          onChange={(e) => setCode(cleanCode(e.target.value))} onInput={(e) => setCode(cleanCode((e.target as HTMLInputElement).value))} onKeyDown={(e) => e.key === "Enter" && verify()}
           className="mt-4 w-full rounded-lg border border-white/15 bg-white/[0.06] px-3 py-2 text-center text-lg tracking-[0.4em] text-white" />
         {err && <p className="mt-2 text-xs text-rose-300">{err}</p>}
-        <button disabled={busy || !codeReady(code)} onClick={verify} className="mt-4 w-full rounded-lg bg-[hsl(211,96%,55%)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">Continue</button>
+        <button disabled={busy} onClick={verify} className="mt-4 w-full rounded-lg bg-[hsl(211,96%,55%)] px-3 py-2 text-sm font-semibold text-white disabled:opacity-40">Continue</button>
         <div className="mt-4 flex items-center justify-between text-[11px] text-white/45">
-          <button disabled={busy} onClick={send} className="underline disabled:opacity-40">Send a new code</button>
+          <button disabled={busy} onClick={() => { try { localStorage.removeItem(sentKey); } catch { /* ignore */ } send(); }} className="underline disabled:opacity-40">Send a new code</button>
           <button onClick={onSignOut} className="underline">Sign out</button>
         </div>
         <p className="mt-3 text-[11px] text-white/35">Codes expire after 10 minutes. Didn't get one? Check spam, or ask your manager to check the {method === "sms" ? "phone number" : "email"} on your profile.</p>
