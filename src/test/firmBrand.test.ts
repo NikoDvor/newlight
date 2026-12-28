@@ -79,3 +79,12 @@ describe("a NewLight channel (Dec 28)", () => {
     expect(whiteLabel("Only what's traced to a NewLight channel counts here.")).toBe("Only what's traced to a channel your marketing team runs counts here.");
   });
 });
+
+describe("appName clipping", () => {
+  it("cuts long names at a word, never mid-word", async () => {
+    const { appName } = await import("@/lib/firmBrand");
+    expect(appName({ name: "Summit Shield Insurance · Enterprise (Demo)", app_name: null } as never)).toBe("Summit Shield Insurance · Enterprise");
+    expect(appName({ name: "Short Name", app_name: null } as never)).toBe("Short Name");
+    expect(appName({ name: "A".repeat(50), app_name: null } as never)).toHaveLength(40);
+  });
+});

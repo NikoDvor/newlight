@@ -26,7 +26,12 @@ export function cleanBrand(b: any): FirmBrand | null {
 }
 
 /** The name on the installed app and the browser tab. */
-export const appName = (b: Pick<FirmBrand, "app_name" | "name">) => (b.app_name || b.name).slice(0, 40);
+const clip = (s: string, n: number) => {
+  if (s.length <= n) return s;
+  const cut = s.slice(0, n + 1).replace(/\s+\S*$/, "");
+  return (cut.length && cut.length <= n ? cut : s.slice(0, n)).replace(/[\s·\-–(]+$/, "");
+};
+export const appName = (b: Pick<FirmBrand, "app_name" | "name">) => clip(b.app_name || b.name, 40);
 /** Where the firm's people sign in. */
 export const loginPath = (b: Pick<FirmBrand, "slug" | "firm_id">) => `/login/${encodeURIComponent(b.slug || b.firm_id)}`;
 
