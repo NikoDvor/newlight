@@ -4,6 +4,8 @@ import LegacyRedirect from "@/components/LegacyRedirect";
 import { lazy, Suspense } from "react";
 import { SalesmanGuard } from "@/components/SalesmanGuard";
 import { FirmProspectsPage, FirmStepsReport, FirmStepsStrip } from "@/components/firm/FirmStepsBoard";
+import { FirmTeamToday } from "@/components/firm/FirmTeamToday";
+import { FirmMyOnboarding } from "@/components/firm/FirmMyOnboarding";
 import { Loader2 } from "lucide-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useParams } from "react-router-dom";
@@ -518,7 +520,7 @@ const App = () => {
               {/* Client Workspace */}
               {/* Firm accounts (Dec 15 2026 restart): NewLight's admin pages, scoped to one firm and trimmed to its package. */}
               <Route path="/firm" element={<FirmAdminLayout />}>
-                <Route index element={<><FirmStepsStrip /><AdminPipeline /></>} />
+                <Route index element={<><FirmMyOnboarding /><FirmTeamToday /><FirmStepsStrip /><AdminPipeline /></>} />
                 <Route path="pipeline/:tab" element={<AdminPipeline />} />
                 {/* Dec 18 2026: Growth Systems → AI Growth Advisor (the service view, for this firm only). */}
                 <Route path="growth" element={<FirmGrowthAdvisor />} />
@@ -544,7 +546,7 @@ const App = () => {
                 <Route path="branding" element={<AdminBranding />} />
                 <Route path="settings" element={<FirmSettings />} />
                 {/* My Work: NewLight's salesman pages on the firm's copies and the salesperson's own leads. */}
-                <Route path="my" element={<GenericEmployeeDashboard />} />
+                <Route path="my" element={<><FirmMyOnboarding /><GenericEmployeeDashboard /></>} />
                 <Route path="my/generic" element={<Navigate to="/firm/my" replace />} />
                 <Route path="my/leads" element={<BDRMyLeads />} />
                 <Route path="my/lead-organization" element={<LeadOrganization />} />

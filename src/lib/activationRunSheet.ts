@@ -95,7 +95,7 @@ export function runSheet(i: RunSheetInput): RunStep[] {
 
   add(sells && { k: "calendar", phase: "call", title: "Their calendar and booking link", minutes: 5,
     do: [
-      `${who} opens My calendar and connects Google or Outlook so busy times block bookings.`,
+      `${who} opens My calendar → Your own calendar: adds the meetings link to Google/Outlook and pastes their private calendar link so busy times block bookings.`,
       "Set their meeting hours and the meeting types they offer.",
       "Copy the booking link and put it on their website and email signature now, while you're there.",
     ],

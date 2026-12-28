@@ -12,6 +12,7 @@ import { toast } from "@/hooks/use-toast";
 import { ensureBdrCalendar, BdrCalendar } from "@/lib/bdrCalendar";
 import { DAYS_OFF_KEY, daysOffOf } from "@/lib/availabilitySlots";
 import { DaysOffPanel } from "@/components/calendar/DaysOffPanel";
+import { CalendarLinksPanel } from "@/components/calendar/CalendarLinksPanel";
 import CustomerProfilePanel from "@/components/CustomerProfilePanel";
 import MeetingOutcomeSheet, { OUTCOME_KINDS, type OutcomeLead } from "@/components/employee/MeetingOutcomeSheet";
 import ClientInviteCheckbox from "@/components/employee/ClientInviteCheckbox";
@@ -1043,6 +1044,7 @@ function SettingsDialog({ open, onOpenChange, calendar, bookingUrl, onSaved, adm
           </section>
 
           <DaysOffPanel value={daysOff} onChange={setDaysOff} />
+          <CalendarLinksPanel />
 
           {/* Booking form settings */}
           <section className="space-y-3">

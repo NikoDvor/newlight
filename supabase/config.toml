@@ -84,3 +84,9 @@ verify_jwt = false
 
 [functions.firm-unsubscribe]
 verify_jwt = false
+
+[functions.calendar-feed]
+verify_jwt = false
+
+[functions.calendar-busy-sync]
+verify_jwt = false
