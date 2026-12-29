@@ -1,6 +1,6 @@
 // Connect Calendar server side (Dec 28 2026, Niko): token refresh, busy-time read and meeting push for one connection.
 // Rules and request shapes: _shared/calendarOAuth.ts (tested).
-import { PROVIDERS, TOKEN_URL, tokenBody, googleBusy, microsoftBusy, eventBody, eventHash, pushStep, eventUrl, type Provider, type AppEvent } from "./calendarOAuth.ts";
+import { PROVIDERS, TOKEN_URL, tokenBody, googleBusy, microsoftBusy, eventBody, eventHash, pushStep, eventUrl, orphanPushes, type Provider, type AppEvent } from "./calendarOAuth.ts";
 
 // Google needs the return address on a domain we own: the app page /oauth/calendar hands code + state to calendar-oauth.
 export const REDIRECT = `${Deno.env.get("APP_URL") || "https://newlight-app.com"}/oauth/calendar`;
@@ -52,6 +52,26 @@ export async function syncConnection(sb: any, c: any): Promise<{ pushed: number;
       }
       pushed++;
     } catch { /* next time */ }
+  }
+  // 1b. Meetings deleted in the app (or given to someone else) come off the calendar too.
+  const inWindow = new Set<string>(((evs || []) as AppEvent[]).map((e) => e.id));
+  const missing = ((prev || []) as any[]).filter((r) => !inWindow.has(r.event_id)).map((r) => r.event_id);
+  if (missing.length) {
+    const stillThere = new Map<string, string>();
+    for (const t of ["bdr_calendar_events", "firm_bdr_calendar_events"]) {
+      const { data } = await sb.from(t).select("id, user_id").in("id", missing);
+      for (const r of (data || []) as any[]) stillThere.set(r.id, r.user_id);
+    }
+    for (const r of orphanPushes((prev || []) as any[], inWindow, stillThere, c.user_id)) {
+      try {
+        if (r.external_id) {
+          const res = await fetch(eventUrl(p, r.external_id), { method: "DELETE", headers: auth });
+          if (!res.ok && res.status !== 404 && res.status !== 410) continue; // try again next time
+        }
+        await sb.from("calendar_event_pushes").delete().eq("event_id", r.event_id).eq("provider", p);
+        pushed++;
+      } catch { /* next time */ }
+    }
   }
   // 2. Busy times in (next 60 days).
   const from = new Date().toISOString(), to = new Date(Date.now() + 60 * 86400_000).toISOString();

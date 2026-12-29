@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { authUrl, tokenBody, idTokenEmail, googleBusy, microsoftBusy, eventBody, pushStep, eventHash, safeReturn } from "../../supabase/functions/_shared/calendarOAuth";
+import { authUrl, tokenBody, idTokenEmail, googleBusy, microsoftBusy, eventBody, pushStep, eventHash, safeReturn, orphanPushes } from "../../supabase/functions/_shared/calendarOAuth";
 
 const ev = { id: "e1", title: "Discovery · Smith", starts_at: "2026-12-30T17:00:00Z", ends_at: "2026-12-30T18:00:00Z", join_url: "https://zoom.us/j/1", cancelled: false };
 describe("Connect Calendar (Dec 28 2026)", () => {
@@ -35,5 +35,13 @@ describe("Connect Calendar (Dec 28 2026)", () => {
     expect((eventBody("microsoft", ev) as any).start).toEqual({ dateTime: "2026-12-30T17:00:00.000", timeZone: "UTC" });
     expect(safeReturn("//evil.com")).toBe("/");
     expect(safeReturn("/firm/my/calendar")).toBe("/firm/my/calendar");
+  });
+});
+
+describe("meetings deleted in the app come off the calendar (Dec 29 2026)", () => {
+  const prev = [{ event_id: "kept", external_id: "x1" }, { event_id: "deleted", external_id: "x2" }, { event_id: "aged", external_id: "x3" }, { event_id: "moved", external_id: "x4" }];
+  it("removes deleted or reassigned meetings, never ones that only left the window", () => {
+    const out = orphanPushes(prev, new Set(["kept"]), new Map([["aged", "me"], ["moved", "someone-else"]]), "me");
+    expect(out.map((r) => r.event_id).sort()).toEqual(["deleted", "moved"]);
   });
 });

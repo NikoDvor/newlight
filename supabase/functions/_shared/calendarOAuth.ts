@@ -84,6 +84,18 @@ export function pushStep(e: AppEvent, prev: { external_id: string | null; pushed
   return prev.pushed_hash === eventHash(e) ? "skip" : "update";
 }
 
+/**
+ * Pushed meetings that must come off the person's calendar because the app meeting is GONE (deleted) or now
+ * belongs to someone else. A meeting that only left the sync window (in the past, or > 90 days out) stays.
+ * Dec 29 2026: before this, a meeting deleted in the app stayed in Outlook / Google forever.
+ */
+export function orphanPushes(
+  prev: { event_id: string; external_id: string | null }[], inWindow: Set<string>,
+  stillThere: Map<string, string>, userId: string,
+): { event_id: string; external_id: string | null }[] {
+  return prev.filter((r) => !inWindow.has(r.event_id) && stillThere.get(r.event_id) !== userId);
+}
+
 export function eventUrl(p: Provider, externalId?: string | null): string {
   if (p === "google") return `https://www.googleapis.com/calendar/v3/calendars/primary/events${externalId ? `/${encodeURIComponent(externalId)}` : ""}`;
   return `https://graph.microsoft.com/v1.0/me/events${externalId ? `/${encodeURIComponent(externalId)}` : ""}`;
