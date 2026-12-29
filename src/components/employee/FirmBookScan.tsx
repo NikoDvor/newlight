@@ -42,7 +42,7 @@ export function FirmBookScan({ existingLeadNames }: { existingLeadNames: Set<str
       if (!user) throw new Error("Sign in again");
       const { error } = await db.from("firm_nl_bdr_leads").insert(rows.map((r) => ({
         client_id: scope.clientId, user_id: user.id, business_name: r.name, owner_name: r.name, phone: r.phone,
-        list_name: "Book Scan", lead_source: "Existing client", source_type: "book_scan", contact_basis: "firm_customer",
+        list_name: "Scan client book", lead_source: "Existing client", source_type: "book_scan", contact_basis: "firm_customer",
         pipeline_stage: "warm", why_now: r.reason, intake: { kind: "person", book_reason: r.reason, household_id: r.household_id },
       })));
       if (error) throw error;
@@ -53,7 +53,7 @@ export function FirmBookScan({ existingLeadNames }: { existingLeadNames: Set<str
   };
 
   if (items === null) return <p className="py-3 text-center text-xs text-white/45">Scanning your client book…</p>;
-  if (!items.length) return <p className="py-3 text-center text-xs text-white/45">Nothing in your client book needs a call right now. Add birth dates, policies and renewal dates on client profiles and Book Scan will find the reasons.</p>;
+  if (!items.length) return <p className="py-3 text-center text-xs text-white/45">Nothing in your client book needs a call right now. Add birth dates, policies and renewal dates on client profiles and Scan client book will find the reasons.</p>;
   return (
     <div>
       <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px]">

@@ -293,7 +293,7 @@ export const FIRM: GuideEntry[] = [
     steps: [
       { find: "Today's 10", title: "Today's 10", body: "The ten best people to call today, with why. Start calling Today's 10 walks you through them one by one." },
       { find: "Call now", title: "The lanes", body: "Call now, Callbacks, Ready by score, Not callable yet and Blocked. Blocked shows why (outside calling hours, not your state, do-not-call)." },
-      { find: "Script", title: "Your tools", body: "Script, Training, Insights, Practice (role-play with AI), Book Scan, Map and Team speed." },
+      { find: "Script", title: "Your tools", body: "Script, Training, Insights, Practice (role-play with AI), Scan client book, Map and Team speed." },
       { find: "Start calling Today's 10", title: "Power through", body: "One lead at a time: call, log the outcome, and the next one comes up." },
     ],
     qa: [
