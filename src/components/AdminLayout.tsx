@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { rememberBrand } from "@/lib/firmBrand";
 import { AdminHealthAlerts } from "@/components/admin/AdminHealthAlerts";
 import { StaffTwoStepGate } from "@/components/firm/FirmTwoStep";
 import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
@@ -26,16 +28,18 @@ export function AdminLayout() {
   const { viewMode, user, isAdmin, isSessionLoading, signOut } = useWorkspace();
   const salesmanHome = useSalesmanHome();
   useClientManifest({ adminPortal: true });
+  // Dec 29 2026 (Niko): a NewLight admin on this device means it is not a firm person's device — forget any firm look.
+  useEffect(() => { if (user && isAdmin) rememberBrand(null); }, [user, isAdmin]);
 
   // Wait for session restoration to avoid a false redirect on refresh (sync-forced).
   if (isSessionLoading) return null;
 
   if (!user) {
-    return <Navigate to="/auth" replace />;
+    return <Navigate to="/auth?staff=1" replace />;
   }
 
   if (!user.email_confirmed_at) {
-    return <Navigate to="/auth" replace />;
+    return <Navigate to="/auth?staff=1" replace />;
   }
 
   if (!isAdmin) {

@@ -122,8 +122,8 @@ export function EmployeeLayout() {
   useClientManifest();
 
   if (isSessionLoading) return null;
-  if (!user) return <Navigate to="/auth" replace />;
-  if (!user.email_confirmed_at) return <Navigate to="/auth" replace />;
+  if (!user) return <Navigate to="/auth?staff=1" replace />;
+  if (!user.email_confirmed_at) return <Navigate to="/auth?staff=1" replace />;
 
   // Dec 26 2026: admins see the portal only while previewing a staff view (Admin Portal → Staff views).
   const preview = getStaffPreview();
@@ -191,7 +191,7 @@ export function EmployeeLayout() {
                     return;
                   }
                   await signOut();
-                  navigate("/auth", { replace: true });
+                  navigate("/auth?staff=1", { replace: true });
                 }}
                 title={hasAdminBackup() ? "Exit impersonation" : "Sign out"}
               >

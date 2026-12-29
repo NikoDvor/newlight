@@ -348,7 +348,7 @@ export default function Landing() {
 
 
             <button
-              onClick={() => navigate("/auth")}
+              onClick={() => navigate("/auth?staff=1")}
               className="inline-flex items-center justify-center font-bold transition-colors hover:bg-[rgba(33,150,243,0.08)]"
               style={{
                 background: "transparent",
