@@ -38,6 +38,7 @@ export function FirmDialReady({ leadCount }: { leadCount: number }) {
         dncOk: dncOk(cs?.dnc_registry_checked_on, cs?.calls_businesses_only),
         leads: leadCount, wording: wording || 0,
         a2p: texting, texts: !!texting || ds.texting_wanted === true,
+        firmType: scope.firmType || null,
       }));
     })().catch(() => { if (live) setSteps(null); });
     return () => { live = false; };

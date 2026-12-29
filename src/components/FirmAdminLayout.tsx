@@ -67,7 +67,7 @@ export default function FirmAdminLayout() {
   // RLS limits non-admins to their own firm.
   useEffect(() => {
     if (!user) return;
-    (supabase as any).from("clients").select("id, business_name, firm_type, service_package, active_steps, is_demo")
+    (supabase as any).from("clients").select("id, business_name, firm_type, service_package, active_steps, is_demo, status")
       .not("firm_type", "is", null).order("business_name")
       .then(({ data }: any) => setFirms((data || []) as FirmRow[]));
   }, [user]);
@@ -214,7 +214,7 @@ export default function FirmAdminLayout() {
             {firms === null && <p className="text-sm text-white/40">Loading…</p>}
             {firms?.length === 0 && <p className="text-sm text-white/40">{isAdmin ? "No firms yet. Activate one on Activation Meeting (4) with a firm type." : "Your account isn't linked to a firm yet. Ask your NewLight contact."}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
-              {(firms || []).map((f) => (
+              {(firms || []).filter((f: any) => f.status !== "archived" || f.id === firmId).map((f) => (
                 <button key={f.id} onClick={() => setFirmId(f.id)} className="rounded-xl border border-white/10 p-4 text-left transition-colors hover:border-[hsl(211,96%,60%)]/50" style={{ background: "hsla(218,42%,10%,.75)" }}>
                   <p className="font-semibold text-white">{f.business_name}</p>
                   <p className="mt-1 text-xs text-white/50">{typeLabel(f.firm_type)} · {pkgLabel(f.service_package) || "No package"}</p>
@@ -293,7 +293,7 @@ export default function FirmAdminLayout() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
                     <DropdownMenuLabel>Firms</DropdownMenuLabel>
-                    {(firms || []).map((f) => (
+                    {(firms || []).filter((f: any) => f.status !== "archived" || f.id === firmId).map((f) => (
                       <DropdownMenuItem key={f.id} onClick={() => { setFirmId(f.id); navigate("/firm"); }}>
                         <span className="truncate">{f.business_name}</span><span className="ml-auto pl-2 text-[10px] text-muted-foreground">{typeLabel(f.firm_type)}</span>
                       </DropdownMenuItem>

@@ -26,3 +26,15 @@ describe("start dialing guide", () => {
     expect(dncOk(null, true, now)).toBe(true);
   });
 });
+
+describe("start dialing guide per account type", () => {
+  const txt = (firmType: string) => dialSteps({ ...base, firmType }).map((s) => s.why).join(" ");
+  it("adds the Medicare rule for insurance, the CCO rule for broker-dealer and hybrid, HR wording for recruiters", () => {
+    expect(txt("insurance")).toMatch(/Medicare: call only people who asked/);
+    expect(txt("advisor")).toMatch(/CCO also approves texting/);
+    expect(txt("hybrid")).toMatch(/CCO also approves texting/);
+    expect(txt("recruiter")).toMatch(/compliance \/ HR lead/);
+    expect(txt("ria")).not.toMatch(/Medicare|CCO also/);
+    for (const t of ["ria", "advisor", "hybrid", "insurance", "recruiter"]) expect(txt(t)).not.toMatch(/NewLight/);
+  });
+});
