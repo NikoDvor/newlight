@@ -63,8 +63,8 @@ export async function syncConnection(sb: any, c: any): Promise<{ pushed: number;
     const own = new Set<string>(((prev || []) as any[]).map((r) => r.external_id).filter(Boolean));
     let url: string | null = `https://graph.microsoft.com/v1.0/me/calendarView?startDateTime=${from}&endDateTime=${to}&$select=id,start,end,showAs,isCancelled&$top=500`;
     for (let i = 0; url && i < 6; i++) {
-      const r = await fetch(url, { headers: { ...auth, Prefer: 'outlook.timezone="UTC"' } });
-      const j = await r.json().catch(() => ({}));
+      const r: Response = await fetch(url, { headers: { ...auth, Prefer: 'outlook.timezone="UTC"' } });
+      const j: Record<string, any> = await r.json().catch(() => ({}));
       blocks.push(...microsoftBusy(j, own));
       url = j["@odata.nextLink"] || null;
     }

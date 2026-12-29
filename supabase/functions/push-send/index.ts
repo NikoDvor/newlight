@@ -26,7 +26,7 @@ async function pushOne(sb: any, k: { public_key: string; private_jwk: JsonWebKey
     const res = await fetch(s.endpoint, {
       method: "POST",
       headers: { Authorization: await vapidAuth(s.endpoint, k.public_key, k.private_jwk), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "86400", Urgency: "high" },
-      body: await encryptPayload(body, s.p256dh, s.auth),
+      body: (await encryptPayload(body, s.p256dh, s.auth)) as BodyInit,
     });
     if (res.status === 404 || res.status === 410) await sb.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
     else if (res.ok) await sb.from("push_subscriptions").update({ last_ok_at: new Date().toISOString(), failures: 0 }).eq("endpoint", s.endpoint);
