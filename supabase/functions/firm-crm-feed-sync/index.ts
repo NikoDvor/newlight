@@ -3,7 +3,7 @@
 // rules as the browser import (_shared/crmCsv.ts) and hands the rows to firm_crm_feed_apply, which updates matches
 // (CRM id, then email, then name) and adds the rest. Rules in _shared/crmFeedRules.ts.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-import { cronOk, getCaller } from "../_shared/auth.ts";
+import { cronAuthorized, getCaller } from "../_shared/auth.ts";
 import { directLink, feedRows, feedUrlOk } from "../_shared/crmFeedRules.ts";
 import { syncWealthbox } from "../_shared/wealthboxSync.ts";
 
@@ -43,7 +43,8 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
   const body = await req.json().catch(() => ({}));
 
-  if (cronOk(req)) {
+  // Dec 29 2026: accept the vault NL_BILLING_CRON_SECRET too (the cron job sends that; CRON_SECRET env is not set).
+  if (await cronAuthorized(req, sb)) {
     const { data: feeds } = await sb.from("firm_crm_feeds").select("*").eq("active", true).limit(500);
     const out = [];
     for (const f of feeds || []) out.push(await runFeed(sb, f));
