@@ -15,6 +15,7 @@ import { FirmSpeedBoard } from "./FirmSpeedBoard";
 import { STATE_TILES, stateCounts, nextInSession, outcomeLoggedSince } from "@/lib/firmDialerExtras";
 import { rowFacts, openerFrom, raisedHandAt, isHandRaised, minutesAgo, promiseStatus, weekWins } from "@/lib/firmNiche";
 import { FirmBookScan } from "./FirmBookScan";
+import { FirmDialReady } from "./FirmDialReady";
 import { FirmColdKit } from "./FirmColdKit";
 import { FirmDialerInsights } from "./FirmDialerInsights";
 import { FirmPractice } from "./FirmPractice";
@@ -124,7 +125,8 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
             <span key={k} className={`rounded-full border px-2 py-0.5 ${k === "now" && counts.now ? "border-[hsla(0,85%,60%,.5)] text-[hsl(0,85%,72%)]" : "border-white/10 text-white/55"}`}>{LANE_LABEL[k]} · <b className="text-white/85">{counts[k]}</b></span>
           ))}
         </div>
-        <div className="flex gap-1">
+        <div className="flex flex-wrap gap-1">
+          <FirmDialReady leadCount={leads.length} />
           {session.canManageTeam && <button type="button" onClick={() => setView(view === "insights" ? "list" : "insights")} className={`rounded-md border px-2 py-0.5 text-[11px] ${view === "insights" ? "border-white/30 text-white" : "border-white/10 text-white/55"}`}><BarChart3 className="mr-1 inline h-3 w-3" />Insights</button>}
           {dset.practice_bot && <button type="button" onClick={() => setView(view === "practice" ? "list" : "practice")} className={`rounded-md border px-2 py-0.5 text-[11px] ${view === "practice" ? "border-white/30 text-white" : "border-white/10 text-white/55"}`}><Mic className="mr-1 inline h-3 w-3" />Practice</button>}
           <button type="button" onClick={() => setView(view === "book" ? "list" : "book")} className={`rounded-md border px-2 py-0.5 text-[11px] ${view === "book" ? "border-white/30 text-white" : "border-white/10 text-white/55"}`}><BookOpen className="mr-1 inline h-3 w-3" />Scan client book</button>
