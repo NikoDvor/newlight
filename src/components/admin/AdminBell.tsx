@@ -3,19 +3,23 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { NEWLIGHT_SCOPE_FILTER } from "@/lib/newlightInternal";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 
 /** Admin top-bar bell (Dec 2026): opens NewLight's notifications in admin; the dot shows only when something is unread. */
 export function AdminBell() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [unread, setUnread] = useState(0);
+  const [v, setV] = useState(0);
+  // Dec 26 2026: live — a new alert lights the bell within seconds, not on the next page change.
+  useLiveRefresh(() => setV((x) => x + 1), ["notifications"], { debounceMs: 1000, fallbackMs: 300_000 });
   useEffect(() => {
     let alive = true;
     (supabase as any).from("notifications").select("id", { count: "exact", head: true })
       .or(NEWLIGHT_SCOPE_FILTER).eq("is_read", false)
       .then(({ count }: any) => { if (alive) setUnread(count || 0); });
     return () => { alive = false; };
-  }, [pathname]);
+  }, [pathname, v]);
   return (
     <button type="button" onClick={() => navigate("/admin/notifications")} aria-label="Notifications"
       title={unread ? `${unread} unread notification${unread === 1 ? "" : "s"}` : "Notifications"}

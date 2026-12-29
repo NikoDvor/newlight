@@ -1,3 +1,9 @@
+import { useEffect } from "react";
+import { rememberBrand } from "@/lib/firmBrand";
+import { AdminHealthAlerts } from "@/components/admin/AdminHealthAlerts";
+import { AdminUrgentBanner } from "@/components/admin/AdminUrgentBanner";
+import { StaffTwoStepGate } from "@/components/firm/FirmTwoStep";
+import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { useSalesmanHome } from "@/components/SalesmanGuard";
 import { AdminSidebar } from "@/components/AdminSidebar";
@@ -14,7 +20,8 @@ import { CheckForUpdatesButton } from "@/components/CheckForUpdatesButton";
 import { PWAInstallBanner } from "@/components/PWAInstallBanner";
 import { AppTour } from "@/components/tour/AppTour";
 
-import { GlobalModuleSearch } from "@/components/GlobalModuleSearch";
+import { GuideSearch } from "@/components/guide/GuideSearch";
+import { GuideTour } from "@/components/guide/GuideTour";
 
 export function AdminLayout() {
   const location = useLocation();
@@ -22,16 +29,18 @@ export function AdminLayout() {
   const { viewMode, user, isAdmin, isSessionLoading, signOut } = useWorkspace();
   const salesmanHome = useSalesmanHome();
   useClientManifest({ adminPortal: true });
+  // Dec 29 2026 (Niko): a NewLight admin on this device means it is not a firm person's device — forget any firm look.
+  useEffect(() => { if (user && isAdmin) rememberBrand(null); }, [user, isAdmin]);
 
   // Wait for session restoration to avoid a false redirect on refresh (sync-forced).
   if (isSessionLoading) return null;
 
   if (!user) {
-    return <Navigate to="/auth" replace />;
+    return <Navigate to="/auth?staff=1" replace />;
   }
 
   if (!user.email_confirmed_at) {
-    return <Navigate to="/auth" replace />;
+    return <Navigate to="/auth?staff=1" replace />;
   }
 
   if (!isAdmin) {
@@ -40,11 +49,13 @@ export function AdminLayout() {
   }
 
   return (
+    <StaffTwoStepGate enabled userId={user?.id} signOut={() => void signOut()}>
     <SidebarProvider>
       <NeuralBackground />
       <div className="nl-shell relative z-[1] min-h-screen flex w-full">
         <AdminSidebar />
         <div className="flex-1 flex flex-col min-w-0">
+          <AdminHealthAlerts />
           <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b relative z-10" style={{
             background: "hsla(218,42%,8%,.97)",
             backdropFilter: "blur(28px) saturate(1.6)",
@@ -69,7 +80,7 @@ export function AdminLayout() {
                 <PWAInstallButton />
                 <CheckForUpdatesButton />
               </div>
-              <GlobalModuleSearch variant="admin" />
+              <GuideSearch variant="admin" />
               <AdminBell />
               {/* Account menu: My account + Sign out (Sign out left the sidebar footer, Dec 10 2026). */}
               <DropdownMenu>
@@ -91,15 +102,18 @@ export function AdminLayout() {
           </header>
           {/* outside the per-page key so a tour survives moving between pages */}
           <AppTour />
+          <GuideTour portal="admin" isStaff />
           <main className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
+            <AdminUrgentBanner userId={user?.id} />
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
                 <PWAInstallBanner appName="NewLight" />
 
-                <Outlet />
+                <PageErrorBoundary><Outlet /></PageErrorBoundary>
               </div>
           </main>
         </div>
       </div>
     </SidebarProvider>
+    </StaffTwoStepGate>
   );
 }

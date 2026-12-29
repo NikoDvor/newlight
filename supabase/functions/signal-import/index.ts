@@ -9,12 +9,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { laneSplit } from "../_shared/leadPlan.ts";
 import { MAX_ALERTS_PER_CALL, normalizeAlertRow } from "../_shared/alertRows.ts";
 import { MAX_CLOSURES_PER_CALL, MAX_LEADS_PER_CALL, normalizeClosure, normalizeSignalLead } from "../_shared/signalRules.ts";
+import { withErrorLog } from "../_shared/edgeErrors.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-import-key" };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const sha256 = async (s: string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)))).map((b) => b.toString(16).padStart(2, "0")).join("");
 
-Deno.serve(async (req) => {
+Deno.serve(withErrorLog("signal-import", async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const key = (req.headers.get("x-import-key") || "").trim();
@@ -86,4 +87,4 @@ Deno.serve(async (req) => {
   const { data, error } = await sb.rpc("firm_signal_ingest", { p_client_id: s.client_id, p_leads: leads, p_closures: closures, p_source: source });
   if (error) { console.error("[signal-import]", error.message); return json({ error: "Couldn't save the pull. Try again." }, 500); }
   return json({ ok: true, dialing_day: dialingDay, received: rawLeads.length, rejected: rawLeads.length - leads.length, ...data });
-});
+}));

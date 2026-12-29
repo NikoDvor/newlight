@@ -3,6 +3,10 @@ import { LEGACY_PATHS } from "@/lib/legacyRoutes";
 import LegacyRedirect from "@/components/LegacyRedirect";
 import { lazy, Suspense } from "react";
 import { SalesmanGuard } from "@/components/SalesmanGuard";
+import { FirmProspectsPage, FirmStepsReport, FirmStepsStrip } from "@/components/firm/FirmStepsBoard";
+import { FirmTeamToday } from "@/components/firm/FirmTeamToday";
+import { FirmMyOnboarding } from "@/components/firm/FirmMyOnboarding";
+import { FirmHomeStrip } from "@/components/firm/FirmHomeStrip";
 import { Loader2 } from "lucide-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes, Navigate, useParams } from "react-router-dom";
@@ -11,7 +15,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { WorkspaceProvider, useWorkspace } from "@/contexts/WorkspaceContext";
 import { PWAInstallProvider } from "@/hooks/usePWAInstall";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { supabase } from "@/integrations/supabase/client";
 import { useLocation } from "react-router-dom";
 
 // Speed (Dec 6): every page component remembers how to load itself, so the pages in your sidebar can be
@@ -27,7 +32,7 @@ function lazyP<T extends React.ComponentType<any>>(factory: () => Promise<{ defa
 const AdminLayout = lazyP(() => import("@/components/AdminLayout").then(m => ({ default: m.AdminLayout })));
 const EmployeeLayout = lazyP(() => import("@/components/EmployeeLayout").then(m => ({ default: m.EmployeeLayout })));
 import { ClientFlagGate } from "@/components/ClientFlagGate";
-import { ChunkErrorBoundary } from "@/components/ChunkErrorBoundary";
+import { PageErrorBoundary as RootErrorBoundary } from "@/components/ChunkErrorBoundary";
 
 // Pages
 const PipelineGuide = lazyP(() => import("./pages/PipelineGuide"));
@@ -37,12 +42,15 @@ const PaySign = lazyP(() => import("./pages/PaySign"));
 const MeetingTextsOptIn = lazyP(() => import("./pages/MeetingTextsOptIn"));
 const Activation = lazyP(() => import("./pages/Activation"));
 const ResetPassword = lazyP(() => import("./pages/ResetPassword"));
+const FirmLogin = lazyP(() => import("./pages/FirmLogin"));
+const FirmReps = lazyP(() => import("./pages/firm/FirmReps"));
 const AccountSecurity = lazyP(() => import("./pages/AccountSecurity"));
 const MyProfilePage = lazyP(() => import("./pages/AccountSecurity").then(m => ({ default: m.MyProfilePage })));
 
 // Admin pages
 const AdminPipeline = lazyP(() => import("./pages/admin/AdminPipeline"));
-const AdminClients = lazyP(() => import("./pages/admin/AdminClients"));
+const AdminClients = lazyP(() => import("./pages/admin/AdminClientAccounts"));
+const AdminClientOverview = lazyP(() => import("./pages/admin/AdminClientOverview"));
 const AdminClientProfile = lazyP(() => import("./pages/admin/AdminClientProfile"));
 
 const AdminProvision = lazyP(() => import("./pages/admin/AdminProvision"));
@@ -51,11 +59,10 @@ const AdminAuditLogs = lazyP(() => import("./pages/admin/AdminAuditLogs"));
 const AdminTemplates = lazyP(() => import("./pages/admin/AdminTemplates"));
 const AdminSettings = lazyP(() => import("./pages/admin/AdminSettings"));
 const FirmSettings = lazyP(() => import("./pages/firm/FirmSettings"));
-const AdminFirmVault = lazyP(() => import("./pages/admin/AdminFirmVault"));
 const AdminAppHealth = lazyP(() => import("./pages/admin/AdminAppHealth"));
 const FirmBookingPublic = lazyP(() => import("./pages/FirmBookingPublic"));
 const AdminMonitoring = lazyP(() => import("./pages/admin/AdminMonitoring"));
-const AdminTeam = lazyP(() => import("./pages/admin/AdminTeam"));
+const AdminTeam = lazyP(() => import("./pages/admin/AdminTeamsHub"));
 const AdminResults = lazyP(() => import("./pages/admin/AdminResults"));
 const AdminStatistics = lazyP(() => import("./pages/admin/AdminStatistics"));
 const AdminGrowthAdvisor = lazyP(() => import("./pages/admin/AdminGrowthAdvisor"));
@@ -125,6 +132,8 @@ const MessageTemplates = lazyP(() => import("./pages/MessageTemplates"));
 const PublicSite = lazyP(() => import("./pages/PublicSite"));
 
 const Landing = lazyP(() => import("./pages/Landing"));
+const PrivacyPolicy = lazyP(() => import("./pages/PrivacyPolicy"));
+const CalendarOAuthReturn = lazyP(() => import("./pages/CalendarOAuthReturn"));
 const Install = lazyP(() => import("./pages/Install"));
 const ActivateAccount = lazyP(() => import("./pages/ActivateAccount"));
 const AppDownload = lazyP(() => import("./pages/AppDownload"));
@@ -225,8 +234,19 @@ const ClientDomainSite = () => (
   </BrowserRouter>
 );
 
+// Dec 26 2026 (Niko, white label): a host that isn't NewLight's is either a firm's own app domain
+// (client_branding.app_domain → the whole app, "/" = the firm's sign-in page) or a client's website.
 const App = () => {
-  if (typeof window !== "undefined" && !isAppHost(window.location.hostname)) return <ClientDomainSite />;
+  const host = typeof window !== "undefined" ? window.location.hostname : "";
+  const foreign = !!host && !isAppHost(host);
+  const [firmHost, setFirmHost] = useState<boolean | null>(foreign ? null : false);
+  useEffect(() => {
+    if (!foreign) return;
+    (supabase as any).rpc("get_public_firm_login", { _slug_or_domain: host })
+      .then(({ data }: any) => setFirmHost(!!(data && data.firm_id)), () => setFirmHost(false));
+  }, [foreign, host]);
+  if (firmHost === null) return null;
+  if (foreign && !firmHost) return <ClientDomainSite />;
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
@@ -237,12 +257,15 @@ const App = () => {
             <PWAInstallProvider>
               <PWAUpdateBanner />
               <RoutePreloader />
-              <ChunkErrorBoundary>
+              <RootErrorBoundary>
               <Suspense fallback={<RouteFallback />}>
               <Routes>
 
               {/* Public landing */}
-              <Route path="/" element={<SessionGate><Landing /></SessionGate>} />
+              <Route path="/" element={firmHost ? <FirmLogin slugOverride={host} /> : <SessionGate><Landing /></SessionGate>} />
+              <Route path="/privacy" element={<PrivacyPolicy />} />
+              <Route path="/oauth/calendar" element={<CalendarOAuthReturn />} />
+              <Route path="/login/:slug" element={<FirmLogin />} />
               <Route path="/install" element={<Install />} />
 
 
@@ -330,7 +353,8 @@ const App = () => {
                 <Route path="templates" element={<AdminTemplates />} />
                 <Route path="packages" element={<Navigate to="/admin/packages-pricing" replace />} />
                 <Route path="packages/:id" element={<Navigate to="/admin/packages-pricing" replace />} />
-                <Route path="firm-workspaces" element={<AdminFirmVault />} />
+                <Route path="firm-workspaces" element={<Navigate to="/admin/clients" replace />} />
+                <Route path="client-overview/:clientId" element={<AdminClientOverview />} />
                 <Route path="app-health" element={<AdminAppHealth />} />
                 <Route path="settings" element={<AdminSettings />} />
                 <Route path="reports" element={<Navigate to="/admin/statistics" replace />} />
@@ -501,14 +525,14 @@ const App = () => {
               {/* Client Workspace */}
               {/* Firm accounts (Dec 15 2026 restart): NewLight's admin pages, scoped to one firm and trimmed to its package. */}
               <Route path="/firm" element={<FirmAdminLayout />}>
-                <Route index element={<AdminPipeline />} />
+                <Route index element={<><FirmMyOnboarding /><FirmHomeStrip /><FirmTeamToday /><FirmStepsStrip /><AdminPipeline /></>} />
                 <Route path="pipeline/:tab" element={<AdminPipeline />} />
                 {/* Dec 18 2026: Growth Systems → AI Growth Advisor (the service view, for this firm only). */}
                 <Route path="growth" element={<FirmGrowthAdvisor />} />
                 <Route path="growth/:view" element={<FirmGrowthAdvisor />} />
-                <Route path="statistics" element={<AdminStatistics />} />
+                <Route path="statistics" element={<><FirmStepsStrip /><FirmStepsReport /><AdminStatistics /></>} />
                 <Route path="statistics/:tab" element={<AdminStatistics />} />
-                <Route path="sales-pipeline" element={<AdminDeals />} />
+                <Route path="sales-pipeline" element={<FirmProspectsPage><AdminDeals /></FirmProspectsPage>} />
                 <Route path="deals/:dealId" element={<AdminDealDetail />} />
                 <Route path="lead-organization" element={<AdminLeadOrganization />} />
                 <Route path="lead-organization/:tab" element={<AdminLeadOrganization />} />
@@ -519,15 +543,15 @@ const App = () => {
                 <Route path="won-clients/:clientId" element={<AdminClientHub />} />
                 <Route path="staff-calendars" element={<AdminStaffCalendars />} />
                 <Route path="staff-calendars/:calendarId" element={<AdminStaffCalendarView />} />
-                <Route path="salesmen" element={<AdminSalesmen />} />
-                <Route path="salesmen/:userId" element={<AdminSalesmen />} />
+                <Route path="salesmen" element={<FirmReps />} />
+                <Route path="salesmen/:userId" element={<Navigate to="/firm/salesmen" replace />} />
                 <Route path="salesmen-performance" element={<AdminSalesPerformance />} />
                 <Route path="recordings" element={<AdminRecordings />} />
                 <Route path="outreach/:slug" element={<AdminOutreach />} />
                 <Route path="branding" element={<AdminBranding />} />
                 <Route path="settings" element={<FirmSettings />} />
                 {/* My Work: NewLight's salesman pages on the firm's copies and the salesperson's own leads. */}
-                <Route path="my" element={<GenericEmployeeDashboard />} />
+                <Route path="my" element={<><FirmMyOnboarding /><GenericEmployeeDashboard /></>} />
                 <Route path="my/generic" element={<Navigate to="/firm/my" replace />} />
                 <Route path="my/leads" element={<BDRMyLeads />} />
                 <Route path="my/lead-organization" element={<LeadOrganization />} />
@@ -547,7 +571,7 @@ const App = () => {
               <Route path="*" element={<NotFound />} />
               </Routes>
               </Suspense>
-              </ChunkErrorBoundary>
+              </RootErrorBoundary>
             </PWAInstallProvider>
           </WorkspaceProvider>
         </BrowserRouter>

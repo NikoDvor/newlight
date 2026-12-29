@@ -21,7 +21,10 @@ export const RATING_ITEMS: CheckItem[] = [
 ];
 
 const RATING_WORDS = /\b(rated|rating|ranked|ranking|award|best of|top \d+|five[- ]star|5[- ]star|forbes|barron'?s|financial times)\b/i;
-const TESTIMONIAL_WORDS = /\b(testimonial|endorse|review(s|ed)?|recommend(s|ed)? (us|him|her|them)|says|said|client story|google review)\b|["“][^"”]{15,}["”]/i;
+// Dec 28 2026 (scan): "review" alone matched every "annual review" / "portfolio review" post and "says/said" matched
+// ordinary sentences, forcing the testimonial checklist on plain posts. Now only review-as-praise wording counts
+// (our/client/Google/online reviews, left us a review…), plus quoted praise. Mirrors private.firm_endorsement_missing.
+const TESTIMONIAL_WORDS = /\b(testimonials?|endorse\w*|client (story|stories|reviews?)|google reviews?|(our|their|client|customer|online|yelp|facebook|5[- ]star|five[- ]star) reviews?|left (us )?a review|reviews? (from|on) (google|yelp|facebook)|recommend(s|ed)? (us|him|her|them))\b|["“][^"”]{15,}["”]/i;
 
 /** Which checklists an approval item needs: by kind ("review") or by what the wording says. */
 export function endorsementNeeds(kind: string | null | undefined, content: string | null | undefined): { testimonial: boolean; rating: boolean } {

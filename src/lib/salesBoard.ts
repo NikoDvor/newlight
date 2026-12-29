@@ -15,6 +15,8 @@ import { supabase } from "@/integrations/supabase/client";
  */
 export const TRACKED = ["discovery", "closing", "onboarding", "check_in"];
 export const OVERDUE_AFTER_MS = 2 * 3600_000;
+import { getAccountScope } from "@/lib/accountScope";
+import { isSalesperson } from "@/lib/firmModules";
 import { pt, ptMidnight, ymd } from "@/lib/pacific";
 const db = supabase as any;
 
@@ -49,7 +51,11 @@ export async function loadSalesmen(includeHidden = false): Promise<Salesman[]> {
     fetchRows(() => db.from("nl_bdr_leads").select("user_id").not("user_id", "is", null).order("updated_at", { ascending: false }), 5000),
     fetchRows(() => db.from("nl_bdr_dial_log").select("bdr_user_id").gte("dialed_at", new Date(Date.now() - 90 * 86400_000).toISOString()).order("dialed_at", { ascending: false }), 5000),
   ]);
+  // Dec 26 2026: inside a firm account, everyone on the firm's team who sells counts, even before their first call.
+  const scope = getAccountScope();
+  const { data: firmTeam } = scope ? await db.from("firm_team_members").select("user_id, position, sells, status").not("user_id", "is", null).not("status", "in", "(removed,paused)") : { data: [] };
   const ids = Array.from(new Set([
+    ...((firmTeam || []) as any[]).filter((m) => m.sells || isSalesperson(m.position)).map((m) => m.user_id),
     ...(cals || []).map((r: any) => r.user_id),
     ...(leadOwners || []).map((r: any) => r.user_id),
     ...(dialers || []).map((r: any) => r.bdr_user_id),

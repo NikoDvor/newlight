@@ -20,3 +20,8 @@ describe("firm getting started", () => {
     expect(t(null).newlight).toBe(true);
   });
 });
+
+it("everything but approving the wording is done for the firm (Dec 26 2026)", () => {
+  const steps = setupSteps({ branded: false, teamInvited: 0, teamTotal: 1, calendar: false, approvedWording: 0, registryOk: false, a2p: null, leads: 0, sells: true });
+  expect(steps.filter((s) => !s.newlight).map((s) => s.k)).toEqual(["wording"]);
+});

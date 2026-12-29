@@ -286,7 +286,9 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
         const { data, error } = await db.from("nl_bdr_leads").insert({ ...fields, user_id: owner, lead_source: "forms_wizard", status: "new_lead", pipeline_stage: "cold" }).select("id").single();
         if (error) throw new Error(/duplicate|unique/i.test(error.message) ? "A lead with this phone already exists. Search for it instead." : error.message);
         id = data.id; log.push("Prospect added");
-      } else if (lead) {
+      } else {
+        // Dec 28 2026 (scan): also after a new prospect's booking — the booking only saves name, business, phone,
+        // email and website, so city and state typed here were lost.
         const { error } = await db.from("nl_bdr_leads").update(fields).eq("id", id);
         if (error) console.warn("lead update:", error.message);
       }

@@ -5,23 +5,37 @@ import { formTemplate, type FormField, type FormKind } from "@/lib/firmForms";
 import { PACKAGES, type FirmTypeKey, type PackageKey } from "@/lib/subAccountPlan";
 import { emptyRecruiterSetup, recruiterWaiting, type RecruiterSetup } from "@/lib/recruiterSettings";
 import { starterPlaybook, type Playbook } from "@/lib/firmPlaybook";
+import { tzForState } from "@/lib/outreach";
 
 export type AccessStatus = "" | "requested" | "granted" | "na";
 export interface AccessRow { status: AccessStatus; by: string; date: string; note: string }
-export interface TeamRow { name: string; email: string; role: string; license: string; states: string; pay_type: string; pay_amount: string; notes: string }
+export interface TeamRow { name: string; email: string; role: string; license: string; states: string; pay_type: string; pay_amount: string; notes: string;
+  /** Dec 26 2026 (done-for-you): their own Zoom / Teams room, set here by NewLight so the rep never has to. */
+  room?: string;
+  /** Dec 28 2026: their calendar's private iCal link — busy times block their booking links once they log in. */
+  calendar?: string }
 
 export const STEP1_ACCESS = ["Google Search Console", "Google Analytics (GA4)", "Google Business Profile", "LinkedIn company page", "Facebook / Instagram", "Domain registrar", "Website hosting / builder"];
 export const STEP2_ACCESS = ["Google Ads", "Meta Business (ads)", "LinkedIn Campaign Manager", "Call tracking"];
 // Real job titles per firm type (research Dec 14 2026: Kitces team studies; insurance FMO/IMO hierarchy).
-const ADVISORY_ROLES = ["Lead / senior advisor", "Associate advisor", "Paraplanner", "Client service associate (CSA)", "Operations / admin", "Chief compliance officer (CCO)", "Marketing", "Sales rep (licensed)", "Booker / assistant (unlicensed)"];
+export const BROKER_ROLE = "Broker (registered rep / producer)";
+// Dec 26 2026 (Niko): for now every firm has three built-in positions: the sub-account owner, compliance and the
+// salesperson. Stored names keep the words the database's own-leads rule matches (private.firm_is_salesperson: "sales rep",
+// "writing agent", "producer"); on screen each shows the niche's own name (positionName in src/lib/firmModules.ts):
+// RIA Advisor, broker-dealer Broker, hybrid Advisor, insurance Agent, recruiter Recruiter. Older positions people
+// already hold keep working through builtinAccess.
 export const ROLES_BY_TYPE: Record<FirmTypeKey, string[]> = {
-  ria: ADVISORY_ROLES,
-  advisor: ADVISORY_ROLES.map((r) => r === "Chief compliance officer (CCO)" ? "Compliance / supervising principal" : r),
-  hybrid: [...ADVISORY_ROLES, "Broker-dealer supervising principal"],
-  agency: ["Owner / principal", "Head of operations", "Sales rep (salesman)", "Service team", "Marketing"],
-  recruiter: ["Agency owner / principal", "Business development (sales rep)", "Recruiter", "Sourcer / researcher", "Account manager", "Recruiting coordinator", "Operations / admin", "Compliance / HR", "Marketing", "Booker / assistant (unlicensed)"],
-  insurance: ["Agency owner / principal", "Writing agent (producer)", "Customer service rep (CSR)", "Contracting & licensing admin", "Commissions admin", "Compliance", "Marketing", "Booker / assistant (unlicensed)"],
+  ria: ["Owner / principal", "Chief compliance officer (CCO)", "Sales rep (licensed)"],
+  advisor: ["Owner / principal", "Compliance / supervising principal", BROKER_ROLE],
+  hybrid: ["Owner / principal", "Chief compliance officer (CCO)", BROKER_ROLE],
+  insurance: ["Agency owner / principal", "Compliance", "Writing agent (producer)"],
+  recruiter: ["Agency owner / principal", "Compliance / HR", "Business development (sales rep)"],
+  agency: ["Owner / principal", "Compliance", "Sales rep (salesman)"],
 };
+/** The firm type's salesperson position (stored name). */
+export const salesPosition = (t: FirmTypeKey | "") => ROLES_BY_TYPE[t || "ria"][2];
+/** The firm type's compliance position (stored name). */
+export const compliancePosition = (t: FirmTypeKey | "") => ROLES_BY_TYPE[t || "ria"][1];
 export const rolesFor = (t: FirmTypeKey | "") => ROLES_BY_TYPE[t || "ria"];
 export const ROLES = rolesFor("ria");
 
@@ -52,6 +66,12 @@ export interface Firm4State {
   registration: string; broker_dealer: string; license_states: string; aum_or_premium: string; clients_count: string;
   compliance_name: string; compliance_email: string; approval_process: string; approval_days: string; archiving_vendor: string;
   adv_link: string; crs_link: string; disclosures: string; brand_colors: string; logo_url: string;
+  // Dec 26 2026 (white label): what the firm's team sees on its own sign-in page and installed app.
+  app_name: string; login_text: string; app_domain: string;
+  // Their wishes for the app's look (fonts, light/dark, layout…): NewLight staff apply them by hand later.
+  look_notes: string; look_notes_done: boolean; landing_notes: string; other_brand_notes: string;
+  // Dec 26 2026 (Niko): who adds the web address records (DNS) for their email and app address.
+  dns_by: "" | "newlight" | "their_it"; dns_it_name: string; dns_it_email: string;
   // 3 · Get Found
   access1: Record<string, AccessRow>; target_cities: string; audiences: string; review_sites: string;
   // 4 · Ads
@@ -70,6 +90,11 @@ export interface Firm4State {
   fmo_upline: string; carriers: string;
   /** Recruiter accounts only (Dec 23 2026): connections, daily load, dialing days, add-ons → firm_recruiter_settings. */
   recruiter?: RecruiterSetup;
+  /** Dec 23 2026: the firm Dialer's settings and advanced options (src/lib/firmDialerSettings.ts). */
+  dialer?: import("@/lib/firmDialerSettings").DialerSettings;
+  /** Dec 23 2026 (Niko): two-step sign-in by email or text code. Off by default; owner only or every employee. */
+  two_step_scope?: "none" | "owner" | "all";
+  two_step_method?: "email" | "sms";
   notes: string;
 }
 
@@ -85,7 +110,7 @@ export function emptyFirm4(): Firm4State {
     business_name: "", legal_name: "", owner_name: "", owner_email: "", owner_phone: "", website: "", city: "", state: "", crd: "",
     firm_type: "", package: "", is_demo: false,
     registration: "", broker_dealer: "", license_states: "", aum_or_premium: "", clients_count: "", compliance_name: "", compliance_email: "",
-    approval_process: "", approval_days: "", archiving_vendor: "", adv_link: "", crs_link: "", disclosures: "", brand_colors: "", logo_url: "",
+    approval_process: "", approval_days: "", archiving_vendor: "", adv_link: "", crs_link: "", disclosures: "", brand_colors: "", logo_url: "", app_name: "", login_text: "", app_domain: "", look_notes: "", look_notes_done: false, landing_notes: "", other_brand_notes: "", dns_by: "", dns_it_name: "", dns_it_email: "",
     access1: access(STEP1_ACCESS), target_cities: "", audiences: "", review_sites: "",
     access2: access(STEP2_ACCESS), ad_budget: "", ad_payer: "", approved_offers: "", landing_domain: "", lead_routing: "",
     team: [], payout_approver: "",
@@ -166,4 +191,24 @@ export function prefillFirm4(s: Firm4State, src: { client?: any; lead?: any; dea
   next.is_demo = s.is_demo || !!c.is_demo;
   if (d.client_is_finra_member && !s.registration) next.registration = "Broker-dealer affiliated (FINRA member)";
   return next;
+}
+
+// Dec 28 2026 (scan): a firm's calendar took NewLight's default zone (Pacific) — a Boston firm's 9–5 opened 12–8 PM
+// Eastern. Activation now picks the zone from the firm's state (code or full name); a zone someone set on purpose
+// (anything but the Pacific default) is kept.
+const STATE_NAMES: Record<string, string> = {
+  alabama: "AL", alaska: "AK", arizona: "AZ", arkansas: "AR", california: "CA", colorado: "CO", connecticut: "CT", delaware: "DE",
+  "district of columbia": "DC", florida: "FL", georgia: "GA", hawaii: "HI", idaho: "ID", illinois: "IL", indiana: "IN", iowa: "IA",
+  kansas: "KS", kentucky: "KY", louisiana: "LA", maine: "ME", maryland: "MD", massachusetts: "MA", michigan: "MI", minnesota: "MN",
+  mississippi: "MS", missouri: "MO", montana: "MT", nebraska: "NE", nevada: "NV", "new hampshire": "NH", "new jersey": "NJ",
+  "new mexico": "NM", "new york": "NY", "north carolina": "NC", "north dakota": "ND", ohio: "OH", oklahoma: "OK", oregon: "OR",
+  pennsylvania: "PA", "rhode island": "RI", "south carolina": "SC", "south dakota": "SD", tennessee: "TN", texas: "TX", utah: "UT",
+  vermont: "VT", virginia: "VA", washington: "WA", "west virginia": "WV", wisconsin: "WI", wyoming: "WY",
+};
+export function firmTimezone(state: string | null | undefined, current: string | null | undefined): string {
+  if (current && current !== "America/Los_Angeles") return current;
+  const raw = (state || "").trim();
+  if (!raw) return current || "America/Los_Angeles";
+  const code = raw.length === 2 ? raw.toUpperCase() : STATE_NAMES[raw.toLowerCase()] || "";
+  return code ? tzForState(code) : current || "America/Los_Angeles";
 }

@@ -76,7 +76,7 @@ Deno.serve(async (req) => {
 
   const { data: client, error: clientError } = await adminClient
     .from("clients")
-    .select("business_name, workspace_slug")
+    .select("business_name, workspace_slug, firm_type")
     .eq("id", clientId)
     .maybeSingle();
 
@@ -112,7 +112,9 @@ Deno.serve(async (req) => {
   );
   const iconUrl = cleanIcon(branding?.pwa_icon_url || branding?.app_icon_url || branding?.logo_url);
   const themeColor = cleanColor(branding?.primary_color);
-  const startUrl = resolvedClient.workspace_slug ? `/w/${resolvedClient.workspace_slug}` : "/";
+  // Dec 26 2026 (white label): a firm's installed app opens the firm's own sign-in page.
+  const isFirm = !!(resolvedClient as any).firm_type && (resolvedClient as any).firm_type !== "agency";
+  const startUrl = resolvedClient.workspace_slug ? (isFirm ? `/login/${resolvedClient.workspace_slug}` : `/w/${resolvedClient.workspace_slug}`) : "/";
 
   const mime = iconMime(iconUrl);
   const isSvg = mime === "image/svg+xml";

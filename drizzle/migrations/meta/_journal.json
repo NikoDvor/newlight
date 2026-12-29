@@ -659,6 +659,146 @@
       "when": 1798010547865,
       "tag": "0093_firm_book_and_compliance",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1798014147865,
+      "tag": "0096_staff_security_and_crm_feeds",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798017747865,
+      "tag": "0097_two_step_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798021347865,
+      "tag": "0100_firm_set_my_phone",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1798021348865,
+      "tag": "0101_firm_white_label",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1798021407865,
+      "tag": "0102_firm_practice_vault",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1798021408865,
+      "tag": "0103_firm_team_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1798021409865,
+      "tag": "0104_firm_profile_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1798337430626,
+      "tag": "0105_client_overview_and_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1798339589522,
+      "tag": "0106_admin_firm_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1798478294697,
+      "tag": "0107_isolation_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1798479521007,
+      "tag": "0108_required_two_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1798484022590,
+      "tag": "0109_one_optout_list",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1798484839969,
+      "tag": "0110_calendar_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1798485440033,
+      "tag": "0111_push_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1798488332275,
+      "tag": "0112_team_calendar_link",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1798488992676,
+      "tag": "0113_calendar_connect",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1798495600000,
+      "tag": "0114_scan_fixes",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1798495601000,
+      "tag": "0115_salesperson_own_households",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1798495661000,
+      "tag": "0116_recruiter_dialing_weeks",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1798495721000,
+      "tag": "0117_recruiter_lead_plan",
+      "breakpoints": true
     }
   ]
 }

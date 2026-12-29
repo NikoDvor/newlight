@@ -5,6 +5,7 @@ import { AlertTriangle, CheckCircle2, LifeBuoy, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { NewLightHero } from "@/components/admin/NewLightHero";
+import { SafetyChecks } from "@/components/admin/SafetyChecks";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 const db = supabase as any;
@@ -63,7 +64,8 @@ export default function AdminAppHealth() {
 
   return (
     <div className="space-y-5">
-      <NewLightHero title="Support & App Health" subtitle="Messages from firms, and anything that broke in the app. New ones are emailed to the team." />
+      <NewLightHero title="Support & App Health" subtitle="Messages from firms, and anything that broke in the app or its backend. New ones are emailed to the team." />
+      <SafetyChecks />
       <div className="flex flex-wrap items-center gap-2">
         {tabBtn("support", "Support", (reqs || []).filter((r) => r.status === "open").length)}
         {tabBtn("errors", "Errors", (errs || []).filter((r) => !r.resolved_at).length)}

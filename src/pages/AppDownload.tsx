@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { toast } from "sonner";
+import { cleanBrand, rememberBrand } from "@/lib/firmBrand";
 
 type ClientDownload = {
   id: string;
@@ -34,22 +35,14 @@ export default function AppDownload() {
     let mounted = true;
     async function load() {
       setLoading(true);
-      const { data: clientRow } = await supabase
-        .from("clients")
-        .select("id, business_name, workspace_slug")
-        .eq("workspace_slug", slug)
-        .maybeSingle();
-
+      // Dec 26 2026 (white label): read through get_public_firm_login, which visitors can call.
+      const { data } = await (supabase as any).rpc("get_public_firm_login", { _slug_or_domain: slug });
       if (!mounted) return;
-      setClient(clientRow as ClientDownload | null);
-
-      if (clientRow?.id) {
-        const { data: brandingRow } = await supabase
-          .from("client_branding")
-          .select("company_name, app_display_name, logo_url, app_icon_url, pwa_icon_url, primary_color")
-          .eq("client_id", clientRow.id)
-          .maybeSingle();
-        if (mounted) setBranding((brandingRow as Branding | null) ?? null);
+      const b = cleanBrand(data);
+      if (b) {
+        setClient({ id: b.firm_id, business_name: b.name, workspace_slug: b.slug || slug });
+        setBranding({ company_name: b.name, app_display_name: b.app_name, logo_url: b.logo, app_icon_url: b.icon, pwa_icon_url: b.icon, primary_color: b.color });
+        rememberBrand(b);
       }
       if (mounted) setLoading(false);
     }
@@ -63,7 +56,9 @@ export default function AppDownload() {
 
   useEffect(() => {
     if (!client?.id) return;
-    document.title = `${appName} App Download`;
+    document.title = appName;
+    let appTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]') as HTMLMetaElement | null;
+    if (appTitle) appTitle.content = appName.slice(0, 30);
     let themeMeta = document.querySelector('meta[name="theme-color"]') as HTMLMetaElement | null;
     if (!themeMeta) {
       themeMeta = document.createElement("meta");
@@ -139,7 +134,7 @@ export default function AppDownload() {
             <Button variant="outline" onClick={copyLink} className="flex-1 border-white/20 bg-white/10 text-white hover:bg-white/15 gap-2">
               <Copy className="h-4 w-4" /> Copy Link
             </Button>
-            <Button variant="outline" onClick={() => window.location.href = `/w/${client.workspace_slug}`} className="flex-1 border-white/20 bg-white/10 text-white hover:bg-white/15 gap-2">
+            <Button variant="outline" onClick={() => window.location.href = `/login/${encodeURIComponent(client.workspace_slug)}`} className="flex-1 border-white/20 bg-white/10 text-white hover:bg-white/15 gap-2">
               <Smartphone className="h-4 w-4" /> Open App
             </Button>
           </div>

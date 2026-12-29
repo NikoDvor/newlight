@@ -1,3 +1,5 @@
+import { PasswordRules } from "@/components/auth/PasswordRules";
+import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
 import { useEffect, useState } from "react";
 import { Loader2, Mail, KeyRound, LifeBuoy, ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -82,7 +84,7 @@ function QuestionFlow({ email, onDone }: { email: string; onDone: () => void }) 
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setMsg(null);
-    if (pw.length < 8) return setMsg({ t: "err", text: "New password must be at least 8 characters." });
+    { const bad = passwordProblem(pw); if (bad) return setMsg({ t: "err", text: bad }); }
     if (pw !== pw2) return setMsg({ t: "err", text: "The two passwords don't match." });
     setBusy(true);
     const { data, error } = await call({ action: "reset_with_answer", email, answer, new_password: pw });
@@ -105,7 +107,8 @@ function QuestionFlow({ email, onDone }: { email: string; onDone: () => void }) 
         <input value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Type your answer" autoComplete="off" autoCapitalize="none" required className={inputCls} style={inputStyle} />
         <p className="text-[11px] text-white/35 mt-1">Type it exactly as you saved it, including capital letters and spaces.</p>
       </div>
-      <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password (8+ characters)" autoComplete="new-password" required className={inputCls} style={inputStyle} />
+      <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="New password" autoComplete="new-password" required className={inputCls} style={inputStyle} />
+      {pw && <PasswordRules value={pw} />}
       <input type="password" value={pw2} onChange={(e) => setPw2(e.target.value)} placeholder="Confirm new password" autoComplete="new-password" required className={inputCls} style={inputStyle} />
       <button type="submit" disabled={busy} className="btn-gradient w-full h-11 rounded-xl text-sm font-bold inline-flex items-center justify-center gap-2 disabled:opacity-70">
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Set new password"}

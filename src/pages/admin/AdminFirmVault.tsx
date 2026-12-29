@@ -11,6 +11,9 @@ import { firmSteps } from "@/lib/firmAdminNav";
 import ProspectDemos from "@/components/ProspectDemos";
 import { RecruiterAccountsCard } from "@/components/admin/RecruiterAccountsCard";
 import { FLAG_ORDER, firmHealth, trend, type Flag, type FirmOverview } from "@/lib/firmHealth";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
+import { useLiveRefresh } from "@/hooks/useLiveRefresh";
+import { loadNlStaff } from "@/lib/nlStaff";
 
 const db = supabase as any;
 const DOT: Record<Flag, string> = { red: "bg-red-500 shadow-[0_0_10px_rgba(239,68,68,.8)]", yellow: "bg-amber-400 shadow-[0_0_10px_rgba(251,191,36,.7)]", green: "bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.6)]" };
@@ -43,7 +46,7 @@ function Section({ icon: Icon, title, children }: { icon: React.ElementType; tit
   );
 }
 
-export default function AdminFirmVault() {
+export default function AdminFirmVault({ embedded = false }: { embedded?: boolean } = {}) {
   const navigate = useNavigate();
   const [rows, setRows] = useState<FirmOverview[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,6 +55,10 @@ export default function AdminFirmVault() {
   const [demos, setDemos] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const { user } = useWorkspace();
+  const [owners, setOwners] = useState<Record<string, string>>({});
+  const [staffNames, setStaffNames] = useState<Record<string, string>>({});
+  const [mine, setMine] = useState(false);
   const doExport = async (id: string, name: string) => {
     setBusy(id);
     try { const r = await exportFirmData(id, name); toast.success(`Exported ${r.rows.toLocaleString()} rows from ${r.tables} tables`); }
@@ -67,16 +74,23 @@ export default function AdminFirmVault() {
     finally { setBusy(null); }
   };
 
-  useEffect(() => {
-    Promise.all([db.rpc("admin_firm_overview"), db.from("clients").select("id").eq("status", "archived").not("firm_type", "is", null)]).then(([{ data, error: e }, { data: ended }]: any) => {
+  const load = () => {
+    Promise.all([db.rpc("admin_firm_overview"), db.from("clients").select("id, nl_owner_id, status").not("firm_type", "is", null),
+      db.from("bdr_calendar_events").select("client_id, user_id, starts_at").eq("meeting_kind", "service").not("client_id", "is", null).order("starts_at", { ascending: false }).limit(5000)]).then(([{ data, error: e }, { data: cl }, { data: ev }]: any) => {
       if (e) { setError(e.message); return; }
       // Firms whose access was ended (archived) leave the vault; their records stay in the database.
-      const gone = new Set(((ended || []) as { id: string }[]).map((x) => x.id));
+      const gone = new Set(((cl || []) as any[]).filter((x) => x.status === "archived").map((x) => x.id));
       const all = ((data || []) as FirmOverview[]).filter((f) => !gone.has(f.id));
-      setRows(all);
-      if (!all.some((f) => !f.is_demo)) setDemos(true); // no paying firms yet: show the demos instead of an empty vault
+      // NewLight owner: the one picked on the account, else whoever runs their weekly check-in.
+      const own: Record<string, string> = {};
+      for (const x of (ev || []) as any[]) if (!own[x.client_id] && x.user_id) own[x.client_id] = x.user_id;
+      for (const x of (cl || []) as any[]) if (x.nl_owner_id) own[x.id] = x.nl_owner_id;
+      setOwners(own);
+      setRows((prev) => { if (!prev && !all.some((f) => !f.is_demo)) setDemos(true); return all; }); // no paying firms yet: show the demos
     });
-  }, []);
+  };
+  useEffect(() => { load(); loadNlStaff().then((st) => setStaffNames(Object.fromEntries(st.map((p) => [p.user_id, p.name])))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useLiveRefresh(load, ["clients", "firm_team_members", "nl_billing_schedule", "firm_marketing_approvals"], { debounceMs: 4000, fallbackMs: 300_000 });
 
   const list = useMemo(() => (rows || []).map((f) => {
     const sells = firmSteps(null, f.package).includes(3);
@@ -84,6 +98,7 @@ export default function AdminFirmVault() {
   }), [rows]);
   const shown = list
     .filter(({ f }) => demos || !f.is_demo)
+    .filter(({ f }) => !mine || owners[f.id] === user?.id)
     .filter(({ h }) => only === "all" || h.flag === only)
     .filter(({ f }) => !q.trim() || f.name.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a, b) => FLAG_ORDER[a.h.flag] - FLAG_ORDER[b.h.flag] || a.f.name.localeCompare(b.f.name));
@@ -99,8 +114,9 @@ export default function AdminFirmVault() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-white"><Lock className="h-5 w-5 text-[hsl(var(--nl-neon))]" />Firm Workspaces</h1>
-          <p className="mt-1 text-sm text-white/50">Every firm account, sealed. Open one to see its numbers, team, payments and compliance.</p>
+          {embedded ? <p className="text-sm text-white/55">Every client account. Live clients glow; open Overview for everything that ever happened in an account.</p> : <>
+          <h1 className="flex items-center gap-2 text-2xl font-bold text-white"><Lock className="h-5 w-5 text-[hsl(var(--nl-neon))]" />Client overview</h1>
+          <p className="mt-1 text-sm text-white/50">Every client account. Open Overview for its numbers, ad spend and full live history.</p></>}
         </div>
         <button onClick={() => navigate("/admin/firm-activation")} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/5">+ Activate a firm</button>
       </div>
@@ -116,6 +132,7 @@ export default function AdminFirmVault() {
             {k === "all" ? `All · ${pool.length}` : `${k[0].toUpperCase() + k.slice(1)} · ${count(k)}`}
           </button>
         ))}
+        <label className="ml-1 inline-flex items-center gap-1.5 text-xs text-white/50"><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} />Only mine</label>
         <label className="ml-1 inline-flex items-center gap-1.5 text-xs text-white/50"><input type="checkbox" checked={demos} onChange={(e) => setDemos(e.target.checked)} />Show demos</label>
       </div>
 
@@ -131,12 +148,12 @@ export default function AdminFirmVault() {
           const isOpen = open === f.id;
           const headline = h.reasons[0]?.text || (sells ? `${f.sales.booked} meetings booked this month` : `Last login ${when(f.team.last_login).toLowerCase()}`);
           return (
-            <div key={f.id} className={`overflow-hidden rounded-xl border transition-colors ${isOpen ? "border-[hsl(211,96%,60%)]/40" : "border-white/[0.07] hover:border-white/15"}`} style={{ background: "hsla(218,42%,9%,.75)" }}>
+            <div key={f.id} className={`overflow-hidden rounded-xl border transition-colors ${isOpen ? "border-[hsl(211,96%,60%)]/40" : f.is_demo ? "border-white/[0.07] hover:border-white/15" : "border-emerald-400/25 shadow-[0_0_18px_rgba(52,211,153,.12)] hover:border-emerald-400/40"}`} style={{ background: "hsla(218,42%,9%,.75)" }}>
               <button onClick={() => setOpen(isOpen ? null : f.id)} className="flex w-full items-center gap-3 px-4 py-3 text-left">
                 <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${DOT[h.flag]}`} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-white">{f.name}{f.is_demo && <span className="ml-2 rounded border border-white/10 px-1.5 py-0.5 text-[10px] font-normal text-white/40">demo</span>}</p>
-                  <p className="truncate text-xs text-white/45">{typeLabel(f.firm_type)} · {pkgLabel(f.package)} · <span className={h.flag === "red" ? "text-red-300" : h.flag === "yellow" ? "text-amber-200" : "text-white/45"}>{headline}</span></p>
+                  <p className="truncate text-sm font-semibold text-white">{f.name}{f.is_demo ? <span className="ml-2 rounded border border-white/10 px-1.5 py-0.5 text-[10px] font-normal text-white/40">demo</span> : <span className="ml-2 rounded-full bg-emerald-400/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-200">live</span>}</p>
+                  <p className="truncate text-xs text-white/45">{typeLabel(f.firm_type)} · {pkgLabel(f.package)}{owners[f.id] ? ` · ${staffNames[owners[f.id]] || "owner set"}` : " · no owner"} · <span className={h.flag === "red" ? "text-red-300" : h.flag === "yellow" ? "text-amber-200" : "text-white/45"}>{headline}</span></p>
                 </div>
                 <span className="hidden text-xs text-white/40 sm:block">{h.reasons.length ? `${h.reasons.length} alert${h.reasons.length === 1 ? "" : "s"}` : "All clear"}</span>
                 <ChevronDown className={`h-4 w-4 shrink-0 text-white/40 transition-transform ${isOpen ? "rotate-180" : ""}`} />
@@ -190,6 +207,7 @@ export default function AdminFirmVault() {
                   <div className="flex flex-wrap justify-end gap-2">
                     <button disabled={busy === f.id} onClick={() => doExport(f.id, f.name)} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/75 hover:text-white disabled:opacity-50"><Download className="h-3.5 w-3.5" />Export data</button>
                     <button disabled={busy === f.id} onClick={() => doOffboard(f.id, f.name)} className="inline-flex items-center gap-1.5 rounded-lg border border-red-400/30 px-3 py-1.5 text-xs text-red-300/90 hover:text-red-200 disabled:opacity-50"><UserX className="h-3.5 w-3.5" />End access</button>
+                    <button onClick={() => navigate(`/admin/client-overview/${f.id}`)} className="inline-flex items-center gap-1.5 rounded-lg border border-[hsl(197,92%,60%)]/40 px-3 py-1.5 text-xs font-semibold text-[hsl(197,92%,75%)] hover:text-white">Overview & history</button>
                     <button onClick={() => openFirm(f.id)} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold text-white" style={{ background: "linear-gradient(135deg, hsl(211,96%,56%), hsl(197,92%,52%))" }}>Open account<ArrowUpRight className="h-3.5 w-3.5" /></button>
                   </div>
                 </div>

@@ -1,3 +1,4 @@
+import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
 // Firm account (Dec 15 2026 restart): NewLight's admin layout, sidebar and pages, limited to one firm.
 // The firm's package · Activation Meeting (4) decides which admin modules show; its firm type decides the wording.
 // Data scoping is done once, in src/lib/accountScope.ts — pages render only after the scope is set.
@@ -12,17 +13,21 @@ import NeuralBackground from "@/components/fx/NeuralBackground";
 import { DbDownBanner } from "@/components/DbDownBanner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import SupportButton from "@/components/support/SupportButton";
+import { FirmBell } from "@/components/firm/FirmBell";
 import FirmGetStarted from "@/components/firm/FirmGetStarted";
 import { AppTour } from "@/components/tour/AppTour";
+import { GuideTour } from "@/components/guide/GuideTour";
+import { GuideSearch } from "@/components/guide/GuideSearch";
 import { supabase } from "@/integrations/supabase/client";
 import { FIRM_TYPES, PACKAGES, type FirmTypeKey } from "@/lib/subAccountPlan";
 import { firmNavGroups, firmSteps, moduleAllowed } from "@/lib/firmAdminNav";
-import { firmPositions, isSalesperson, moduleForPath } from "@/lib/firmModules";
+import { firmPositions, isSalesperson, moduleForPath, positionHome, setCustomAccess, type CustomPosition, positionName } from "@/lib/firmModules";
 import { DEMO_PKGS, demoLocked, getDemoPkg, pkgLabelOf, setDemoPkg, unlockedBy } from "@/lib/demoPackage";
 import type { PackageKey } from "@/lib/packages";
 import { PaymentDueBand } from "@/components/firm/FirmPayment";
-import { FirmMfaScreen, useIdleSignOut, useMfaGate } from "@/components/firm/FirmMfa";
-import { mfaRequired } from "@/lib/mfa";
+import { useIdleSignOut } from "@/components/firm/FirmMfa";
+import { TwoStepScreen, useStaffTwoStep, useTwoStep } from "@/components/firm/FirmTwoStep";
+import { applyBrand, cleanBrand, rememberBrand, resetBrand, type FirmBrand } from "@/lib/firmBrand";
 import { watchFirmWords } from "@/lib/firmWords";
 import { setViewAs, useViewAs } from "@/lib/firmViewAs";
 import { repWords } from "@/lib/firmWorkspace";
@@ -41,13 +46,28 @@ export default function FirmAdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [firms, setFirms] = useState<FirmRow[] | null>(null);
-  const [firmId, setFirmId] = useState<string | null>(() => { try { return sessionStorage.getItem(LAST); } catch { return null; } });
+  // Dec 28 2026: /firm?open=<firm id>[&as=<position>] opens a firm directly (staff links, walkthroughs); access is still
+  // decided by the database, so a link to a firm you can't open shows nothing.
+  const [firmId, setFirmId] = useState<string | null>(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      const open = q.get("open");
+      if (open && /^[0-9a-f-]{36}$/i.test(open)) {
+        sessionStorage.setItem(LAST, open);
+        if (q.has("as")) setViewAs(q.get("as") || null);
+        q.delete("open"); q.delete("as");
+        history.replaceState(null, "", window.location.pathname + (q.toString() ? `?${q}` : ""));
+        return open;
+      }
+      return sessionStorage.getItem(LAST);
+    } catch { return null; }
+  });
 
   // The firm list is read once on arrival, before a firm is open (scope is null until firms load).
   // RLS limits non-admins to their own firm.
   useEffect(() => {
     if (!user) return;
-    (supabase as any).from("clients").select("id, business_name, firm_type, service_package, active_steps, is_demo")
+    (supabase as any).from("clients").select("id, business_name, firm_type, service_package, active_steps, is_demo, status")
       .not("firm_type", "is", null).order("business_name")
       .then(({ data }: any) => setFirms((data || []) as FirmRow[]));
   }, [user]);
@@ -77,34 +97,59 @@ export default function FirmAdminLayout() {
   // Shared sales pages say "Discovery Meeting (1)", "Pay & Sign": plain steps for a firm (NewLight Account keeps NewLight's words).
   const [mainEl, mainRef] = useState<HTMLElement | null>(null);
   const plainWords = !!scope && scope.firmType !== "agency";
-  useEffect(() => { if (plainWords && mainEl) return watchFirmWords(mainEl, repWords(scope?.firmType)); }, [plainWords, mainEl, scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (plainWords && mainEl) return watchFirmWords(mainEl, repWords(scope?.firmType), scope?.firmType); }, [plainWords, mainEl, scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Whose access limits the app: a firm user's own position (Positions & Access), or for NewLight admins a
   // "View as" preview. The scope is set above, so this read is limited to the firm.
   const viewAs = useViewAs();
-  const positions = useMemo(() => firmPositions(firmType), [firmType]);
-  // Dec 23 2026: two-step sign-in and idle sign-out for the firm's own people (src/lib/mfa.ts).
-  const mfaNeeded = !!firm && mfaRequired({ isAdmin, role: userRole, firmIsDemo: firm?.is_demo });
-  const mfa = useMfaGate(mfaNeeded, user?.id);
-  useIdleSignOut(mfaNeeded, signOut);
-  // Firm data needs an aal2 session for real-firm users (migration 0091), so nothing loads until the gate passes.
-  const mfaOk = mfa.state === "ok";
+  // Dec 26 2026: the firm's own positions and each person's extras (migration 0103) load into the access store.
+  const [accessVer, setAccessVer] = useState(0);
+  const positions = useMemo(() => firmPositions(firmType), [firmType, accessVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Dec 23 2026 (Niko): two-step sign-in by email or text code, only when the firm turned it on (owner only or
+  // everyone; Form 4 or Settings → Team logins). NewLight staff are never asked. Idle sign-out goes with it.
+  // Dec 26 2026 (Niko, white label): the firm's logo in the sidebar, its name/icon/color on the tab and the installed app.
+  // Firm people's devices remember it so the sign-in pages open in the firm's look; staff devices don't.
+  const [brand, setBrand] = useState<FirmBrand | null>(null);
   useEffect(() => {
-    if (!mfaOk || !scope || !user || isAdmin) return;
+    if (!firm) return;
+    let live = true;
+    (supabase as any).rpc("get_public_firm_login", { _slug_or_domain: firm.id }).then(({ data }: any) => {
+      if (!live) return;
+      const b = cleanBrand(data);
+      setBrand(b); applyBrand(b);
+      if (b && !isAdmin) rememberBrand(b);
+    });
+    return () => { live = false; resetBrand(); };
+  }, [firm?.id, isAdmin]);
+  const twoStep = useTwoStep(!isAdmin && firm ? firm.id : null, user?.id);
+  const staffStep = useStaffTwoStep(isAdmin, user?.id);
+  const mfa = { state: twoStep.state };
+  useIdleSignOut(twoStep.info.required, signOut);
+  const mfaOk = mfa.state === "ok";
+  // Dec 26 2026: NewLight staff opening the account are logged too (support access), so the firm's sign-in record
+  // and exam export show every visit. Boards that measure the firm's own use count only its team members.
+  useEffect(() => {
+    if (!mfaOk || !scope || !user) return;
     (supabase as any).rpc("firm_log_login", { p_client_id: scope.clientId, p_user_agent: navigator.userAgent }).then(() => {}, () => {});
-  }, [mfaOk, scope, user, isAdmin]);
+  }, [mfaOk, scope, user]);
   const [me, setMe] = useState<{ firm: string; position: string | null; title: string | null; sells: boolean } | null>(null);
   useEffect(() => {
     if (!scope || !user?.email || !mfaOk) return;
     let live = true;
-    (supabase as any).from("firm_team_members").select("position, status, title, sells").ilike("email", user.email).neq("status", "removed").limit(1).maybeSingle()
-      .then(({ data }: any) => {
+    Promise.all([
+      (supabase as any).from("firm_team_members").select("*").ilike("email", user.email).neq("status", "removed").limit(1).maybeSingle(),
+      (supabase as any).from("firm_positions").select("*").order("sort"),
+    ]).then(([{ data }, { data: pos }]: any) => {
         if (!live) return;
+        setCustomAccess((pos || []) as CustomPosition[], data?.position && !isAdmin
+          ? { position: data.position, extra: data.extra_modules || [], removed: data.removed_modules || [] } : null);
+        setAccessVer((v) => v + 1);
         setMe({ firm: scope.clientId, position: data?.position || null, title: data?.title || null, sells: !!data?.sells });
         // Dec 22 2026: the first time an invited person opens the firm account, their status turns Active.
         if (data?.status === "invited") (supabase as any).rpc("firm_mark_me_active", { p_client_id: scope.clientId }).then(() => {}, () => {});
       });
     return () => { live = false; };
-  }, [scope, user?.email, mfaOk]);
+  }, [scope, user?.email, mfaOk, isAdmin]);
+  useEffect(() => () => setCustomAccess([], null), [scope?.clientId]);
   const myPosition = me && me.firm === firm?.id ? me.position : null;
   // A NewLight admin previewing a position sees it without the "works own leads" extra.
   const mySells = !!(me && me.firm === firm?.id && me.sells) && !(isAdmin && !!viewAs);
@@ -145,7 +190,7 @@ export default function FirmAdminLayout() {
   useEffect(() => { const on = (e: Event) => setDemoPkgState((e as CustomEvent).detail as PackageKey); window.addEventListener("nl-demo-pkg", on); return () => window.removeEventListener("nl-demo-pkg", on); }, []);
   const fullDemo = !!firm?.is_demo && [1, 2, 3].every((s) => steps.includes(s));
   const lockPkg: PackageKey | null = fullDemo && demoPkg !== "enterprise" ? demoPkg : null;
-  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg, mySells) : []), [firm, steps, firmType, position, lockPkg, mySells]);
+  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg, mySells) : []), [firm, steps, firmType, position, lockPkg, mySells, accessVer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isSessionLoading) return null;
   if (!user || !user.email_confirmed_at) return <Navigate to="/auth" replace />;
@@ -169,7 +214,7 @@ export default function FirmAdminLayout() {
             {firms === null && <p className="text-sm text-white/40">Loading…</p>}
             {firms?.length === 0 && <p className="text-sm text-white/40">{isAdmin ? "No firms yet. Activate one on Activation Meeting (4) with a firm type." : "Your account isn't linked to a firm yet. Ask your NewLight contact."}</p>}
             <div className="grid gap-3 sm:grid-cols-2">
-              {(firms || []).map((f) => (
+              {(firms || []).filter((f: any) => f.status !== "archived" || f.id === firmId).map((f) => (
                 <button key={f.id} onClick={() => setFirmId(f.id)} className="rounded-xl border border-white/10 p-4 text-left transition-colors hover:border-[hsl(211,96%,60%)]/50" style={{ background: "hsla(218,42%,10%,.75)" }}>
                   <p className="font-semibold text-white">{f.business_name}</p>
                   <p className="mt-1 text-xs text-white/50">{typeLabel(f.firm_type)} · {pkgLabel(f.service_package) || "No package"}</p>
@@ -182,9 +227,14 @@ export default function FirmAdminLayout() {
     );
   }
 
-  if (mfaNeeded && mfa.state !== "ok") {
-    if (mfa.state === "checking") return null;
-    return <><NeuralBackground /><div className="relative z-[1]"><FirmMfaScreen step={mfa.state} email={user.email} onDone={() => void mfa.recheck()} onSignOut={() => void signOut()} /></div></>;
+  // Dec 28 2026: NewLight staff opening a firm directly pass the same staff code first (12-hour session).
+  if (isAdmin && staffStep.state !== "ok") {
+    if (staffStep.state === "checking") return null;
+    return <><NeuralBackground /><div className="relative z-[1]"><TwoStepScreen staff clientId={null} method="email" onDone={() => void staffStep.recheck()} onSignOut={() => void signOut()} /></div></>;
+  }
+  if (twoStep.state !== "ok") {
+    if (twoStep.state === "checking") return null;
+    return <><NeuralBackground /><div className="relative z-[1]"><TwoStepScreen clientId={firm!.id} method={twoStep.info.method} onDone={() => void twoStep.recheck()} onSignOut={() => void signOut()} /></div></>;
   }
 
   const allowed = moduleAllowed(location.pathname, steps, firmType, position, mySells);
@@ -199,7 +249,7 @@ export default function FirmAdminLayout() {
     <SidebarProvider>
       <NeuralBackground />
       <div className="nl-shell relative z-[1] min-h-screen flex w-full">
-        <AdminSidebar groups={groups} root="/firm" brandTitle={firm.business_name} brandSubtitle={`${typeLabel(firm.firm_type)} · ${pkgLabel(firm.service_package)}`} />
+        <AdminSidebar groups={groups} root="/firm" brandColor={brand?.color || null} brandLogo={brand?.logo || null} brandTitle={brand?.name || firm.business_name} brandSubtitle={`${typeLabel(firm.firm_type)} · ${pkgLabel(firm.service_package)}`} />
         <div className="flex-1 flex flex-col min-w-0">
           <header className="h-14 flex items-center justify-between px-3 sm:px-6 shrink-0 border-b relative z-10" style={{
             background: "hsla(218,42%,8%,.97)", backdropFilter: "blur(28px) saturate(1.6)",
@@ -215,21 +265,24 @@ export default function FirmAdminLayout() {
               </div>
             </div>
             <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
+              <GuideSearch variant="admin" />
               {isAdmin && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" className={`flex max-w-[9rem] sm:max-w-[14rem] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${position ? "border-amber-400/40 text-amber-200" : "border-white/10 text-white/70 hover:text-white"}`}>
-                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{position || "View as"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
+                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{position ? positionName(position, firmType) : "View as"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
                     <DropdownMenuLabel>Preview the app as a position</DropdownMenuLabel>
-                    <DropdownMenuItem onClick={() => setViewAs(null)}>Everything (no position)</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => { setViewAs(null); navigate("/firm"); }}>Everything (no position)</DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    {positions.map((p) => <DropdownMenuItem key={p} onClick={() => setViewAs(p)}>{p}</DropdownMenuItem>)}
+                    {/* Dec 23 2026: switching position lands on that position's home, not a page it can't open. */}
+                    {positions.map((p) => <DropdownMenuItem key={p} onClick={() => { setViewAs(p); navigate(positionHome(p)); }}>{positionName(p, firmType)}</DropdownMenuItem>)}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              {scope && <FirmBell clientId={scope.clientId} userId={user?.id || null} managers={session.canManageTeam || isAdmin} />}
               {scope && <SupportButton />}
               {(isAdmin || (firms?.length || 0) > 1) && (
                 <DropdownMenu>
@@ -240,7 +293,7 @@ export default function FirmAdminLayout() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
                     <DropdownMenuLabel>Firms</DropdownMenuLabel>
-                    {(firms || []).map((f) => (
+                    {(firms || []).filter((f: any) => f.status !== "archived" || f.id === firmId).map((f) => (
                       <DropdownMenuItem key={f.id} onClick={() => { setFirmId(f.id); navigate("/firm"); }}>
                         <span className="truncate">{f.business_name}</span><span className="ml-auto pl-2 text-[10px] text-muted-foreground">{typeLabel(f.firm_type)}</span>
                       </DropdownMenuItem>
@@ -272,19 +325,21 @@ export default function FirmAdminLayout() {
               <Eye className="h-3.5 w-3.5 text-amber-300" />
               <span className="flex-1 min-w-[200px] text-white/85"><b>{salesmanDemo ? "View-only demo" : "Demo"}</b> of {firm.business_name.replace(/\s*·\s*\w[\w ]*\(Demo\)$/, "")}'s account, with sample clients.</span>
               {fullDemo && (
-                <span className="inline-flex items-center gap-1 rounded-lg border border-white/15 p-0.5" role="tablist" aria-label="Show as package">
-                  <span className="px-1.5 text-white/55">Show as</span>
+                <span className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-white/15 p-0.5" role="tablist" aria-label="Show as package">
+                  <span className="hidden px-1.5 text-white/55 sm:inline">Show as</span>
                   {DEMO_PKGS.map((p) => (
                     <button key={p.k} type="button" onClick={() => { setDemoPkg(p.k); setDemoPkgState(p.k); }}
-                      className={`rounded-md px-2 py-0.5 font-semibold ${demoPkg === p.k ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>{p.l}</button>
+                      className={`whitespace-nowrap rounded-md px-2 py-0.5 font-semibold ${demoPkg === p.k ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>{p.l}</button>
                   ))}
                 </span>
               )}
-              <button onClick={() => { setAccountScope(null); navigate(isAdmin ? "/admin/firm-workspaces" : "/employee/demo"); }} className="rounded-md border border-white/20 px-2.5 py-1 font-semibold text-white/80 hover:text-white">{isAdmin ? "Back to admin" : "Back to Demo"}</button>
+              <button onClick={() => { setAccountScope(null); navigate(isAdmin ? "/admin/clients" : "/employee/demo"); }} className="rounded-md border border-white/20 px-2.5 py-1 font-semibold text-white/80 hover:text-white">{isAdmin ? "Back to admin" : "Back to Demo"}</button>
             </div>
           )}
           <DbDownBanner />
           <AppTour />
+          {/* Opens by itself on a firm person's first sign-in; never for NewLight staff or demos. */}
+          <GuideTour portal="firm" isStaff={isAdmin || !(me && me.firm === firm.id)} />
           <main ref={mainRef} className="flex-1 min-w-0 overflow-auto nl-dark-bg relative flex flex-col">
             <div key={location.pathname} className="animate-fade-in w-full min-w-0 p-4 sm:p-6 lg:p-10 relative z-1 flex-1">
               {scope && (
@@ -304,10 +359,10 @@ export default function FirmAdminLayout() {
                             </div>
                           </div>
                         </div>
-                      ) : <Outlet key={firm.id} />}
+                      ) : <PageErrorBoundary><Outlet key={firm.id} /></PageErrorBoundary>}
                     </FirmSessionContext.Provider></QueryClientProvider>
                   : (!isAdmin && me === null) ? null
-                  : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} salesOnly={!!moduleForPath(location.pathname, firmType)?.salesOnly} onHome={() => navigate("/firm")} />
+                  : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} salesOnly={!!moduleForPath(location.pathname, firmType)?.salesOnly} onHome={() => navigate(positionHome(position))} />
               )}
             </div>
           </main>
@@ -322,14 +377,14 @@ function NotInPackage({ pkg, position, salesOnly, onHome }: { pkg: string; posit
   if (salesOnly && !position) return (
     <div className="mx-auto mt-16 max-w-md rounded-2xl border border-white/10 p-6 text-center" style={{ background: "hsla(218,42%,10%,.75)" }}>
       <p className="text-lg font-semibold text-white">A salesperson's page</p>
-      <p className="mt-2 text-sm text-white/55">My Work opens for sales positions, or anyone with "Also works own leads" on in Positions & Access. Use View as to preview it.</p>
+      <p className="mt-2 text-sm text-white/55">My Work opens for salespeople, or anyone with "Also works own leads" on in Team & Access. Use View as to preview it.</p>
       <button onClick={onHome} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Back to dashboard</button>
     </div>
   );
   return (
     <div className="mx-auto mt-16 max-w-md rounded-2xl border border-white/10 p-6 text-center" style={{ background: "hsla(218,42%,10%,.75)" }}>
       <p className="text-lg font-semibold text-white">{position ? "Not open to this position" : "Not in your package"}</p>
-      <p className="mt-2 text-sm text-white/55">{position === "No position yet" ? "Your account doesn't have a position yet. Ask your firm's owner or your NewLight contact." : position ? `${position} can't open this module. Change it in Positions & Access.` : `This module isn't part of ${pkg || "your package"}. Talk to your NewLight contact to add it.`}</p>
+      <p className="mt-2 text-sm text-white/55">{position === "No position yet" ? "Your account doesn't have a position yet. Ask your firm's owner or your NewLight contact." : position ? `${positionName(position, getAccountScope()?.firmType)} can't open this page. Change it in Team & Access.` : `This module isn't part of ${pkg || "your package"}. Talk to your NewLight contact to add it.`}</p>
       <button onClick={onHome} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Back to dashboard</button>
     </div>
   );

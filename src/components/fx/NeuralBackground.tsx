@@ -287,9 +287,9 @@ function BgStyles() {
 @keyframes nl-bg-breathe{0%,100%{opacity:.55}50%{opacity:1}}
 .nl-bg-paused,.nl-bg-paused *{animation-play-state:paused!important}
 .nl-bg-core{animation:nl-bg-core 8s ease-in-out infinite}
-@keyframes nl-bg-core{0%,100%{opacity:.54;transform:translate(-50%,-50%) scale(.92)}50%{opacity:.9;transform:translate(-50%,-50%) scale(1.06)}}
+@keyframes nl-bg-core{0%,100%{opacity:.22;transform:translate(-50%,-50%) scale(.92)}50%{opacity:.36;transform:translate(-50%,-50%) scale(1.06)}}
 .nl-bg[data-still="1"] .nl-bg-streak{animation-play-state:paused}
-.nl-bg-scene{opacity:.9}
+.nl-bg-scene{opacity:.55} /* Dec 26 2026: quieter behind content so pages read clearly */
 `}</style>
   );
 }

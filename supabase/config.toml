@@ -1,6 +1,10 @@
 project_id = "irvrmkshjcyabjubihmp"
 
 [functions]
+  [functions.dol5500-ingest]
+    verify_jwt = false
+  [functions.firm-lead-intake]
+    verify_jwt = false
   [functions.signal-import]
     verify_jwt = false
   [functions.account-recovery]
@@ -47,3 +51,48 @@ project_id = "irvrmkshjcyabjubihmp"
 
 [functions.checkin-reschedule]
   verify_jwt = false
+
+[functions.firm-email-inbound]
+  verify_jwt = false
+
+[functions.firm-crm-feed-sync]
+  verify_jwt = false
+
+[functions.firm-crm-connect]
+  verify_jwt = false
+
+[functions.firm-sending-domain]
+  verify_jwt = false
+
+[functions.firm-two-step]
+  verify_jwt = false
+
+[functions.voice-twiml]
+  verify_jwt = false
+
+[functions.crm-hub]
+  verify_jwt = false
+
+[functions.call-intel]
+verify_jwt = false
+
+[functions.practice-bot]
+verify_jwt = false
+
+[functions.health]
+verify_jwt = false
+
+[functions.firm-unsubscribe]
+verify_jwt = false
+
+[functions.calendar-feed]
+verify_jwt = false
+
+[functions.calendar-busy-sync]
+verify_jwt = false
+
+[functions.push-send]
+verify_jwt = false
+
+[functions.calendar-oauth]
+verify_jwt = false

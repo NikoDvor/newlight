@@ -131,11 +131,11 @@ export async function applyProfileToWorkspace(opts: ProfileApplicationOptions): 
       if (calErr || !cal) { result.errors.push(`Calendar ${calDef.calendar_name}: ${calErr?.message}`); continue; }
       result.calendarsCreated++;
 
-      // Create availability (Mon-Fri 9-5)
-      for (const day of [1, 2, 3, 4, 5]) {
+      // Create availability (Dec 29 2026, Niko: 24/7 by default)
+      for (const day of [0, 1, 2, 3, 4, 5, 6]) {
         await supabase.from("calendar_availability").insert({
           client_id: clientId, calendar_id: cal.id, day_of_week: day,
-          start_time: "09:00", end_time: "17:00", slot_interval_minutes: 30, is_active: true,
+          start_time: "00:00", end_time: "23:59", slot_interval_minutes: 30, is_active: true,
         });
       }
 

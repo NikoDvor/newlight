@@ -101,8 +101,8 @@ export async function saveItem(id: string | null, patch: Partial<WorkItem> & { c
 export async function sendForApproval(item: WorkItem) {
   const saved = await saveItem(item.id, { status: "waiting_client", approval_status: "pending", sent_for_approval_at: new Date().toISOString(), approval_note: null, needs_approval: true, client_visible: true } as any);
   // The firm sees it under Outreach → that service, waiting for their approval.
-  await db.from("notifications").insert({ client_id: item.client_id, recipient_user_id: null, type: "info", title: `Waiting for your approval: ${item.title}`,
-    message: "NewLight sent this for your review. Approve it or ask for changes in Outreach.", linked_type: "svc_work_item", linked_id: item.id, is_read: false }).then(() => null, () => null);
+  await db.from("notifications").insert({ client_id: item.client_id, recipient_user_id: null, type: "approval", title: `Waiting for your approval: ${item.title}`,
+    message: "Your marketing team sent this for your review. Approve it or ask for changes.", linked_type: "svc_work_item", linked_id: item.id, is_read: false }).then(() => null, () => null);
   return saved;
 }
 

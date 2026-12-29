@@ -1,4 +1,5 @@
 import { Component, ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { reportError } from "@/lib/errorReport";
 
 const RELOAD_KEY = "nl_chunk_reload_at";
@@ -46,6 +47,8 @@ export function installChunkErrorHandler() {
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
+  /** Dec 26 2026: when this changes (the page address), a crashed page gets another try instead of staying broken. */
+  resetKey?: string;
 }
 
 export class ChunkErrorBoundary extends Component<Props, { failed: boolean }> {
@@ -53,6 +56,10 @@ export class ChunkErrorBoundary extends Component<Props, { failed: boolean }> {
 
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+
+  componentDidUpdate(prev: Props) {
+    if (this.state.failed && prev.resetKey !== this.props.resetKey) this.setState({ failed: false });
   }
 
   componentDidCatch(error: unknown) {
@@ -84,4 +91,10 @@ export class ChunkErrorBoundary extends Component<Props, { failed: boolean }> {
     }
     return this.props.children;
   }
+}
+
+/** The page area of a layout: a crash shows the error card there, keeps the sidebar, and clears on the next page. */
+export function PageErrorBoundary({ children }: { children: ReactNode }) {
+  const loc = useLocation();
+  return <ChunkErrorBoundary resetKey={loc.pathname}>{children}</ChunkErrorBoundary>;
 }

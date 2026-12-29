@@ -1,7 +1,10 @@
 // Compliance Center (Dec 16 2026): approval queue, pre-approved library, disclosures, contact rules, reviews policy
 // and exam export. Nothing a firm publishes or sends should skip the queue; every decision is kept.
+import { DoneForYou } from "@/components/firm/DoneForYou";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { zipFiles } from "@/lib/zip";
+import { consentCsv, toCsv as csvOf } from "@/lib/firmDialerExtras";
+import { VoiceSetupPanel } from "@/components/admin/VoiceSetupPanel";
 import { endorsementItems, endorsementMissing, reReviewDue, secLinks } from "@/lib/endorsementRules";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ClipboardCheck, Copy, Download, Plus, Trash2, X } from "lucide-react";
@@ -75,7 +78,7 @@ export function ApprovalQueue() {
   const [rows, setRows] = useState<Approval[] | null>(null);
   const [tab, setTab] = useState<"open" | "approved" | "closed" | "all">("open");
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState({ title: "", kind: "post", channel: "", content: "", link: "" });
+  const [draft, setDraft] = useState({ title: "", kind: "post", channel: "", content: "", link: "", ai_tool: "" });
   const [note, setNote] = useState<Record<string, string>>({});
   const [checking, setChecking] = useState<string | null>(null);
   const [draftCheck, setDraftCheck] = useState<CheckOutcome | null>(null);
@@ -98,9 +101,9 @@ export function ApprovalQueue() {
     const o = await check(draft.content, draft.kind, draft.channel, draft.title.trim()).finally(() => setChecking(null));
     setDraftCheck(o);
     if (o.verdict === "blocked") { toast.error("Blocked by the compliance check. Fix the red items, then send it again."); return; }
-    const { error } = await db.from("firm_marketing_approvals").insert({ title: draft.title.trim(), kind: draft.kind, channel: draft.channel.trim() || kindLabel(draft.kind), content: draft.content, link: draft.link.trim() || null, status: "in_review", submitted_by: me.name, created_by: me.uid, ...scanCols(o) });
+    const { error } = await db.from("firm_marketing_approvals").insert({ title: draft.title.trim(), kind: draft.kind, channel: draft.channel.trim() || kindLabel(draft.kind), content: draft.content, link: draft.link.trim() || null, status: "in_review", submitted_by: me.name, created_by: me.uid, ai_assisted: !!draft.ai_tool, ai_tool: draft.ai_tool || null, ...scanCols(o) });
     if (error) { toast.error(error.message); return; }
-    toast.success("Sent for approval"); setAdding(false); setDraftCheck(null); setDraft({ title: "", kind: "post", channel: "", content: "", link: "" }); load();
+    toast.success("Sent for approval"); setAdding(false); setDraftCheck(null); setDraft({ title: "", kind: "post", channel: "", content: "", link: "", ai_tool: "" }); load();
   };
   /** Re-runs the check on a saved item and stores the result. */
   const recheck = async (a: Approval) => {
@@ -168,6 +171,11 @@ export function ApprovalQueue() {
             <select className={input} value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>{KINDS.map((k) => <option key={k.k} value={k.k}>{k.l}</option>)}</select>
             <input className={input} placeholder="Where it runs, e.g. LinkedIn, Google Ads" value={draft.channel} onChange={(e) => setDraft({ ...draft, channel: e.target.value })} />
             <input className={input} placeholder="Link to the draft (optional)" value={draft.link} onChange={(e) => setDraft({ ...draft, link: e.target.value })} />
+            {/* Dec 23 2026: AI-written drafts are labelled for the reviewer and the exam export (FINRA RN 24-09, SEC exam priorities). */}
+            <select className={input} value={draft.ai_tool} onChange={(e) => setDraft({ ...draft, ai_tool: e.target.value })}>
+              <option value="">Written by a person</option>
+              {["NewLight AI", "ChatGPT", "Claude", "Gemini", "Copilot", "Other AI tool"].map((t) => <option key={t} value={t}>AI helped write it: {t}</option>)}
+            </select>
           </div>
           <textarea className={`${input} mt-2 min-h-[140px]`} placeholder="The exact wording that will go out" value={draft.content} onChange={(e) => { setDraft({ ...draft, content: e.target.value }); setDraftCheck(null); }} />
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -192,7 +200,7 @@ export function ApprovalQueue() {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold text-white">{a.title}</p>
-                    <p className="text-xs text-white/45">{kindLabel(a.kind)} · {a.channel} · from {a.submitted_by || "—"} · {new Date(a.submitted_at).toLocaleDateString()}</p>
+                    <p className="text-xs text-white/45">{kindLabel(a.kind)} · {a.channel} · from {a.submitted_by || "—"} · {new Date(a.submitted_at).toLocaleDateString()}{(a as any).ai_assisted && <span className="ml-1 rounded bg-violet-400/15 px-1.5 py-0.5 text-[10px] text-violet-200">AI-drafted{(a as any).ai_tool ? ` · ${(a as any).ai_tool}` : ""}</span>}</p>
                   </div>
                   <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${TONE[st.tone]}`}>{st.label}</span>
                 </div>
@@ -294,6 +302,7 @@ export function Disclosures() {
   return (
     <div className="space-y-6">
       <NewLightHero title="Disclosures" subtitle="The disclaimers that go on approved content, by type. Fill in the brackets with your firm's details." />
+      <DoneForYou does="we fill in every disclosure from your Form ADV / CRS, licenses and carriers." you="your compliance lead checks them." />
       <SecLinksCard canEdit={me.decide} />
       <div className="space-y-3">
         {list.map((d, i) => (
@@ -348,13 +357,13 @@ function SecLinksCard({ canEdit }: { canEdit: boolean }) {
 export function ContactRules() {
   const me = useMe();
   const { s, save } = useSettings();
-  const [dnc, setDnc] = useState<{ id: string; phone_normalized: string; reason: string | null; created_at: string }[] | null>(null);
+  const [dnc, setDnc] = useState<{ id: string; phone_normalized: string | null; email_normalized: string | null; channel: string | null; reason: string | null; created_at: string }[] | null>(null);
   const [team, setTeam] = useState<{ full_name: string | null; email: string; position: string; states: string | null }[]>([]);
   const [add, setAdd] = useState("");
   const [hours, setHours] = useState({ start: "08:00", end: "21:00", a2p: "" });
   const load = useCallback(async () => {
     const [{ data: d }, { data: t }] = await Promise.all([
-      db.from("firm_dnc").select("id, phone_normalized, reason, created_at").order("created_at", { ascending: false }).limit(2000),
+      db.from("firm_dnc").select("id, phone_normalized, email_normalized, channel, reason, created_at").order("created_at", { ascending: false }).limit(2000),
       db.from("firm_team_members").select("full_name, email, position, states").neq("status", "removed"),
     ]);
     setDnc(d || []); setTeam(t || []);
@@ -362,19 +371,30 @@ export function ContactRules() {
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (s) setHours({ start: s.calling_start, end: s.calling_end, a2p: s.a2p_status || "" }); }, [s]);
   const addNumbers = async () => {
-    const nums = [...new Set(add.split(/[\n,;]+/).map((x) => normalizePhone(x)).filter((x) => x.length === 10))];
-    if (!nums.length) { toast.error("Enter 10-digit numbers"); return; }
-    const { error } = await db.from("firm_dnc").upsert(nums.map((n) => ({ phone_normalized: n, reason: "Added in Contact Rules", added_by: me.uid })), { onConflict: "client_id,phone_normalized", ignoreDuplicates: true });
-    if (error) { toast.error(error.message); return; }
-    toast.success(`${nums.length} number${nums.length === 1 ? "" : "s"} on do-not-call`); setAdd(""); load();
+    const parts = add.split(/[\n,;]+/).map((x) => x.trim()).filter(Boolean);
+    const nums = [...new Set(parts.filter((x) => !x.includes("@")).map((x) => normalizePhone(x)).filter((x) => x.length === 10))];
+    const mails = [...new Set(parts.filter((x) => /^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(x)).map((x) => x.toLowerCase()))];
+    if (!nums.length && !mails.length) { toast.error("Enter 10-digit numbers or email addresses"); return; }
+    if (nums.length) {
+      const { error } = await db.from("firm_dnc").upsert(nums.map((n) => ({ phone_normalized: n, reason: "Added in Contact Rules", channel: "manual", added_by: me.uid })), { onConflict: "client_id,phone_normalized", ignoreDuplicates: true });
+      if (error) { toast.error(error.message); return; }
+    }
+    const have = new Set((dnc || []).map((d) => d.email_normalized).filter(Boolean));
+    const newMails = mails.filter((m) => !have.has(m));
+    if (newMails.length) {
+      const { error } = await db.from("firm_dnc").insert(newMails.map((m) => ({ email_normalized: m, reason: "Added in Contact Rules", channel: "manual", added_by: me.uid })));
+      if (error) { toast.error(error.message); return; }
+    }
+    toast.success(`${nums.length + mails.length} added: no calls, texts or emails`); setAdd(""); load();
   };
   return (
     <div className="space-y-6">
       <NewLightHero title="Contact Rules" subtitle="Do-not-call, calling hours, licensed states and texting registration in one place. The Dialer checks these on every call." />
+      <DoneForYou does="we run the Do Not Call registry check every month, register your texting, and set calling hours and your phone numbers." you="your registry account login, entered with us on a call." />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
           <p className="text-sm font-semibold text-white">Calling hours and texting</p>
-          <p className="mt-1 text-xs text-white/45">In the called person's time zone. Federal rules allow 8 AM to 9 PM; FL, OK and MD end at 8 PM.</p>
+          <p className="mt-1 text-xs text-white/45">In the called person's time zone. Federal rules allow 8 AM to 9 PM; the Dialer also applies each state's stricter hours, Sunday and holiday bans, and 3 calls per person per 24 hours.</p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <label className="text-[11px] text-white/50">Start<input type="time" className={input} disabled={!me.decide} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></label>
             <label className="text-[11px] text-white/50">End<input type="time" className={input} disabled={!me.decide} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></label>
@@ -399,18 +419,61 @@ export function ContactRules() {
       </div>
       <DncRegistryCard canEdit={me.decide} />
       <MessagesCard canEdit={me.decide} uid={me.uid} />
+      <SendingDomainCard />
+      <VoiceSetupPanel clientId={getAccountScope()!.clientId} title="In-app calling (NewLight staff)" />
       <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
-        <p className="text-sm font-semibold text-white">Do-not-call list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
+        <p className="text-sm font-semibold text-white">Do-not-contact list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
+        <p className="mt-1 text-xs text-white/45">One list for calls, texts and email. A STOP reply, an email unsubscribe or "don't call me" on a call adds the person here, with their other numbers and addresses.</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <textarea className={`${input} min-h-[60px] max-w-md`} placeholder="Paste numbers, one per line" value={add} onChange={(e) => setAdd(e.target.value)} />
-          <button onClick={addNumbers} className="self-start rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Add to do-not-call</button>
+          <textarea className={`${input} min-h-[60px] max-w-md`} placeholder="Paste numbers or emails, one per line" value={add} onChange={(e) => setAdd(e.target.value)} />
+          <button onClick={addNumbers} className="self-start rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Add to do-not-contact</button>
         </div>
         <div className="mt-3 max-h-72 overflow-auto">
           {(dnc || []).slice(0, 300).map((d) => (
-            <div key={d.id} className="flex justify-between border-t border-white/5 py-1.5 text-xs text-white/65"><span>({d.phone_normalized.slice(0, 3)}) {d.phone_normalized.slice(3, 6)}-{d.phone_normalized.slice(6)}</span><span className="text-white/40">{d.reason || ""} · {new Date(d.created_at).toLocaleDateString()}</span></div>
+            <div key={d.id} className="flex justify-between border-t border-white/5 py-1.5 text-xs text-white/65"><span>{d.phone_normalized ? `(${d.phone_normalized.slice(0, 3)}) ${d.phone_normalized.slice(3, 6)}-${d.phone_normalized.slice(6)}` : d.email_normalized}</span><span className="text-white/40">{d.reason || ""} · {new Date(d.created_at).toLocaleDateString()}</span></div>
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ── The firm's own sending domain (Dec 23 2026): NewLight staff add it; the firm adds the DNS records. ──
+function SendingDomainCard() {
+  const { isAdmin } = useWorkspace();
+  const [s, setS] = useState<{ sending_domain: string | null; sending_domain_status: string | null; sending_domain_records: any[] | null; sending_local: string | null } | null>(null);
+  const [domain, setDomain] = useState(""); const [local, setLocal] = useState("team"); const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    const { data } = await db.from("firm_compliance_settings").select("sending_domain, sending_domain_status, sending_domain_records, sending_local").maybeSingle();
+    setS(data || null); if (data?.sending_domain) setDomain(data.sending_domain); if (data?.sending_local) setLocal(data.sending_local);
+  }, []);
+  useEffect(() => { load(); }, [load]);
+  const call = async (action: string) => {
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke("firm-sending-domain", { body: { client_id: getAccountScope()!.clientId, action, domain, local } });
+    setBusy(false);
+    if (error || data?.error) toast.error(data?.error || error?.message); else { toast.success(action === "check" ? `Status: ${data.status}` : "Saved"); load(); }
+  };
+  const st = s?.sending_domain_status;
+  return (
+    <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
+      <p className="text-sm font-semibold text-white">Your own email address</p>
+      <p className="mt-1 text-xs text-white/45">{st === "verified" ? `Meeting emails come from ${s?.sending_local || "team"}@${s?.sending_domain}.` : "Meeting emails come from NewLight's address under your firm's name until your domain is verified. NewLight sets this up with you."}</p>
+      {s?.sending_domain && <p className="mt-2 text-xs text-white/70">{s.sending_domain} · {st === "verified" ? "Verified" : st === "pending" || st === "not_started" ? "Waiting for the DNS records" : st || "Not set up"}</p>}
+      {Array.isArray(s?.sending_domain_records) && st !== "verified" && s!.sending_domain_records!.length > 0 && (
+        <div className="mt-2 overflow-x-auto"><table className="text-[11px] text-white/70"><tbody>
+          {s!.sending_domain_records!.map((r: any, i: number) => <tr key={i}><td className="pr-3">{r.type}</td><td className="pr-3 break-all">{r.name}</td><td className="break-all">{r.value}</td></tr>)}
+        </tbody></table><p className="mt-1 text-[11px] text-white/40">Add these at the firm's domain provider (GoDaddy, Cloudflare…), then check again.</p></div>
+      )}
+      {isAdmin && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input className={`${input} max-w-[110px]`} value={local} onChange={(e) => setLocal(e.target.value)} placeholder="team" />
+          <span className="text-white/40">@</span>
+          <input className={`${input} max-w-[220px]`} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="theirfirm.com" />
+          <button disabled={busy} onClick={() => call("add")} className="rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" style={primary}>{s?.sending_domain ? "Update" : "Add domain"}</button>
+          {s?.sending_domain && <button disabled={busy} onClick={() => call("check")} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/80">Check now</button>}
+        </div>
+      )}
     </div>
   );
 }
@@ -450,7 +513,7 @@ function MessagesCard({ canEdit, uid }: { canEdit: boolean; uid: string | null }
   return (
     <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
       <p className="text-sm font-semibold text-white">Meeting messages</p>
-      <p className="mt-1 text-xs text-white/45">Confirmations, moved and cancelled notices and reminders use only wording approved in your library. Approved wording can use {"{meeting_link}"} and {"{form_link}"} (your Scope of Appointment or discovery form).</p>
+      <p className="mt-1 text-xs text-white/45">Confirmations, moved and cancelled notices and reminders use only wording approved in your library. Approved wording can use {"{meeting_link}"}. Forms are filled by your salespeople on the call, never sent to prospects.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-3">
         <label className="text-[11px] text-white/50">Sender name<input className={input} disabled={!canEdit} placeholder="Your firm's name" value={f.sender_name} onChange={(e) => setF({ ...f, sender_name: e.target.value })} /></label>
         <label className="text-[11px] text-white/50">Replies go to<input className={input} disabled={!canEdit} placeholder="Each salesperson's own email" value={f.reply_to_email} onChange={(e) => setF({ ...f, reply_to_email: e.target.value })} /></label>
@@ -484,12 +547,13 @@ function DncRegistryCard({ canEdit }: { canEdit: boolean }) {
     db.from("firm_compliance_settings").select("dnc_registry_san, dnc_registry_checked_on, calls_businesses_only").maybeSingle()
       .then(({ data }: any) => setV({ san: data?.dnc_registry_san || "", checked: data?.dnc_registry_checked_on || "", bizOnly: !!data?.calls_businesses_only }));
   }, []);
+  // Dec 26 2026: every hook sits above the early return (a hook after it crashed Contact Rules, React #310).
+  const [up, setUp] = useState<{ done: number; total: number } | null>(null);
   if (!v) return null;
   const fresh = registryFresh(v.checked);
   const days = v.checked ? Math.floor((Date.now() - new Date(`${v.checked}T12:00:00Z`).getTime()) / 86400000) : null;
   // Dec 23 2026: upload the registry's number files (area codes you call). Every number lands on the firm's
   // do-not-call list, which the Dialer, the lead pool and the signal-lead import all skip; the check date becomes today.
-  const [up, setUp] = useState<{ done: number; total: number } | null>(null);
   const uploadRegistry = async (files: FileList | null) => {
     if (!files?.length) return;
     const nums = new Set<string>();
@@ -581,6 +645,8 @@ const EXAM_ITEMS: [string, string, string][] = [
   ["logins", "Sign-ins", "Every sign-in with whether the authenticator step was passed."],
   ["ai", "AI & compliance checks", "Every draft checked by the rules and AI review, with the verdict."],
   ["documents", "Document index", "Every stored document with its category, hold and keep-until date."],
+  ["voice", "In-app calls", "Every call placed from the browser: who, to which number, when, how long, whether it was recorded and any warnings."],
+  ["intake", "Lead arrivals & consent", "Every lead that came in (webhook, CSV, vendors) with its consent wording, certificate and what happened to it."],
   ["dnc", "Do-not-call list", "Every number on the firm's list and when it was added."],
   ["team", "Team & access", "Everyone with access, their position and licensed states."],
 ];
@@ -602,7 +668,7 @@ export function ExamExport() {
   const build = async (k: string): Promise<[string, string]> => {
     if (k === "approvals") {
       const { data } = await db.from("firm_marketing_approvals").select("*").gte("submitted_at", from).lte("submitted_at", end).order("submitted_at");
-      return ["approvals", toCsv(data || [], ["submitted_at", "title", "kind", "channel", "status", "submitted_by", "reviewer", "approved_at", "bd_reviewer", "bd_approved_at", "decision_note", "content", "link"])];
+      return ["approvals", toCsv(data || [], ["submitted_at", "title", "kind", "channel", "status", "submitted_by", "ai_assisted", "ai_tool", "reviewer", "approved_at", "bd_reviewer", "bd_approved_at", "first_used_at", "last_used_at", "decision_note", "content", "link"])];
     }
     if (k === "messages") {
       const { data } = await db.rpc("firm_sent_messages", { p_client_id: scope.clientId, p_from: from, p_to: end });
@@ -613,15 +679,16 @@ export function ExamExport() {
       return ["call-log", toCsv(data || [], ["logged_at", "bdr_user_id", "lead_id", "outcome", "objection_type"])];
     }
     if (k === "meetings") {
-      const { data } = await db.from("bdr_calendar_events").select("starts_at, ends_at, user_id, lead_id, title, meeting_kind, attendance, outcome").gte("starts_at", from).lte("starts_at", end).order("starts_at").limit(20000);
-      return ["meetings", toCsv(data || [], ["starts_at", "ends_at", "user_id", "lead_id", "title", "meeting_kind", "attendance", "outcome"])];
+      const { data } = await db.from("bdr_calendar_events").select("starts_at, ends_at, user_id, lead_id, title, meeting_kind, attendance, outcome, metadata").gte("starts_at", from).lte("starts_at", end).order("starts_at").limit(20000);
+      const rows = (data || []).map((r: any) => { const c = r.metadata?.recording_consent; return { ...r, recording_consent: c ? `${c.answer} (${c.how}, ${c.at})` : "" }; });
+      return ["meetings", toCsv(rows, ["starts_at", "ends_at", "user_id", "lead_id", "title", "meeting_kind", "attendance", "outcome", "recording_consent"])];
     }
     if (k === "forms") {
-      const { data } = await db.from("firm_form_submissions").select("created_at, form_id, household_id, contact_name, email, phone, answers").gte("created_at", from).lte("created_at", end).order("created_at").limit(20000);
-      return ["form-answers", toCsv((data || []).map((r: any) => ({ ...r, answers: JSON.stringify(r.answers ?? {}) })), ["created_at", "form_id", "household_id", "contact_name", "email", "phone", "answers"])];
+      const { data } = await db.from("firm_form_submissions").select("created_at, form_id, household_id, lead_id, contact_name, email, phone, answers, filled_by, fill_method, recording_ref, agreed_at").gte("created_at", from).lte("created_at", end).order("created_at").limit(20000);
+      return ["form-answers", toCsv((data || []).map((r: any) => ({ ...r, answers: JSON.stringify(r.answers ?? {}) })), ["created_at", "form_id", "household_id", "lead_id", "contact_name", "email", "phone", "filled_by", "fill_method", "recording_ref", "agreed_at", "answers"])];
     }
     if (k === "changes") {
-      const { data } = await db.from("firm_change_log").select("changed_at, table_name, row_id, action, changed_by, before, after").gte("changed_at", from).lte("changed_at", end).order("changed_at").limit(50000);
+      const { data } = await db.from("firm_change_log").select("changed_at, table_name, row_id, action, changed_by, before, after").eq("internal", false).gte("changed_at", from).lte("changed_at", end).order("changed_at").limit(50000);
       return ["record-changes", toCsv((data || []).map((r: any) => ({ ...r, before: r.before ? JSON.stringify(r.before) : "", after: r.after ? JSON.stringify(r.after) : "" })), ["changed_at", "table_name", "row_id", "action", "changed_by", "before", "after"])];
     }
     if (k === "logins") {
@@ -636,9 +703,17 @@ export function ExamExport() {
       const { data } = await db.from("firm_vault_items").select("created_at, title, category, household_id, mime_type, size_bytes, legal_hold, retain_until, uploaded_by, storage_path").order("created_at").limit(20000);
       return ["document-index", toCsv(data || [], ["created_at", "title", "category", "household_id", "mime_type", "size_bytes", "legal_hold", "retain_until", "uploaded_by", "storage_path"])];
     }
+    if (k === "voice") {
+      const { data } = await db.from("voice_calls").select("created_at, user_id, lead_id, to_number, from_number, status, duration_sec, record, consent_need, recording_sid, warnings").eq("client_id", scope.clientId).gte("created_at", from).lte("created_at", end).neq("status", "prepared").order("created_at").limit(50000);
+      return ["in-app-calls", csvOf(["placed_at", "salesperson", "lead_id", "to", "from", "status", "seconds", "recorded", "consent_need", "recording_id", "warnings"], (data || []).map((r: any) => [r.created_at, r.user_id, r.lead_id, r.to_number, r.from_number, r.status, r.duration_sec, r.record ? "yes" : "", r.consent_need, r.recording_sid, (r.warnings || []).join("; ")]))];
+    }
+    if (k === "intake") {
+      const { data } = await db.from("firm_lead_intake").select("received_at, pipe, vendor, vendor_lead_id, status, note, is_test, normalized").eq("client_id", scope.clientId).gte("received_at", from).lte("received_at", end).order("received_at").limit(50000);
+      return ["lead-arrivals-and-consent", consentCsv(data || [])];
+    }
     if (k === "dnc") {
-      const { data } = await db.from("firm_dnc").select("phone_normalized, reason, created_at").order("created_at");
-      return ["do-not-call", toCsv(data || [], ["phone_normalized", "reason", "created_at"])];
+      const { data } = await db.from("firm_dnc").select("phone_normalized, email_normalized, channel, reason, created_at").order("created_at");
+      return ["do-not-contact", toCsv(data || [], ["phone_normalized", "email_normalized", "channel", "reason", "created_at"])];
     }
     const { data } = await db.from("firm_team_members").select("full_name, email, position, license, states, status, invited_at, created_at");
     return ["team-and-access", toCsv(data || [], ["full_name", "email", "position", "license", "states", "status", "invited_at", "created_at"])];
@@ -655,7 +730,7 @@ export function ExamExport() {
     try {
       const files = [];
       for (const [k] of EXAM_ITEMS) { const [name, csv] = await build(k); files.push({ name: `${name}.csv`, data: csv }); }
-      files.push({ name: "README.txt", data: `${scope.name} records, ${from} to ${to}.\nExported ${new Date().toISOString()} from NewLight.\nEach CSV is one record type; times are UTC.\n` });
+      files.push({ name: "README.txt", data: `${scope.name} records, ${from} to ${to}.\nExported ${new Date().toISOString()}.\nEach CSV is one record type; times are UTC.\n` });
       save(`${base}-exam-records-${from}-to-${to}.zip`, new Blob([zipFiles(files) as BlobPart], { type: "application/zip" }));
     } catch (e) { toast.error("Export failed", { description: (e as Error).message }); } finally { setBusy(null); }
   };

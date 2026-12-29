@@ -12,6 +12,13 @@ import { installDbHealthWatch } from "./lib/dbHealth";
 import { installAccountScope } from "./lib/accountScope";
 import { installErrorReporting } from "./lib/errorReport";
 import { supabase } from "./integrations/supabase/client";
+// Dec 28 2026: "Sign me in" link from a sign-in code email (#nl2step=123456) — keep the code for the two-step screen
+// and take it out of the address bar right away.
+try {
+  const m = /[#&]nl2step=(\d{6})/.exec(window.location.hash);
+  if (m) { sessionStorage.setItem("nl2step-code", m[1]); history.replaceState(null, "", window.location.pathname + window.location.search); }
+} catch { /* ignore */ }
+
 
 // "Who is logged in" from the saved session instead of a server round trip (see lib/fastAuth).
 installFastAuth();

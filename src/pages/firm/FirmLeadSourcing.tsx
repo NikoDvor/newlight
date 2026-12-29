@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Database, Send, Upload, Users } from "lucide-react";
 import { toast } from "sonner";
 import { NewLightHero } from "@/components/admin/NewLightHero";
+import { LeadSourcesPanel } from "@/components/firm/LeadSourcesPanel";
+import { PoolAutopilotPanel } from "@/components/firm/PoolAutopilotPanel";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { csvToPool, guessPoolMapping, poolSummary, POOL_FIELDS, POOL_LABELS, type PoolField, type PoolRow } from "@/lib/firmLeadPool";
@@ -15,7 +17,7 @@ const db = supabase as any;
 export const card = { background: "hsla(218,42%,10%,.7)" };
 export const input = "w-full rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-white/30 focus:border-[hsl(211,96%,60%)]/50 focus:outline-none";
 export const primary = { background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" };
-const SOS_STATES = ["CO", "CT"];
+const SOS_STATES = ["CO", "CT", "NY", "OR"];
 
 export default function FirmLeadSourcing() {
   const scope = getAccountScope()!;
@@ -36,6 +38,9 @@ export default function FirmLeadSourcing() {
   return (
     <div className="space-y-6">
       <NewLightHero title="Lead Sourcing" subtitle="Load the lead pool from public registries or your own list, then hand leads to your salespeople." />
+      {/* Dec 23 2026: the firm's own lead links / CSV and the DOL 5500 autopilot also live here, so managers who don't sell can reach them. */}
+      {scope.firmType !== "recruiter" && <LeadSourcesPanel clientId={scope.clientId} canManage={canManageTeam} />}
+      {["ria", "advisor", "hybrid", "insurance"].includes(scope.firmType || "") && <PoolAutopilotPanel clientId={scope.clientId} canManage={canManageTeam} />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[["In the pool", sum.total], ["Available", sum.available], ["With a salesman", sum.assigned], ["Do not call", sum.dnc]].map(([l, v]) => (
           <div key={l as string} className="rounded-2xl border border-white/10 p-4" style={card}>
@@ -77,7 +82,7 @@ function RegistryPull({ onDone }: { onDone: () => void }) {
   const run = async (dry: boolean) => {
     if (!f.state) { toast.error("Pick a state"); return; }
     setBusy(true);
-    const filters = f.source === "npi" ? { state: f.state, city: f.city, specialty: f.specialty, zips: f.zips, max: Number(f.max) || 200, org_only: true } : { sos_state: f.state, city: f.city, max: Number(f.max) || 200 };
+    const filters = f.source === "npi" ? { state: f.state, city: f.city, specialty: f.specialty, zips: f.zips, max: Number(f.max) || 200, org_only: true } : f.source === "formd" ? { state: f.state, max: 40 } : { sos_state: f.state, city: f.city, max: Number(f.max) || 200 };
     const { data, error } = await supabase.functions.invoke("firm-lead-finder", { body: { source: f.source, filters, preview: dry } });
     setBusy(false);
     if (error || data?.error) { toast.error(data?.error || error?.message || "Search failed"); return; }
@@ -91,6 +96,7 @@ function RegistryPull({ onDone }: { onDone: () => void }) {
         <select className={input} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value, state: "" })}>
           <option value="npi">Doctors, dentists & clinics (CMS registry)</option>
           <option value="sos">New business filings (CO, CT)</option>
+          <option value="formd">Companies that just raised money (SEC Form D)</option>
         </select>
         {f.source === "sos"
           ? <select className={input} value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })}><option value="">State…</option>{SOS_STATES.map((s) => <option key={s}>{s}</option>)}</select>

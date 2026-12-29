@@ -4,7 +4,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { cleanCode, codeReady, IDLE_MINUTES, idleExpired, mfaStep, staleFactors, type FactorLite, type MfaStep } from "@/lib/mfa";
+import { cleanCode, codeReady, IDLE_MINUTES, idleExpired, mfaStep, mfaSwitchedOff, staffMfaRequired, staleFactors, type FactorLite, type MfaStep } from "@/lib/mfa";
+import type { ReactNode } from "react";
 
 type Gate = "checking" | MfaStep;
 
@@ -33,7 +34,18 @@ export function useIdleSignOut(enabled: boolean, signOut: () => void | Promise<v
   }, [enabled, signOut]);
 }
 
-export function FirmMfaScreen({ step, onDone, onSignOut, email }: { step: "enroll" | "challenge"; onDone: () => void; onSignOut: () => void; email?: string | null }) {
+let enrolling: Promise<any> | null = null;
+async function enrollOnce(all: FactorLite[]) {
+  if (enrolling) return enrolling;
+  enrolling = (async () => {
+    for (const s of staleFactors(all)) await supabase.auth.mfa.unenroll({ factorId: s.id }).catch(() => null);
+    const name = `Authenticator ${new Date().toISOString().slice(0, 16).replace("T", " ")} ${Math.random().toString(36).slice(2, 6)}`;
+    return supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: name });
+  })();
+  try { return await enrolling; } finally { setTimeout(() => { enrolling = null; }, 2000); }
+}
+
+export function FirmMfaScreen({ step, onDone, onSignOut, email, failOpen = false }: { step: "enroll" | "challenge"; onDone: () => void; onSignOut: () => void; email?: string | null; failOpen?: boolean }) {
   const [factorId, setFactorId] = useState<string | null>(null);
   const [qr, setQr] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
@@ -53,9 +65,11 @@ export function FirmMfaScreen({ step, onDone, onSignOut, email }: { step: "enrol
         if (live) setFactorId(v?.id || null);
         return;
       }
-      for (const s of staleFactors(all)) await supabase.auth.mfa.unenroll({ factorId: s.id });
-      const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: `Authenticator ${new Date().toISOString().slice(0, 10)}` });
+      // Dec 23 2026 fix: a half-finished setup (or two screens starting at once) left a factor with the same name, and
+      // Supabase refuses duplicate names. Clear unverified ones, use a unique name, and start only one setup at a time.
+      const { data, error } = await enrollOnce(all);
       if (!live) return;
+      if (error && failOpen && mfaSwitchedOff(error.message)) { console.warn("Two-step sign-in is switched off for this project; letting staff in."); onDone(); return; }
       if (error || !data) { setErr(error?.message || "Couldn't start setup. Try again, or use Help to reach NewLight."); return; }
       setFactorId(data.id); setQr(data.totp.qr_code); setSecret(data.totp.secret);
     })();
@@ -77,7 +91,7 @@ export function FirmMfaScreen({ step, onDone, onSignOut, email }: { step: "enrol
         <div className="mb-4 flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-[hsl(197,92%,68%)]" /><h1 className="text-lg font-semibold">Two-step sign-in</h1></div>
         {step === "enroll" ? (
           <>
-            <p className="text-sm text-white/70">Your firm's data is protected with a second step. Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or Authy), then enter the 6-digit code it shows.</p>
+            <p className="text-sm text-white/70">{failOpen ? "NewLight's client data is protected with a second step." : "Your firm's data is protected with a second step."} Scan this code with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or Authy), then enter the 6-digit code it shows.</p>
             <div className="my-4 flex justify-center rounded-xl bg-white p-3">{qr ? <img src={qr} alt="Authenticator setup code" className="h-44 w-44" /> : <div className="h-44 w-44" />}</div>
             {secret && <p className="mb-3 break-all text-center text-[11px] text-white/45">Can't scan? Enter this key: <span className="font-mono text-white/70">{secret}</span></p>}
           </>
@@ -92,9 +106,19 @@ export function FirmMfaScreen({ step, onDone, onSignOut, email }: { step: "enrol
           className="mt-4 w-full rounded-lg py-2.5 text-sm font-semibold text-white disabled:opacity-40" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>
           {busy ? "Checking…" : step === "enroll" ? "Turn on and continue" : "Continue"}
         </button>
-        <p className="mt-4 text-[11px] text-white/40">Lost your phone? Ask your firm's owner or NewLight to reset your two-step sign-in. You'll be signed out after {IDLE_MINUTES} minutes without activity.</p>
+        <p className="mt-4 text-[11px] text-white/40">{failOpen ? "Lost your phone? Ask Niko to reset your two-step sign-in." : `Lost your phone? Ask your firm's owner or NewLight to reset your two-step sign-in. You'll be signed out after ${IDLE_MINUTES} minutes without activity.`}</p>
         <button onClick={onSignOut} className="mt-2 text-[11px] text-white/55 underline">Sign out</button>
       </div>
     </div>
   );
+}
+
+/** NewLight staff (admins, salesmen, support): the same two-step sign-in before the admin or salesman portal opens. */
+export function StaffMfaGate({ isAdmin, role, viewingAs, userId, email, signOut, children }: { isAdmin: boolean; role: string | null | undefined; viewingAs: boolean; userId: string | null | undefined; email?: string | null; signOut: () => void; children: ReactNode }) {
+  const need = staffMfaRequired({ isAdmin, role, viewingAs });
+  const gate = useMfaGate(need, userId);
+  const [passed, setPassed] = useState(false);
+  if (!need || passed || gate.state === "ok") return <>{children}</>;
+  if (gate.state === "checking") return null;
+  return <FirmMfaScreen step={gate.state} email={email} failOpen onSignOut={signOut} onDone={() => { setPassed(true); gate.recheck(); }} />;
 }

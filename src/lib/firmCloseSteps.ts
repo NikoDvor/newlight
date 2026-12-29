@@ -48,8 +48,8 @@ export const CLOSE_STEPS: Record<"ria" | "advisor" | "hybrid" | "insurance", Clo
 /** Extra records for regulated products (CMS for Medicare, NAIC #275 for annuities). */
 export const PRODUCT_STEPS: Record<"medicare" | "annuity", CloseStep[]> = {
   medicare: [
-    S("soa_signed", "Scope of Appointment signed", "Signed before the sales meeting; kept 10 years (CMS)."),
-    S("tpmo_disclaimer", "TPMO disclaimer given", "Read in the first minute of the call, before discussing plan benefits (CMS)."),
+    S("soa_signed", "Scope of Appointment signed", "Signed before the sales meeting (no waiting period from Oct 1 2026); kept 6 years (CMS)."),
+    S("tpmo_disclaimer", "TPMO disclaimer given", "Said out loud before discussing any plan benefits (CMS, from Oct 1 2026)."),
   ],
   annuity: [S("best_interest_record", "Best-interest record", "Consumer profile, why this annuity, and the disclosures given (NAIC #275).")],
 };

@@ -1,7 +1,9 @@
 // Firm growth modules (Dec 16 2026): Google Business Profile, LinkedIn, Results, Referrals and Training.
 // Posts and replies never go out from here: they are sent to the Compliance approval queue.
+import { DoneForYou } from "@/components/firm/DoneForYou";
 import { annualSignOffs } from "@/lib/endorsementRules";
 import { monthReport, monthReportHtml } from "@/lib/firmMonthReport";
+import { currentBrand } from "@/lib/firmBrand";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { ModuleCompliancePanel } from "@/components/compliance/ModuleCompliancePanel";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -72,6 +74,7 @@ export function ChannelProfiles({ channel }: { channel: "gbp" | "linkedin" }) {
   return (
     <div className="space-y-6">
       <NewLightHero title={gbp ? "Google Business Profile" : "LinkedIn"} subtitle={gbp ? "Each office's listing: verified, posting and collecting reviews within your policy." : "The company page and each advisor's profile, kept active with approved posts."} />
+      <DoneForYou does="we add, claim and verify each listing and page, and keep them posting." you="approving posts in the Approval Queue." />
       <ModuleCompliancePanel key={channel} module={gbp ? "gbp" : "linkedin"} title={gbp ? "Google Business Profile posts & review replies" : "LinkedIn posts & profiles"} />
       <Box>
         <H>{gbp ? "Add a listing" : "Add a page or profile"}</H>
@@ -144,7 +147,7 @@ export function Results() {
     const { data: ev } = await db.from("firm_bdr_calendar_events").select("starts_at, attendance, lead_id").gte("starts_at", `${repMonth}-01`).lt("starts_at", end).not("lead_id", "is", null).limit(20000);
     const r = monthReport(repMonth, ev || [], leads, spend.rows);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([monthReportHtml(scopeR.name, r, winWord, costLabel)], { type: "text/html" }));
+    a.href = URL.createObjectURL(new Blob([monthReportHtml(scopeR.name, r, winWord, costLabel, currentBrand()?.firm_id === scopeR.clientId ? currentBrand()!.logo : null)], { type: "text/html" }));
     a.download = `${scopeR.name.replace(/[^\w]+/g, "-")}-results-${repMonth}.html`;
     a.click();
   };
@@ -304,6 +307,7 @@ export function Training() {
   return (
     <div className="space-y-6">
       <NewLightHero title="Training" subtitle="Your process, scripts and rules, finished before the first call." />
+      <DoneForYou does="we write your scripts, rules and yearly sign-offs from your Activation Meeting." you="your team finishes them." />
       {position && <Box><p className="text-sm text-white/80">{prog.ready ? "All required training done." : `${prog.done} of ${prog.total} required items done.`}</p></Box>}
       {manage && (() => {
         // Dec 23 2026 (Phase 5): yearly attestations, one set per calendar year (annualSignOffs in endorsementRules.ts).

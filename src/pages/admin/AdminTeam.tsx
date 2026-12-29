@@ -1,3 +1,5 @@
+import { PasswordRules } from "@/components/auth/PasswordRules";
+import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
 import { motion } from "framer-motion";
 import { useState, useEffect, useMemo } from "react";
 import { Card } from "@/components/ui/card";
@@ -414,7 +416,7 @@ export default function AdminTeam() {
     if (!manualFullName.trim() || !manualEmail.trim() || !manualPassword) {
       toast.error("Full name, email, and temporary password are required"); return;
     }
-    if (manualPassword.length < 8) { toast.error("Temporary password must be at least 8 characters"); return; }
+    { const bad = passwordProblem(manualPassword); if (bad) { toast.error(bad); return; } }
     const phoneTrimmed = manualPhone.trim();
     const phoneRequired = ["bdr", "sdr"].includes(manualRolePreset);
     if (phoneRequired && !phoneTrimmed) {
@@ -599,6 +601,7 @@ export default function AdminTeam() {
                       {showManualPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
+                  <PasswordRules value={manualPassword} />
                 </div>
                 <p className="text-xs text-white/60">Adding a salesman? Use <a href="/admin/salesmen" className="text-sky-300 hover:underline">Salesmen → Add salesman</a> — it sends their login and paperwork together.</p>
                 <div>

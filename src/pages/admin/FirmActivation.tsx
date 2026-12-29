@@ -1,4 +1,11 @@
+import { cleanCalendarLink } from "@/lib/calendarLinkHelp";
+import { CalendarLinkHelp } from "@/components/calendar/CalendarLinkHelp";
+import { positionName } from "@/lib/firmModules";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
+import { BrandPreview, brandColorList } from "@/components/firm/BrandPreview";
+import { BrandColorPicker } from "@/components/firm/BrandColorPicker";
+import { appDomainOk } from "@/lib/firmBrand";
+import { bareDomain } from "@/lib/siteHost";
 import { markWonNoCharge } from "@/lib/dealWon";
 import type { ModuleAccessLevel } from "@/lib/firmActivation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -18,7 +25,7 @@ import { PlaybookEditor } from "@/components/firm/PlaybookEditor";
 import { starterPlaybook, normalizePlaybook } from "@/lib/firmPlaybook";
 import {
   emptyFirm4, stagesFor, stepsForPackage, waitingItems, prefillFirm4, payWarning, templatesFor, formsFor,
-  rolesFor, crmOptions, crmSync, PAY_TYPES, type Firm4State, type AccessRow, type StageId, type TeamRow,
+  rolesFor, crmOptions, crmSync, PAY_TYPES, firmTimezone, type Firm4State, type AccessRow, type StageId, type TeamRow,
 } from "@/lib/firmActivation";
 import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER_DOCS } from "@/lib/firmDemoSeed";
 import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
@@ -26,9 +33,11 @@ import { goLive, loadActivationQueue, type GoLiveReport, type QueueRow } from "@
 
 import { laneSplit } from "@/lib/leadPlan";
 import { ALERT_SOURCES, emptyAlertInbox, emptyEmailDrip, DEFAULT_FACEBOOK_DM, DAY_NAMES, RECRUITER_ADDONS, pullTimes, emptyRecruiterSetup, recruiterRow, recruiterSetupProblems, type RecruiterSetup } from "@/lib/recruiterSettings";
-
 import { BILLING_MODES, helpFor, type BillingMode } from "@/lib/form4Help";
 import { InfoTip } from "@/components/ui/InfoTip";
+import { DialerSetupCard } from "@/components/firm/DialerSetupCard";
+import { METHODS, SCOPES } from "../../../supabase/functions/_shared/twoStepRules";
+import { defaultDialer } from "@/lib/firmDialerSettings";
 
 const db = supabase as any;
 const DRAFT = "firm-form-4";
@@ -232,6 +241,8 @@ export default function FirmActivation() {
         db.from("clients").select("*").eq("id", routeId).maybeSingle(),
         db.from("activation_drafts").select("id, form_data, draft_status").eq("client_id", routeId).eq("draft_name", DRAFT).maybeSingle(),
       ]);
+      // Dec 26 2026: a deleted or wrong firm address crashed the form (null client). Send them back instead.
+      if (!c) { toast.error("That firm account doesn't exist any more."); navigate("/admin/clients", { replace: true }); return; }
       const pd = !!c?.is_demo && c?.onboarding_stage === "prospect_demo";
       setProspectDemo(pd);
       if (d?.draft_status === "activated" && !c?.is_demo) { setActivated(true); setDoneMsg(`${c?.business_name || "This firm"} is live.`); }
@@ -260,7 +271,7 @@ export default function FirmActivation() {
     let slug = slugBase;
     for (let n = 2; n < 60; n++) { const { data } = await db.from("clients").select("id").eq("workspace_slug", slug).maybeSingle(); if (!data) break; slug = `${slugBase}-${n}`; }
     const { data, error } = await db.from("clients").insert({
-      business_name: s.business_name, workspace_slug: slug, timezone: "America/Los_Angeles", service_package: s.package, active_steps: steps,
+      business_name: s.business_name, workspace_slug: slug, timezone: firmTimezone(s.state, null), service_package: s.package, active_steps: steps,
       firm_type: s.firm_type, is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null,
       website_url: s.website || null, industry: "Financial services", primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, status: "provisioning",
     }).select("id").single();
@@ -321,6 +332,14 @@ export default function FirmActivation() {
         draft: { form_data: { firm4: s }, current_step: idx + 1 },
       } });
       if (ae) throw ae;
+      // Dec 26 2026 (done-for-you): each person's meeting room, set by NewLight here.
+      for (const r of s.team) {
+        const room = (r.room || "").trim(); const em = r.email.trim().toLowerCase();
+        if (room && /^https:\/\//i.test(room) && em) await db.from("firm_team_members").update({ meeting_room_url: room }).eq("client_id", id).ilike("email", em);
+        // Dec 28 2026: their calendar link — becomes their busy-times link when they log in (migration 0112).
+        const cal = cleanCalendarLink(r.calendar);
+        if (cal && em) await db.from("firm_team_members").update({ calendar_ics_url: cal }).eq("client_id", id).ilike("email", em);
+      }
       // Dec 18 2026 (Niko): finishing Activation Meeting (4) always makes the firm a Won, live client — a no-charge win if
       // they never paid (src/lib/dealWon.ts). Paid deals are left as they are.
       if (!s.is_demo) {
@@ -342,9 +361,17 @@ export default function FirmActivation() {
       {
         const color = (s.brand_colors.match(/#[0-9a-f]{3,8}/i) || [])[0] || null;
         const { data: br } = await db.from("client_branding").select("id, company_name, calendar_logo_url, calendar_primary_color, logo_url, primary_color").eq("client_id", id).maybeSingle();
-        const fill = { company_name: br?.company_name || s.business_name || null, logo_url: br?.logo_url || s.logo_url || null, calendar_logo_url: br?.calendar_logo_url || s.logo_url || null,
+        const colors = brandColorList(s.brand_colors);
+        const fill: Record<string, unknown> = { company_name: br?.company_name || s.business_name || null, logo_url: br?.logo_url || s.logo_url || null, calendar_logo_url: br?.calendar_logo_url || s.logo_url || null,
           primary_color: br?.primary_color || color, calendar_primary_color: br?.calendar_primary_color || color };
-        if (br) await db.from("client_branding").update(fill).eq("id", br.id); else await db.from("client_branding").insert({ client_id: id, ...fill });
+        // Dec 26 2026 (white label): typed here = saved (Settings → Branding edits them later).
+        if (colors[1]) fill.secondary_color = colors[1];
+        if (s.app_name.trim()) fill.app_display_name = s.app_name.trim().slice(0, 40);
+        if (s.login_text.trim()) fill.login_branding_text = s.login_text.trim().slice(0, 300);
+        const dom = bareDomain(s.app_domain || "");
+        if (dom && appDomainOk(dom)) fill.app_domain = dom;
+        const { error: be } = br ? await db.from("client_branding").update(fill).eq("id", br.id) : await db.from("client_branding").insert({ client_id: id, ...fill });
+        if (be) toast.error(/app_domain|duplicate/.test(be.message) ? "Branding saved without the app address: another account already uses it." : `Branding not saved: ${be.message}`);
       }
       // Dec 23 2026: recruiter connections, daily load, dialing days and add-ons (src/lib/recruiterSettings.ts).
       if (s.firm_type === "recruiter") {
@@ -357,6 +384,21 @@ export default function FirmActivation() {
           if (re) toast.error(`Recruiter settings not saved: ${re.message}`);
         }
       }
+      // Dec 23 2026: two-step sign-in choice → firm_compliance_settings (read by firm-two-step and the database policies).
+      {
+        const { error: te } = await db.from("firm_compliance_settings").upsert({ client_id: id, two_step_scope: s.two_step_scope === "all" ? "all" : "owner", two_step_method: s.two_step_method || "email" }, { onConflict: "client_id" });
+        if (te) toast.error(`Two-step setting not saved: ${te.message}`);
+      }
+      // Dec 23 2026: the firm Dialer's settings → firm_compliance_settings (hours now; the full JSON once dialer_settings exists).
+      if (s.firm_type && s.firm_type !== "recruiter") {
+        const dl = s.dialer || defaultDialer(s.firm_type, s.team.length);
+        const base = { client_id: id, calling_start: dl.calling_start, calling_end: dl.calling_end };
+        // Keep what was set after activation (pool autopilot and its last run) when Form 4 is saved again.
+        const { data: had } = await db.from("firm_compliance_settings").select("dialer_settings").eq("client_id", id).maybeSingle();
+        const keep = had?.dialer_settings?.autopilot ? { autopilot: had.dialer_settings.autopilot } : {};
+        const { error: de } = await db.from("firm_compliance_settings").upsert({ ...base, dialer_settings: { ...dl, ...keep } }, { onConflict: "client_id" });
+        if (de) await db.from("firm_compliance_settings").upsert(base, { onConflict: "client_id" });
+      }
       let cleared = "";
       if (res?.cleared) {
         const paths: string[] = (res.cleared.paths || []).filter(Boolean);
@@ -367,7 +409,11 @@ export default function FirmActivation() {
       let seeded = "";
       if (s.is_demo && s.firm_type) seeded = await seedDemo(id, s);
       if (!s.is_demo) {
-        const { data: cRow } = await db.from("clients").select("timezone").eq("id", id).maybeSingle();
+        const { data: cRow0 } = await db.from("clients").select("timezone").eq("id", id).maybeSingle();
+        // The firm's own zone (from its state), not NewLight's Pacific default — calendars and calling hours follow it.
+        const tz = firmTimezone(s.state, cRow0?.timezone);
+        if (tz !== cRow0?.timezone) await db.from("clients").update({ timezone: tz }).eq("id", id);
+        const cRow = { timezone: tz };
         const ownerRole = rolesFor(s.firm_type).find((r) => /owner/i.test(r)) || "Owner / principal";
         setReport(await goLive({
           clientId: id, ownerName: s.owner_name.trim(), ownerEmail: s.owner_email, ownerPhone: s.owner_phone, ownerRole,
@@ -579,8 +625,25 @@ export default function FirmActivation() {
             <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Brand</p>
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Brand colors"><Input className={inputCls} placeholder="#0B3D91, #F2A900" value={s.brand_colors} onChange={(e) => set("brand_colors", e.target.value)} /></Field>
-                <Field label="Logo link"><Input className={inputCls} value={s.logo_url} onChange={(e) => set("logo_url", e.target.value)} /></Field>
+                <BrandColorPicker value={s.brand_colors} onChange={(v) => set("brand_colors", v)} logoUrl={s.logo_url} />
+                <Field label="Logo link (https)"><Input className={inputCls} placeholder="https://…/logo.png" value={s.logo_url} onChange={(e) => set("logo_url", e.target.value)} /></Field>
+                <Field label="App name on their phone (optional)"><Input className={inputCls} placeholder={s.business_name || "Their firm name"} maxLength={40} value={s.app_name} onChange={(e) => set("app_name", e.target.value)} /></Field>
+                <Field label="Sign-in page message (optional)"><Input className={inputCls} placeholder="Sign in to your team account" maxLength={300} value={s.login_text} onChange={(e) => set("login_text", e.target.value)} /></Field>
+                <Field label="Their own app address (optional)"><Input className={inputCls} placeholder="app.theirfirm.com" value={s.app_domain} onChange={(e) => set("app_domain", e.target.value)} /></Field>
+              </div>
+              <BrandPreview s={s} clientId={clientId} />
+              <div className="mt-4 space-y-3">
+                <p className="text-xs font-semibold text-white/80">Branding requests (NewLight applies these by hand)</p>
+                <Field label="Sign-in & landing page — welcome headline, short line, background or photo">
+                  <textarea rows={2} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="e.g. Headline 'Welcome to the Clark team', our office photo behind it, keep it dark…" value={s.landing_notes || ""} onChange={(e) => { set("landing_notes", e.target.value); if (s.look_notes_done) set("look_notes_done", false); }} />
+                </Field>
+                <Field label="App look — colors, sidebar, buttons, fonts">
+                  <textarea rows={2} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="e.g. Light background, our navy on the sidebar, rounder buttons, use our font (Montserrat)…" value={s.look_notes} onChange={(e) => { set("look_notes", e.target.value); if (s.look_notes_done) set("look_notes_done", false); }} />
+                </Field>
+                <Field label="Something else">
+                  <textarea rows={2} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="Anything else about how their app should look" value={s.other_brand_notes || ""} onChange={(e) => { set("other_brand_notes", e.target.value); if (s.look_notes_done) set("look_notes_done", false); }} />
+                </Field>
+                {(s.look_notes.trim() || (s.landing_notes || "").trim() || (s.other_brand_notes || "").trim()) && <p className="text-[11px] text-white/45">Shows on NewLight's Branding page and at the top of AI Growth Advisor → Today until someone marks it done. Public page words stay factual — no performance claims or testimonials.</p>}
               </div>
             </div>
           </div>
@@ -625,15 +688,19 @@ export default function FirmActivation() {
                     <div className="grid gap-2 sm:grid-cols-4">
                       <Input className={inputCls} placeholder="Name" value={r.name} onChange={(e) => up({ name: e.target.value })} />
                       <Input className={inputCls} placeholder="Email" value={r.email} onChange={(e) => up({ email: e.target.value })} />
-                      <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.role} onChange={(e) => up({ role: e.target.value })}>{[...new Set([...rolesFor(s.firm_type), r.role].filter(Boolean))].map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
+                      <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.role} onChange={(e) => up({ role: e.target.value })}>{[...new Set([...rolesFor(s.firm_type), r.role].filter(Boolean))].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{positionName(o, s.firm_type)}</option>)}</select>
                       <Input className={inputCls} placeholder={s.firm_type === "insurance" ? "NPN / license #" : s.firm_type === "recruiter" ? "Licenses (if any)" : "CRD #"} value={r.license} onChange={(e) => up({ license: e.target.value })} />
                       <Input className={inputCls} placeholder="Licensed states" value={r.states} onChange={(e) => up({ states: e.target.value })} />
                       <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.pay_type} onChange={(e) => up({ pay_type: e.target.value })}>{PAY_TYPES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
                       <Input className={inputCls} placeholder="Amount (e.g. 40% split, $75/meeting)" value={r.pay_amount} onChange={(e) => up({ pay_amount: e.target.value })} />
+                      <Input className={inputCls} placeholder="Meeting room link (Zoom / Teams)" value={r.room || ""} onChange={(e) => up({ room: e.target.value })} />
+                      <Input className={inputCls} placeholder="Calendar link (Google / Outlook / iCloud .ics)" value={r.calendar || ""} onChange={(e) => up({ calendar: e.target.value })} />
                       <div className="flex gap-2"><Input className={inputCls} placeholder="Notes" value={r.notes} onChange={(e) => up({ notes: e.target.value })} />
                         <button onClick={() => set("team", s.team.filter((_, j) => j !== i))} className="text-white/30 hover:text-red-300"><Trash2 className="h-4 w-4" /></button></div>
                     </div>
                     {warn && <p className="mt-2 flex items-start gap-1.5 text-[11px] text-amber-300"><AlertTriangle className="h-3.5 w-3.5 shrink-0" /> {warn}</p>}
+                    {r.calendar && !cleanCalendarLink(r.calendar) && <p className="mt-2 text-[11px] text-amber-300">That calendar link isn't an https:// or webcal:// address.</p>}
+                    {i === 0 && <CalendarLinkHelp className="mt-2" />}
                   </div>
                 );
               })}
@@ -674,10 +741,32 @@ export default function FirmActivation() {
               <Field label="What texts are for"><Input className={inputCls} placeholder="Meeting confirmations and reminders" value={s.text_use} onChange={(e) => set("text_use", e.target.value)} /></Field>
               <Field label="Quiet hours"><Input className={inputCls} value={s.quiet_hours} onChange={(e) => set("quiet_hours", e.target.value)} /></Field>
               <Field label="Email sending domain"><Input className={inputCls} placeholder="e.g. mail.theirfirm.com" value={s.email_domain} onChange={(e) => set("email_domain", e.target.value)} /></Field>
+              <Field label="Who adds the web address records (DNS)"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.dns_by} onChange={(e) => set("dns_by", e.target.value as any)}>
+                <option value="" className="bg-[hsl(220,35%,12%)]">Choose…</option>
+                <option value="newlight" className="bg-[hsl(220,35%,12%)]">NewLight adds them (they give us domain registrar access)</option>
+                <option value="their_it" className="bg-[hsl(220,35%,12%)]">Email the exact records to their IT person</option>
+              </select></Field>
+              {s.dns_by === "their_it" && <>
+                <Field label="Their IT person"><Input className={inputCls} placeholder="Name" value={s.dns_it_name} onChange={(e) => set("dns_it_name", e.target.value)} /></Field>
+                <Field label="IT person's email"><Input className={inputCls} placeholder="it@theirfirm.com" value={s.dns_it_email} onChange={(e) => set("dns_it_email", e.target.value)} /></Field>
+              </>}
+              {s.dns_by === "newlight" && <p className="text-[11px] text-white/45 sm:col-span-2">Add "Domain registrar" in the Account access table so NewLight gets the login invite.</p>}
               <Field label="CRM they use today"><Input className={inputCls} disabled value={s.current_crm || "Set in Business & compliance → Their software"} /></Field>
               <Field label="Import plan"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.crm_import} onChange={(e) => set("crm_import", e.target.value)}>{["", "Export received", "Firm will export (we sent instructions)", "Start fresh"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
               <Field label="Where their contacts' consent came from" wide><Input className={inputCls} value={s.consent_source} onChange={(e) => set("consent_source", e.target.value)} /></Field>
               <Field label="Do-not-contact list" wide><Input className={inputCls} placeholder="File received / none" value={s.dnc_list} onChange={(e) => set("dnc_list", e.target.value)} /></Field>
+            </div>
+            {s.firm_type && s.firm_type !== "recruiter" && (
+              <DialerSetupCard firmType={s.firm_type} by="activation" value={s.dialer || defaultDialer(s.firm_type, s.team.length)} onChange={(v) => set("dialer", v)} />
+            )}
+            <div className={box}>
+              <p className="text-sm font-bold text-white">Two-step sign-in</p>
+              <p className="mt-1 text-xs text-white/50">A 6-digit code sent by email or text at each sign-in. Most firms' compliance rules expect it for anyone who can see client information.</p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="Who needs it"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.two_step_scope === "all" ? "all" : "owner"} onChange={(e) => set("two_step_scope", e.target.value as any)}>{SCOPES.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">{o.l}</option>)}</select></Field>
+                <Field label="How the code is sent"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.two_step_method || "email"} onChange={(e) => set("two_step_method", e.target.value as any)}>{METHODS.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">{o.l}</option>)}</select></Field>
+              </div>
+              {s.two_step_method === "sms" && <p className="mt-2 text-[11px] text-white/45">Everyone it applies to needs a mobile number on their team profile.</p>}
             </div>
           </div>
         )}

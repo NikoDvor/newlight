@@ -1,10 +1,14 @@
 // Firm team by position (Dec 15 2026). Pure; tested in src/test/firmTeam.test.ts.
+import { customFor } from "@/lib/firmModules";
 import { createContext, useContext } from "react";
 
 export interface TeamMember {
   id: string; client_id: string; full_name: string | null; email: string; phone?: string | null; position: string;
   license?: string | null; states?: string | null; user_id?: string | null;
-  status: "added" | "invited" | "active" | "removed"; invited_at?: string | null;
+  status: "added" | "invited" | "active" | "paused" | "removed"; invited_at?: string | null;
+  /** Dec 26 2026 (migration 0103): one person's extra / removed pages, sub-team, pause, backup. */
+  extra_modules?: string[] | null; removed_modules?: string[] | null; team_id?: string | null;
+  paused_at?: string | null; backup_user_id?: string | null; created_at?: string | null; updated_at?: string | null; meeting_room_url?: string | null;
   /** Dec 22 2026: the person's own job title (shown everywhere); `position` stays their access level. */
   title?: string | null;
   /** Dec 22 2026: also works their own leads (dialer, leads, calendar, sales board), whatever the position. */
@@ -16,7 +20,7 @@ export interface RosterPerson { name?: string; email?: string; phone?: string; r
 
 const MANAGER = /(owner|operations|lead \/ senior)/i;
 /** Positions that may change the firm's team (matches private.firm_can_manage_team). */
-export const managesTeam = (position: string | null | undefined) => !!position && MANAGER.test(position);
+export const managesTeam = (position: string | null | undefined) => !!position && (MANAGER.test(position) || !!customFor(position)?.manages_team);
 /** The app role an invite gives: owners get client_owner, everyone else client_team. */
 export const inviteRoleFor = (position: string) => (/owner/i.test(position) ? "client_owner" : "client_team");
 export const emailKey = (e: string | null | undefined) => (e || "").trim().toLowerCase();

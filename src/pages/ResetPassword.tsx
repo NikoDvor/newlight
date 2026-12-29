@@ -1,3 +1,5 @@
+import { PasswordRules } from "@/components/auth/PasswordRules";
+import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -6,8 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Zap, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
+import { useFirmBrand } from "@/hooks/useFirmBrand";
+import { FirmMark } from "@/components/firm/FirmMark";
 
 export default function ResetPassword() {
+  const firmBrand = useFirmBrand(); // Dec 26 2026: a firm person resets in the firm's look
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<"recovery" | "force" | null>(null);
@@ -33,6 +38,7 @@ export default function ResetPassword() {
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    { const bad = passwordProblem(password); if (bad) { toast.error(bad); return; } }
     setLoading(true);
     const { error } = await supabase.auth.updateUser({
       password,
@@ -69,6 +75,7 @@ export default function ResetPassword() {
         className="w-full max-w-md relative z-10"
       >
         <div className="text-center mb-8">
+          {firmBrand ? <div className="mb-4 flex justify-center"><FirmMark brand={firmBrand} className="h-12" /></div> : (
           <div className="inline-flex items-center gap-2 mb-4">
             <div
               className="h-10 w-10 rounded-xl flex items-center justify-center"
@@ -80,6 +87,7 @@ export default function ResetPassword() {
             </div>
             <span className="text-2xl font-bold text-white tracking-tight">NewLight</span>
           </div>
+          )}
           <p className="text-sm text-white/60">{heading}</p>
           <p className="text-xs text-white/40 mt-1">{subtitle}</p>
         </div>
@@ -106,6 +114,7 @@ export default function ResetPassword() {
                   className="pl-9 bg-white/[0.06] border-white/10 text-white placeholder:text-white/25 h-11"
                 />
               </div>
+              <PasswordRules value={password} />
             </div>
             <Button
               type="submit"

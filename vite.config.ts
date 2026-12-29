@@ -43,6 +43,8 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
+        // Dec 28 2026: phone push notifications (public/push-sw.js).
+        importScripts: ["/push-sw.js"],
         maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
         // IMPORTANT: do NOT include `html` here. Precached HTML is served
         // cache-first, which pins returning users to a stale index.html

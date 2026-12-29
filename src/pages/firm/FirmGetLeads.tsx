@@ -5,6 +5,8 @@ import { FirmSessionContext } from "@/lib/firmTeam";
 import { SignalLeadsPanel } from "@/components/firm/SignalLeadsPanel";
 import { SearchesPanel } from "@/components/firm/SearchesPanel";
 import { EmailPlanCard } from "@/components/firm/EmailPlanCard";
+import { LeadSourcesPanel } from "@/components/firm/LeadSourcesPanel";
+import { PoolAutopilotPanel } from "@/components/firm/PoolAutopilotPanel";
 import { useNavigate } from "react-router-dom";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
@@ -45,6 +47,8 @@ export default function FirmGetLeads() {
       {scope?.firmType === "recruiter" && <SignalLeadsPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
       {scope?.firmType === "recruiter" && <SearchesPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
       {scope?.firmType === "recruiter" && <EmailPlanCard clientId={scope.clientId} />}
+      {scope && scope.firmType !== "recruiter" && <LeadSourcesPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
+      {scope && ["ria", "advisor", "hybrid", "insurance"].includes(scope.firmType || "") && <PoolAutopilotPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-white/10 p-4 sm:p-5 lg:col-span-2" style={card}>
           <div className="grid gap-2 sm:grid-cols-3">

@@ -1,3 +1,5 @@
+import { TourButton } from "@/components/guide/GuideTour";
+import { VoiceSetupPanel } from "@/components/admin/VoiceSetupPanel";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { UserCog, Shield, Play, Sparkles, CheckCircle2, Palette, DollarSign } from "lucide-react";
@@ -29,6 +31,8 @@ export default function AdminSettings() {
         <h1 className="text-2xl font-bold text-white">System Settings</h1>
         <p className="text-sm text-white/50 mt-1">Platform-wide configuration</p>
       </div>
+
+      <VoiceSetupPanel clientId={null} title="In-app calling · NewLight's own Dialer" />
 
       <div className="grid sm:grid-cols-2 gap-4">
         {sections.map((s, i) => (
@@ -99,6 +103,7 @@ export default function AdminSettings() {
                 className="border-white/10 text-white hover:bg-white/10 gap-2">
                 <Play className="h-4 w-4" /> Replay Admin Intro
               </Button>
+              <TourButton portal="admin" />
             </div>
           </CardContent>
         </Card>

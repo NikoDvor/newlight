@@ -1,3 +1,6 @@
+-- 0117 · Mike's lead plan after the Dec 23 2026 meeting (lanes, weekly lead mix, job searches, email drip plan).
+-- Was docs/pending-sql/20261223190000_mike_meeting_plan.sql. Idempotent. The email drip only plans; nothing sends.
+
 -- PENDING (Dec 23 2026, Niko, after the Mike meeting). Apply AFTER 20261223120000_dialing_weeks.sql, with the
 -- dialing-weeks branch, once the other account's build is merged. Nothing here runs until applied. Idempotent.
 --   1. 40 business leads a day: 24 salary-role firms + 16 M&A firms (ratio set weekly), 2 batches of 20, A-tier only
@@ -319,3 +322,18 @@ LANGUAGE sql SECURITY DEFINER SET search_path TO 'public' AS $$
   WHERE id = p_enrollment_id AND status IN ('active', 'quarterly')
 $$;
 REVOKE ALL ON FUNCTION public.firm_email_mark_sent(uuid) FROM PUBLIC, anon, authenticated;
+
+
+-- New firm tables get the change log and the two-step policy (same loops as 0091).
+DO $$
+DECLARE t text;
+  bulk text[] := ARRAY['firm_nl_bdr_leads','firm_lead_pool','firm_nl_bdr_dial_log','firm_signal_pulls','firm_signal_closures','firm_crm_imports','firm_email_enrollments'];
+BEGIN
+  FOREACH t IN ARRAY ARRAY['firm_dialing_weeks','firm_searches','firm_email_enrollments'] LOOP
+    EXECUTE format('DROP TRIGGER IF EXISTS zz_firm_change_log ON public.%I', t);
+    EXECUTE format('CREATE TRIGGER zz_firm_change_log AFTER INSERT OR UPDATE OR DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION private.firm_log_change(%s)',
+      t, (SELECT string_agg(quote_literal(x), ',') FROM unnest(bulk) x));
+    EXECUTE format('DROP POLICY IF EXISTS "two-step sign-in" ON public.%I', t);
+    EXECUTE format('CREATE POLICY "two-step sign-in" ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT private.firm_mfa_ok())) WITH CHECK ((SELECT private.firm_mfa_ok()))', t);
+  END LOOP;
+END $$;

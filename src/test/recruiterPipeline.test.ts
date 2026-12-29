@@ -4,9 +4,9 @@ import { recruiterCoreStage, defaultTemplate } from "@/lib/firmWorkspace";
 import { DEAD_LABELS, reviveAfterDays } from "@/components/leadorg/touches";
 
 describe("recruiter dialer outcomes (Dec 23 2026)", () => {
-  it("recruiter accounts get recruiting outcomes; everyone else keeps NewLight's", () => {
+  it("recruiter accounts get recruiting outcomes; NewLight keeps its own (financial firms: person list, Dec 23)", () => {
     expect(outcomesFor("recruiter")).toBe(RECRUITER_OUTCOMES);
-    expect(outcomesFor("ria")).toBe(OUTCOMES);
+    expect(outcomesFor("agency")).toBe(OUTCOMES);
     expect(outcomesFor(null)).toBe(OUTCOMES);
     expect(RECRUITER_OUTCOMES.map((o) => o.label)).toEqual(expect.arrayContaining(["Hiring Now", "Send Me Profiles", "Already Use a Recruiter", "Not Hiring"]));
   });

@@ -1,3 +1,4 @@
+import { HealthCheckTodo } from "@/components/todos/HealthCheckTodo";
 // AI Insights → AI Growth Advisor (Dec 17 2026): where NewLight tracks every client's services. The work itself is
 // done in Outreach (one module per service); this page is the overview and operations:
 //   Activations    paid & signed clients waiting for Activation Meeting (4), activation meetings in progress, prospect demos.
@@ -37,6 +38,11 @@ import { RangePicker } from "@/components/service/RangePicker";
 import { pacificDay, rangeAt, type DayRange } from "@/lib/dayRange";
 import { TodoReminderBanner } from "@/components/todos/TodoReminderBanner";
 import { CommissionReview } from "@/components/service/CommissionReview";
+import { LookNotes } from "@/components/firm/LookNotes";
+import { FirmSetupBoard } from "@/components/service/FirmSetupBoard";
+import { AdSpendPanel } from "@/components/service/AdSpendPanel";
+import { FirmComplianceBoard } from "@/components/service/FirmComplianceBoard";
+import { getAccountScope } from "@/lib/accountScope";
 
 const db = supabase as any;
 const card = "rounded-2xl border border-white/10 bg-white/[0.035]";
@@ -160,11 +166,14 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
       <TodoReminderBanner />
       {/* Dec 18 2026: commission held for review before Stripe charges it */}
       <CommissionReview />
+      {/* Dec 26 2026: firms' app look notes from Activation Meeting (4), waiting for NewLight to apply */}
+      {!getAccountScope() && <FirmSetupBoard />}
+      {!getAccountScope() && <LookNotes />}
       {/* header actions */}
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto text-sm text-white/60">Every client's services in one place. Do the work in <b className="text-white/80">Outreach</b>; track it here.</p>
         <button onClick={() => navigate("/admin/firm-activation")} className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"><Rocket className="h-3.5 w-3.5" />Activate a firm · Activation Meeting (4)</button>
-        <Link to="/admin/firm-workspaces" className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/5">Firm Workspaces</Link>
+        <Link to="/admin/clients" className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/5">Client Accounts</Link>
         <button onClick={load} title="Refresh" className="rounded-lg p-1.5 text-white/40 hover:text-white"><RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} /></button>
       </div>
       {err && <p className="text-sm text-red-300">{err}</p>}
@@ -215,7 +224,7 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
               "Today's service tasks" box: admins can open or add to anyone's list). */}
           <ServiceDashboard hideServiceCards range={range}
             underPriority={<IssuesQueue clientIds={rows.map((r) => r.c.id)} name={name} onOpenView={go} />}
-            tasksSlot={<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[hsl(152,70%,60%)]"><ListTodo className="h-3.5 w-3.5" />My to-do list</p><TodoBoard compact range={range} /></div>} />
+            tasksSlot={<div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"><p className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[hsl(152,70%,60%)]"><ListTodo className="h-3.5 w-3.5" />My to-do list</p><HealthCheckTodo /><TodoBoard compact range={range} /></div>} />
         </div>} />}
 
       {/* Compliance (Dec 17 2026): the guide, the checker, banned terms, disclosures and the compliance log. */}
@@ -223,6 +232,7 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
       {view === "reports" && <WeeklyReviews clients={(clients || []).map((c) => ({ id: c.id, name: c.name }))} />}
       {view === "reports" && <MonthlyReport clients={(clients || []).filter((c) => c.services.length > 0).map((c) => ({ id: c.id, name: c.name, services: c.services, guaranteeStart: c.guaranteeStart, initialFee: c.initialFee }))} />}
       {/* Content Vault (Dec 17 2026): every client's content through compliance → firm → final approval. */}
+      {view === "compliance" && !getAccountScope() && <FirmComplianceBoard />}
       {view === "compliance" && <ComplianceGuide defaultTab={slug || "approvals"} key={slug || "approvals"} approvals={<ContentVault />} />}
 
       {/* activations */}
@@ -230,7 +240,7 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-white/70"><Rocket className="h-3.5 w-3.5 text-emerald-300" />Activations · Activation Meeting (4)</p>
           <span className="text-[11px] text-white/40">Paid and signed → activation meeting → live</span>
-          <Link to="/admin/firm-workspaces" className="ml-auto text-[11px] text-white/50 hover:text-white">{demos.total} prospect demo{demos.total === 1 ? "" : "s"}{demos.ready ? ` · ${demos.ready} paid` : ""} →</Link>
+          <Link to="/admin/clients" className="ml-auto text-[11px] text-white/50 hover:text-white">{demos.total} prospect demo{demos.total === 1 ? "" : "s"}{demos.ready ? ` · ${demos.ready} paid` : ""} →</Link>
         </div>
         <div className="grid gap-3 md:grid-cols-2">
           <div>
@@ -347,6 +357,9 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
         {(() => { const sp = sumMetric(["ads"], "spend", now), bk = sumMetric(["ads", "funnels"], "booked", now); return sp && bk ? <p className="mt-2 text-xs text-white/55">Cost per booked meeting this month: <b className="text-white">{usd(sp / bk)}</b></p> : null; })()}
       </div>}
 
+
+      {/* Dec 26 2026: ad spend by campaign for any month, quarter or year (live once Google / Meta is connected). */}
+      {view === "results" && (getAccountScope() ? <AdSpendPanel fixedClientId={getAccountScope()!.clientId} canEdit={false} /> : <AdSpendPanel clients={(clients || []).map((c) => ({ id: c.id, name: c.name }))} />)}
 
       <WorkItemSheet item={item} clientName={item ? name(item.client_id) : undefined} open={!!item} onClose={() => setItem(null)} onChanged={load} />
     </div>

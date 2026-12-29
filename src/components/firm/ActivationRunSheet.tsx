@@ -123,7 +123,7 @@ export default function ActivationRunSheet({ clientId, firmName, ownerName, step
         <p className="text-sm text-white/60">{saved.finished_at ? `Meeting finished ${new Date(saved.finished_at).toLocaleString()}.` : done === sheet.length ? "Everything's done." : `${sheet.length - done} left. Anything not done stays on their checklist.`}</p>
         <div className="flex gap-2">
           {!saved.finished_at && <button onClick={() => persist({ ...saved, finished_at: new Date().toISOString() })} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700">Finish the meeting</button>}
-          <button onClick={() => navigate("/admin/firm-workspaces")} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/5">Firm Workspaces</button>
+          <button onClick={() => navigate("/admin/clients")} className="rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/5">Client Accounts</button>
         </div>
       </div>
     </div>

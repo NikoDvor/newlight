@@ -49,6 +49,10 @@ export const FIRM_WRITABLE_SHARED: ReadonlySet<string> = new Set<string>([
   "firm_compliance_settings", "firm_households", "firm_household_members", "firm_holdings", "firm_monitor_items", "firm_forms",
   "firm_form_submissions", "firm_vault_items", "firm_crm_imports", "firm_channel_profiles", "firm_channel_spend", "firm_referral_sources", "firm_referrals", "firm_training_items", "firm_training_done",
   "support_requests",
+  // Dec 26 2026 audit: the firm edits its own positions (Team & Access), lead sources and practice rounds.
+  "firm_positions", "firm_intake_sources", "firm_practice_sessions",
+  // The firm's bell marks its own notifications read (Dec 26 2026; RLS limits it to the firm's own rows).
+  "notifications",
   // Growth Studio (Dec 17 2026): a firm adds and edits these only where the module is set to collaborate (RLS checks it).
   "svc_assets", "svc_records",
   // Compliance checker (Dec 17 2026): every check run in a firm account is logged to the firm's own rows.
@@ -67,13 +71,24 @@ export function firmSelect(columns: unknown): unknown {
 }
 
 /** Firm tables added after the generated list was last rebuilt (Dec 23 2026); same client_id rules. */
-export const EXTRA_TENANT_TABLES: ReadonlySet<string> = new Set<string>(["firm_recruiter_settings", "firm_signal_pulls", "firm_signal_closures", "lead_notes", "firm_change_log", "firm_login_log", "firm_dialing_weeks", "firm_searches", "firm_email_enrollments"]);
+export const EXTRA_TENANT_TABLES: ReadonlySet<string> = new Set<string>(["firm_recruiter_settings", "firm_signal_pulls", "firm_signal_closures", "lead_notes", "firm_change_log", "firm_login_log", "firm_crm_feeds", "firm_dialing_weeks", "firm_searches", "firm_email_enrollments",
+  // Dec 26 2026 audit: newer firm tables the firm screens read, which were coming back empty inside a firm account.
+  "firm_positions", "firm_intake_sources", "firm_lead_intake", "firm_practice_sessions", "voice_calls"]);
 /** Tables with no customer data that firm accounts may read unfiltered. Empty on purpose: add only after review. */
-export const SHARED_TABLES: ReadonlySet<string> = new Set<string>([]);
+export const SHARED_TABLES: ReadonlySet<string> = new Set<string>(["nl_plan_sponsors"]); // read-only; row-level security decides
 /** NewLight's service work for the firm (Dec 17 2026): read inside the firm account, filtered to the firm, never written. */
 export const SERVICE_TABLES: ReadonlySet<string> = new Set<string>(["svc_client_services", "svc_work_items", "svc_metrics", "svc_client_plan"]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
-export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_claim_signal_leads", "firm_signal_summary", "firm_signal_new_key", "firm_set_dialing_week", "firm_signal_paste", "firm_set_lead_mix", "firm_email_plan", "firm_team_logins", "firm_log_login", "firm_sent_messages", "firm_reset_mfa", "firm_set_my_room", "firm_close_step", "log_app_error", "svc_client_decide", "svc_client_review", "firm_mark_me_active"]);
+export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_claim_signal_leads", "firm_signal_summary", "firm_signal_new_key", "firm_set_dialing_week", "firm_signal_paste", "firm_set_lead_mix", "firm_email_plan", "firm_team_logins", "firm_log_login", "firm_sent_messages", "firm_reset_mfa", "firm_set_my_room", "firm_close_step", "firm_crm_connection_status", "firm_two_step_status", "log_app_error", "svc_client_decide", "svc_client_review", "firm_mark_me_active",
+  // Dec 26 2026 audit: firm functions the firm screens call that were missing here, so inside a firm they silently did nothing.
+  "firm_activation_status", "firm_autopilot_preview", "firm_crm_hub_status", "firm_intake_add", "firm_intake_new_source", "firm_my_checkins",
+  "firm_set_autopilot", "firm_transfer_owner", "firm_team_contact", "voice_status_for_me", "firm_reassign_leads",
+  "firm_log_data_export"]);
+/** Firm-safe functions that take their own arguments (no p_client_id): passed through unchanged. Each checks access itself. */
+export const FIRM_RPCS_AS_IS: ReadonlySet<string> = new Set<string>(["my_calendar_link", "calendar_new_feed", "calendar_set_busy_url", "my_calendar_connections", "calendar_disconnect", "firm_member_handoff", "firm_intake_new_token", "firm_set_my_phone",
+  "firm_form_public", "firm_form_submit", "firm_public_book", "get_public_firm_login", "get_public_firm_branding", "get_public_firm_calendar",
+  "get_public_firm_booked_slots", "published_site_client", "growth_lead_funnel", "growth_site_daily", "growth_site_pages", "growth_site_traffic",
+  "get_client_oauth_connection_status"]);
 /** NewLight functions the admin pages call → the firm versions on the firm's own tables (each takes p_client_id). */
 export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
   nl_rep_scorecard: "firm_rep_scorecard",
@@ -92,7 +107,10 @@ export const FIRM_RPC_MAP: Readonly<Record<string, string>> = {
 export const isWriteRpc = (fn: string) =>
   /^(nl_|firm_|admin_)?(save|delete|log|mark|update|set|activate|submit|send|create|claim|reassign|approve|book|assign)_/.test(fn) ||
   /_(save|delete|end|skip|countersign|import|pull|pull_now|move|assign|refresh_status|offboard_assets|reactivation)$/.test(fn);
-export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["invite-user", "firm-lead-finder", "nl-billing", "studio-ai", "compliance-ai-review", "site-compliance-crawl"]);
+export const FIRM_FUNCTIONS: ReadonlySet<string> = new Set<string>(["calendar-busy-sync", "calendar-oauth", "push-send", "invite-user", "firm-lead-finder", "nl-billing", "studio-ai", "compliance-ai-review", "site-compliance-crawl",
+  // Dec 26 2026 audit: firm functions called from inside a firm account (each checks the caller's access to client_id itself).
+  // Before this the two-step screen, in-app calling, practice rounds and CRM / sending-domain setup were refused inside firms.
+  "firm-two-step", "voice-call", "voice-setup", "practice-bot", "firm-crm-connect", "firm-crm-feed-sync", "firm-sending-domain", "crm-hub"]);
 /** Roles a firm account may invite: the firm's own people only, never NewLight staff or admins. */
 export const FIRM_INVITE_ROLES: ReadonlySet<string> = new Set<string>(["client_owner", "client_team"]);
 
@@ -209,6 +227,7 @@ export function installAccountScope(client: any) {
         .then((r: any) => ({ data: null, error: r.error || null }));
     }
     if (FIRM_RPC_MAP[fn]) return rpc(FIRM_RPC_MAP[fn], { ...(args || {}), p_client_id: current.clientId }, opts);
+    if (FIRM_RPCS_AS_IS.has(fn)) return rpc(fn, args, opts);
     if (!FIRM_RPCS.has(fn)) return stubQuery(isWriteRpc(fn) ? fail(NOT_READY_MESSAGE) : ok(null));
     return rpc(fn, { ...(args || {}), p_client_id: current.clientId }, opts);
   };

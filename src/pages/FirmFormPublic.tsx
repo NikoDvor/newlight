@@ -18,6 +18,8 @@ export default function FirmFormPublic() {
   useEffect(() => {
     (supabase as any).rpc("firm_form_public", { p_slug: slug }).then(({ data }: any) => setForm(data || null));
   }, [slug]);
+  // Dec 28 2026 (scan): the tab said "NewLight Command Center" on a firm's public form; show the firm's name.
+  useEffect(() => { if (form?.firm) document.title = [form.title, form.firm].filter(Boolean).join(" · "); }, [form?.firm, form?.title]);
 
   const submit = async () => {
     if (!form) return;

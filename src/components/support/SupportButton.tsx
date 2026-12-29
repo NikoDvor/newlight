@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { BUILD_TAG } from "@/buildTag";
+import { TeamContact } from "@/components/firm/TeamContact";
 
 const KINDS = [
   { k: "problem", l: "Something's broken" },
@@ -32,6 +33,8 @@ export default function SupportButton() {
     setMine(data || []);
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (open) load(); }, [open, load]);
+  // The bell opens Help when a reply comes in (FirmBell).
+  useEffect(() => { const f = () => setOpen(true); window.addEventListener("nl-open-help", f); return () => window.removeEventListener("nl-open-help", f); }, []);
   const unread = mine.some((r) => r.status === "answered");
 
   const send = async () => {
@@ -58,6 +61,7 @@ export default function SupportButton() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader><DialogTitle>Message NewLight</DialogTitle></DialogHeader>
+          {getAccountScope() && <TeamContact clientId={getAccountScope()!.clientId} compact />}
           <div className="flex flex-wrap gap-2">
             {KINDS.map((k) => (
               <button key={k.k} type="button" onClick={() => setKind(k.k)}

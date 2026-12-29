@@ -38,6 +38,9 @@ export async function npi(f: any): Promise<Lead[]> {
 
 export const SOS: Record<string, { url: string; date: string[]; id: string[]; name: string[]; city: string[]; zip: string[]; addr: string[]; agent: string[] }> = {
   CO: { url: "https://data.colorado.gov/resource/4ykn-tg5h.json", date: ["entityformdate"], id: ["entityid"], name: ["entityname"], city: ["principalcity"], zip: ["principalzipcode"], addr: ["principaladdress1"], agent: ["agentfirstname", "agentorganizationname"] },
+  // Dec 23 2026: New York (active corporations) and Oregon (active businesses), both public Socrata datasets.
+  NY: { url: "https://data.ny.gov/resource/n9v6-gdp6.json", date: ["initial_dos_filing_date"], id: ["dos_id"], name: ["current_entity_name"], city: ["dos_process_city"], zip: ["dos_process_zip"], addr: ["dos_process_address_1"], agent: ["dos_process_name"] },
+  OR: { url: "https://data.oregon.gov/resource/tckn-sxa6.json", date: ["registry_date"], id: ["registry_number"], name: ["business_name"], city: ["city"], zip: ["zip"], addr: ["address"], agent: [] },
   CT: { url: "https://data.ct.gov/resource/n7gp-d28j.json", date: ["date_registration"], id: ["accountnumber", "id"], name: ["name"], city: ["billingcity", "mailing_city"], zip: ["billingpostalcode", "mailing_zip"], addr: ["billingstreet", "mailing_address"], agent: [] },
 };
 export async function sos(f: any): Promise<Lead[]> {
@@ -52,7 +55,48 @@ export async function sos(f: any): Promise<Lead[]> {
   const city = String(f.city || "").toLowerCase();
   return rows.filter((x) => !city || pick(x, cfg.city).toLowerCase() === city).map((x) => ({
     external_id: pick(x, cfg.id) || pick(x, cfg.name), business_name: pick(x, cfg.name), contact_name: pick(x, cfg.agent), title: "Registered agent",
-    phone: "", address: pick(x, cfg.addr), city: pick(x, cfg.city), state: st, zip: pick(x, cfg.zip).slice(0, 5), data: { formed: pick(x, cfg.date), raw_type: x.entitytype || x.business_type || "" },
+    phone: "", address: pick(x, cfg.addr), city: pick(x, cfg.city), state: st, zip: pick(x, cfg.zip).slice(0, 5), data: { formed: pick(x, cfg.date), raw_type: x.entitytype || x.business_type || x.entity_type || "" },
   }));
 }
 
+
+// ── Dec 26 2026 (Niko · cold lists): companies that just raised money (SEC Form D), from EDGAR's latest-filings feed.
+// Each filing's primary_doc.xml has the issuer's address, phone and executives. Business numbers only.
+// SEC asks for a contact in the User-Agent: set the SEC_USER_AGENT secret (e.g. "NewLight <contact>").
+const secUA = () => ({ "User-Agent": (globalThis as any).Deno?.env?.get("SEC_USER_AGENT") || "NewLight lead finder" });
+const unent = (v: string) => v.replace(/&amp;/g, "&").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const tag = (xml: string, name: string) => unent(xml.match(new RegExp(`<${name}>([^<]*)</${name}>`))?.[1]?.trim() || "");
+export function parseFormD(xml: string, accession: string): Lead | null {
+  const issuer = xml.match(/<primaryIssuer>[\s\S]*?<\/primaryIssuer>/)?.[0] || "";
+  const name = tag(issuer, "entityName");
+  if (!name) return null;
+  const person = xml.match(/<relatedPersonInfo>[\s\S]*?<\/relatedPersonInfo>/)?.[0] || "";
+  const amount = tag(xml, "totalAmountSold") || tag(xml, "totalOfferingAmount");
+  const industry = tag(xml, "industryGroupType");
+  if (/pooled investment fund/i.test(industry)) return null;   // fund vehicles (SPVs, LPs) aren't businesses to call
+  const clean = (v: string) => (/^n\/?a\b/i.test(v) ? "" : v);
+  return {
+    external_id: accession, business_name: name, contact_name: [clean(tag(person, "firstName")), clean(tag(person, "lastName"))].filter(Boolean).join(" "),
+    title: tag(person, "relationship") || "Executive", phone: tag(issuer, "issuerPhoneNumber"), address: [tag(issuer, "street1"), tag(issuer, "street2")].filter(Boolean).join(", "),
+    city: tag(issuer, "city"), state: tag(issuer, "stateOrCountry"), zip: tag(issuer, "zipCode").slice(0, 5),
+    data: { form: "D", industry, amount_sold: amount, filed: tag(xml, "signatureDate"), trigger: `Raised money (Form D${amount && /^\d+$/.test(amount) && Number(amount) > 0 ? `, $${Number(amount).toLocaleString()}` : ""})` },
+  };
+}
+export async function formD(f: any): Promise<Lead[]> {
+  const want = String(f.state || "").toUpperCase();
+  const feed = await fetch("https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type=D&company=&dateb=&owner=include&count=100&output=atom", { headers: secUA() });
+  if (!feed.ok) return [];
+  const atom = await feed.text();
+  const links = [...atom.matchAll(/<link[^>]+href="([^"]+-index\.htm)"/g)].map((m) => m[1]).slice(0, Math.min((Number(f.max) || 40) * 2, 80));
+  const out: Lead[] = [];
+  for (const href of links) {
+    const base = href.replace(/[^/]+-index\.htm$/, "");
+    const acc = href.match(/(\d{10}-\d{2}-\d{6})/)?.[1] || href;
+    const r = await fetch(`${base}primary_doc.xml`, { headers: secUA() }).catch(() => null);
+    if (!r?.ok) continue;
+    const lead = parseFormD(await r.text(), acc);
+    if (lead && (!want || lead.state === want)) out.push(lead);
+    await new Promise((res) => setTimeout(res, 120));   // stay well under SEC's 10 requests a second
+  }
+  return out;
+}

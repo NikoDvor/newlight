@@ -5,6 +5,7 @@ import { useIsContractor } from "@/hooks/useIsContractor";
 import { getAccountScope } from "@/lib/accountScope";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ptMidnight } from "@/lib/pacific";
+import { dtf } from "@/lib/intlCache";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -76,8 +77,8 @@ const isMeeting = (e: Ev) => !!e.meeting_kind && e.source !== "dialer" && !["can
 const needsOutcome = (e: Ev, now: number) => isMeeting(e) && new Date(e.starts_at).getTime() < now - 15 * 60_000 && (!e.attendance || e.attendance === "pending");
 const dealValue = (d?: Deal) => !d ? 0 : (Number(d.initial_fee) || 0) + (Number(d.recurring_fee) || 0) * (d.billing_cadence === "annual" ? 9 : 12);
 const money = (n: number) => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `$${Math.round(n / 1e3)}k` : `$${Math.round(n).toLocaleString()}`;
-const fmtWhen = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const fmtDay = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString([], { month: "short", day: "numeric" }) : "—");
+const fmtWhen = (iso: string) => dtf(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+const fmtDay = (iso: string | null) => (iso ? dtf(undefined, { month: "short", day: "numeric" }).format(new Date(iso)) : "—");
 
 /** One clock for the whole page (not one timer per card). */
 function useNow(ms = 1000) {
@@ -431,7 +432,7 @@ function Scoreboard({ data, counts, now, showGoal }: { data: Data; counts: Recor
       <div>
         <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.14em] text-white/50">Today{contractor ? <span className="normal-case tracking-normal font-normal text-white/40"> · numbers after a slash are a suggested pace, not a requirement</span> : null}</p>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-          {TARGETS.map(({ ch, label, target }) => {
+          {TARGETS.filter((x) => !getAccountScope() || x.ch === "call").map(({ ch, label, target }) => {
             const v = today[ch]; const pct = target ? Math.min(100, Math.round((v / target) * 100)) : null;
             return (
               <div key={ch} className="rounded-lg border border-white/10 bg-white/[0.03] p-2">
@@ -601,7 +602,7 @@ function Overview({ data, facts, now, go, openLead, leadById, admin = false }: {
 /** This week's movement, commission on the line, and when calls connect (Dec 12 2026). */
 const COMMISSION_RATE = 0.35; // 15% booking + 20% closing, of the setup fee
 function Insights({ data, facts, now }: { data: Data; facts: Facts; now: number }) {
-  const weekStart = useMemo(() => { const d = ptMidnight(new Date(now)); const wd = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).format(d); const back = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(wd); return d.getTime() - Math.max(0, back) * 86400_000; }, [Math.floor(now / 3600_000)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const weekStart = useMemo(() => { const d = ptMidnight(new Date(now)); const wd = dtf("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).format(d); const back = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].indexOf(wd); return d.getTime() - Math.max(0, back) * 86400_000; }, [Math.floor(now / 3600_000)]); // eslint-disable-line react-hooks/exhaustive-deps
   const week = useMemo(() => {
     const inWk = (iso?: string | null) => !!iso && new Date(iso).getTime() >= weekStart && new Date(iso).getTime() <= now;
     const booked = data.events.filter((e) => isMeeting(e) && e.meeting_kind === "discovery" && inWk((e as any).created_at || e.starts_at)).length;
@@ -750,9 +751,9 @@ const TZ_BY_STATE: Record<string, string> = {
 function localCallTime(state: string | null | undefined, now: number): { text: string; good: boolean; why: string } | null {
   const st = (state || "").trim().toUpperCase(); if (!/^[A-Z]{2}$/.test(st)) return null;
   const tz = TZ_BY_STATE[st] || "America/New_York";
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
+  const parts = Object.fromEntries(dtf("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit", weekday: "short", hour12: false }).formatToParts(new Date(now)).map((p) => [p.type, p.value]));
   const h = Number(parts.hour) % 24, m = Number(parts.minute), wd = parts.weekday;
-  const text = new Date(now).toLocaleTimeString("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" });
+  const text = dtf("en-US", { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(new Date(now));
   const t = h + m / 60;
   const why = wd === "Sat" || wd === "Sun" ? "weekend" : t < 9 ? "too early" : t >= 17 ? "after hours" : t >= 12 && t < 13 ? "lunch" : wd === "Fri" && t >= 14 ? "Friday afternoon" : "";
   return { text, good: !why, why };
@@ -762,7 +763,7 @@ function localCallTime(state: string | null | undefined, now: number): { text: s
 function nextReleaseAt(now: number): number {
   for (let i = 0; i < 8; i++) {
     const d = new Date(now + i * 86400_000);
-    const wd = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).format(d);
+    const wd = dtf("en-US", { timeZone: "America/Los_Angeles", weekday: "short" }).format(d);
     if (wd !== "Fri") continue;
     const t = ptMidnight(d).getTime() + 21 * 3600_000;
     if (t > now) return t;
@@ -775,9 +776,9 @@ function workdaysBetween(a: number, b: number): number {
   return n;
 }
 /** Same rule as nl_pool_release_untouched: pulled 10+ workdays, never called, still Cold, no outcomes. */
-function releasesFriday(l: Lead, now: number): boolean {
+function releasesFriday(l: Lead, now: number, releaseAt = nextReleaseAt(now)): boolean {
   if (stageOf(l) !== "cold" || l.called || (l.outcome_history && (l.outcome_history as any[]).length)) return false;
-  return workdaysBetween(new Date(l.created_at).getTime(), nextReleaseAt(now)) >= 10;
+  return workdaysBetween(new Date(l.created_at).getTime(), releaseAt) >= 10;
 }
 
 /** Every hard deadline on a lead (Dec 12 2026): Onboarding Prep (2) expiry, no-show drop to Cold, callback. Soonest first. */
@@ -1142,8 +1143,8 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
     const nostep: Item[] = data.leads.filter((l) => ["warm", "hot"].includes(stageOf(l)) && !facts[l.id]?.next && !l.callback_at && !facts[l.id]?.open.length)
       .map((l) => ({ key: `s${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: `${STAGE[stageOf(l)].label} with nothing scheduled — book the next step`, tone: "hsl(38,95%,60%)" }));
     const tasks: Item[] = data.tasks.map((t) => ({ key: `t${t.id}`, leadId: t.related_id && leadById[t.related_id] ? t.related_id : null, title: t.title, sub: t.related_id && leadById[t.related_id] ? name(t.related_id) : "Task", due: t.due_date || undefined, tone: "hsl(197,100%,65%)" }));
-    const rel = new Date(nextReleaseAt(now)).toISOString();
-    const releasing: Item[] = data.leads.filter((l) => releasesFriday(l, now))
+    const relAt = nextReleaseAt(now), rel = new Date(relAt).toISOString();
+    const releasing: Item[] = data.leads.filter((l) => releasesFriday(l, now, relAt))
       .map((l) => ({ key: `z${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: "Never called — goes back to the pool Friday 9 PM unless you call it", due: rel, tone: "hsl(38,95%,60%)", overdueLabel: "released" }));
     return [
       { k: "Replies waiting on you", icon: MessageCircleReply, items: replies },

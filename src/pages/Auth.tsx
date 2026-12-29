@@ -5,6 +5,9 @@ import { Loader2, Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { getEmployeeRoute } from "@/lib/employeeRouting";
 import newlightLogo from "@/assets/newlight-logo.jpg";
+import { useFirmBrand } from "@/hooks/useFirmBrand";
+import { loginPath } from "@/lib/firmBrand";
+import { Navigate } from "react-router-dom";
 import { ForgotPasswordPanel } from "@/components/auth/ForgotPasswordPanel";
 
 export default function Auth() {
@@ -18,6 +21,10 @@ export default function Auth() {
   const [resetSending, setResetSending] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
   const [showRecovery, setShowRecovery] = useState(false);
+
+  // Dec 26 2026 (white label): a firm person's device opens the firm's own sign-in page. /auth?staff=1 skips it.
+  const firmBrand = useFirmBrand();
+  if (firmBrand && !searchParams.get("staff")) return <Navigate to={loginPath(firmBrand)} replace />;
 
   const handleForgotPassword = async () => {
     setResetMsg(null);

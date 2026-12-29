@@ -65,8 +65,13 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelectSlot }: Booking
   const stripRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!stripRef.current || !activeDay) return;
-    const el = stripRef.current.querySelector<HTMLElement>(`[data-day-key="${activeDay.key}"]`);
-    el?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    const strip = stripRef.current;
+    const el = strip.querySelector<HTMLElement>(`[data-day-key="${activeDay.key}"]`);
+    if (!el) return;
+    // Center the day in its own row only. scrollIntoView also scrolled the whole page down to the picker
+    // (Dec 28 2026 scan: Pay & Sign opened at step 4 instead of the top).
+    const sr = strip.getBoundingClientRect(), er = el.getBoundingClientRect();
+    strip.scrollTo({ left: strip.scrollLeft + (er.left - sr.left) - sr.width / 2 + er.width / 2, behavior: "smooth" });
   }, [activeDay?.key]);
 
   if (days.length === 0) {

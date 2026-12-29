@@ -7,9 +7,11 @@ import {
   SidebarMenu, SidebarMenuItem, SidebarMenuButton,
   SidebarHeader, SidebarFooter
 } from "@/components/ui/sidebar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { navPagesFrom, setGuideNav } from "@/lib/guide/store";
 import { Building2, Calculator, Film, Lock, Presentation } from "lucide-react";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
+import { groupIcon } from "@/lib/navGroupIcons";
 
 const outreachItem = (m: (typeof OUTREACH_MODULES)[number]): NavItem => ({ title: m.title, description: m.description, url: `/admin/outreach/${m.slug}`, icon: m.icon });
 // The two steps on newlightgen.com. Each module is where the team runs that service for every client.
@@ -55,9 +57,8 @@ export const adminGroups: NavGroup[] = [
     items: [
       { title: "Clients", description: "Every client's file: business, people, deal, payments with due-date timers, signed documents, meetings, contact history, app access.", url: "/admin/won-clients", icon: FileText },
       { title: "Billing", description: "Invoices, charges, subscriptions and contracts.", url: "/admin/billing", icon: Wallet },
-      { title: "Client Accounts", description: "Sub-accounts, the Prospects vault and the Archive.", url: "/admin/clients", icon: Users },
+      { title: "Client Accounts", description: "Client overview: every account with its numbers, ad spend and full live history. Plus workspaces, prospects and the archive.", url: "/admin/clients", icon: Users },
       // Dec 17 2026: Activation Meeting (4) (activation) lives in AI Insights → AI Growth Advisor.
-      { title: "Firm Workspaces", description: "Every firm account at a glance: health, sales, team, payments and compliance. Open any firm from here.", url: "/admin/firm-workspaces", icon: Building2 },
     ],
   },
   {
@@ -89,13 +90,17 @@ export const adminGroups: NavGroup[] = [
 ];
 
 /** Optional overrides let a firm account reuse this sidebar (Dec 15 2026). With no props it is NewLight's admin. */
-export interface AdminSidebarProps { groups?: NavGroup[]; root?: string; brandTitle?: string; brandSubtitle?: string }
+export interface AdminSidebarProps { groups?: NavGroup[]; root?: string; brandTitle?: string; brandSubtitle?: string; brandLogo?: string | null; brandColor?: string | null }
 
-export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle = "NewLight", brandSubtitle = "Admin Portal" }: AdminSidebarProps = {}) {
+export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle = "NewLight", brandSubtitle = "Admin Portal", brandLogo = null, brandColor = null }: AdminSidebarProps = {}) {
+  // Glow color for the see-through part of the sidebar: the firm's brand color, else NewLight blue (hex only).
+  const glow = brandColor && /^#[0-9a-f]{6}$/i.test(brandColor) ? brandColor : "#3b9cff";
   const location = useLocation();
   const navigate = useNavigate();
   const { state, toggleSidebar } = useSidebar();
   const collapsed = state === "collapsed";
+  // The app tour and the header search read the pages this person's sidebar shows (src/lib/guide).
+  useEffect(() => { setGuideNav(root === "/firm" ? "firm" : "admin", navPagesFrom(groups), brandTitle); }, [groups, root, brandTitle]);
 
 
   const isActive = (path: string) => {
@@ -127,7 +132,7 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
           asChild
           isActive={active}
           tooltip={collapsed ? item.title : undefined}
-          className={`h-auto min-h-12 px-3 py-2 rounded-xl text-[13px] font-medium transition-all duration-200 group ${
+          className={`h-auto min-h-[52px] px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 group ${
             active
               ? "text-white font-semibold"
               : "text-white/60 hover:text-white hover:bg-white/[0.08]"
@@ -138,15 +143,15 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
           } : undefined}
         >
           <Link to={item.url} className={`items-start ${item.locked ? "opacity-45" : ""}`}>
-            <item.icon className={`mt-0.5 h-3.5 w-3.5 shrink-0 transition-all duration-200 ${
+            <item.icon className={`mt-0.5 h-4 w-4 shrink-0 transition-all duration-200 ${
               active
                 ? "drop-shadow-[0_0_6px_hsla(211,96%,60%,.7)]"
                 : "group-hover:drop-shadow-[0_0_5px_hsla(211,96%,60%,.4)] group-hover:scale-110"
             }`} />
             {!collapsed && (
               <span className="min-w-0">
-                <span className="flex items-center gap-1 text-[12px] font-semibold leading-4">{item.title}{item.locked && <Lock className="h-3 w-3 text-amber-300" />}</span>
-                <span className="mt-0.5 block whitespace-normal text-[10px] font-normal leading-4 text-white/40">{item.description}</span>
+                <span className="flex items-center gap-1 text-[13px] font-semibold leading-5">{item.title}{item.locked && <Lock className="h-3 w-3 text-amber-300" />}</span>
+                <span className="mt-0.5 block whitespace-normal text-[11px] font-normal leading-[15px] text-white/45">{item.description}</span>
               </span>
             )}
           </Link>
@@ -158,23 +163,25 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
   const renderGroup = (group: NavGroup) => {
     if (group.ungrouped) {
       return (
-        <SidebarGroup key={group.label} className="py-0.5">
+        <SidebarGroup key={group.label} className="py-1">
           <SidebarGroupContent>
-            <SidebarMenu>{group.items.map(renderItem)}</SidebarMenu>
+            <SidebarMenu className="gap-1">{group.items.map(renderItem)}</SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       );
     }
     const isOpen = openGroups[group.label] ?? false;
+    const GIcon = groupIcon(group.label, group.items[0]?.icon || group.sections?.[0]?.items[0]?.icon);
     return (
-      <SidebarGroup key={group.label} className="py-0.5">
+      <SidebarGroup key={group.label} className="py-1">
         {!collapsed && (
           <button
             onClick={() => toggleGroup(group.label)}
-            className="flex items-center justify-between w-full px-3 py-2.5 md:py-1.5 min-h-[44px] md:min-h-0 text-[10px] font-semibold uppercase tracking-widest text-white/40 hover:text-white/60 transition-colors"
+            className={`group/gh flex items-center gap-2 w-full rounded-xl px-3 py-2.5 min-h-[44px] text-[13px] font-semibold transition-all duration-200 ${isOpen ? "text-white" : "text-white/60 hover:text-white hover:bg-white/[0.08]"}`}
           >
-            <span>{group.label}</span>
-            <ChevronDown className={`h-3 w-3 transition-transform duration-200 ${isOpen ? "" : "-rotate-90"}`} />
+            <GIcon className="h-4 w-4 shrink-0 transition-all duration-200 group-hover/gh:drop-shadow-[0_0_5px_hsla(211,96%,60%,.4)] group-hover/gh:scale-110" />
+            <span className="flex-1 text-left">{group.label}</span>
+            <ChevronDown className={`h-3.5 w-3.5 text-white/40 transition-transform duration-200 ${isOpen ? "" : "-rotate-90"}`} />
           </button>
         )}
         {(collapsed || isOpen) && (
@@ -184,7 +191,7 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
                 {!collapsed && <p className="px-3 pb-1 pt-1.5 text-[9px] font-bold uppercase tracking-[0.18em] text-[hsl(197,92%,68%)]/70">{sec.label}</p>}
                 <SidebarMenu>{sec.items.map(renderItem)}</SidebarMenu>
               </div>
-            )) : <SidebarMenu>{group.items.map(renderItem)}</SidebarMenu>}
+            )) : <SidebarMenu className="gap-1">{group.items.map(renderItem)}</SidebarMenu>}
           </SidebarGroupContent>
         )}
       </SidebarGroup>
@@ -192,17 +199,27 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
   };
 
   return (
-    <Sidebar collapsible="icon" className="border-r-0 overflow-hidden">
-      <div className="absolute inset-0 pointer-events-none" style={{
+    <Sidebar collapsible="icon" className="nl-glass-sidebar border-r-0 overflow-hidden">
+      {/* Mobile drawer keeps the solid look; on desktop the 3D background shows through (index.css .nl-glass-sidebar). */}
+      <div className="absolute inset-0 pointer-events-none md:hidden" style={{
         background: "linear-gradient(170deg, hsl(218 30% 14%) 0%, hsl(220 35% 10%) 50%, hsl(222 40% 8%) 100%)"
       }} />
-      <div className="absolute top-0 left-0 right-0 h-40 pointer-events-none opacity-30" style={{
-        background: "radial-gradient(ellipse at 50% 0%, hsla(211,96%,60%,.4), transparent 70%)"
+      <div className="absolute inset-x-0 bottom-0 h-1/2 pointer-events-none hidden md:block" style={{
+        background: `radial-gradient(ellipse 120% 70% at 50% 100%, ${glow}26, transparent 70%)`
       }} />
 
-      <SidebarHeader className="p-3 relative z-10">
+      <SidebarHeader className="nl-sidebar-solid p-3 relative z-10">
         <div className="flex items-center justify-between px-2 py-1">
-          {!collapsed ? (
+          {brandLogo ? (
+            // Dec 26 2026: a firm's own logo replaces the NewLight mark (white label).
+            <div className={`flex items-center gap-2.5 ${collapsed ? "justify-center" : ""}`}>
+              <img src={brandLogo} alt={brandTitle} className={collapsed ? "h-8 w-8 rounded-lg object-contain bg-white/5" : "h-8 max-w-[3.5rem] rounded-lg object-contain"} />
+              {!collapsed && <div className="min-w-0">
+                <span className="block max-w-[9rem] truncate font-bold text-[13px] tracking-tight text-white">{brandTitle}</span>
+                <span className="block text-[10px] text-white/40 font-medium">{brandSubtitle}</span>
+              </div>}
+            </div>
+          ) : !collapsed ? (
             <div className="flex items-center gap-2.5">
               <div className="h-8 w-8 rounded-xl flex items-center justify-center" style={{
                 background: "hsla(211,96%,60%,.2)",
@@ -227,7 +244,7 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
       </SidebarHeader>
 
       <SidebarContent className="px-2 relative z-10 overflow-y-auto max-h-screen overscroll-contain">
-        {groups.map(renderGroup)}
+        <div className="nl-sidebar-tint">{groups.map(renderGroup)}</div>
       </SidebarContent>
 
       {/* Footer (Dec 10 2026, Jordan): Settings gear bottom-left, collapse arrow bottom-right — icons only.

@@ -37,7 +37,7 @@ export function pickTemplate(lib: TemplateLike[], step: Step, channel: "text" | 
   return ok[0] || null;
 }
 
-/** Fills {first_name} {name} {firm} {date} {time} {salesman} {meeting_link} {form_link}; unknown placeholders stay visible for review. */
+/** Fills {first_name} {name} {firm} {date} {time} {salesman} {meeting_link}; unknown placeholders stay visible for review. */
 export function fill(tpl: string, v: Record<string, string>): string {
   return tpl.replace(/\{(\w+)\}/g, (m, k) => (k in v ? v[k] : m));
 }

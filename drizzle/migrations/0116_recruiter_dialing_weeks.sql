@@ -1,3 +1,7 @@
+-- 0116 · Recruiter accounts (Mike, Squarely Financial): week-by-week dialing days, short-list alert, overnight pull plan,
+-- morning release, platform lead lists (paste box, job-alert emails). Was docs/pending-sql/20261223120000_dialing_weeks.sql.
+-- Idempotent. Only recruiter accounts with an import key ever receive signal leads.
+
 -- PENDING (Dec 23 2026, Niko): week-by-week dialing days + Jordan's weekly to-do. Not applied yet: waiting for the
 -- other account's build to finish. Apply with the dialing-weeks branch, then move into drizzle/migrations with the next
 -- free number. Rules mirror src/lib/dialingWeeks.ts (tested). Idempotent.

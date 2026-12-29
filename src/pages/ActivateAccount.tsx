@@ -1,3 +1,5 @@
+import { PasswordRules } from "@/components/auth/PasswordRules";
+import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { RECOVERY_QUESTIONS } from "@/lib/recoveryQuestions";
@@ -9,6 +11,8 @@ import { Lock, Eye, EyeOff, Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { motion } from "framer-motion";
 import newlightLogo from "@/assets/newlight-logo.jpg";
+import { useFirmBrand } from "@/hooks/useFirmBrand";
+import { FirmMark } from "@/components/firm/FirmMark";
 
 /**
  * First-time client account activation page.
@@ -30,10 +34,15 @@ export default function ActivateAccount() {
   const [loading, setLoading] = useState(false);
   const [rqKey, setRqKey] = useState(RECOVERY_QUESTIONS[0].key);
   const [rqAnswer, setRqAnswer] = useState("");
+  // Dec 26 2026 (Niko): firm team members add their mobile number when they set up their account (used for
+  // two-step sign-in codes by text). Shown only to people who belong to a firm sub-account.
+  const [phone, setPhone] = useState("");
+  const [firmMember, setFirmMember] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [sessionChecked, setSessionChecked] = useState(false);
   const navigate = useNavigate();
   const { setActiveClientId, setViewMode } = useWorkspace();
+  const firmBrand = useFirmBrand(); // Dec 26 2026: invites to a firm show the firm's logo, never NewLight's
 
   // Wait for Supabase to exchange the invite hash token for a session
   useEffect(() => {
@@ -68,16 +77,28 @@ export default function ActivateAccount() {
     }
   }, [sessionChecked, sessionReady, navigate]);
 
+  useEffect(() => {
+    if (!sessionReady) return;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const { data } = await supabase.from("user_roles").select("role, client_id").eq("user_id", user.id);
+      setFirmMember(!!data?.some((r: any) => r.client_id && ["client_owner", "client_team"].includes(String(r.role))));
+    })().catch(() => {});
+  }, [sessionReady]);
+
   const handleActivate = async (e: React.FormEvent) => {
     e.preventDefault();
+    const digits = phone.replace(/\D/g, "");
+    if (firmMember && !(digits.length === 10 || (digits.length === 11 && digits.startsWith("1")))) {
+      toast.error("Enter your mobile number (10 digits)");
+      return;
+    }
     if (password !== confirmPassword) {
       toast.error("Passwords do not match");
       return;
     }
-    if (password.length < 6) {
-      toast.error("Password must be at least 6 characters");
-      return;
-    }
+    { const bad = passwordProblem(password); if (bad) { toast.error(bad); return; } }
 
     setLoading(true);
     const { error } = await supabase.auth.updateUser({ password });
@@ -85,6 +106,11 @@ export default function ActivateAccount() {
       toast.error(error.message);
       setLoading(false);
       return;
+    }
+
+    if (firmMember) {
+      const { error: pe } = await (supabase as any).rpc("firm_set_my_phone", { p_phone: phone });
+      if (pe) toast.error("Account created, but your phone number wasn't saved. Add it in your profile.");
     }
 
     if (rqAnswer.trim().length >= 2) {
@@ -135,12 +161,12 @@ export default function ActivateAccount() {
             "linear-gradient(135deg, hsl(218 35% 6%) 0%, hsl(220 42% 12%) 40%, hsl(215 50% 10%) 70%, hsl(218 35% 6%) 100%)",
         }}
       >
-        <img
+        {firmBrand ? <FirmMark brand={firmBrand} /> : <img
           src={newlightLogo}
           alt="NewLight"
           className="h-14 w-auto object-contain animate-pulse mb-4"
           style={{ filter: "drop-shadow(0 0 30px hsla(211,96%,56%,.4))" }}
-        />
+          />}
         <div className="flex items-center gap-2 text-white/40 text-sm">
           <Loader2 className="h-4 w-4 animate-spin" />
           Verifying your invite…
@@ -183,12 +209,12 @@ export default function ActivateAccount() {
             animate={{ scale: 1 }}
             transition={{ duration: 0.5 }}
           >
-            <img
+            {firmBrand ? <FirmMark brand={firmBrand} /> : <img
               src={newlightLogo}
               alt="NewLight"
               className="h-16 sm:h-20 w-auto object-contain relative z-10"
               style={{ filter: "drop-shadow(0 0 30px hsla(211,96%,56%,.4))" }}
-            />
+              />}
             <div className="absolute -inset-4 rounded-full" style={{
               background: "radial-gradient(circle, hsla(211,96%,60%,.12), transparent 70%)",
             }} />
@@ -242,7 +268,7 @@ export default function ActivateAccount() {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Choose a strong password"
                   required
-                  minLength={6}
+                  minLength={8}
                   className="pl-9 pr-10 bg-white/[0.04] border-white/[0.08] text-white placeholder:text-white/20 h-11 focus:border-[hsla(211,96%,60%,.4)] focus:ring-[hsla(211,96%,60%,.2)] focus:bg-white/[0.06] transition-all"
                 />
                 <button
@@ -253,6 +279,7 @@ export default function ActivateAccount() {
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+              <PasswordRules value={password} />
             </div>
 
             <div>
@@ -267,11 +294,20 @@ export default function ActivateAccount() {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Confirm your password"
                   required
-                  minLength={6}
+                  minLength={8}
                   className="pl-9 bg-white/[0.04] border-white/[0.08] text-white placeholder:text-white/20 h-11 focus:border-[hsla(211,96%,60%,.4)] focus:ring-[hsla(211,96%,60%,.2)] focus:bg-white/[0.06] transition-all"
                 />
               </div>
             </div>
+
+            {firmMember && (
+              <div>
+                <label className="text-[11px] text-white/45 mb-1.5 block font-semibold tracking-wider uppercase">Mobile number</label>
+                <Input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(805) 555-1234" required
+                  className="bg-white/[0.04] border-white/[0.08] text-white placeholder:text-white/20 h-11" />
+                <p className="text-[11px] text-white/35 mt-1">Used for sign-in codes and account alerts. Never shared.</p>
+              </div>
+            )}
 
             <Button
               type="submit"

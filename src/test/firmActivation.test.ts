@@ -34,8 +34,9 @@ import { rolesFor, crmOptions, crmSync, emptyFirm4 as empty2, waitingItems as wa
 describe("firm roles, software and checklist (Dec 14)", () => {
   it("roles fit the firm type", () => {
     expect(rolesFor("insurance")).toContain("Writing agent (producer)");
-    expect(rolesFor("hybrid")).toContain("Broker-dealer supervising principal");
-    expect(rolesFor("ria")).toContain("Paraplanner");
+    // Dec 26 2026: owner, compliance and the salesperson only.
+    for (const t of ["ria", "advisor", "hybrid", "insurance", "recruiter", "agency"] as const) expect(rolesFor(t)).toHaveLength(3);
+    expect(rolesFor("advisor")).toContain("Compliance / supervising principal");
     expect(rolesFor("")).toEqual(rolesFor("ria"));
   });
   it("CRM list and sync level", () => {
@@ -57,5 +58,20 @@ describe("firm roles, software and checklist (Dec 14)", () => {
     expect(f.business_name).toBe("SquarelyLLC");
     expect(f.owner_name).toBe("Mike Gardia");
     expect(f.package).toBe("enterprise");
+  });
+});
+
+import { firmTimezone } from "@/lib/firmActivation";
+describe("firm time zone at activation", () => {
+  it("uses the firm's state, not NewLight's Pacific default", () => {
+    expect(firmTimezone("MA", "America/Los_Angeles")).toBe("America/New_York");
+    expect(firmTimezone("Massachusetts", null)).toBe("America/New_York");
+    expect(firmTimezone("TX", null)).toBe("America/Chicago");
+    expect(firmTimezone("CA", "America/Los_Angeles")).toBe("America/Los_Angeles");
+  });
+  it("keeps a zone someone set on purpose, and falls back when the state is unknown", () => {
+    expect(firmTimezone("MA", "America/Denver")).toBe("America/Denver");
+    expect(firmTimezone("", null)).toBe("America/Los_Angeles");
+    expect(firmTimezone("Ontario", "America/Los_Angeles")).toBe("America/Los_Angeles");
   });
 });

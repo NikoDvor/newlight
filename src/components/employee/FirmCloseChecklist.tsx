@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { closeMissing, closeSteps, firmCoreStage, stepForCore, tickStep, type CloseRecord, type Product } from "@/lib/firmCloseSteps";
 import { defaultTemplate } from "@/lib/firmWorkspace";
+import { consentNeed, consentScript, mayRecord, type ConsentMark } from "@/lib/recordingConsent";
 
 const db = supabase as any;
 
@@ -18,7 +19,9 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
   const firmType = scope?.firmType || null;
   const [open, setOpen] = useState(false);
   const [stages, setStages] = useState<string[]>([]);
-  const [row, setRow] = useState<{ firm_step: string | null; close_record: CloseRecord; close_product: Product } | null>(null);
+  const [row, setRow] = useState<{ firm_step: string | null; close_record: CloseRecord; close_product: Product; state?: string | null } | null>(null);
+  // Recording consent (Dec 23 2026): asked at the start of the next meeting, kept on that meeting.
+  const [meet, setMeet] = useState<{ id: string; starts_at: string; metadata: Record<string, unknown> | null } | null>(null);
   const [uid, setUid] = useState<string | null>(null);
 
   useEffect(() => {
@@ -26,12 +29,15 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
     (async () => {
       const [{ data: t }, { data: l }, { data: u }] = await Promise.all([
         db.from("firm_templates").select("content").eq("kind", "pipeline_stages").maybeSingle(),
-        db.from("nl_bdr_leads").select("firm_step, close_record, close_product").eq("id", leadId).maybeSingle(),
+        db.from("nl_bdr_leads").select("firm_step, close_record, close_product, state").eq("id", leadId).maybeSingle(),
         supabase.auth.getUser(),
       ]);
+      const { data: m } = await db.from("bdr_calendar_events").select("id, starts_at, metadata").eq("lead_id", leadId)
+        .gte("starts_at", new Date(Date.now() - 3 * 3600000).toISOString()).not("attendance", "in", "(cancelled,rescheduled)").order("starts_at").limit(1);
+      setMeet(m?.[0] || null);
       const list = Array.isArray(t?.content) && t.content.length ? (t.content as string[]) : defaultTemplate(firmType, "pipeline_stages");
       setStages(list);
-      setRow({ firm_step: l?.firm_step || stepForCore(firmType, list, pipelineStage), close_record: l?.close_record || {}, close_product: (l?.close_product || null) as Product });
+      setRow({ firm_step: l?.firm_step || stepForCore(firmType, list, pipelineStage), close_record: l?.close_record || {}, close_product: (l?.close_product || null) as Product, state: l?.state || null });
       setUid(u.user?.id || null);
     })().catch(() => {});
   }, [open, leadId, firmType, pipelineStage]);
@@ -59,6 +65,15 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
     if (!row) return;
     if (await save({ close_product: p })) setRow({ ...row, close_product: p });
   };
+  const markConsent = async (answer: "yes" | "no") => {
+    if (!meet) return;
+    const mark: ConsentMark = { at: new Date().toISOString(), by: uid, how: "verbal", answer };
+    const metadata = { ...(meet.metadata || {}), recording_consent: mark };
+    const { error } = await db.from("bdr_calendar_events").update({ metadata }).eq("id", meet.id);
+    if (error) { toast({ title: "Couldn't save", description: error.message, variant: "destructive" }); return; }
+    setMeet({ ...meet, metadata });
+    toast({ title: answer === "yes" ? "Consent saved: you can record" : "Saved: don't record this meeting" });
+  };
   if (!scope || !["ria", "advisor", "hybrid", "insurance"].includes(String(firmType))) return null;
 
   return (
@@ -85,6 +100,24 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
                   </select>
                 </label>
               )}
+              {(() => {
+                const need = consentNeed(row.state, null, row.close_product === "medicare");
+                const mark = (meet?.metadata as any)?.recording_consent as ConsentMark | undefined;
+                return (
+                  <div className="rounded-md border p-3">
+                    <p className="text-xs font-semibold">Recording consent {need === "all_party" ? "· everyone must agree here" : need === "unknown" ? "· state unknown, ask everyone" : "· one-party state, still ask"}</p>
+                    <p className="mt-1 text-[11px] text-muted-foreground">Read before recording: “{consentScript(scope.name, row.close_product === "medicare")}”</p>
+                    {meet ? (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px]">
+                        <span>Next meeting {new Date(meet.starts_at).toLocaleString()}:</span>
+                        <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => markConsent("yes")}>They said yes</Button>
+                        <Button size="sm" variant="outline" className="h-6 text-[11px]" onClick={() => markConsent("no")}>They said no</Button>
+                        <span className={mayRecord(need, mark) ? "text-emerald-500" : "text-amber-500"}>{mark ? `${mark.answer === "yes" ? "Agreed" : "Declined"} ${new Date(mark.at).toLocaleTimeString()}` : ""} · {mayRecord(need, mark) ? "OK to record" : "Don't record yet"}</span>
+                      </div>
+                    ) : <p className="mt-2 text-[11px] text-muted-foreground">No upcoming meeting with this lead.</p>}
+                  </div>
+                );
+              })()}
               <div>
                 <p className="text-xs font-semibold">Records needed before won {missing.length ? <span className="text-amber-500">· {missing.length} to go</span> : <span className="text-emerald-500">· all done</span>}</p>
                 <ul className="mt-2 space-y-2">

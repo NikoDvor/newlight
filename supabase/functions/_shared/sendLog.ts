@@ -6,8 +6,9 @@ import { twilioBase, twilioAuth, twilioKeys } from "./twilioGateway.ts";
 // Test data: anything carrying TEST_MARKER (throwaway "ZZE2E…" firms and people) is never texted, and is only
 // emailed to NewLight's own addresses. The row is still written, with status "suppressed".
 import type { MailAttachment } from "./meetingIcs.ts";
-import { suppressReason } from "./sendRules.ts";
-export { suppressReason, TEST_MARKER } from "./sendRules.ts";
+import { suppressReason, isProspectSend } from "./sendRules.ts";
+import { unsubLink, unsubFooter } from "./unsubscribe.ts";
+export { suppressReason, TEST_MARKER, isProspectSend } from "./sendRules.ts";
 
 const FROM_EMAIL = "NewLight <team@newlightgen.com>";
 const FROM_SMS = "+18555066111";
@@ -35,6 +36,21 @@ const firmIdOf = (meta?: Record<string, unknown>) => {
   return /^[0-9a-f-]{36}$/i.test(v) ? v : null;
 };
 
+/** Dec 28 2026: a firm's do-not-contact list (calls, texts and email together) — null = OK to send. */
+async function firmBlock(clientId: string | null, phone: string | null, email: string | null): Promise<string | null> {
+  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!clientId || !url || !key) return null;
+  try {
+    const res = await fetch(`${url}/rest/v1/rpc/firm_contact_block`, {
+      method: "POST", headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_client_id: clientId, p_phone: phone, p_email: email }),
+    });
+    if (!res.ok) return null;
+    const v = await res.json();
+    return typeof v === "string" && v ? `do not contact: ${v}` : null;
+  } catch { return null; }
+}
+
 export async function deliverEmail(a: {
   to: string; subject: string; html?: string; text?: string; attachments?: MailAttachment[];
   /** Which flow sent it, e.g. "bdr-book", "meeting-sync". */
@@ -44,15 +60,24 @@ export async function deliverEmail(a: {
   /** Firm sends (Dec 23 2026, Phase 2): shown sender name (still NewLight's verified address), where replies go,
    *  and the firm's archive address (Smarsh, Global Relay…) copied on every message. */
   fromName?: string | null; replyTo?: string | null; archiveBcc?: string | null;
+  /** The firm's own verified address (firmFromAddress in _shared/sendingDomain.ts); null = NewLight's address. */
+  fromAddress?: string | null;
 }): Promise<SendResult> {
   const to = String(a.to || "").trim();
   if (!to) return { ok: false, status: "failed", detail: "no recipient" };
   let r: SendResult;
   const okAddr = (x?: string | null) => (x && /^[^\s@<>,;]+@[^\s@<>,;]+\.[a-z]{2,}$/i.test(x.trim()) ? x.trim() : null);
   const fromName = String(a.fromName || "").replace(/[<>"\r\n,;]/g, "").trim().slice(0, 80);
-  const from = fromName ? `${fromName} <team@newlightgen.com>` : FROM_EMAIL;
+  const fromAddr = okAddr(a.fromAddress) || "team@newlightgen.com";
+  const from = fromName ? `${fromName} <${fromAddr}>` : fromAddr === "team@newlightgen.com" ? FROM_EMAIL : fromAddr;
   const replyTo = okAddr(a.replyTo), bcc = okAddr(a.archiveBcc);
-  const why = suppressReason("email", to, `${a.subject}\n${a.text || ""}\n${a.html || ""}\n${a.testContext || ""}`);
+  const prospect = isProspectSend(a.template, a.meta);
+  const firmId = prospect ? firmIdOf(a.meta) : null;
+  const why = suppressReason("email", to, `${a.subject}\n${a.text || ""}\n${a.html || ""}\n${a.testContext || ""}`)
+    || (prospect ? await firmBlock(firmId, null, to) : null);
+  // Firm emails to prospects carry an unsubscribe link and one-click headers (Gmail / Apple Mail).
+  const unsub = firmId ? await unsubLink(Deno.env.get("SUPABASE_URL") || "", firmId, to) : null;
+  if (unsub) { const f = unsubFooter(unsub); if (a.html) a = { ...a, html: a.html.includes("</body>") ? a.html.replace("</body>", `${f.html}</body>`) : a.html + f.html }; a = { ...a, text: (a.text || "") + f.text }; }
   const key = Deno.env.get("RESEND_API_KEY");
   if (why) r = { ok: false, status: "suppressed", detail: why };
   else if (!key) r = { ok: false, status: "failed", detail: "email service key missing" };
@@ -66,6 +91,7 @@ export async function deliverEmail(a: {
           ...(replyTo ? { reply_to: replyTo } : {}), ...(bcc ? { bcc: [bcc] } : {}),
           ...(a.html ? { html: a.html } : {}), ...(a.text ? { text: a.text } : {}),
           ...(a.attachments && a.attachments.length ? { attachments: a.attachments } : {}),
+          ...(unsub ? { headers: { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } } : {}),
         }),
       });
       const body = await res.text().catch(() => "");
@@ -117,6 +143,7 @@ export async function deliverSms(a: {
   if (!to) return { ok: false, status: "failed", detail: "no recipient" };
   let r: SendResult;
   const why = a.block || (await optedOut(to) ? "opted out (replied STOP)" : null)
+    || (isProspectSend(a.template, a.meta) ? await firmBlock(firmIdOf(a.meta), to, null) : null)
     || suppressReason("sms", to, `${a.body}\n${a.testContext || ""}`, { allowTestSms: a.allowTestSms });
   const LOVABLE_API_KEY = twilioKeys().gatewayKey;
   const TWILIO_API_KEY = twilioKeys().connKey;
@@ -127,7 +154,8 @@ export async function deliverSms(a: {
       const res = await fetch(`${twilioBase()}/Messages.json`, {
         method: "POST",
         headers: { ...twilioAuth(LOVABLE_API_KEY, TWILIO_API_KEY), "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ To: to, From: FROM_SMS, Body: a.body }),
+        // Dec 26 2026 (Niko): every text sent for a client firm ends with the STOP line.
+        body: new URLSearchParams({ To: to, From: FROM_SMS, Body: a.meta?.client_id && !/\bstop\b/i.test(a.body) ? `${a.body.trim()} Reply STOP to opt out.` : a.body }),
       });
       const body = await res.text().catch(() => "");
       if (!res.ok) {
