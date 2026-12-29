@@ -30,9 +30,9 @@ describe("Activation Meeting (4) activation queue", () => {
     const q = activationQueue([d("old", "a", { paid_signed_at: "2026-11-01T00:00:00Z" }), d("new", "a", { fully_activated_at: "2026-12-12T00:00:00Z" })], [c("a", { firm_type: "ria" })]);
     expect(q).toEqual([]);
   });
-  it("new calendars open weekdays 9 to 5", () => {
-    expect(BUSINESS_HOURS.mon).toEqual({ enabled: true, start: "09:00", end: "17:00" });
-    expect(BUSINESS_HOURS.sun.enabled).toBe(false);
+  it("new calendars open 24/7 (Dec 29 2026)", () => {
+    expect(BUSINESS_HOURS.mon).toEqual({ enabled: true, start: "00:00", end: "23:59" });
+    expect(BUSINESS_HOURS.sun).toEqual({ enabled: true, start: "00:00", end: "23:59" });
   });
   it("lists a paid prospect's Discovery Meeting (1) demo account (it becomes theirs), but never an unpaid one or a plain demo", () => {
     const q = activationQueue(

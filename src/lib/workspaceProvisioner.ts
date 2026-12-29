@@ -93,12 +93,12 @@ export async function provisionWorkspaceDefaults(clientId: string, options: {
       }).select().single();
 
       if (cal) {
-        const dayInserts = [1, 2, 3, 4, 5].map(day => ({
+        const dayInserts = [0, 1, 2, 3, 4, 5, 6].map(day => ({
           client_id: clientId,
           calendar_id: cal.id,
           day_of_week: day,
-          start_time: "09:00",
-          end_time: "17:00",
+          start_time: "00:00",
+          end_time: "23:59",
           slot_interval_minutes: 30,
           is_active: true,
         }));

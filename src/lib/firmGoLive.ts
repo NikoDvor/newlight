@@ -53,11 +53,11 @@ export async function loadActivationQueue(): Promise<QueueRow[]> {
   return activationQueue((deals || []) as QueueDeal[], (clients || []) as QueueClient[]);
 }
 
-/** Weekday business hours for a new calendar (a blank calendar would otherwise be open around the clock). */
+/** Hours for a new calendar. Dec 29 2026 (Niko): every calendar starts open 24/7; people narrow it in My calendar → Settings. */
 export const BUSINESS_HOURS = Object.fromEntries(["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map((d) =>
-  [d, { enabled: !["sat", "sun"].includes(d), start: "09:00", end: "17:00" }]));
+  [d, { enabled: true, start: "00:00", end: "23:59" }]));
 
-/** A person's calendar and booking link in a firm: the existing one, or a new one (weekdays 9-5). Returns its link name. */
+/** A person's calendar and booking link in a firm: the existing one, or a new one (open 24/7). Returns its link name. */
 export async function ensureFirmCalendar(a: { clientId: string; userId: string; name: string; timezone?: string | null }): Promise<string | null> {
   const { data: cal } = await db.from("firm_bdr_calendars").select("id, booking_slug").eq("client_id", a.clientId).eq("user_id", a.userId).eq("is_template", false).limit(1).maybeSingle();
   if (cal) return cal.booking_slug || null;
