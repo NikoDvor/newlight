@@ -180,7 +180,7 @@ export default function PackagePayCard({ token, deal, plan, enabled, onChanged }
           Pay {money(firstAmount, true)} setup by card
         </Button>
       )}
-      {!isWireFirst && !paid && !clearing && <p className="mt-2 text-[11px] text-muted-foreground">Charged now. The same card is saved and charged automatically for each monthly payment on your schedule above. You can choose a bank account (ACH) instead on the next screen.</p>}
+      {!isWireFirst && !paid && !clearing && <p className="mt-2 text-[11px] text-muted-foreground">Charged now. Your card is saved and charged automatically for every monthly payment on your schedule above.</p>}
 
       {isWireFirst && !paid && !first && (
         <Button onClick={() => call("plan_pay")} disabled={!!busy || awaitingApproval} className="w-full sm:w-auto">

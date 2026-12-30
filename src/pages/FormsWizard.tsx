@@ -318,6 +318,21 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
     };
   };
 
+  // Dec 29 2026 (Niko): admins' "Take payment" switch on Pay & Sign (3). Same as the client's Pay now switch:
+  // it flips crm_deals.terms.payment on the same link (no new link). Off = nothing charged, they only sign.
+  const [payBusy, setPayBusy] = useState(false);
+  const takePayment = (deal?.terms as any)?.payment !== false;
+  const setTakePayment = async (on: boolean) => {
+    if (!deal) return;
+    if (["paid", "paid_signed", "no_charge", "signed"].includes(String(deal.pay_sign_status || ""))) { toast.error("They've already paid or signed."); return; }
+    setPayBusy(true);
+    const { count } = await db.from("nl_billing_schedule").select("id", { count: "exact", head: true }).eq("deal_id", deal.id).in("status", ["paid", "clearing", "processing"]);
+    if ((count ?? 0) > 0) { toast.error("A payment has already been made."); setPayBusy(false); return; }
+    const { error } = await db.from("crm_deals").update({ terms: { ...((deal.terms as any) || {}), payment: on } }).eq("id", deal.id);
+    if (error) toast.error(error.message); else { toast.success(on ? "Payment on" : "Payment off · nothing charged, they only sign"); await load(); }
+    setPayBusy(false);
+  };
+
   // ── submit, in order ──
   const submit = async () => {
     setWorking(true);
@@ -439,6 +454,14 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
         <div className={box}>
           <p className="text-sm font-bold text-white">Pay & Sign (3)</p>
           <p className="mt-0.5 text-xs text-white/55">Do it with the client: open it on your screen share, or send it, and they pay and sign. This step turns done by itself once they have.</p>
+          {admin && (
+            <button type="button" disabled={payBusy} onClick={() => setTakePayment(!takePayment)}
+              className={`mt-3 flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left disabled:opacity-50 ${takePayment ? "border-sky-400/40 bg-sky-400/[0.07]" : "border-amber-400/40 bg-amber-400/[0.07]"}`}>
+              <span><span className="block text-[12.5px] font-semibold text-white">Take payment (admin)</span>
+                <span className="block text-[10.5px] text-white/50">{takePayment ? "On: they pay the setup by card; the card is charged automatically for every monthly payment" : "Off: nothing charged today, they only sign. Same link. Bill them later from Billing."}</span></span>
+              {payBusy ? <Loader2 className="h-4 w-4 animate-spin text-white/60" /> : <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${takePayment ? "bg-sky-500" : "bg-white/15"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${takePayment ? "left-[18px]" : "left-0.5"}`} /></span>}
+            </button>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             <a href={payUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"><ExternalLink className="h-3.5 w-3.5" />Open Pay & Sign with the client</a>
             <button onClick={async () => { await navigator.clipboard.writeText(payUrl); toast.success("Link copied"); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/5"><Copy className="h-3.5 w-3.5" />Copy link</button>
