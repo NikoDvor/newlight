@@ -59,21 +59,35 @@ export const isPast = (s: FormStep) => s.state === "done" || s.state === "skippe
 export const nextForm = (steps: FormStep[]) => steps.find((s) => !isPast(s))?.n ?? null;
 
 /**
- * Which forms can be ticked to fill in this wizard session. A form is fillable when it isn't done or skipped and the
- * form before it is done, skipped, or ticked in this same session (filling them together).
+ * Forms that are done but may be changed and re-sent (Dec 29 2026, Niko): Onboarding Prep (2) after it was sent, as long
+ * as Pay & Sign (3) isn't paid, signed or skipped yet. Re-sending it updates the deal and makes a new agreement and Pay &
+ * Sign link (close-prep-submit expires the old one and refuses once the client signed or paid).
  */
-export function canSelect(n: FormNo, steps: FormStep[], selected: FormNo[]): boolean {
+export function editableForms(steps: FormStep[], payStatus?: string | null): FormNo[] {
+  const s2 = steps[1], s3 = steps[2];
+  if (!s2 || s2.state !== "done" || s2.how !== "Sent") return [];
+  if (s3 && isPast(s3)) return [];
+  if (["signed", "paid", "paid_signed", "no_charge"].includes(String(payStatus || ""))) return [];
+  return [2];
+}
+
+/**
+ * Which forms can be ticked to fill in this wizard session. A form is fillable when it isn't done or skipped and the
+ * form before it is done, skipped, or ticked in this same session (filling them together), or when it's in `editable`.
+ */
+export function canSelect(n: FormNo, steps: FormStep[], selected: FormNo[], editable: FormNo[] = []): boolean {
   const s = steps[n - 1];
+  if (editable.includes(n)) return true;
   if (!s || isPast(s)) return false;
   if (n === 1) return true;
   return isPast(steps[n - 2]) || selected.includes((n - 1) as FormNo);
 }
 
 /** Toggles a form; un-ticking one also un-ticks the later ones that needed it. */
-export function toggleForm(n: FormNo, steps: FormStep[], selected: FormNo[]): FormNo[] {
-  if (!selected.includes(n)) return canSelect(n, steps, selected) ? ([...selected, n].sort() as FormNo[]) : selected;
+export function toggleForm(n: FormNo, steps: FormStep[], selected: FormNo[], editable: FormNo[] = []): FormNo[] {
+  if (!selected.includes(n)) return canSelect(n, steps, selected, editable) ? ([...selected, n].sort() as FormNo[]) : selected;
   const kept: FormNo[] = [];
-  for (const x of [...selected].sort() as FormNo[]) if (x !== n && canSelect(x, steps, kept)) kept.push(x);
+  for (const x of [...selected].sort() as FormNo[]) if (x !== n && canSelect(x, steps, kept, editable)) kept.push(x);
   return kept;
 }
 

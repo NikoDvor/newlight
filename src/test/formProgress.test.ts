@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canSelect, formProgress, missingFields, nextForm, sectionState, toggleForm, type FieldDef } from "@/lib/formProgress";
+import { canSelect, editableForms, formProgress, missingFields, nextForm, sectionState, toggleForm, type FieldDef } from "@/lib/formProgress";
 
 const at = "2026-12-17T10:00:00Z";
 const states = (p: Parameters<typeof formProgress>[0]) => formProgress(p).map((s) => s.state);
@@ -63,5 +63,31 @@ describe("sections", () => {
     expect(sectionState(f, { name: "Sam", email: "bad" })).toBe("partial");
     expect(sectionState(f, { name: "Sam", email: "sam@x.com" })).toBe("complete");
     expect(missingFields(f, { name: "Sam", email: "bad" })).toEqual(["Email"]);
+  });
+});
+
+describe("changing a sent Onboarding Prep (2)", () => {
+  const sent = formProgress({ discoveryAt: "2026-12-29T10:00:00Z", prepAt: "2026-12-29T11:00:00Z" });
+  it("is editable until Pay & Sign is paid, signed or skipped", () => {
+    expect(editableForms(sent, "pending")).toEqual([2]);
+    expect(canSelect(2, sent, [], editableForms(sent, "pending"))).toBe(true);
+    expect(canSelect(2, sent, [])).toBe(false);
+    expect(editableForms(sent, "signed")).toEqual([]);
+    expect(editableForms(sent, "paid_signed")).toEqual([]);
+    expect(editableForms(sent, "no_charge")).toEqual([]);
+    const paid = formProgress({ discoveryAt: "2026-12-29T10:00:00Z", prepAt: "2026-12-29T11:00:00Z", paidSignedAt: "2026-12-29T12:00:00Z" });
+    expect(editableForms(paid, null)).toEqual([]);
+    const skipped3 = formProgress({ prepAt: "2026-12-29T11:00:00Z", marks: [{ form: 3, status: "skipped", reason: "No charge", created_at: "2026-12-29T12:00:00Z" }] });
+    expect(editableForms(skipped3, null)).toEqual([]);
+  });
+  it("needs Onboarding Prep to have actually been sent", () => {
+    const notSent = formProgress({ marks: [{ form: 2, status: "skipped", reason: "x", created_at: "2026-12-29T12:00:00Z" }] });
+    expect(editableForms(notSent, null)).toEqual([]);
+    expect(editableForms(formProgress({}), null)).toEqual([]);
+  });
+  it("toggles the editable form on and off", () => {
+    const ed = editableForms(sent, "pending");
+    expect(toggleForm(2, sent, [], ed)).toEqual([2]);
+    expect(toggleForm(2, sent, [2], ed)).toEqual([]);
   });
 });

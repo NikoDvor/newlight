@@ -21,7 +21,7 @@ import { commissionEligibility, FIRM_TYPE_LABEL } from "@/lib/commissionEligibil
 import { firmTypeFromNiche } from "@/lib/firmActivation";
 import { usePackageDefaults } from "@/components/packages/PlanPreview";
 import {
-  FORMS, canSelect, formProgress, isPast, missingFields, nextForm, sectionState, toggleForm,
+  FORMS, canSelect, editableForms, formProgress, isPast, missingFields, nextForm, sectionState, toggleForm,
   type FieldDef, type FormMark, type FormNo, type FormStep,
 } from "@/lib/formProgress";
 
@@ -34,8 +34,33 @@ interface Lead {
   id: string; user_id: string | null; business_name: string | null; owner_name: string | null; email: string | null; phone: string | null;
   website: string | null; city: string | null; state: string | null; pipeline_stage: string | null; crm_deal_id: string | null;
   skipped_discovery: boolean | null; provisioned_client_id: string | null;
+  has_sales_team?: boolean | null; sales_team_size?: string | null; customer_notes?: string | null;
 }
-interface Deal { id: string; close_prep_completed_at: string | null; paid_signed_at: string | null; pay_sign_status: string | null; fully_activated_at: string | null; service_agreement_envelope_id: string | null }
+interface Deal {
+  id: string; close_prep_completed_at: string | null; paid_signed_at: string | null; pay_sign_status: string | null; fully_activated_at: string | null; service_agreement_envelope_id: string | null;
+  package?: string | null; avg_client_value?: number | null; billing_cadence?: string | null; payment_plan?: boolean | null; initial_fee?: number | null;
+  recurring_fee?: number | null; pricing_model?: string | null; commission_rate?: number | null; commission_rate_ongoing?: number | null; terms?: any;
+}
+const DEAL_COLS = "id, close_prep_completed_at, paid_signed_at, pay_sign_status, fully_activated_at, service_agreement_envelope_id, retainer_kpi, closing_notes, closer_name, package, avg_client_value, billing_cadence, payment_plan, initial_fee, recurring_fee, pricing_model, commission_rate, commission_rate_ongoing, terms";
+
+/** Dec 29 2026: a sent Onboarding Prep (2) opened again starts from what was sent, custom prices kept. */
+function planFromDeal(base: PlanState, d: Deal): PlanState {
+  const t = d.terms || {};
+  const pkg = (["growth", "command_center", "enterprise"].includes(String(d.package)) ? d.package : base.pkg) as PlanState["pkg"];
+  return {
+    ...base, pkg,
+    avgClient: Number(d.avg_client_value) || base.avgClient,
+    setup: Number(d.initial_fee) || base.setup, editSetup: d.initial_fee != null,
+    monthly: Number(d.recurring_fee) || base.monthly, editMonthly: d.recurring_fee != null,
+    cadence: (d.billing_cadence === "annual" ? "annual" : "monthly") as PlanState["cadence"],
+    paymentPlan: !!d.payment_plan,
+    ongoing: (pkg === "growth" && d.pricing_model === "commission" ? "commission" : "retainer") as PlanState["ongoing"],
+    commissionRate: Number(d.commission_rate) || base.commissionRate,
+    commissionRateOngoing: Number(d.commission_rate_ongoing) || base.commissionRateOngoing,
+    payment: t.payment !== false, agreement: t.agreement !== false, recurring: t.recurring !== false,
+    taxOn: Number(t.tax_rate) > 0, taxRate: Number(t.tax_rate) > 0 ? Number(t.tax_rate) : base.taxRate,
+  };
+}
 
 const PROSPECT: FieldDef[] = [
   { k: "owner_name", l: "Their name", required: true }, { k: "business_name", l: "Business", required: true },
@@ -147,14 +172,14 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
   const load = useCallback(async () => {
     if (isNew) { setLead(null); setOwnerId(admin ? null : userId); return; }
     setLoading(true);
-    const { data: l } = await db.from("nl_bdr_leads").select("id, user_id, business_name, owner_name, email, phone, website, city, state, niche, pipeline_stage, crm_deal_id, skipped_discovery, provisioned_client_id").eq("id", leadId).maybeSingle();
+    const { data: l } = await db.from("nl_bdr_leads").select("id, user_id, business_name, owner_name, email, phone, website, city, state, niche, pipeline_stage, crm_deal_id, skipped_discovery, provisioned_client_id, has_sales_team, sales_team_size, customer_notes").eq("id", leadId).maybeSingle();
     if (!l) { setLoading(false); setLead(null); return; }
     setLead(l); setOwnerId(l.user_id);
     setP({ owner_name: l.owner_name || "", business_name: l.business_name || "", email: l.email || "", phone: l.phone || "", website: l.website || "", city: l.city || "", state: l.state || "" });
     const [{ data: ev }, { data: mk }, { data: d }] = await Promise.all([
       db.from("bdr_calendar_events").select("starts_at, attendance").eq("lead_id", l.id).eq("meeting_kind", "discovery").order("starts_at", { ascending: true }).limit(20),
       db.from("nl_lead_form_marks").select("form, status, reason, created_at").eq("lead_id", l.id),
-      l.crm_deal_id ? db.from("crm_deals").select("id, close_prep_completed_at, paid_signed_at, pay_sign_status, fully_activated_at, service_agreement_envelope_id, retainer_kpi, closing_notes, closer_name").eq("id", l.crm_deal_id).maybeSingle() : { data: null },
+      l.crm_deal_id ? db.from("crm_deals").select(DEAL_COLS).eq("id", l.crm_deal_id).maybeSingle() : { data: null },
     ]);
     setDiscoveryAt(((ev || []) as any[]).find((e) => !["cancelled", "canceled", "rescheduled"].includes(e.attendance || ""))?.starts_at || null);
     setMarks((mk || []) as FormMark[]);
@@ -201,6 +226,21 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
     paidSignedAt: deal?.paid_signed_at || (deal?.pay_sign_status === "paid_signed" ? deal?.close_prep_completed_at || "" : null),
     activatedAt: deal?.fully_activated_at, marks,
   }).slice(0, maxForm), [discoveryAt, lead, deal, marks, maxForm]);
+  // Dec 29 2026 (Niko): a sent Onboarding Prep (2) can be opened again and re-sent until the client pays or signs.
+  const editable = useMemo(() => (isNew ? [] : editableForms(progress, deal?.pay_sign_status)), [isNew, progress, deal]);
+  const editing2 = selected.includes(2) && editable.includes(2);
+  const [prefilled, setPrefilled] = useState(false);
+  useEffect(() => {
+    if (!editing2 || prefilled || !deal || !plan) return;
+    setPlan(planFromDeal(plan, deal));
+    if (lead?.has_sales_team != null) setTeam(lead.has_sales_team ? "yes" : "no");
+    if (lead?.sales_team_size) setTeamSize(lead.sales_team_size);
+    const notes = String(lead?.customer_notes || "");
+    const yes = notes.lastIndexOf("Compliance restrictions: yes"), no = notes.lastIndexOf("Compliance restrictions: no");
+    if (yes >= 0 || no >= 0) setCompliance(yes > no ? "yes" : "no");
+    setPrefilled(true);
+  }, [editing2, prefilled, deal, plan, lead]);
+  useEffect(() => { if (!editing2) setPrefilled(false); }, [editing2]);
 
   // the wizard's pages for this session
   const pages: StepKey[] = useMemo(() => {
@@ -313,7 +353,7 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
         } });
         const err = (error as any)?.message || (data as any)?.error; if (err) throw new Error(`Onboarding Prep (2): ${err}`);
         if ((data as any)?.envelope_share_token) setShareToken((data as any).envelope_share_token);
-        log.push(f2Meet ? "Onboarding Prep (2) sent · closing meeting booked" : "Onboarding Prep (2) sent (no closing meeting)");
+        log.push(editing2 ? "Onboarding Prep (2) updated · a new Pay & Sign link replaces the old one" : f2Meet ? "Onboarding Prep (2) sent · closing meeting booked" : "Onboarding Prep (2) sent (no closing meeting)");
         // Dec 18 2026: Payment and Agreement both off → Pay & Sign is skipped and they're Won · no charge.
         const t = termsOf(plan);
         if (!t.payment && !t.agreement) {
@@ -417,13 +457,14 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
           <div className="mt-3 grid gap-2 sm:grid-cols-3">
             {progress.filter((s) => s.n <= 2).map((s) => {
               const sel = selected.includes(s.n);
-              const ok = isNew ? (s.n === 1 || selected.includes((s.n - 1) as FormNo)) : canSelect(s.n, progress, selected);
-              const past = !isNew && isPast(s);
+              const ok = isNew ? (s.n === 1 || selected.includes((s.n - 1) as FormNo)) : canSelect(s.n, progress, selected, editable);
+              const canEdit = editable.includes(s.n);
+              const past = !isNew && isPast(s) && !canEdit;
               return (
-                <button key={s.n} disabled={past || (!ok && !sel)} onClick={() => setSelected(isNew ? (sel ? selected.filter((x) => x < s.n) : ok ? [...selected, s.n].sort() as FormNo[] : selected) : toggleForm(s.n, progress, selected))}
+                <button key={s.n} disabled={past || (!ok && !sel)} onClick={() => setSelected(isNew ? (sel ? selected.filter((x) => x < s.n) : ok ? [...selected, s.n].sort() as FormNo[] : selected) : toggleForm(s.n, progress, selected, editable))}
                   className={`flex items-center gap-2 rounded-xl border p-3 text-left text-sm ${sel ? "border-sky-400/60 bg-sky-400/10 text-white" : past ? "border-white/5 text-white/30" : ok ? "border-white/15 text-white/80 hover:bg-white/5" : "border-white/5 text-white/30"}`}>
                   <span className={`grid h-5 w-5 place-items-center rounded border ${sel ? "border-sky-300 bg-sky-400 text-[hsl(218,40%,10%)]" : "border-white/25"}`}>{sel && <Check className="h-3.5 w-3.5" />}</span>
-                  <span className="flex-1">{s.name}<span className="block text-[11px] text-white/40">{past ? (s.state === "done" ? "Done" : "Skipped") : ok ? "Ready" : "Locked"}</span></span>
+                  <span className="flex-1">{s.name}<span className="block text-[11px] text-white/40">{canEdit ? "Done · tick to change and re-send" : past ? (s.state === "done" ? "Done" : "Skipped") : ok ? "Ready" : "Locked"}</span></span>
                 </button>
               );
             })}
@@ -485,7 +526,8 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
 
           {step === "f2" && (
             <div className="space-y-4">
-              <p className="text-sm font-bold text-white">Onboarding Prep (2)</p>
+              <p className="text-sm font-bold text-white">Onboarding Prep (2){editing2 && <span className="font-normal text-white/45"> · changing what was sent</span>}</p>
+              {editing2 && <p className="rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2 text-[12px] text-amber-100">This starts from what was sent. Saving updates the deal and makes a new agreement and Pay & Sign link; the old link stops working, so send them the new one.</p>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <div><span className="mb-1 block text-[11px] text-white/55">Do they have a sales team? *</span>
                   <div className="flex gap-2">{(["yes", "no"] as const).map((v) => <button key={v} onClick={() => setTeam(v)} className={`flex-1 rounded-lg border px-3 py-2 text-sm ${team === v ? "border-sky-400 bg-sky-400/15 text-white" : "border-white/10 text-white/60"}`}>{v === "yes" ? "Yes" : "No"}</button>)}</div>
