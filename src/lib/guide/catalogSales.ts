@@ -120,7 +120,7 @@ export const SALES: GuideEntry[] = [
   {
     paths: ["/employee/todos"], title: "My To-do List",
     summary: "Your tasks for any day or period: add one, set a reminder, make it repeat or mark it urgent.",
-    steps: [{ find: "Day", title: "Any period", body: "Day through All time. Add a task at the top; filter by urgent, Claude's, manual or repeating." }],
+    steps: [{ find: "Day", title: "Any period", body: "Day through All time. Add a task at the top; filter by urgent, NewLight's AI, manual or repeating." }],
     qa: [{ q: "Where is my to-do list?", a: "My Account → My To-do List.", k: ["todo", "to do", "tasks", "reminder"] }],
     keywords: ["to-do", "tasks", "reminders"],
   },

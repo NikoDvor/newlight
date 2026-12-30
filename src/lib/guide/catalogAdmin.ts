@@ -8,7 +8,7 @@ export const ADMIN: GuideEntry[] = [
     steps: [
       { find: "Today's pipeline · live", title: "The pipeline belt", body: "Cold → Warm → Hot → Won, live for today. Tap a color to open the leads at that stage." },
       { find: "Pipeline Revenue Opportunity", title: "Money in the pipeline", body: "Warm and Hot leads times the average deal: what the pipeline is worth right now." },
-      { find: "#dash-todos", title: "Your to-do list", body: "Your tasks for any period. Purple items come from Claude, yellow are manual, blue repeat and red are urgent. Add one at the top." },
+      { find: "#dash-todos", title: "Your to-do list", body: "Your tasks for any period. Purple items come from NewLight's AI, yellow are manual, blue repeat and red are urgent. Add one at the top." },
       { find: "#dash-contribution", title: "What we brought our clients", body: "Visitors, leads, meetings, clients and confirmed revenue that came from NewLight's work, for every client, and whether their tracking is set up." },
       { find: "#dash-meetings", title: "Meetings & tasks", body: "Every sales meeting and task for the day you pick, and what happened at each one." },
       { find: "#dash-noshows", title: "No-shows", body: "Meetings people missed, waiting to be rebooked." },
