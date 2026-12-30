@@ -31,6 +31,13 @@ export default function AdminDealDetail() {
   const { dealId } = useParams();
   const navigate = useNavigate();
   const [deal, setDeal] = useState<any>(null);
+  // Dec 29 2026 (Niko): package deals change through Onboarding Prep (2) in the Forms wizard, which re-sends it.
+  const [formsLeadId, setFormsLeadId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!dealId) return;
+    (supabase as any).from("nl_bdr_leads").select("id").eq("crm_deal_id", dealId).limit(1).maybeSingle()
+      .then(({ data }: any) => setFormsLeadId(data?.id || null));
+  }, [dealId]);
   const [meetings, setMeetings] = useState<any[]>([]);
   const [proposals, setProposals] = useState<any[]>([]);
   const [tasks, setTasks] = useState<any[]>([]);
@@ -363,6 +370,11 @@ export default function AdminDealDetail() {
                 <Button size="sm" onClick={saveTerms} disabled={termsSaving} className="w-full">
                   {termsSaving ? "Saving…" : "Save Changes"}
                 </Button>
+                {deal?.package && formsLeadId && !["signed", "paid", "paid_signed"].includes(String(deal?.pay_sign_status || "")) && (
+                  <button type="button" onClick={() => navigate(`/admin/forms-wizard/${formsLeadId}`)} className="w-full text-[11px] text-sky-300 underline">
+                    Change the package or price: open Forms and tick Onboarding Prep (2)
+                  </button>
+                )}
               </>
             )}
           </CardContent>
