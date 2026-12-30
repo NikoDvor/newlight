@@ -326,7 +326,7 @@ export default function FirmAdminLayout() {
           {firm.is_demo && (
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs sm:px-6" style={{ background: "hsla(38,92%,50%,.10)", borderColor: "hsla(38,92%,55%,.35)" }}>
               <Eye className="h-3.5 w-3.5 text-amber-300" />
-              <span className="flex-1 min-w-[200px] text-white/85"><b>{salesmanDemo ? "View-only demo" : "Demo"}</b> of {firm.business_name.replace(/\s*·\s*\w[\w ]*\(Demo\)$/, "")}'s account, with sample clients.</span>
+              <span className="flex-1 min-w-[200px] text-white/85"><b>{salesmanDemo ? "View-only demo" : "Demo"}</b> of {firm.business_name.replace(/\s*·\s*\w[\w ]*\(Demo\)$/, "")}'s account, {firmType === "recruiter" ? "with sample Dialer leads" : "with sample clients"}.</span>
               {fullDemo && (
                 <span className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border border-white/15 p-0.5" role="tablist" aria-label="Show as package">
                   <span className="hidden px-1.5 text-white/55 sm:inline">Show as</span>
