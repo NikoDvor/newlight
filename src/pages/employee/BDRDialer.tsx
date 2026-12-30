@@ -26,7 +26,7 @@ import CallScript from "@/components/employee/CallScript";
 import { FirmCallScript } from "@/components/employee/FirmCallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
 import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, outcomesForLead, RECRUITER_CANDIDATE_OUTCOMES, leadCallStats } from "@/lib/bdrOutcomes";
-import { signalDetail, laneLine, type SignalDetail } from "@/lib/signalDetail";
+import { signalDetail, laneLine, recruiterFit, LANE_LABEL, type SignalDetail } from "@/lib/signalDetail";
 import { afterFirmOutcome } from "@/lib/firmOutcomeHook";
 import { getAccountScope } from "@/lib/accountScope";
 import { TIER_LABEL } from "@/lib/signalLeads"
@@ -173,6 +173,11 @@ function NotesCell({ initial, onSave }: { initial: string; onSave: (v: string) =
 // #, Business, Decision makers, Front desk, Location, AUM, Empl., Calls, Website, Booking, Called, Outcome, Notes
 const DIALER_COLS = [48, 220, 250, 170, 140, 96, 76, 110, 210, 110, 96, 260, 320];
 const DIALER_TABLE_WIDTH = DIALER_COLS.reduce((a, b) => a + b, 0);
+// Dec 29 2026 (Niko): recruiter accounts get their own columns — #, Lead, Outcome (right after the name, so it's
+// reachable on a phone), Contacts (decision makers or the candidate, every number tappable), Role & fit, Location,
+// AUM, Staff, Calls, Called, Notes. Front Desk, Website and Booking Sys are NewLight's own selling columns.
+const RECRUITER_COLS = [48, 250, 230, 260, 280, 120, 96, 76, 110, 110, 300];
+const RECRUITER_TABLE_WIDTH = RECRUITER_COLS.reduce((a, b) => a + b, 0);
 
 export default function BDRDialer() {
   // Dec 23 2026: a recruiter account logs recruiting outcomes (bdrOutcomes.ts outcomesFor).
@@ -1289,11 +1294,27 @@ export default function BDRDialer() {
           style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain", touchAction: "pan-x pan-y" }}
         >
           {/* Fixed column widths: the table's width never changes as more rows load, so the sideways scroll range stays put. */}
-          <table className="text-sm border-collapse" style={{ tableLayout: "fixed", width: DIALER_TABLE_WIDTH, minWidth: DIALER_TABLE_WIDTH, maxWidth: DIALER_TABLE_WIDTH }}>
-            <colgroup>{DIALER_COLS.map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
+          <table className="text-sm border-collapse" style={{ tableLayout: "fixed", width: isRecruiterAcct ? RECRUITER_TABLE_WIDTH : DIALER_TABLE_WIDTH, minWidth: isRecruiterAcct ? RECRUITER_TABLE_WIDTH : DIALER_TABLE_WIDTH, maxWidth: isRecruiterAcct ? RECRUITER_TABLE_WIDTH : DIALER_TABLE_WIDTH }}>
+            <colgroup>{(isRecruiterAcct ? RECRUITER_COLS : DIALER_COLS).map((w, i) => <col key={i} style={{ width: w }} />)}</colgroup>
             <thead className="sticky top-0 z-30" style={{ background: "hsl(215,35%,12%)" }}>
               <tr className="text-left text-[10px] uppercase tracking-wider text-white/55">
                 <th className="px-3 py-3 font-semibold border-b border-white/10 w-10 min-w-[40px] max-w-[40px] sticky left-0 z-40" style={{ background: "hsl(215,35%,12%)", boxShadow: "1px 0 0 rgba(255,255,255,.08)" }}>#</th>
+                {isRecruiterAcct ? (<>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10" style={{ background: "hsl(215,35%,12%)" }}>Lead</th>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10">Outcome</th>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10">Contacts</th>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10">Role &amp; fit</th>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10">Location</th>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10">
+                    <button type="button" onClick={() => setAumSort(s => s === "off" ? "asc" : s === "asc" ? "desc" : "off")}
+                      className={`inline-flex items-center gap-0.5 uppercase tracking-wider ${aumSort !== "off" ? "text-[hsl(197,100%,70%)]" : ""}`}
+                      title="Sort by firm size (AUM)">AUM{aumSort === "asc" ? " ↑" : aumSort === "desc" ? " ↓" : " ↕"}</button>
+                  </th>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10">Staff</th>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10">Calls</th>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10 text-center">Called</th>
+                  <th className="px-3 py-3 font-semibold border-b border-white/10">Notes</th>
+                </>) : (<>
                 <th className="px-3 py-3 font-semibold border-b border-white/10 min-w-[200px]" style={{ background: "hsl(215,35%,12%)" }}>Business Name</th>
                 <th className="px-3 py-3 font-semibold border-b border-white/10 min-w-[180px]">Decision Makers</th>
                 <th className="px-3 py-3 font-semibold border-b border-white/10 min-w-[140px]">Front Desk</th>
@@ -1310,12 +1331,13 @@ export default function BDRDialer() {
                 <th className="px-3 py-3 font-semibold border-b border-white/10 text-center w-16">Called</th>
                 <th className="px-3 py-3 font-semibold border-b border-white/10 w-[260px]">Outcome</th>
                 <th className="px-3 py-3 font-semibold border-b border-white/10 min-w-[320px]">Notes</th>
+                </>)}
               </tr>
             </thead>
             <tbody>
               {visibleLeads.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="text-center text-white/40 py-12 text-xs">No leads in this list.</td>
+                  <td colSpan={isRecruiterAcct ? RECRUITER_COLS.length : 13} className="text-center text-white/40 py-12 text-xs">No leads in this list.</td>
                 </tr>
               ) : visibleLeads.slice(0, renderCount).map((lead, i) => {
                 const current = latestOutcomeByLead[lead.id] || "";
@@ -1324,6 +1346,69 @@ export default function BDRDialer() {
                 const isPool = !!lead.pool_firm_id;
                 const sd = lead.signal_pool_id ? sigDet[lead.signal_pool_id] : undefined;
                 const rowOutcomes = outcomesForLead(getAccountScope()?.firmType, lead);
+                const outcomeCell = (
+                    <td className="px-3 py-3 border-b border-white/5">
+                      {current && (
+                        <div className="mb-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold truncate" style={{ background: "hsla(211,96%,56%,.18)", color: "hsl(211,96%,78%)" }} title={`Last outcome: ${current}`}>
+                          {current}
+                        </div>
+                      )}
+                      <select
+                        value={current}
+                        onClick={(e) => e.stopPropagation()}
+                        disabled={savingId === lead.id}
+                        onChange={(e) => setOutcomeFor(lead, e.target.value)}
+                        className={`w-full bg-transparent text-white text-xs px-2 py-2 rounded border ${inboundFor === lead.id ? "border-violet-400/70" : "border-white/10"} hover:border-white/20 focus:border-[hsl(211,96%,56%)] focus:outline-none cursor-pointer`}
+                        style={{ background: current ? "hsla(211,96%,56%,.08)" : "hsla(0,0%,100%,.02)" }}
+                      >
+                        <option value="" className="bg-[hsl(220,35%,12%)]">— Select outcome —</option>
+                        {current && !rowOutcomes.some(o => o.label === current) && (
+                          <option value={current} className="bg-[hsl(220,35%,12%)]">{current}</option>
+                        )}
+                        <optgroup label="No Contact">
+                          {rowOutcomes.filter(o => o.category === "no_contact").map(o => (
+                            <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Positive">
+                          {rowOutcomes.filter(o => o.category === "positive").map(o => (
+                            <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Objections">
+                          {rowOutcomes.filter(o => o.category === "objection").map(o => (
+                            <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Closed">
+                          {rowOutcomes.filter(o => o.category === "closed").map(o => (
+                            <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
+                          ))}
+                        </optgroup>
+                      </select>
+                      <button type="button" onClick={(e) => { e.stopPropagation(); setInboundFor(inboundFor === lead.id ? null : lead.id); }}
+                        className={`mt-1 text-[10px] ${inboundFor === lead.id ? "text-violet-300 font-semibold" : "text-white/40 hover:text-white/70"}`}
+                        title="They called you: the outcome you pick next is logged as their call back, not as one of your dials">
+                        {inboundFor === lead.id ? "They called us ✓ · now pick the outcome" : "They called us?"}
+                      </button>
+                      {/* Forms on every lead: Discovery Meeting (1) (booking, filled in for this lead) and Onboarding Prep (2) (Onboarding Prep). */}
+                      <div className="mt-2 flex justify-end">
+                        <FormsMenu lead={{
+                          id: lead.id, business_name: lead.business_name, owner_name: (lead as any).owner_name,
+                          phone: (lead as any).owner_direct_phone || (lead as any).phone, email: (lead as any).email,
+                          crm_deal_id: (lead as any).crm_deal_id ?? null,
+                        }} />
+                      </div>
+                    </td>
+                );
+                // Recruiter rows: one tap-to-call link used by the Contacts column (same checks as every other number).
+                const dialTo = (n: string | null | undefined, label: string) => {
+                  if (!n) return null;
+                  const digits = String(n).replace(/\D/g, "").slice(-10);
+                  if (dncDigits.has(digits)) return <span key={label + n} className="mr-2 inline-flex items-center gap-1 font-mono text-[11px] text-white/50"><Phone className="h-3 w-3" />{label} {n}<span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(0,72%,50%,.18)", color: "hsl(0,72%,72%)" }}>DNC</span></span>;
+                  return <a key={label + n} href={`tel:${n}`} onClick={(e) => { e.stopPropagation(); if (!hoursGuard(e, lead.state) || !outcomeGuard(e, lead)) return; recordDial(lead.id); appDial(e, lead, String(n)); }}
+                    className="mr-2 inline-flex items-center gap-1 font-mono text-[11px] hover:underline" style={{ color: "hsl(211,96%,68%)" }}><Phone className="h-3 w-3" />{label} {n}</a>;
+                };
                 return (
                   <tr key={lead.id}
                     ref={(el) => { rowRefs.current[lead.id] = el; }}
@@ -1356,7 +1441,8 @@ export default function BDRDialer() {
                           {lead.why_now && <p className="text-[11px] font-normal text-white/60" title={lead.why_now}>{lead.why_now.split("\n")[0]}</p>}
                         </div>
                       )}
-                      {sd && (() => { const ln = laneLine(lead.signal_lane, sd, lead.search_id ? searchTitles[lead.search_id] : null); return ln ? <p className="mt-0.5 text-[11px] font-normal text-[hsl(211,96%,74%)]">{ln}</p> : null; })()}
+                      {isRecruiterAcct && lead.signal_lane && <div className="mt-1"><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(262,80%,65%,.16)", color: "hsl(262,80%,80%)" }}>{LANE_LABEL[lead.signal_lane as keyof typeof LANE_LABEL] || lead.signal_lane}</span></div>}
+                      {!isRecruiterAcct && sd && (() => { const ln = laneLine(lead.signal_lane, sd, lead.search_id ? searchTitles[lead.search_id] : null); return ln ? <p className="mt-0.5 text-[11px] font-normal text-[hsl(211,96%,74%)]">{ln}</p> : null; })()}
                       {lead.signal_closed_reason && (
                         <div className="mt-1"><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(38,95%,58%,.16)", color: "hsl(38,95%,70%)" }} title={lead.signal_closed_reason}>Signal closed · you decide</span></div>
                       )}
@@ -1407,6 +1493,7 @@ export default function BDRDialer() {
                         </div>
                       )}
                     </td>
+                    {isRecruiterAcct && outcomeCell}
                     <td className="px-3 py-3 border-b border-white/5 text-white/70 break-words leading-snug">
                       {isPool ? (
                         <div className="flex flex-col gap-1">
@@ -1448,6 +1535,35 @@ export default function BDRDialer() {
                       ) : (() => {
                         const flags = parseLeadFlags(lead.owner_name);
                         const cleaned = stripLeadFlags(lead.owner_name);
+                        if (isRecruiterAcct) {
+                          if (lead.signal_lane === "candidate") {
+                            const p = sd?.contacts?.[0];
+                            return (
+                              <div className="flex flex-col gap-1 text-xs leading-snug">
+                                <span className="font-semibold text-white">{p?.full_name || lead.business_name}</span>
+                                <div>{dialTo(p?.mobile_phone, "Mobile")}{dialTo(p?.office_phone, "Office")}{!p?.mobile_phone && !p?.office_phone && dialTo(lead.phone, "Phone")}</div>
+                                {p?.email && <span className="text-[10px] text-white/45">{p.email}</span>}
+                                {(p?.linkedin_url || sd?.linkedin) && <a href={p?.linkedin_url || sd?.linkedin || "#"} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-[10px] hover:underline" style={{ color: "hsl(211,96%,68%)" }}>LinkedIn profile</a>}
+                              </div>
+                            );
+                          }
+                          const people = sd?.contacts || [];
+                          return (
+                            <div className="flex flex-col gap-1.5 text-xs leading-snug">
+                              {(sd?.firm?.main_phone || (!people.length && lead.phone)) && <div className="text-[10px] uppercase tracking-wide text-white/40">Main line {dialTo(sd?.firm?.main_phone || lead.phone, "")}</div>}
+                              {people.slice(0, 3).map((c) => (
+                                <div key={c.full_name}>
+                                  <span className="font-semibold text-white">{c.full_name}</span>{c.is_owner ? <span className="ml-1 rounded px-1 text-[9px] font-bold" style={{ background: "hsla(142,72%,42%,.15)", color: "hsl(142,72%,52%)" }}>Owner</span> : null}
+                                  {c.title && <span className="block text-[11px] text-white/50">{c.title}</span>}
+                                  <div>{dialTo(c.mobile_phone, "Mobile")}{dialTo(c.office_phone, "Office")}</div>
+                                  {c.email && <span className="block text-[10px] text-white/45">{c.email}</span>}
+                                </div>
+                              ))}
+                              {people.length > 3 && <span className="text-[10px] text-white/40">+{people.length - 3} more in the lead sheet</span>}
+                              {!people.length && <span className="text-white/70">{cleaned || "—"}</span>}
+                            </div>
+                          );
+                        }
                         if (sd && sd.contacts.length && lead.signal_lane !== "candidate") return (
                           <div className="flex flex-col gap-1.5">
                             {sd.contacts.slice(0, 3).map((c) => (
@@ -1486,6 +1602,17 @@ export default function BDRDialer() {
                         );
                       })()}
                     </td>
+                    {isRecruiterAcct ? (() => {
+                      const fv = recruiterFit(lead.signal_lane, sd, lead.search_id ? searchTitles[lead.search_id] : null);
+                      return (
+                        <td className="px-3 py-3 border-b border-white/5 break-words text-xs leading-snug">
+                          {fv.headline && <p className="font-semibold text-white">{fv.headline}</p>}
+                          {fv.facts.map((t) => <p key={t} className="text-white/65">{t}</p>)}
+                          {fv.chips.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{fv.chips.map((c) => <span key={c} className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(211,96%,56%,.14)", color: "hsl(211,96%,72%)" }}>{c}</span>)}</div>}
+                          {!fv.headline && !fv.facts.length && !fv.chips.length && <span className="text-white/30">—</span>}
+                        </td>
+                      );
+                    })() : (
                     <td className="px-3 py-3 border-b border-white/5 break-words">
                       <div className="flex flex-col gap-1">
                         {isPool ? (
@@ -1596,6 +1723,7 @@ export default function BDRDialer() {
                         )}
                       </div>
                     </td>
+                    )}
                     <td className="px-3 py-3 border-b border-white/5 text-xs text-white/60 whitespace-nowrap">
                       {isPool && det?.firm
                         ? ([det.firm.city, det.firm.state].filter(Boolean).join(", ") || "—")
@@ -1616,6 +1744,7 @@ export default function BDRDialer() {
                         ) : "…"
                       ) : leadCalls.get(lead.id) ? (() => { const c = leadCalls.get(lead.id)!; return <span title={`Last call ${new Date(c.last).toLocaleString()}`}>{c.n} · {new Date(c.last).toLocaleDateString([], { month: "short", day: "numeric" })}</span>; })() : (isRecruiterAcct ? "0" : "—")}
                     </td>
+                    {!isRecruiterAcct && (<>
                     <td className="px-3 py-3 border-b border-white/5 break-words">
                       {lead.website ? (
                         <a
@@ -1643,6 +1772,7 @@ export default function BDRDialer() {
 
                       </div>
                     </td>
+                    </>)}
 
                     <td className="px-3 py-3 border-b border-white/5 text-center">
                       <button
@@ -1672,59 +1802,7 @@ export default function BDRDialer() {
                         <button type="button" onClick={(e) => { e.stopPropagation(); undoCall(); }} className="mt-1 block w-full text-center text-[10px] text-white/50 hover:text-white underline">Undo</button>
                       )}
                     </td>
-                    <td className="px-3 py-3 border-b border-white/5">
-                      {current && (
-                        <div className="mb-1 inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold truncate" style={{ background: "hsla(211,96%,56%,.18)", color: "hsl(211,96%,78%)" }} title={`Last outcome: ${current}`}>
-                          {current}
-                        </div>
-                      )}
-                      <select
-                        value={current}
-                        onClick={(e) => e.stopPropagation()}
-                        disabled={savingId === lead.id}
-                        onChange={(e) => setOutcomeFor(lead, e.target.value)}
-                        className={`w-full bg-transparent text-white text-xs px-2 py-2 rounded border ${inboundFor === lead.id ? "border-violet-400/70" : "border-white/10"} hover:border-white/20 focus:border-[hsl(211,96%,56%)] focus:outline-none cursor-pointer`}
-                        style={{ background: current ? "hsla(211,96%,56%,.08)" : "hsla(0,0%,100%,.02)" }}
-                      >
-                        <option value="" className="bg-[hsl(220,35%,12%)]">— Select outcome —</option>
-                        {current && !rowOutcomes.some(o => o.label === current) && (
-                          <option value={current} className="bg-[hsl(220,35%,12%)]">{current}</option>
-                        )}
-                        <optgroup label="No Contact">
-                          {rowOutcomes.filter(o => o.category === "no_contact").map(o => (
-                            <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="Positive">
-                          {rowOutcomes.filter(o => o.category === "positive").map(o => (
-                            <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="Objections">
-                          {rowOutcomes.filter(o => o.category === "objection").map(o => (
-                            <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
-                          ))}
-                        </optgroup>
-                        <optgroup label="Closed">
-                          {rowOutcomes.filter(o => o.category === "closed").map(o => (
-                            <option key={o.label} value={o.label} className="bg-[hsl(220,35%,12%)]">{o.label}</option>
-                          ))}
-                        </optgroup>
-                      </select>
-                      <button type="button" onClick={(e) => { e.stopPropagation(); setInboundFor(inboundFor === lead.id ? null : lead.id); }}
-                        className={`mt-1 text-[10px] ${inboundFor === lead.id ? "text-violet-300 font-semibold" : "text-white/40 hover:text-white/70"}`}
-                        title="They called you: the outcome you pick next is logged as their call back, not as one of your dials">
-                        {inboundFor === lead.id ? "They called us ✓ · now pick the outcome" : "They called us?"}
-                      </button>
-                      {/* Forms on every lead: Discovery Meeting (1) (booking, filled in for this lead) and Onboarding Prep (2) (Onboarding Prep). */}
-                      <div className="mt-2 flex justify-end">
-                        <FormsMenu lead={{
-                          id: lead.id, business_name: lead.business_name, owner_name: (lead as any).owner_name,
-                          phone: (lead as any).owner_direct_phone || (lead as any).phone, email: (lead as any).email,
-                          crm_deal_id: (lead as any).crm_deal_id ?? null,
-                        }} />
-                      </div>
-                    </td>
+                    {!isRecruiterAcct && outcomeCell}
                     <td className="px-3 py-3 border-b border-white/5">
                       <NotesCell
                         key={lead.id + ":" + (lead.notes || "")}

@@ -62,3 +62,26 @@ describe("lanes and decision makers from the pull", () => {
     expect(RECRUITER_CANDIDATE_OUTCOMES.map((o) => o.label)).toContain("Open to a Move");
   });
 });
+
+import { recruiterFit } from "@/lib/signalDetail";
+describe("recruiter Role & fit column (Dec 29 2026)", () => {
+  const now = new Date("2026-12-30T12:00:00Z");
+  it("salary-role firm: the role, pay, posting and losses", () => {
+    const v = recruiterFit("salary", { firm: { firm_type: "ria", custodians: ["Schwab"], role_posted: "Lead Advisor", role_pay: "$150K–$200K", role_posted_on: "2026-12-27", role_source: "CFP Board", advisors_lost_12m: 2 }, contacts: [], currentFirm: null, linkedin: null }, null, now);
+    expect(v.headline).toBe("Hiring: Lead Advisor");
+    expect(v.facts).toEqual(["$150K–$200K", "Posted 3d ago on CFP Board", "Lost 2 advisors in 12 mo"]);
+    expect(v.chips).toEqual(["RIA", "Schwab"]);
+  });
+  it("M&A firm: ownership and growth", () => {
+    const v = recruiterFit("ma", { firm: { owner_75_pct: true, aum_growth_3y_pct: 22, advisory_clients: 310, avg_account_size: 1_400_000, year_founded: 1998 }, contacts: [], currentFirm: null, linkedin: null }, null, now);
+    expect(v.facts).toEqual(["Owner holds 75%+", "AUM +22% in 3 yrs", "310 clients", "$1M avg account", "Founded 1998"]);
+  });
+  it("candidate: current firm, tenure, credentials and the search", () => {
+    const v = recruiterFit("candidate", { firm: null, contacts: [{ full_name: "A B", title: "Senior Advisor", current_firm_since: "2019-12-01", years_experience: 14, designations: ["CFP®"], licenses: ["65"], prior_firm: "Merrill" }], currentFirm: "Edward Jones", linkedin: null }, "Lead Advisor · Irvine", now);
+    expect(v.headline).toBe("Senior Advisor at Edward Jones");
+    expect(v.facts).toEqual(["7 yrs at current firm", "14 yrs in the industry", "CFP®", "Licenses: 65", "Before: Merrill", "For your search: Lead Advisor · Irvine"]);
+  });
+  it("leaves out what it doesn't know", () => {
+    expect(recruiterFit("salary", null, null, now)).toEqual({ lane: "salary", headline: null, facts: [], chips: [] });
+  });
+});

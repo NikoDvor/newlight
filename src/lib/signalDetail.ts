@@ -59,3 +59,57 @@ export function fillDm(template: string, v: { first_name?: string | null; sender
   const map: Record<string, string> = { first_name: v.first_name || "there", sender: v.sender || "", role: v.role || "advisor", area: v.area || "your area", current_firm: v.current_firm || "your firm" };
   return template.replace(/\{(first_name|sender|role|area|current_firm)\}/g, (_, k) => map[k]).replace(/\s+/g, " ").trim();
 }
+
+/**
+ * Dec 29 2026 (Niko: "that's not what I wanted out of the dialer columns"): the recruiter Dialer's "Role & fit" column,
+ * per lane, from the plan's job and candidate columns. Salary-role firms: the role, pay, when and where it was posted,
+ * advisors lost. M&A firms: ownership, growth, clients, account size, founded. Candidates: current firm and years
+ * there, title, experience, designations and licenses, prior firm, which search. Plus firm type and custodians.
+ * Nothing is invented: a missing fact is left out. Age and gender never appear.
+ */
+export interface FitView { lane: "salary" | "ma" | "candidate"; headline: string | null; facts: string[]; chips: string[] }
+const money = (n?: number) => typeof n === "number" ? (n >= 1e9 ? `$${(n / 1e9).toFixed(n >= 1e10 ? 0 : 1)}B` : n >= 1e6 ? `$${Math.round(n / 1e6)}M` : `$${Math.round(n / 1e3)}K`) : null;
+const FIRM_TYPES: Record<string, string> = { ria: "RIA", hybrid: "Hybrid RIA", bd: "Broker-dealer", ibd: "Independent BD", wirehouse: "Wirehouse", family_office: "Family office", mfo: "Multi-family office" };
+
+export function recruiterFit(lane: string | null | undefined, det: SignalDetail | null | undefined, searchTitle?: string | null, now = new Date()): FitView {
+  const l = (lane === "ma" || lane === "candidate" ? lane : "salary") as FitView["lane"];
+  const f = det?.firm || null;
+  const chips: string[] = [];
+  if (f?.firm_type) chips.push(FIRM_TYPES[f.firm_type] || f.firm_type);
+  for (const c of (f?.custodians || []).slice(0, 2)) chips.push(c);
+  if (l === "candidate") {
+    const p = det?.contacts?.[0];
+    const since = p?.current_firm_since ? daysSince(p.current_firm_since, now) : null;
+    const headline = [p?.title, det?.currentFirm].filter(Boolean).join(" at ") || null;
+    const facts = [
+      since !== null ? `${Math.floor(since / 365)} yrs at current firm` : null,
+      p?.years_experience ? `${p.years_experience} yrs in the industry` : null,
+      p?.designations?.length ? p.designations.join(", ") : null,
+      p?.licenses?.length ? `Licenses: ${p.licenses.join(", ")}` : null,
+      p?.prior_firm ? `Before: ${p.prior_firm}` : null,
+      searchTitle ? `For your search: ${searchTitle}` : null,
+    ].filter(Boolean) as string[];
+    return { lane: l, headline, facts, chips };
+  }
+  if (l === "ma") {
+    const facts = [
+      f?.owner_75_pct ? "Owner holds 75%+" : f?.ownership || null,
+      pct(f?.aum_growth_1y_pct) ? `AUM ${pct(f?.aum_growth_1y_pct)} in 1 yr` : null,
+      pct(f?.aum_growth_3y_pct) ? `AUM ${pct(f?.aum_growth_3y_pct)} in 3 yrs` : null,
+      f?.advisory_clients ? `${f.advisory_clients} clients` : null,
+      money(f?.avg_account_size) ? `${money(f?.avg_account_size)} avg account` : null,
+      f?.year_founded ? `Founded ${f.year_founded}` : null,
+    ].filter(Boolean) as string[];
+    return { lane: l, headline: "M&A target", facts, chips };
+  }
+  const d = daysSince(f?.role_posted_on, now);
+  const facts = [
+    f?.role_pay || null,
+    d !== null ? `Posted ${d === 0 ? "today" : `${d}d ago`}${f?.role_source ? ` on ${f.role_source}` : ""}` : f?.role_source ? `From ${f.role_source}` : null,
+    f?.advisors_lost_12m ? `Lost ${f.advisors_lost_12m} advisor${f.advisors_lost_12m === 1 ? "" : "s"} in 12 mo` : null,
+    pct(f?.aum_growth_1y_pct) ? `AUM ${pct(f?.aum_growth_1y_pct)} in 1 yr` : null,
+  ].filter(Boolean) as string[];
+  return { lane: l, headline: f?.role_posted ? `Hiring: ${f.role_posted}` : null, facts, chips };
+}
+
+export const LANE_LABEL: Record<FitView["lane"], string> = { salary: "Salary role", ma: "M&A", candidate: "Candidate" };
