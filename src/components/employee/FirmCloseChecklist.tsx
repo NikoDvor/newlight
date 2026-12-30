@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { closeMissing, closeSteps, firmCoreStage, stepForCore, tickStep, type CloseRecord, type Product } from "@/lib/firmCloseSteps";
 import { defaultTemplate } from "@/lib/firmWorkspace";
+import { CANDIDATE_STEPS, candidateCore, candidateStepOf } from "@/lib/recruiterLists";
 import { RecruiterPaperwork } from "@/components/firm/RecruiterPaperwork";
 import { consentNeed, consentScript, mayRecord, type ConsentMark } from "@/lib/recordingConsent";
 
@@ -20,6 +21,8 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
   const firmType = scope?.firmType || null;
   const [open, setOpen] = useState(false);
   const [stages, setStages] = useState<string[]>([]);
+  // Dec 30 2026 (Niko): a recruiter's candidate uses the candidate steps (src/lib/recruiterLists.ts), not the firm's.
+  const [cand, setCand] = useState(false);
   const [row, setRow] = useState<{ firm_step: string | null; close_record: CloseRecord; close_product: Product; state?: string | null } | null>(null);
   // Recording consent (Dec 23 2026): asked at the start of the next meeting, kept on that meeting.
   const [meet, setMeet] = useState<{ id: string; starts_at: string; metadata: Record<string, unknown> | null } | null>(null);
@@ -36,9 +39,11 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
       const { data: m } = await db.from("bdr_calendar_events").select("id, starts_at, metadata").eq("lead_id", leadId)
         .gte("starts_at", new Date(Date.now() - 3 * 3600000).toISOString()).not("attendance", "in", "(cancelled,rescheduled)").order("starts_at").limit(1);
       setMeet(m?.[0] || null);
-      const list = Array.isArray(t?.content) && t.content.length ? (t.content as string[]) : defaultTemplate(firmType, "pipeline_stages");
+      const isCand = firmType === "recruiter" && l?.signal_lane === "candidate";
+      const list = isCand ? [...CANDIDATE_STEPS] : Array.isArray(t?.content) && t.content.length ? (t.content as string[]) : defaultTemplate(firmType, "pipeline_stages");
+      setCand(isCand);
       setStages(list);
-      setRow({ firm_step: l?.firm_step || stepForCore(firmType, list, pipelineStage), close_record: l?.close_record || {}, close_product: (firmType === "recruiter" && l?.signal_lane === "candidate" ? "candidate" : l?.close_product || null) as Product, state: l?.state || null });
+      setRow({ firm_step: isCand ? candidateStepOf({ firm_step: l?.firm_step, pipeline_stage: pipelineStage }) : l?.firm_step || stepForCore(firmType, list, pipelineStage), close_record: l?.close_record || {}, close_product: (firmType === "recruiter" && l?.signal_lane === "candidate" ? "candidate" : l?.close_product || null) as Product, state: l?.state || null });
       setUid(u.user?.id || null);
     })().catch(() => {});
   }, [open, leadId, firmType, pipelineStage]);
@@ -51,7 +56,7 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
     return true;
   };
   const setStep = async (step: string) => {
-    const core = firmCoreStage(firmType, stages, step);
+    const core = cand ? candidateCore(step) : firmCoreStage(firmType, stages, step);
     // Won only through Mark won, which checks the records first.
     const patch: Record<string, unknown> = { firm_step: step };
     if (core !== "won") patch.pipeline_stage = core;
@@ -101,7 +106,7 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
             <div className="space-y-4 text-sm">
               <label className="block text-xs text-muted-foreground">Your step
                 <select className="mt-1 w-full rounded-md border bg-transparent px-2 py-1.5 text-sm" value={row.firm_step || ""} onChange={(e) => setStep(e.target.value)}>
-                  {stages.map((s) => <option key={s} value={s}>{s} · {firmCoreStage(firmType, stages, s)}</option>)}
+                  {stages.map((s) => <option key={s} value={s}>{s} · {cand ? candidateCore(s) : firmCoreStage(firmType, stages, s)}</option>)}
                 </select>
               </label>
               {(firmType === "insurance" || firmType === "hybrid" || firmType === "advisor") && (
