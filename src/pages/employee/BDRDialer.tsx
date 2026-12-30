@@ -1538,14 +1538,14 @@ export default function BDRDialer() {
                       {lead.signal_tier && (
                         <div className="mt-1 space-y-0.5">
                           <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(0,85%,60%,.16)", color: "hsl(0,85%,75%)" }}
-                            title={isRecruiterAcct ? "Signal strength. A: an advisor left, a job post, an acquisition or a breakaway. B: growth, a team move, a new advisor or firm. C: timing, like a tenure milestone or succession." : undefined}>
-                            {isRecruiterAcct && ["A", "B", "C"].includes(String(lead.signal_tier)) ? `Tier ${lead.signal_tier} signal` : `Signal · ${TIER_LABEL[lead.signal_tier as keyof typeof TIER_LABEL] || lead.signal_tier}`}</span>
+                            title={isRecruiterAcct ? "Letter = signal strength, then which list it's on (Salary role, M&A or Candidate). A: an advisor left, a job post, an acquisition or a breakaway. B: growth, a team move, a new advisor or firm. C: timing, like a tenure milestone or succession." : undefined}>
+                            {isRecruiterAcct ? `${["A", "B", "C"].includes(String(lead.signal_tier)) ? lead.signal_tier : TIER_LABEL[lead.signal_tier as keyof typeof TIER_LABEL] || lead.signal_tier} ${lead.signal_lane === "ma" ? "M&A" : lead.signal_lane === "candidate" ? "Candidate" : "Salary role"}` : `Signal · ${TIER_LABEL[lead.signal_tier as keyof typeof TIER_LABEL] || lead.signal_tier}`}</span>
                           {platformsOf(lead).map((p) => <span key={p} className="ml-1 rounded px-1.5 py-0.5 text-[9px] font-semibold text-white/70" style={{ background: "hsla(0,0%,100%,.07)" }}>{platformLabel(p)}</span>)}
                           {platformsOf(lead).length > 1 && <span className="ml-1 rounded px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(152,60%,45%,.16)", color: "hsl(152,60%,70%)" }}>Duplicate · on {platformsOf(lead).length} platforms</span>}
                           {lead.why_now && <p className="text-[11px] font-normal text-white/60" title={lead.why_now}>{lead.why_now.split("\n")[0]}</p>}
                         </div>
                       )}
-                      {isRecruiterAcct && lead.signal_lane && <div className="mt-1"><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(262,80%,65%,.16)", color: "hsl(262,80%,80%)" }}>{LANE_LABEL[lead.signal_lane as keyof typeof LANE_LABEL] || lead.signal_lane}</span></div>}
+                      
                       {!isRecruiterAcct && sd && (() => { const ln = laneLine(lead.signal_lane, sd, lead.search_id ? searchTitles[lead.search_id] : null); return ln ? <p className="mt-0.5 text-[11px] font-normal text-[hsl(211,96%,74%)]">{ln}</p> : null; })()}
                       {lead.signal_closed_reason && (
                         <div className="mt-1"><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(38,95%,58%,.16)", color: "hsl(38,95%,70%)" }} title={lead.signal_closed_reason}>Signal closed · you decide</span></div>
