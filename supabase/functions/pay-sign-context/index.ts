@@ -143,12 +143,11 @@ Deno.serve(async (req) => {
     return json({ ok: true, sms_consent: consent });
   }
 
-  // Dec 29 2026 (Niko): the client turns Payment on/off on Pay & Sign (3) — only when Onboarding Prep (2) allowed it
-  // ("Client can turn payment off"), and only before anything is paid or signed. Off = sign only, Won · no charge.
+  // Dec 29 2026 (Niko): the client turns Payment on/off on Pay & Sign (3) — on every agreement (Niko, Dec 29),
+  // and only before anything is paid or signed. Off = sign only, Won · no charge.
   if (action === "set_payment") {
     if (!deal) return json({ error: "No agreement found" }, 404);
     const t = (deal.terms || {}) as Record<string, unknown>;
-    if (t.client_payment_choice !== true) return json({ error: "Payment can't be changed on this agreement." }, 403);
     if (["paid", "paid_signed", "no_charge", "signed"].includes(String(deal.pay_sign_status || "")) || ["signed", "completed"].includes(String(envelope.status || "")))
       return json({ error: "This agreement is already paid or signed." }, 409);
     const { count } = await supabase.from("nl_billing_schedule").select("id", { count: "exact", head: true })
