@@ -813,6 +813,13 @@
       "when": 1798495841000,
       "tag": "0119_isolation_check_live_owners",
       "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1798601400000,
+      "tag": "0120_firm_role_drops_signup_role",
+      "breakpoints": true
     }
   ]
 }
