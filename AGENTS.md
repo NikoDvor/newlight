@@ -163,6 +163,6 @@
 
 ## Setup by card, "Setup by wire" and "Take payment" (Dec 29 2026, Niko)
 - Setup is paid by **card for every package** by default (`setupMethod(pkg, wire)` in both packages.ts copies — keep identical). The "Setup by wire" switch in Onboarding Prep (2) sets `crm_deals.terms.setup_wire = true`. Annual is always wire. The saved card pays the monthly rows.
-- Pay & Sign (3) box in the Forms wizard has an admin-only **Take payment** switch (only while Form 2 is still editable). Off re-sends Form 2 with `terms.payment = false` and setup $0 (close-prep-submit allows $0 setup only when payment is off); they only sign → Won · no charge. On restores the default setup price.
+- **Pay now switch (client side):** Onboarding Prep (2) switch "Client can turn payment off" sets `terms.client_payment_choice`. Only then the client sees a Pay now switch on Pay & Sign (3) (pay-sign-context `set_payment`, refused once anything is paid or signed). Off = nothing charged, sign only → Won · no charge; bill them later with Billing → ad-hoc invoice. close-prep-submit also allows a $0 setup when payment is off.
 - Pay & Sign (3) counts as done for `no_charge` as well as `paid_signed`, so Activation Meeting (4) opens after a sign-only close.
-- Never put a skip-payment switch on the client-facing Pay & Sign page.
+- The client-facing Pay now switch only shows when Form 2 allowed it; never show it by default.
