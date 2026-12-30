@@ -1,6 +1,7 @@
 import { useMemo, useRef, useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
+import { monthGrid } from "@/lib/monthGrid";
 import { cn } from "@/lib/utils";
 
 export interface BookingSlot {
@@ -12,6 +13,8 @@ interface BookingSlotPickerProps {
   slots: BookingSlot[];
   selectedSlot: string;
   onSelectSlot: (iso: string) => void;
+  /** Dec 30 2026 (Niko): "calendar" shows a month grid with the open days, then that day's times. Default: day strip. */
+  layout?: "strip" | "calendar";
 }
 
 interface DayGroup {
@@ -53,7 +56,7 @@ function formatTime(d: Date) {
   return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
-export function BookingSlotPicker({ slots, selectedSlot, onSelectSlot }: BookingSlotPickerProps) {
+export function BookingSlotPicker({ slots, selectedSlot, onSelectSlot, layout = "strip" }: BookingSlotPickerProps) {
   const days = useMemo(() => groupByDay(slots), [slots]);
 
   const selectedDayFromProp = selectedSlot ? dayKey(new Date(selectedSlot)) : null;
@@ -61,6 +64,17 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelectSlot }: Booking
 
   const activeKey = selectedDayFromProp ?? browseDay ?? days[0]?.key ?? "";
   const activeDay = days.find(d => d.key === activeKey) ?? days[0];
+
+  const first = activeDay?.date || new Date();
+  const [view, setView] = useState<{ y: number; m: number }>({ y: first.getFullYear(), m: first.getMonth() });
+  const openDays = useMemo(() => new Set(days.map((d) => d.key)), [days]);
+  const monthIdx = (y: number, m: number) => y * 12 + m;
+  const firstIdx = days[0] ? monthIdx(days[0].date.getFullYear(), days[0].date.getMonth()) : 0;
+  const lastIdx = days.length ? monthIdx(days[days.length - 1].date.getFullYear(), days[days.length - 1].date.getMonth()) : 0;
+  const curIdx = monthIdx(view.y, view.m);
+  const shiftMonth = (n: number) => { const d = new Date(view.y, view.m + n, 1); setView({ y: d.getFullYear(), m: d.getMonth() }); };
+  const pickDay = (key: string) => { setBrowseDay(key); if (selectedSlot && dayKey(new Date(selectedSlot)) !== key) onSelectSlot(""); };
+  const todayKey = dayKey(new Date());
 
   const stripRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -87,6 +101,38 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelectSlot }: Booking
       className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-3 sm:p-4"
       style={{ boxShadow: "0 0 0 1px hsl(211 96% 56% / 0.08), 0 10px 40px -20px hsl(211 96% 56% / 0.25)" }}
     >
+      {layout === "calendar" ? (
+        <div className="mb-4">
+          <div className="mb-2 flex items-center justify-between px-1">
+            <button type="button" aria-label="Previous month" onClick={() => shiftMonth(-1)} disabled={curIdx <= firstIdx}
+              className="rounded-lg p-1.5 text-white/70 hover:bg-white/10 disabled:opacity-25"><ChevronLeft className="h-4 w-4" /></button>
+            <div className="text-sm font-semibold text-white">{new Date(view.y, view.m, 1).toLocaleDateString([], { month: "long", year: "numeric" })}</div>
+            <button type="button" aria-label="Next month" onClick={() => shiftMonth(1)} disabled={curIdx >= lastIdx}
+              className="rounded-lg p-1.5 text-white/70 hover:bg-white/10 disabled:opacity-25"><ChevronRight className="h-4 w-4" /></button>
+          </div>
+          <div className="grid grid-cols-7 gap-1 text-center text-[10px] uppercase tracking-wider text-white/40">
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((w) => <div key={w} className="py-1">{w}</div>)}
+          </div>
+          <div className="grid grid-cols-7 gap-1">
+            {monthGrid(view.y, view.m).flat().map((c) => {
+              const open = c.inMonth && openDays.has(c.key);
+              const active = c.key === activeDay?.key;
+              return (
+                <button key={c.key} type="button" disabled={!open} onClick={() => pickDay(c.key)}
+                  aria-label={open ? `${c.key}, times available` : undefined}
+                  className={cn("relative aspect-square rounded-lg text-sm transition-colors",
+                    !c.inMonth ? "text-transparent" :
+                    active ? "bg-[hsl(211,96%,56%)] font-semibold text-white shadow-[0_0_20px_-4px_hsl(211,96%,56%,0.6)]" :
+                    open ? "bg-white/[0.07] font-medium text-white hover:bg-white/15" : "text-white/25")}>
+                  {c.day}
+                  {open && !active && <span className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-[hsl(211,96%,62%)]" />}
+                  {c.key === todayKey && c.inMonth && !active && <span className="absolute inset-0 rounded-lg ring-1 ring-white/20" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
       <div className="mb-4">
         <div className="text-[11px] uppercase tracking-wider text-white/50 mb-2 px-1">Select a date</div>
         <div
@@ -121,6 +167,7 @@ export function BookingSlotPicker({ slots, selectedSlot, onSelectSlot }: Booking
           })}
         </div>
       </div>
+      )}
 
       <div>
         <div className="text-[11px] uppercase tracking-wider text-white/50 mb-2 px-1">

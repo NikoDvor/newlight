@@ -43,7 +43,7 @@ export default function FirmBookingPublic() {
       if (!c) return;
       db.rpc("get_public_firm_booking_form", { _slug_or_id: decodeURIComponent(slug || "") }).then(({ data: q }: any) => { if (q && Array.isArray(q.fields) && q.fields.length) setForm(q); }, () => {});
       const now = new Date();
-      const { data: rows } = await db.rpc("get_public_firm_booked_slots", { _calendar_id: c.id, _from: now.toISOString(), _to: new Date(now.getTime() + 15 * 86400000).toISOString() });
+      const { data: rows } = await db.rpc("get_public_firm_booked_slots", { _calendar_id: c.id, _from: now.toISOString(), _to: new Date(now.getTime() + 46 * 86400000).toISOString() });
       setBooked((rows || []).map((r: any) => ({ start: new Date(r._starts_at), end: new Date(r._ends_at) })));
     })();
   }, [slug]);
@@ -70,7 +70,7 @@ export default function FirmBookingPublic() {
     const rows = untouched ? [] : weeklyMapToRows(a);
     return computeAvailableSlots(rows.length ? rows : weeklyMapToRows({ mon: { start: "09:00", end: "17:00" }, tue: { start: "09:00", end: "17:00" }, wed: { start: "09:00", end: "17:00" }, thu: { start: "09:00", end: "17:00" }, fri: { start: "09:00", end: "17:00" } } as any), {
       durationMinutes: 60, slotIntervalMinutes: 30, minNoticeMinutes: cal.min_notice_minutes ?? DEFAULT_MIN_NOTICE_MINUTES,
-      daysAhead: 14, timeZone: cal.timezone || "America/Los_Angeles", skipUsHolidays: true, booked, daysOff: daysOffOf(a),
+      daysAhead: 45, timeZone: cal.timezone || "America/Los_Angeles", skipUsHolidays: true, booked, daysOff: daysOffOf(a),
     }).map((d) => ({ date: d, label: d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }));
   }, [cal, booked]);
 
@@ -125,7 +125,7 @@ export default function FirmBookingPublic() {
       {(brand?.subtitle || cal.booking_description) && <p className="mt-2 text-sm text-white/60">{brand?.subtitle || cal.booking_description}</p>}
       {brand?.bullets && <ul className="mt-3 space-y-1 text-sm text-white/70">{brand.bullets.split("\n").map((b) => b.trim()).filter(Boolean).map((b) => <li key={b} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" style={{ color }} />{b}</li>)}</ul>}
       <div className="mt-6">
-        {slots.length ? <BookingSlotPicker slots={slots} selectedSlot={slot} onSelectSlot={setSlot} /> : <p className="text-sm text-white/60">No open times in the next two weeks. Please contact the firm directly.</p>}
+        {slots.length ? <BookingSlotPicker layout="calendar" slots={slots} selectedSlot={slot} onSelectSlot={setSlot} /> : <p className="text-sm text-white/60">No open times in the next six weeks. Please contact the firm directly.</p>}
       </div>
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         <div><Label className="text-white/70">Name</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>

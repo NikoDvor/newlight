@@ -234,8 +234,8 @@ export const CRM_PROVIDERS: { k: string; l: string; for: string; how: string }[]
  */
 export function recruiterCoreStage(step: string | null | undefined): "cold" | "warm" | "hot" | "won" {
   const s = String(step || "").trim().toLowerCase();
-  if (/^engaged|fee agreement signed|first placement/.test(s)) return "won";
-  if (/job intake|search scoped|proposal/.test(s)) return "hot";
+  if (/^engaged|fee agreement signed|first placement|^placed/.test(s)) return "won";
+  if (/job intake|search scoped|proposal|advisor intake|ok to share/.test(s)) return "hot";
   if (/intro/.test(s)) return "warm";
   return "cold";
 }

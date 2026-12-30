@@ -2,6 +2,7 @@
 // get them). Discovery, onboarding and the Medicare Scope of Appointment. Saved as a firm_form_submissions row with
 // who filled it and how the person agreed; a saved SOA ticks "Scope of Appointment signed" in the close records.
 // Rules in src/lib/firmFormFill.ts.
+import { formMove } from "@/lib/recruiterLists";
 import { useEffect, useState } from "react";
 import { FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -81,18 +82,15 @@ export default function FirmFillForm({ leadId, name, email, phone, hideTrigger, 
       client_id: scope.clientId, form_id: form.id, lead_id: leadId, contact_name: name || null, email: email || null, phone: phone || null,
       answers: labelAnswers(form.fields || [], a), filled_by: u.user?.id || null, fill_method: method, recording_ref: rec.trim() || null, agreed_at: agreedAt ? new Date(agreedAt).toISOString() : null,
     });
-    // Dec 30 2026 (Niko): a recruiter's Job intake moves the prospect to their "Job intake done" step (never backwards, never off Won).
-    if (!error && scope.firmType === "recruiter" && form.kind === "discovery") {
+    // Dec 30 2026 (Niko): recruiter forms move the lead (src/lib/recruiterLists.ts formMove): Job intake → Hot for a
+    // hiring firm, Advisor intake / OK to share → Hot for a candidate. Never backwards, never off Won.
+    if (!error && scope.firmType === "recruiter") {
       const [{ data: t }, { data: l }] = await Promise.all([
         db.from("firm_templates").select("content").eq("kind", "pipeline_stages").maybeSingle(),
-        db.from("nl_bdr_leads").select("firm_step, pipeline_stage").eq("id", leadId).maybeSingle(),
+        db.from("nl_bdr_leads").select("firm_step, pipeline_stage, signal_lane").eq("id", leadId).maybeSingle(),
       ]);
-      const stages: string[] = Array.isArray(t?.content) ? t.content : [];
-      const target = stages.find((s) => /job intake/i.test(s));
-      const at = (s: string | null | undefined) => stages.findIndex((x) => x.toLowerCase() === String(s || "").toLowerCase());
-      if (target && l && l.pipeline_stage !== "won" && at(l.firm_step) < at(target)) {
-        await db.from("nl_bdr_leads").update({ firm_step: target, pipeline_stage: "hot" }).eq("id", leadId);
-      }
+      const move = l ? formMove(form.kind, l, Array.isArray(t?.content) ? t.content : []) : null;
+      if (move) await db.from("nl_bdr_leads").update(move).eq("id", leadId);
     }
     if (!error && soa) {
       const { data: l } = await db.from("nl_bdr_leads").select("close_record").eq("id", leadId).maybeSingle();
