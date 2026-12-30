@@ -179,7 +179,7 @@ const DIALER_TABLE_WIDTH = DIALER_COLS.reduce((a, b) => a + b, 0);
 // Dec 29 2026 (Niko): recruiter accounts get their own columns — #, Lead, Outcome (right after the name, so it's
 // reachable on a phone), Contacts (decision makers or the candidate, every number tappable), Role & fit, Location,
 // AUM, Staff, Calls, Called, Notes. Front Desk, Website and Booking Sys are NewLight's own selling columns.
-const RECRUITER_COLS = [48, 250, 230, 150, 260, 300, 120, 96, 76, 110, 110, 300];
+const RECRUITER_COLS = [48, 250, 230, 230, 260, 300, 120, 96, 76, 110, 110, 300];
 const RECRUITER_TABLE_WIDTH = RECRUITER_COLS.reduce((a, b) => a + b, 0);
 
 export default function BDRDialer() {
