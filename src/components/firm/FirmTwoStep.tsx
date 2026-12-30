@@ -34,18 +34,26 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = fal
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const sentOnce = useRef(false);
+  // State updates are asynchronous: autofill, Enter and Continue can arrive together.
+  const inFlight = useRef(false);
+  const verified = useRef(false);
   const box = useRef<HTMLInputElement>(null);
   // Dec 28 2026: a code sent in the last 9 minutes is still good — a new tab or reload doesn't send another.
   const sentKey = `nl-2step-sent:${staff ? "staff" : clientId || ""}`;
 
   const send = useCallback(async () => {
+    if (inFlight.current || verified.current) return;
+    inFlight.current = true;
     setBusy(true); setErr(null);
-    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "send", origin: window.location.origin, return_path: window.location.pathname } });
-    setBusy(false);
-    if (error || data?.error) { setErr(data?.error || "Couldn't send the code. Try again."); return; }
-    if (data?.required === false) { onDone(); return; }
-    setSentTo(data?.sent_to || null);
-    try { localStorage.setItem(sentKey, JSON.stringify({ at: Date.now(), to: data?.sent_to || null })); } catch { /* private mode */ }
+    try {
+      const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "send", origin: window.location.origin, return_path: window.location.pathname } });
+      if (error || data?.error) { setErr(await responseMessage(data, error, "Couldn't send the code. Try again.")); return; }
+      if (data?.required === false) { verified.current = true; onDone(); return; }
+      setCode(""); tried.current = "";
+      setSentTo(data?.sent_to || null);
+      try { localStorage.setItem(sentKey, JSON.stringify({ at: Date.now(), to: data?.sent_to || null })); } catch { /* private mode */ }
+    } catch { setErr("Couldn't send the code. Try again."); }
+    finally { inFlight.current = false; setBusy(false); }
   }, [clientId, onDone, staff]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (sentOnce.current) return;
@@ -59,19 +67,28 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = fal
   }, [send, sentKey]);
 
   const verify = async () => {
+    if (inFlight.current || verified.current) return;
     // Reads the box itself too, so a code filled in by a password manager or the phone's autofill always counts.
     const value = cleanCode(box.current?.value || code);
     if (!codeReady(value)) { setErr("Enter the 6-digit code from the email."); return; }
+    inFlight.current = true;
     setBusy(true); setErr(null);
-    const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "verify", code: value } });
-    setBusy(false);
-    if (error || data?.error) { setErr(data?.error || "That code didn't work."); setCode(""); return; }
-    try { localStorage.removeItem(sentKey); } catch { /* ignore */ }
-    onDone();
+    try {
+      const { data, error } = await supabase.functions.invoke("firm-two-step", { body: { ...who, action: "verify", code: value } });
+      if (error || data?.error) {
+        setErr(await responseMessage(data, error, "That code didn't work.")); setCode(""); tried.current = "";
+        try { localStorage.removeItem(sentKey); } catch { /* ignore */ }
+        return;
+      }
+      verified.current = true;
+      try { localStorage.removeItem(sentKey); } catch { /* ignore */ }
+      onDone();
+    } catch { setErr("Couldn't check the code. Try again."); setCode(""); tried.current = ""; }
+    finally { inFlight.current = false; setBusy(false); }
   };
   // Signs in by itself once all 6 digits are in.
   const tried = useRef("");
-  useEffect(() => { if (codeReady(code) && tried.current !== code && !busy) { tried.current = code; verify(); } }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (codeReady(code) && tried.current !== code && !busy) { tried.current = code; verify(); } }, [code, busy]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const how = method === "sms" ? "text message" : "email";
   return (
@@ -92,6 +109,16 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = fal
       </div>
     </div>
   );
+}
+
+// Non-2xx replies keep their useful explanation on the response, not data.
+async function responseMessage(data: any, error: any, fallback: string): Promise<string> {
+  if (typeof data?.error === "string") return data.error;
+  try {
+    const body = await error?.context?.clone().json();
+    if (typeof body?.error === "string") return body.error;
+  } catch { /* transport failure, rather than a code rejection */ }
+  return fallback;
 }
 
 /** Dec 28 2026 (Niko): NewLight staff need an emailed code before the admin or staff portal opens (12-hour session). */
