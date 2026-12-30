@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { targetIsPrivileged, securityAudit } from "../_shared/privileged.ts";
-import { deliverSms } from "../_shared/sendLog.ts";
+import { deliverEmail, deliverSms } from "../_shared/sendLog.ts";
+import { brandedHtmlFromText, firmInviteEmail } from "../_shared/emailBrand.ts";
+import { brandForClient } from "../_shared/firmBrandLookup.ts";
 import { inviteSms } from "../_shared/inviteText.ts";
 import { e164 } from "../_shared/meetingMessageRules.ts";
 
@@ -268,6 +270,37 @@ Deno.serve(async (req) => {
     const gaveRealRole = !isClientRole || targetClientId !== null;
     if (!roleError && !alreadyExisted && gaveRealRole) {
       await adminClient.from("user_roles").delete().eq("user_id", userId).eq("role", "client_team").is("client_id", null);
+    }
+
+    // Dec 29 2026 (Niko): "Resend" for someone who was invited but never signed in. The auth system won't send a
+    // second invite to an existing login, and generateLink never emails, so the resend used to say "didn't send".
+    // Now: a fresh one-time sign-in link to /activate, emailed by us (firm people get the firm's designed invite).
+    if (!roleError && alreadyExisted && !inviteEmailSent) {
+      try {
+        const { data: u } = await adminClient.auth.admin.getUserById(userId);
+        if (u?.user && !u.user.last_sign_in_at) {
+          const meta = await inviteMeta();
+          await adminClient.auth.admin.updateUserById(userId, { user_metadata: { ...(u.user.user_metadata || {}), ...meta } });
+          const { data: link } = await adminClient.auth.admin.generateLink({ type: "magiclink", email, options: { redirectTo: activateRedirect } });
+          const url = link?.properties?.action_link;
+          if (url) {
+            const brand = targetClientId ? await brandForClient(adminClient, targetClientId) : null;
+            let subject: string, html: string, text: string;
+            if (brand) {
+              const signInUrl = brand.domain ? `https://${brand.domain}` : brand.slug ? `https://newlight-app.com/login/${brand.slug}` : null;
+              ({ subject, html, text } = firmInviteEmail({ brand, confirmationUrl: url, fullName: meta.full_name, roleLabel: meta.invited_role_label, role, invitedAt: meta.invited_at, signInUrl }));
+            } else {
+              subject = "Your NewLight account is ready";
+              text = `${meta.invited_by_name} added you to the NewLight Command Center as ${meta.invited_role_label}.\n\nSet your password and sign in: ${url}\n\nThis link works for 24 hours.`;
+              html = brandedHtmlFromText(text, { name: "NewLight", color: "#4fb0f5" });
+            }
+            const sent = await deliverEmail({ to: email, subject, html, text, template: "app-invite-resend", meta: { user_id: userId, role, client_id: targetClientId } });
+            inviteEmailSent = sent.ok;
+          }
+        }
+      } catch (e) {
+        console.error("Invite resend failed", { message: e instanceof Error ? e.message : String(e) });
+      }
     }
 
     if (roleError) {
