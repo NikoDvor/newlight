@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AI_NAME, aiWords } from "@/lib/aiName";
 import { AlertTriangle, Bell, BellOff, CalendarDays, Check, Pencil, Plus, Repeat, Sparkles, StopCircle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -24,7 +25,7 @@ const fromLocalInput = (v: string) => (v ? new Date(v).toISOString() : null);
 const fmtWhen = (isoStr: string) => new Date(isoStr).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const fmtTime = (isoStr: string) => new Date(isoStr).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 type Kind = "claude" | "manual" | "repeat";
-/** Dec 18 2026 (Niko): purple = Claude, blue = repeating, yellow = manual, red = urgent (must happen today). */
+/** Dec 18 2026 (Niko): purple = NewLight's AI (source 'claude'), blue = repeating, yellow = manual, red = urgent (must happen today). */
 const TONE: Record<Kind | "urgent", { row: string; chip: string; on: string }> = {
   claude: { row: "bg-violet-500/[0.08] shadow-[inset_3px_0_0_0_rgba(167,139,250,.85)]", chip: "bg-violet-400/20 text-violet-200", on: "border-violet-300/60 bg-violet-400/20 text-violet-100" },
   repeat: { row: "bg-sky-500/[0.08] shadow-[inset_3px_0_0_0_rgba(56,189,248,.85)]", chip: "bg-sky-400/20 text-sky-200", on: "border-sky-300/60 bg-sky-400/20 text-sky-100" },
@@ -146,7 +147,7 @@ export function TodoBoard({ range, list: which = "service" }: { compact?: boolea
   const stopRepeat = async (t: Todo) => {
     const { error } = await db.from("nl_todos").update({ ended_on: today }).eq("id", t.id);
     if (error) return toast.error(error.message);
-    toast.success(`"${t.title}" won't repeat after today`); load();
+    toast.success(`"${aiWords(t.title)}" won't repeat after today`); load();
   };
   const setUrgentFor = async (i: Todo, on: boolean) => {
     setItems((xs) => (xs || []).map((x) => (x.id === i.id ? { ...x, urgent: on } : x)));
@@ -214,7 +215,7 @@ export function TodoBoard({ range, list: which = "service" }: { compact?: boolea
       ) : null}
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {([["all", "All"], ["urgent", "Urgent"], ["claude", "Claude"], ["manual", "Manual"], ["repeat", "Repeating"]] as const).map(([k, l]) => (
+        {([["all", "All"], ["urgent", "Urgent"], ["claude", AI_NAME], ["manual", "Manual"], ["repeat", "Repeating"]] as const).map(([k, l]) => (
           <button key={k} type="button" onClick={() => setKind(k)}
             className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${kind === k ? (k === "all" ? "border-white/40 bg-white/10 text-white" : TONE[k].on) : "border-white/10 text-white/55 hover:text-white"}`}>
             {k === "urgent" && <AlertTriangle className="h-3 w-3 text-red-300" />}{k === "claude" && <Sparkles className="h-3 w-3 text-violet-300" />}{k === "manual" && <Pencil className="h-3 w-3 text-amber-300" />}{k === "repeat" && <Repeat className="h-3 w-3 text-sky-300" />}{l} <span className="text-white/45">{counts[k]}</span>
@@ -247,15 +248,15 @@ export function TodoBoard({ range, list: which = "service" }: { compact?: boolea
                     {i.done_at && <Check className="h-3.5 w-3.5 text-white" />}
                   </button>
                   <button type="button" onClick={() => setOpen(open === i.id ? null : i.id)} className="min-w-0 flex-1 text-left">
-                    <p className={`text-sm ${i.done_at ? "text-white/40 line-through" : hot ? "font-semibold text-red-100" : "text-white"}`}>{i.title}</p>
+                    <p className={`text-sm ${i.done_at ? "text-white/40 line-through" : hot ? "font-semibold text-red-100" : "text-white"}`}>{aiWords(i.title)}</p>
                     <p className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2 text-[10.5px] text-white/45">
                       {hot && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 font-semibold ${TONE.urgent.chip}`}><AlertTriangle className="h-2.5 w-2.5" />Urgent · today</span>}
-                      {k === "claude" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.claude.chip}`}><Sparkles className="h-2.5 w-2.5" />Claude</span>}
+                      {k === "claude" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.claude.chip}`}><Sparkles className="h-2.5 w-2.5" />{AI_NAME}</span>}
                       {k === "repeat" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.repeat.chip}`}><Repeat className="h-2.5 w-2.5" />{tpl ? (tpl.ended_on && tpl.ended_on <= today ? "Stopped repeating" : recurLabel(tpl.recur)) : "Repeats"}</span>}
                       {k === "manual" && <span className={`inline-flex items-center gap-1 rounded-full px-1.5 ${TONE.manual.chip}`}><Pencil className="h-2.5 w-2.5" />Manual</span>}
                       {reminder && <span className="inline-flex items-center gap-1 text-white/70"><Bell className="h-2.5 w-2.5" />{tpl ? fmtTime(reminder) : fmtWhen(reminder)}</span>}
                       {carriedFrom && !i.done_at && <span className="text-amber-200">from {short(carriedFrom)}</span>}
-                      {i.notes && <span className="min-w-0 max-w-full truncate">{i.notes.split("\n")[0]}</span>}
+                      {i.notes && <span className="min-w-0 max-w-full truncate">{aiWords(i.notes.split("\n")[0])}</span>}
                       {preview && <span>will appear that day</span>}
                       {!carriedFrom && !i.done_at && !preview && i.due_on < today && <span className="text-red-300">not done</span>}
                     </p>
@@ -264,7 +265,7 @@ export function TodoBoard({ range, list: which = "service" }: { compact?: boolea
                 </div>
                 {open === i.id && !preview && (
                   <div className="px-3 pb-3 pl-10">
-                    <textarea defaultValue={i.notes || ""} onBlur={(e) => saveNotes(i, e.target.value.trim())} rows={3} placeholder="Notes" className="w-full rounded-md border border-white/10 bg-white/[0.04] px-2 py-1.5 text-xs text-white placeholder:text-white/30" />
+                    <textarea defaultValue={aiWords(i.notes || "")} onBlur={(e) => saveNotes(i, e.target.value.trim())} rows={3} placeholder="Notes" className="w-full rounded-md border border-white/10 bg-white/[0.04] px-2 py-1.5 text-xs text-white placeholder:text-white/30" />
                     <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-white/50">
                       {k === "manual" && (!viewingOther || isAdmin) && (
                         <button type="button" onClick={() => setUrgentFor(i, !i.urgent)}
@@ -296,7 +297,7 @@ export function TodoBoard({ range, list: which = "service" }: { compact?: boolea
             {templates.length === 0 ? <p className="text-xs text-white/40">Pick "Every day / week / month" when adding a to-do.</p>
               : (showRepeat ? templates : templates.slice(0, 3)).map((t) => (
                 <div key={t.id} className="flex items-center gap-2 py-1 text-xs">
-                  <span className="flex-1 truncate text-white/80">{t.title}</span>
+                  <span className="flex-1 truncate text-white/80">{aiWords(t.title)}</span>
                   <span className="text-sky-200/70">{recurLabel(t.recur)}{t.remind_at ? ` · ${fmtTime(t.remind_at)}` : ""}</span>
                   {(!viewingOther || isAdmin) && <button type="button" onClick={() => stopRepeat(t)} className="text-white/30 hover:text-amber-200" title="Stop repeating"><StopCircle className="h-3.5 w-3.5" /></button>}
                 </div>

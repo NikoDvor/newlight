@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { AI_NAME, aiWords } from "@/lib/aiName";
 import { AlertTriangle, Bell, Check, Clock, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -54,7 +55,7 @@ export function TodoReminderBanner() {
       await db.from("nl_todos").update({ done_at: new Date().toISOString() }).eq("id", t.id);
       setItems((xs) => xs.map((x) => (x.id === t.id ? { ...x, done_at: new Date().toISOString() } : x)));
     }
-    toast.success(`Done: ${t.title}`);
+    toast.success(`Done: ${aiWords(t.title)}`);
     load(me);
   };
   const snooze = async (t: Todo) => {
@@ -69,8 +70,8 @@ export function TodoReminderBanner() {
         <div key={t.id} className={`flex flex-wrap items-center gap-3 rounded-xl border px-4 py-2.5 ${t.urgent ? "border-red-400/50 bg-red-500/15" : t.is_template ? "border-sky-400/40 bg-sky-500/10" : "border-amber-300/40 bg-amber-400/10"}`}>
           {t.urgent ? <AlertTriangle className="h-4 w-4 shrink-0 text-red-300" /> : <Bell className="h-4 w-4 shrink-0 text-amber-200" />}
           <div className="min-w-0 flex-1">
-            <p className={`text-sm font-semibold ${t.urgent ? "text-red-100" : "text-white"}`}>{t.urgent ? "Urgent today: " : "Reminder: "}{t.title}</p>
-            <p className="text-[11px] text-white/50">Set for {when(t.remind_at!)}{t.notes ? ` · ${t.notes.split("\n")[0]}` : ""}</p>
+            <p className={`text-sm font-semibold ${t.urgent ? "text-red-100" : "text-white"}`}>{t.urgent ? "Urgent today: " : "Reminder: "}{aiWords(t.title)}</p>
+            <p className="text-[11px] text-white/50">Set for {when(t.remind_at!)}{t.notes ? ` · ${aiWords(t.notes.split("\n")[0])}` : ""}</p>
           </div>
           <button type="button" onClick={() => done(t)} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"><Check className="h-3.5 w-3.5" />Done</button>
           {!t.is_template && <button type="button" onClick={() => snooze(t)} className="inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1 text-[11px] text-white/75 hover:text-white"><Clock className="h-3.5 w-3.5" />15 min</button>}
