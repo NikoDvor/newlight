@@ -6,6 +6,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { cronAuthorized, getCaller } from "../_shared/auth.ts";
 import { directLink, feedRows, feedUrlOk } from "../_shared/crmFeedRules.ts";
 import { syncWealthbox } from "../_shared/wealthboxSync.ts";
+import { syncLoxoNames } from "../_shared/loxoSync.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -51,6 +52,9 @@ Deno.serve(async (req) => {
     // Connected CRMs (Wealthbox) sync in the same nightly run.
     const { data: conns } = await sb.from("firm_crm_connections").select("client_id, token").eq("provider", "wealthbox").limit(500);
     for (const c of conns || []) out.push({ id: `wealthbox:${c.client_id}`, ...(await syncWealthbox(sb, c)) });
+    // Dec 29 2026: Loxo names for "Already in Loxo" on recruiter Dialers.
+    const { data: lx } = await sb.from("firm_crm_connections").select("client_id, token, config").eq("provider", "loxo").limit(200);
+    for (const c of lx || []) { try { out.push({ id: `loxo:${c.client_id}`, ...(await syncLoxoNames(sb, c, { pages: 100, ms: 20_000 })) }); } catch (e) { out.push({ id: `loxo:${c.client_id}`, status: String(e) }); } }
     return json({ ran: out.length, results: out });
   }
 

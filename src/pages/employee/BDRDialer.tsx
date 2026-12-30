@@ -27,7 +27,9 @@ import { FirmCallScript } from "@/components/employee/FirmCallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
 import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, outcomesForLead, RECRUITER_CANDIDATE_OUTCOMES, leadCallStats } from "@/lib/bdrOutcomes";
 import { signalDetail, laneLine, recruiterFit, LANE_LABEL, type SignalDetail } from "@/lib/signalDetail";
-import { AUM_BANDS, RECRUITER_SORTS, SIGNAL_TYPE_LABEL, aumBand, bookAum, estFee, inRecords, matchCandidates, money, recordKey, signalTypesOf, urgency, type FeeTerms, type RecruiterSort } from "@/lib/recruiterDialer";
+import { AUM_BANDS, RECRUITER_SORTS, SIGNAL_TYPE_LABEL, aumBand, bookAum, estFee, feeMissing, inRecords, matchCandidates, money, recordKey, signalTypesOf, urgency, type FeeTerms, type RecruiterSort } from "@/lib/recruiterDialer";
+import { RecruiterFeesDialog, UrgencyExplain, FeeExplain } from "@/components/firm/RecruiterFees";
+import { openLinkedIn } from "@/lib/linkedinPopup";
 import { afterFirmOutcome } from "@/lib/firmOutcomeHook";
 import { getAccountScope } from "@/lib/accountScope";
 import { TIER_LABEL } from "@/lib/signalLeads"
@@ -222,6 +224,10 @@ export default function BDRDialer() {
   const [rAum, setRAum] = useState("all");
   const [rCust, setRCust] = useState("all");
   const [rSort, setRSort] = useState<RecruiterSort>("signal");
+  const [feesOpen, setFeesOpen] = useState(false);
+  const [explainId, setExplainId] = useState<string | null>(null);
+  // "Already in Loxo": names/phones of the leads on screen that are in the firm's connected Loxo (firm_crm_names).
+  const [inLoxo, setInLoxo] = useState<Set<string>>(new Set());
   const [searchTitles, setSearchTitles] = useState<Record<string, string>>({});
   // Area/town order = the salesman's city queue (Territories). Lists show in the order they're worked,
   // and leads inside an area list are sorted town by town.
@@ -492,6 +498,26 @@ export default function BDRDialer() {
       setKnownNames(new Set((hh || []).map((h: any) => recordKey(h.name)).filter(Boolean)));
     })();
   }, [isRecruiterAcct]);
+  useEffect(() => {
+    const cid = getAccountScope()?.clientId;
+    if (!isRecruiterAcct || !cid || !leads.length) return;
+    const keys = [...new Set(leads.map((l) => recordKey(l.business_name)).filter(Boolean))];
+    const phones = [...new Set(leads.map((l) => String(l.phone || "").replace(/\D/g, "").slice(-10)).filter((x) => x.length === 10))];
+    (async () => {
+      const db = supabase as any;
+      const hit = new Set<string>();
+      for (let i = 0; i < keys.length; i += 300) {
+        const { data } = await db.from("firm_crm_names").select("name_key").eq("client_id", cid).eq("provider", "loxo").in("name_key", keys.slice(i, i + 300));
+        for (const r of data || []) hit.add("n:" + r.name_key);
+      }
+      for (let i = 0; i < phones.length; i += 300) {
+        const { data } = await db.from("firm_crm_names").select("phone10").eq("client_id", cid).eq("provider", "loxo").in("phone10", phones.slice(i, i + 300));
+        for (const r of data || []) hit.add("p:" + r.phone10);
+      }
+      setInLoxo(hit);
+    })();
+  }, [leads, isRecruiterAcct]);
+  const isInLoxo = useCallback((l: Lead) => inLoxo.has("n:" + recordKey(l.business_name)) || inLoxo.has("p:" + String(l.phone || "").replace(/\D/g, "").slice(-10)), [inLoxo]);
   const rInfo = useCallback((l: Lead) => {
     const sd = l.signal_pool_id ? sigDet[l.signal_pool_id] : undefined;
     const meta = l.signal_pool_id ? sigMeta[l.signal_pool_id] : undefined;
@@ -1035,6 +1061,7 @@ export default function BDRDialer() {
     // Spans the full screen width and clips sideways overflow, so a sideways swipe only ever moves the table (never the page).
     <div className="space-y-4 -mx-4 px-4 sm:-mx-6 sm:px-6 lg:-mx-10 lg:px-10" style={{ overflowX: "clip" }}>
       <LeadQuickSheet lead={quickLead} onClose={() => setQuickLead(null)} />
+      {isRecruiterAcct && <RecruiterFeesDialog open={feesOpen} onClose={() => setFeesOpen(false)} initial={feeTerms} onSaved={(f) => setFeeTerms(f)} />}
       {getAccountScope()?.firmType === "recruiter" && <ShortfallBanner />}
       {voice.ready && <CallBar firmName={getAccountScope()?.name?.replace(/\s*·.*$/, "")} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1376,7 +1403,7 @@ export default function BDRDialer() {
                 {isRecruiterAcct ? (<>
                   <th className="px-3 py-3 font-semibold border-b border-white/10" style={{ background: "hsl(215,35%,12%)" }}>Lead</th>
                   <th className="px-3 py-3 font-semibold border-b border-white/10">Outcome</th>
-                <th className="px-3 py-3 font-semibold border-b border-white/10" title="Urgency 0–100 and the estimated fee if filled">Urgency · fee</th>
+                <th className="px-3 py-3 font-semibold border-b border-white/10" title="Urgency 0–100 and the estimated fee if filled">Urgency · fee <button type="button" onClick={() => setFeesOpen(true)} className="ml-1 rounded border border-white/20 px-1.5 py-0.5 text-[9px] normal-case tracking-normal text-white/80 hover:text-white">Your fees</button></th>
                   <th className="px-3 py-3 font-semibold border-b border-white/10">Contacts</th>
                   <th className="px-3 py-3 font-semibold border-b border-white/10">Role &amp; fit</th>
                   <th className="px-3 py-3 font-semibold border-b border-white/10">Location</th>
@@ -1574,10 +1601,17 @@ export default function BDRDialer() {
                       const tone = r.u.score >= 75 ? "hsl(0,85%,70%)" : r.u.score >= 50 ? "hsl(38,95%,65%)" : "hsl(211,96%,72%)";
                       return (
                         <td className="px-3 py-3 border-b border-white/5 text-xs leading-snug">
-                          <span className="inline-flex items-baseline gap-1 rounded-lg px-2 py-0.5 font-bold" style={{ background: "hsla(0,0%,100%,.05)", color: tone }} title={r.u.reasons.join(" · ")}><span className="text-base">{r.u.score}</span><span className="text-[10px] font-semibold opacity-80">/100</span></span>
-                          {r.u.reasons.map((t) => <p key={t} className="mt-0.5 text-[10px] text-white/50">{t}</p>)}
-                          {r.fee ? <p className="mt-1.5 font-semibold text-emerald-300" title={r.fee.basis}>Est. fee {money(r.fee.amount)}<span className="block text-[10px] font-normal text-white/45">{r.fee.basis}</span></p>
-                            : lead.signal_lane === "salary" && !feeTerms?.salary_pct ? <p className="mt-1.5 text-[10px] text-white/40">Est. fee: set the salaried-hire % in Form 4</p> : null}
+                          <button type="button" onClick={(e) => { e.stopPropagation(); setExplainId(explainId === lead.id ? null : lead.id); }} className="inline-flex items-baseline gap-1 rounded-lg px-2 py-0.5 font-bold hover:brightness-125" style={{ background: "hsla(0,0%,100%,.05)", color: tone }} title="How this score and fee are worked out"><span className="text-base">{r.u.score}</span><span className="text-[10px] font-semibold opacity-80">/100</span><span className="ml-1 text-[9px] font-semibold text-white/50">{explainId === lead.id ? "hide" : "why?"}</span></button>
+                          {explainId !== lead.id && r.u.reasons.map((t) => <p key={t} className="mt-0.5 text-[10px] text-white/50">{t}</p>)}
+                          {explainId !== lead.id && (r.fee ? <p className="mt-1.5 font-semibold text-emerald-300" title={r.fee.basis}>Est. fee {money(r.fee.amount)}<span className="block text-[10px] font-normal text-white/45">{r.fee.basis}</span></p>
+                            : <p className="mt-1.5 text-[10px] text-white/40">{feeMissing(lead, r.sd, feeTerms)}</p>)}
+                          {explainId === lead.id && <div className="mt-1.5 space-y-2 rounded-lg border border-white/10 bg-black/30 p-2" onClick={(e) => e.stopPropagation()}>
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-white/45">Why {r.u.score}</p>
+                            <UrgencyExplain score={r.u.score} parts={r.u.parts} />
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-white/45">Est. fee</p>
+                            <FeeExplain fee={r.fee} missing={feeMissing(lead, r.sd, feeTerms)} />
+                            <button type="button" onClick={() => setFeesOpen(true)} className="text-[10px] font-semibold text-[hsl(211,96%,72%)] hover:underline">Change your fees</button>
+                          </div>}
                         </td>
                       );
                     })()}
@@ -1630,7 +1664,7 @@ export default function BDRDialer() {
                                 <span className="font-semibold text-white">{p?.full_name || lead.business_name}</span>
                                 <div>{dialTo(p?.mobile_phone, "Mobile")}{dialTo(p?.office_phone, "Office")}{!p?.mobile_phone && !p?.office_phone && dialTo(lead.phone, "Phone")}</div>
                                 {p?.email && <span className="text-[10px] text-white/45">{p.email}</span>}
-                                {(p?.linkedin_url || sd?.linkedin) && <a href={p?.linkedin_url || sd?.linkedin || "#"} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} className="text-[10px] hover:underline" style={{ color: "hsl(211,96%,68%)" }}>LinkedIn profile</a>}
+                                <button type="button" onClick={(e) => { e.stopPropagation(); openLinkedIn(p?.linkedin_url || sd?.linkedin, p?.full_name || lead.business_name, sd?.currentFirm); }} className="w-fit text-left text-[10px] font-semibold hover:underline" style={{ color: "hsl(211,96%,68%)" }}>{p?.linkedin_url || sd?.linkedin ? "Open LinkedIn" : "Find on LinkedIn"} ↗</button>
                               </div>
                             );
                           }
@@ -1644,6 +1678,7 @@ export default function BDRDialer() {
                                   {c.title && <span className="block text-[11px] text-white/50">{c.title}</span>}
                                   <div>{dialTo(c.mobile_phone, "Mobile")}{dialTo(c.office_phone, "Office")}</div>
                                   {c.email && <span className="block text-[10px] text-white/45">{c.email}</span>}
+                                  <button type="button" onClick={(e) => { e.stopPropagation(); openLinkedIn(c.linkedin_url, c.full_name, lead.business_name); }} className="text-[10px] font-semibold hover:underline" style={{ color: "hsl(211,96%,68%)" }}>{c.linkedin_url ? "LinkedIn" : "Find on LinkedIn"} ↗</button>
                                 </div>
                               ))}
                               {people.length > 3 && <span className="text-[10px] text-white/40">+{people.length - 3} more in the lead sheet</span>}
@@ -1697,6 +1732,7 @@ export default function BDRDialer() {
                           {fv.facts.map((t) => <p key={t} className="text-white/65">{t}</p>)}
                           {fv.chips.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{fv.chips.map((c) => <span key={c} className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(211,96%,56%,.14)", color: "hsl(211,96%,72%)" }}>{c}</span>)}</div>}
                           {!fv.headline && !fv.facts.length && !fv.chips.length && <span className="text-white/30">—</span>}
+                          {isInLoxo(lead) && <p className="mt-1"><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(28,95%,55%,.18)", color: "hsl(28,95%,72%)" }}>Already in Loxo</span></p>}
                           {inRecords(lead.business_name, knownNames) && <p className="mt-1"><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(152,60%,45%,.16)", color: "hsl(152,60%,70%)" }}>Already in your records</span></p>}
                           {lead.signal_lane === "salary" && (() => {
                             const cands = leads.filter((x) => x.signal_lane === "candidate" && x.id !== lead.id).map((x) => ({ id: x.id, name: x.business_name, state: x.state, sd: x.signal_pool_id ? sigDet[x.signal_pool_id] : null }));

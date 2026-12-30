@@ -71,7 +71,7 @@ export function firmSelect(columns: unknown): unknown {
 }
 
 /** Firm tables added after the generated list was last rebuilt (Dec 23 2026); same client_id rules. */
-export const EXTRA_TENANT_TABLES: ReadonlySet<string> = new Set<string>(["firm_recruiter_settings", "firm_signal_pulls", "firm_signal_closures", "lead_notes", "firm_change_log", "firm_login_log", "firm_crm_feeds", "firm_dialing_weeks", "firm_searches", "firm_email_enrollments",
+export const EXTRA_TENANT_TABLES: ReadonlySet<string> = new Set<string>(["firm_recruiter_settings", "firm_crm_names", "firm_signal_pulls", "firm_signal_closures", "lead_notes", "firm_change_log", "firm_login_log", "firm_crm_feeds", "firm_dialing_weeks", "firm_searches", "firm_email_enrollments",
   // Dec 26 2026 audit: newer firm tables the firm screens read, which were coming back empty inside a firm account.
   "firm_positions", "firm_intake_sources", "firm_lead_intake", "firm_practice_sessions", "voice_calls"]);
 /** Tables with no customer data that firm accounts may read unfiltered. Empty on purpose: add only after review. */
@@ -79,7 +79,7 @@ export const SHARED_TABLES: ReadonlySet<string> = new Set<string>(["nl_plan_spon
 /** NewLight's service work for the firm (Dec 17 2026): read inside the firm account, filtered to the firm, never written. */
 export const SERVICE_TABLES: ReadonlySet<string> = new Set<string>(["svc_client_services", "svc_work_items", "svc_metrics", "svc_client_plan"]);
 /** RPCs and edge functions allowed inside a firm account (each must take the firm's id). None yet. */
-export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_claim_signal_leads", "firm_signal_summary", "firm_signal_new_key", "firm_set_dialing_week", "firm_signal_paste", "firm_set_lead_mix", "firm_email_plan", "firm_team_logins", "firm_log_login", "firm_sent_messages", "firm_reset_mfa", "firm_set_my_room", "firm_close_step", "firm_crm_connection_status", "firm_two_step_status", "log_app_error", "svc_client_decide", "svc_client_review", "firm_mark_me_active",
+export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads", "firm_set_fees", "firm_claim_signal_leads", "firm_signal_summary", "firm_signal_new_key", "firm_set_dialing_week", "firm_signal_paste", "firm_set_lead_mix", "firm_email_plan", "firm_team_logins", "firm_log_login", "firm_sent_messages", "firm_reset_mfa", "firm_set_my_room", "firm_close_step", "firm_crm_connection_status", "firm_two_step_status", "log_app_error", "svc_client_decide", "svc_client_review", "firm_mark_me_active",
   // Dec 26 2026 audit: firm functions the firm screens call that were missing here, so inside a firm they silently did nothing.
   "firm_activation_status", "firm_autopilot_preview", "firm_crm_hub_status", "firm_intake_add", "firm_intake_new_source", "firm_my_checkins",
   "firm_set_autopilot", "firm_transfer_owner", "firm_team_contact", "voice_status_for_me", "firm_reassign_leads",

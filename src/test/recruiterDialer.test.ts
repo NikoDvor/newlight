@@ -10,6 +10,7 @@ describe("recruiter dialer rules (Dec 29 2026)", () => {
     const u = urgency({ signal_tier: "A", signal_lane: "salary" }, firm({ role_posted_on: "2026-12-28", advisors_lost_12m: 2 }), null, now);
     expect(u.score).toBe(88);
     expect(u.reasons).toEqual(["Tier A", "Signal 2d ago", "Lost 2 advisors"]);
+    expect(u.parts.map((p) => p.pts)).toEqual([60, 20, 8]);
     expect(urgency({ signal_tier: "C" }, null, null, now).score).toBe(25);
   });
   it("reads pay midpoints and books", () => {
@@ -19,9 +20,13 @@ describe("recruiter dialer rules (Dec 29 2026)", () => {
     expect(bookAum({ why_now: "Jane Doe ($420M book) left" }, null)).toBe(420e6);
   });
   it("estimates the fee only from real inputs", () => {
-    expect(estFee({ signal_lane: "salary", why_now: "advisor ($420M book) left" }, firm({}), null)).toEqual({ amount: 336000, basis: "8% of est. T-12 (1% of a $420M book)" });
+    const h = estFee({ signal_lane: "salary", why_now: "advisor ($420M book) left" }, firm({}), null)!;
+    expect(h.amount).toBe(336000);
+    expect(h.basis).toBe("8% of est. T-12 (1% of a $420M book)");
+    expect(h.steps).toEqual(["Book: $420M (from the why-now line)", "Yearly revenue (T-12) ≈ 1% of the book = $4.2M", "Success fee 8% of T-12 = $336K"]);
+    expect(estFee({ signal_lane: "candidate", why_now: "$10M book" }, null, { min_fee: 25000 })!.amount).toBe(25000);
     expect(estFee({ signal_lane: "salary" }, firm({ role_pay: "$95K–$120K" }), null)).toBeNull();
-    expect(estFee({ signal_lane: "salary" }, firm({ role_pay: "$95K–$120K" }), { salary_pct: 20 })).toEqual({ amount: 21500, basis: "20% of $108K midpoint pay" });
+    expect(estFee({ signal_lane: "salary" }, firm({ role_pay: "$95K–$120K" }), { salary_pct: 20 })).toMatchObject({ amount: 21500, basis: "20% of $108K midpoint pay" });
     expect(estFee({ signal_lane: "ma", why_now: "$900M book" }, null, null)).toBeNull();
   });
   it("suggests candidates by place, CFP and title", () => {

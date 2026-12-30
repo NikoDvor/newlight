@@ -10,6 +10,7 @@ import { markWonNoCharge } from "@/lib/dealWon";
 import type { ModuleAccessLevel } from "@/lib/firmActivation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { LoxoConnectCard } from "@/components/firm/LoxoConnectCard";
 import { Check, ChevronLeft, ChevronRight, Plus, Trash2, AlertTriangle, Rocket, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -155,10 +156,11 @@ function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChan
       <p className="mt-1 text-[11px] text-white/45">The dialer gives each candidate a "Find on Facebook" link and this message filled in. He sends it himself (Facebook doesn't allow automated messages) and taps "DM sent" to log it.</p>
       <p className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">Fees for the Dialer's estimates</p>
       <p className="mb-2 text-[11px] text-white/45">Used only to show "Est. fee" on each lead. Book-based: book AUM × yearly revenue % × success-fee %. Salaried roles: midpoint of the posted pay × the salaried-hire %. Leave the salaried % blank to hide that estimate.</p>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-2 sm:grid-cols-2">
         <Field label="Success fee (% of T-12)"><Input type="number" min={0} step="0.1" className={inputCls} placeholder="8" value={v.fees?.t12_pct ?? 8} onChange={(e) => up({ fees: { ...(v.fees || {}), t12_pct: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) } })} /></Field>
         <Field label="Yearly revenue as % of AUM"><Input type="number" min={0} step="0.1" className={inputCls} placeholder="1" value={v.fees?.revenue_pct ?? 1} onChange={(e) => up({ fees: { ...(v.fees || {}), revenue_pct: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) } })} /></Field>
         <Field label="Fee on salaried hires (% of first-year pay)"><Input type="number" min={0} step="0.1" className={inputCls} placeholder="e.g. 20" value={v.fees?.salary_pct ?? ""} onChange={(e) => up({ fees: { ...(v.fees || {}), salary_pct: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) } })} /></Field>
+        <Field label="Minimum fee ($)"><Input type="number" min={0} step="1000" className={inputCls} placeholder="e.g. 25000" value={v.fees?.min_fee ?? ""} onChange={(e) => up({ fees: { ...(v.fees || {}), min_fee: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) } })} /></Field>
       </div>
 
       {v.addons.signing_billing && <div className="mt-4">
@@ -633,6 +635,7 @@ export default function FirmActivation() {
               </p>}
             </div>
             {s.firm_type === "recruiter" && <RecruiterSetupCard value={s.recruiter || emptyRecruiterSetup()} onChange={(v) => set("recruiter", v)} />}
+            {s.firm_type === "recruiter" && clientId && <LoxoConnectCard clientId={clientId} inputCls={inputCls} />}
             <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Brand</p>
               <div className="grid gap-3 sm:grid-cols-2">

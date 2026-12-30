@@ -64,6 +64,7 @@ export const FORM4_HELP: Record<string, string> = {
   "Success fee (% of T-12)": "The firm's success fee as a share of the placed advisor's trailing-12-month revenue. Used only for the Dialer's estimated fee.",
   "Yearly revenue as % of AUM": "Rough yearly revenue on a book, as a share of its assets (about 1% for most advisory books). Turns a book size into an estimated T-12.",
   "Fee on salaried hires (% of first-year pay)": "For salaried roles: the firm's fee as a share of first-year pay. Leave blank and the Dialer won't estimate fees on salaried roles.",
+  "Minimum fee ($)": "Any estimated fee below this shows the minimum instead. Leave blank for none. He can change it in his app (Dialer → Your fees).",
   "Do-not-contact list": "People and numbers that must never be contacted. Honored on every channel at once.",
   "National Do Not Call registry": "The government's list of personal numbers that don't want sales calls. Pick how the firm handles it; the note under the choice says what it does in the app and what it means for them. Activate applies it to Contact Rules.",
   "Registry account number (SAN)": "The firm's subscription account number from telemarketers.donotcall.gov. Shown on that site after they sign in.",

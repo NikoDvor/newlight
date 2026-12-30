@@ -6,6 +6,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getCaller } from "../_shared/auth.ts";
 import { WB_API } from "../_shared/wealthboxRules.ts";
 import { syncWealthbox } from "../_shared/wealthboxSync.ts";
+import { loxoBase } from "../_shared/loxoRules.ts";
+import { syncLoxoNames } from "../_shared/loxoSync.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -25,7 +27,33 @@ Deno.serve(async (req) => {
     const { data: mgr } = await sb.rpc("firm_user_manages", { p_user_id: c.userId, p_client_id: clientId });
     if (!mgr) return json({ error: "Managers only" }, 403);
   }
-  if (body?.provider && body.provider !== "wealthbox") return json({ error: "Only Wealthbox can be connected today" }, 400);
+  // Dec 29 2026 (Niko): Loxo — agency slug + API key (typed into a write-only field; never saved anywhere else).
+  if (body?.provider === "loxo") {
+    if (body?.action === "connect") {
+      const token = String(body?.token || "").trim(), slug = String(body?.agency_slug || "").trim(), domain = String(body?.domain || "app.loxo.co").trim();
+      if (token.length < 10 || token.length > 400) return json({ error: "Paste the whole API key from Loxo → Settings → API Keys" }, 400);
+      let base: string;
+      try { base = loxoBase(domain, slug); } catch { return json({ error: "Check the agency slug (the part after loxo.co/ in your careers page link) and domain" }, 400); }
+      const test = await fetch(`${base}/people?per_page=1`, { headers: { Authorization: `Bearer ${token}`, accept: "application/json" } });
+      if (!test.ok) return json({ error: test.status === 401 || test.status === 403 ? "Loxo refused that key" : test.status === 404 ? "Loxo didn't find that agency slug" : `Loxo answered ${test.status}` }, 400);
+      const config = { agency_slug: slug, domain };
+      const { error } = await sb.from("firm_crm_connections").upsert({ client_id: clientId, provider: "loxo", token, config, account_label: `Loxo · ${slug}`, connected_by: c.userId, connected_at: new Date().toISOString(), push: false, pull: true }, { onConflict: "client_id,provider" });
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true, first_sync: await syncLoxoNames(sb, { client_id: clientId, token, config }) });
+    }
+    if (body?.action === "disconnect") {
+      await sb.from("firm_crm_connections").delete().eq("client_id", clientId).eq("provider", "loxo");
+      await sb.from("firm_crm_names").delete().eq("client_id", clientId).eq("provider", "loxo");
+      return json({ ok: true });
+    }
+    if (body?.action === "sync") {
+      const { data: conn } = await sb.from("firm_crm_connections").select("client_id, token, config").eq("client_id", clientId).eq("provider", "loxo").maybeSingle();
+      if (!conn) return json({ error: "Loxo isn't connected" }, 400);
+      return json(await syncLoxoNames(sb, conn));
+    }
+    return json({ error: "Unknown action" }, 400);
+  }
+  if (body?.provider && body.provider !== "wealthbox") return json({ error: "Only Wealthbox and Loxo can be connected today" }, 400);
 
   if (body?.action === "connect") {
     const token = String(body?.token || "").trim();

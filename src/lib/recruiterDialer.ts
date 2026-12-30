@@ -10,33 +10,37 @@
 import type { SignalDetail } from "./signalDetail";
 import { daysSince } from "./signalDetail";
 
-export interface FeeTerms { t12_pct?: number | null; revenue_pct?: number | null; salary_pct?: number | null }
+export interface FeeTerms { t12_pct?: number | null; revenue_pct?: number | null; salary_pct?: number | null; min_fee?: number | null }
 /** Mike's one-pager: success fee 8% of T-12. Yearly revenue ≈ 1% of AUM is the usual advisory-fee assumption. */
-export const DEFAULT_FEES: Required<FeeTerms> = { t12_pct: 8, revenue_pct: 1, salary_pct: null as unknown as number };
+export const DEFAULT_FEES = { t12_pct: 8, revenue_pct: 1, salary_pct: null as number | null, min_fee: null as number | null };
 
 export interface RLead { signal_tier?: string | null; signal_lane?: string | null; why_now?: string | null; state?: string | null; city?: string | null; business_name?: string | null }
 
 const TIER_BASE: Record<string, number> = { A: 60, B: 40, C: 25, best_fit: 15, match: 30, rested: 10 };
 
-export function urgency(lead: RLead, sd: SignalDetail | null | undefined, lastSignalAt?: string | null, now = new Date()): { score: number; reasons: string[] } {
-  const reasons: string[] = [];
-  let s = TIER_BASE[String(lead.signal_tier || "")] ?? 10;
-  if (lead.signal_tier) reasons.push(`Tier ${lead.signal_tier}`);
+export interface UrgencyPart { label: string; pts: number; why: string }
+/** 0–100 urgency with every point explained (parts add up to the score, before the 0–100 cap). */
+export function urgency(lead: RLead, sd: SignalDetail | null | undefined, lastSignalAt?: string | null, now = new Date()): { score: number; reasons: string[]; parts: UrgencyPart[] } {
+  const parts: UrgencyPart[] = [];
+  const tier = String(lead.signal_tier || "");
+  const base = TIER_BASE[tier] ?? 10;
+  parts.push({ label: tier ? `Tier ${tier}` : "No tier", pts: base, why: tier === "A" ? "A signal: an advisor left, a job post, an acquisition or a breakaway" : tier === "B" ? "B signal: growth, a team move or a new advisor/firm" : tier === "C" ? "C signal: timing, like a tenure milestone or succession" : "Fits his market, no fresh event" });
   const f = sd?.firm;
   const posted = daysSince(f?.role_posted_on || lastSignalAt || null, now);
   if (posted !== null) {
     const add = posted <= 3 ? 20 : posted <= 7 ? 14 : posted <= 14 ? 8 : posted <= 30 ? 3 : 0;
-    if (add) { s += add; reasons.push(posted === 0 ? "Signal today" : `Signal ${posted}d ago`); }
+    if (add) parts.push({ label: posted === 0 ? "Signal today" : `Signal ${posted}d ago`, pts: add, why: "Fresher signals are worth more: up to 3 days +20, a week +14, two weeks +8, a month +3" });
   }
-  if (f?.advisors_lost_12m) { s += Math.min(12, f.advisors_lost_12m * 4); reasons.push(`Lost ${f.advisors_lost_12m} advisor${f.advisors_lost_12m === 1 ? "" : "s"}`); }
-  if (lead.signal_lane === "ma" && f?.owner_75_pct) { s += 10; reasons.push("Owner 75%+"); }
+  if (f?.advisors_lost_12m) parts.push({ label: `Lost ${f.advisors_lost_12m} advisor${f.advisors_lost_12m === 1 ? "" : "s"}`, pts: Math.min(12, f.advisors_lost_12m * 4), why: "Each advisor lost in the last 12 months adds 4 (up to 12): they have seats to fill" });
+  if (lead.signal_lane === "ma" && f?.owner_75_pct) parts.push({ label: "Owner 75%+", pts: 10, why: "One owner holds 75%+ of the firm: a succession or sale conversation" });
   const p = sd?.contacts?.[0];
   if (lead.signal_lane === "candidate") {
     const since = daysSince(p?.current_firm_since || null, now);
-    if (since !== null && since < 120) { s += 12; reasons.push("Just moved / firm changed"); }
-    else if (since !== null && since >= 5 * 365) { s += 6; reasons.push(`${Math.floor(since / 365)} yrs at firm`); }
+    if (since !== null && since < 120) parts.push({ label: "Just moved / firm changed", pts: 12, why: "Started at a new firm or their firm changed in the last 4 months: most open to talking" });
+    else if (since !== null && since >= 5 * 365) parts.push({ label: `${Math.floor(since / 365)} yrs at firm`, pts: 6, why: "5+ years at the same firm: common time to look around" });
   }
-  return { score: Math.max(0, Math.min(100, Math.round(s))), reasons: reasons.slice(0, 3) };
+  const raw = parts.reduce((a, x) => a + x.pts, 0);
+  return { score: Math.max(0, Math.min(100, Math.round(raw))), reasons: parts.filter((x) => x.pts).slice(0, 3).map((x) => x.label), parts };
 }
 
 /** First dollar figure(s) in a pay text ("$160K–$210K + bonus" → midpoint 185000). */
@@ -55,18 +59,34 @@ export function bookAum(lead: RLead, sd: SignalDetail | null | undefined): numbe
   return m ? Number(m[1]) * (m[2].toUpperCase() === "B" ? 1e9 : 1e6) : null;
 }
 
-export function estFee(lead: RLead, sd: SignalDetail | null | undefined, terms?: FeeTerms | null): { amount: number; basis: string } | null {
-  const t12 = terms?.t12_pct ?? DEFAULT_FEES.t12_pct, rev = terms?.revenue_pct ?? DEFAULT_FEES.revenue_pct;
+export interface FeeEstimate { amount: number; basis: string; steps: string[] }
+const m$ = (n: number) => n >= 1e9 ? `$${(n / 1e9).toFixed(1)}B` : n >= 1e6 ? `$${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : `$${Math.round(n / 1000)}K`;
+export function estFee(lead: RLead, sd: SignalDetail | null | undefined, terms?: FeeTerms | null): FeeEstimate | null {
+  const t12 = terms?.t12_pct ?? DEFAULT_FEES.t12_pct, rev = terms?.revenue_pct ?? DEFAULT_FEES.revenue_pct, min = terms?.min_fee || 0;
+  const withMin = (amount: number, basis: string, steps: string[]): FeeEstimate =>
+    amount < min ? { amount: min, basis: `minimum fee (${basis} = ${m$(amount)})`, steps: [...steps, `Below the ${m$(min)} minimum fee, so the minimum applies`] } : { amount, basis, steps };
   const book = lead.signal_lane === "ma" ? null : bookAum(lead, sd);
   if (book && t12 && rev) {
-    const amount = Math.round(book * (rev / 100) * (t12 / 100));
-    return { amount, basis: `${t12}% of est. T-12 (${rev}% of a $${book >= 1e9 ? (book / 1e9).toFixed(1) + "B" : Math.round(book / 1e6) + "M"} book)` };
+    const t12v = book * (rev / 100), amount = Math.round(t12v * (t12 / 100));
+    return withMin(amount, `${t12}% of est. T-12 (${rev}% of a ${m$(book)} book)`, [
+      `Book: ${m$(book)} (${(sd?.contacts?.[0] as { book_aum?: number } | undefined)?.book_aum ? "from the lead's data" : "from the why-now line"})`,
+      `Yearly revenue (T-12) ≈ ${rev}% of the book = ${m$(t12v)}`,
+      `Success fee ${t12}% of T-12 = ${m$(amount)}`,
+    ]);
   }
   if (lead.signal_lane === "salary" && terms?.salary_pct) {
     const mid = payMidpoint(sd?.firm?.role_pay);
-    if (mid) return { amount: Math.round(mid * (terms.salary_pct / 100)), basis: `${terms.salary_pct}% of $${Math.round(mid / 1000)}K midpoint pay` };
+    if (mid) { const amount = Math.round(mid * (terms.salary_pct / 100)); return withMin(amount, `${terms.salary_pct}% of $${Math.round(mid / 1000)}K midpoint pay`, [
+      `Posted pay: ${sd?.firm?.role_pay} → midpoint $${Math.round(mid / 1000)}K`, `Salaried-hire fee ${terms.salary_pct}% = ${m$(amount)}`]); }
   }
   return null;
+}
+/** Why there's no estimate, in plain words. */
+export function feeMissing(lead: RLead, sd: SignalDetail | null | undefined, terms?: FeeTerms | null): string {
+  if (lead.signal_lane === "ma") return "M&A deals aren't estimated: the fee depends on the deal.";
+  if (lead.signal_lane === "salary" && !terms?.salary_pct) return "Add your fee on salaried hires (Your fees) to estimate salaried roles.";
+  if (lead.signal_lane === "salary" && !payMidpoint(sd?.firm?.role_pay)) return "No pay posted for this role yet.";
+  return "No book size known for this lead yet.";
 }
 export const money = (n: number) => n >= 1e6 ? `$${(n / 1e6).toFixed(1)}M` : `$${Math.round(n / 1000)}K`;
 

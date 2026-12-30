@@ -6,6 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { addLeadNote } from "@/lib/leadNotes";
 import { DEFAULT_FACEBOOK_DM } from "@/lib/recruiterSettings";
 import { careerTimeline, facebookSearchUrl, fillDm, laneLine, signalDetail, type SignalDetail } from "@/lib/signalDetail";
+import { estFee, feeMissing, urgency, type FeeTerms } from "@/lib/recruiterDialer";
+import { RecruiterFeesDialog, UrgencyExplain, FeeExplain } from "@/components/firm/RecruiterFees";
+import { openLinkedIn } from "@/lib/linkedinPopup";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { getAccountScope } from "@/lib/accountScope";
 import { NotesTimeline } from "./NotesTimeline";
@@ -24,13 +27,20 @@ export function LeadQuickSheet({ lead, onClose }: { lead: QuickLead | null; onCl
   // Recruiter signal leads: firm facts, every decision maker, and (candidates) the Facebook message helper.
   const [sd, setSd] = useState<SignalDetail | null>(null);
   const [dm, setDm] = useState<{ template: string; sender: string; role: string | null } | null>(null);
+  // Dec 29 2026: why the urgency score is what it is, and how the fee estimate is worked out (and editable).
+  const [rec, setRec] = useState<{ clientId: string; last: string | null; fees: FeeTerms | null } | null>(null);
+  const [feesOpen, setFeesOpen] = useState(false);
   useEffect(() => {
-    setSd(null); setDm(null);
+    setSd(null); setDm(null); setRec(null);
     if (!lead?.signal_pool_id) return;
     const db = supabase as any;
     (async () => {
-      const { data } = await db.from("firm_lead_pool").select("data, client_id").eq("id", lead.signal_pool_id).maybeSingle();
+      const { data } = await db.from("firm_lead_pool").select("data, client_id, last_signal_at").eq("id", lead.signal_pool_id).maybeSingle();
       setSd(signalDetail(data?.data));
+      if (data?.client_id) {
+        const { data: rs } = await db.from("firm_recruiter_settings").select("addons").eq("client_id", data.client_id).maybeSingle();
+        setRec({ clientId: data.client_id, last: data.last_signal_at || null, fees: (rs?.addons?.fees as FeeTerms) || null });
+      }
       if (lead.signal_lane === "candidate" && data?.client_id) {
         const [s, me, q] = await Promise.all([
           db.from("firm_recruiter_settings").select("addons").eq("client_id", data.client_id).maybeSingle(),
@@ -45,6 +55,8 @@ export function LeadQuickSheet({ lead, onClose }: { lead: QuickLead | null; onCl
   const area = [lead?.city, lead?.state].filter(Boolean).join(", ");
   const dmText = lead && dm ? fillDm(dm.template, { first_name: (lead.business_name || "").split(" ")[0], sender: dm.sender, role: dm.role, area, current_firm: sd?.currentFirm }) : "";
   return (
+    <>
+    {rec && <RecruiterFeesDialog open={feesOpen} onClose={() => setFeesOpen(false)} initial={rec.fees} clientId={rec.clientId} onSaved={(f) => setRec({ ...rec, fees: f })} />}
     <Sheet open={!!lead} onOpenChange={(v) => !v && onClose()}>
       <SheetContent side="right" className="w-full overflow-y-auto border-white/10 bg-[hsl(215,45%,9%)] text-white sm:max-w-md">
         {lead && <div className="space-y-4">
@@ -58,6 +70,16 @@ export function LeadQuickSheet({ lead, onClose }: { lead: QuickLead | null; onCl
             {lead.why_now.split("\n").map((l, i) => <p key={i} className={`text-[12.5px] ${i ? "text-white/55" : "text-white/85"}`}>{l}</p>)}
             {lead.signal_closed_reason && <p className="mt-1 text-[12px] text-amber-200">Signal closed: {lead.signal_closed_reason}. You decide whether to keep working it.</p>}
           </section>}
+          {rec && (() => {
+            const u = urgency(lead, sd, rec.last), fee = estFee(lead, sd, rec.fees);
+            return <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+              <h3 className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Urgency {u.score}/100 · how it's worked out</h3>
+              <UrgencyExplain score={u.score} parts={u.parts} />
+              <h3 className="mb-1 mt-3 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Estimated fee · how it's worked out</h3>
+              <FeeExplain fee={fee} missing={feeMissing(lead, sd, rec.fees)} />
+              <button type="button" onClick={() => setFeesOpen(true)} className="mt-2 text-[11px] font-semibold text-[hsl(211,96%,72%)] hover:underline">Your fees (change what you charge)</button>
+            </section>;
+          })()}
           {sd && (sd.firm || sd.contacts.length > 0) && <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
             <h3 className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">{lead.signal_lane === "candidate" ? "Advisor" : "Firm & decision makers"}</h3>
             {laneLine(lead.signal_lane, sd) && <p className="text-[12.5px] text-[hsl(211,96%,74%)]">{laneLine(lead.signal_lane, sd)}</p>}
@@ -69,7 +91,7 @@ export function LeadQuickSheet({ lead, onClose }: { lead: QuickLead | null; onCl
                 <p className="font-semibold text-white">{c.full_name}{c.is_owner ? " · Owner" : ""}{c.title ? <span className="font-normal text-white/55"> · {c.title}</span> : null}</p>
                 <p className="text-white/55">{[c.mobile_phone ? `Mobile ${c.mobile_phone}` : null, c.office_phone ? `Office ${c.office_phone}` : null, c.email].filter(Boolean).join(" · ")}</p>
                 <p className="text-white/45">{[c.years_experience ? `${c.years_experience} yrs` : null, c.designations?.join(", "), c.licenses?.join(", "), c.prior_firm ? `prior: ${c.prior_firm}` : null].filter(Boolean).join(" · ")}</p>
-                {c.linkedin_url && <a href={c.linkedin_url} target="_blank" rel="noreferrer" className="text-[11px] text-[hsl(211,96%,68%)] hover:underline">LinkedIn</a>}
+                <button type="button" onClick={() => openLinkedIn(c.linkedin_url, c.full_name, lead.signal_lane === "candidate" ? sd.currentFirm : lead.business_name)} className="text-[11px] font-semibold text-[hsl(211,96%,68%)] hover:underline">{c.linkedin_url ? "Open LinkedIn" : "Find on LinkedIn"} ↗</button>
               </div>
             ))}</div>
           </section>}
@@ -102,5 +124,6 @@ export function LeadQuickSheet({ lead, onClose }: { lead: QuickLead | null; onCl
         </div>}
       </SheetContent>
     </Sheet>
+    </>
   );
 }
