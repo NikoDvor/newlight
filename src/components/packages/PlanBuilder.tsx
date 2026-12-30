@@ -27,13 +27,16 @@ export interface PlanState {
   recurring?: boolean;
   taxOn?: boolean;
   taxRate?: number;
+  /** Dec 29 2026: setup by bank wire (off = by card, the default). */
+  setupWire?: boolean;
 }
 
 /** The switches as stored on the deal (crm_deals.terms). */
-export interface DealTerms { payment: boolean; agreement: boolean; recurring: boolean; tax_rate: number | null }
-export const termsOf = (s: Pick<PlanState, "payment" | "agreement" | "recurring" | "taxOn" | "taxRate">): DealTerms => ({
+export interface DealTerms { payment: boolean; agreement: boolean; recurring: boolean; tax_rate: number | null; setup_wire: boolean }
+export const termsOf = (s: Pick<PlanState, "payment" | "agreement" | "recurring" | "taxOn" | "taxRate" | "setupWire">): DealTerms => ({
   payment: s.payment !== false, agreement: s.agreement !== false, recurring: s.recurring !== false,
   tax_rate: s.taxOn && Number(s.taxRate) > 0 ? Number(s.taxRate) : null,
+  setup_wire: s.setupWire === true,
 });
 
 export function initialPlanState(defs: Record<PackageKey, PackageDefaults>, avgClient = 0): PlanState {
@@ -53,7 +56,7 @@ export function planFromState(defs: Record<PackageKey, PackageDefaults>, s: Plan
     pkg: defs[s.pkg], setup: s.setup, monthly: s.monthly, cadence: s.cadence, paymentPlan: s.paymentPlan,
     ongoing: s.pkg === "growth" ? s.ongoing : "retainer", commissionRate: s.commissionRate, commissionRateOngoing: s.commissionRateOngoing,
     signDate: new Date(Date.UTC(y, m - 1, d)),
-    recurring: s.recurring !== false, taxRate: termsOf(s).tax_rate ?? 0,
+    recurring: s.recurring !== false, taxRate: termsOf(s).tax_rate ?? 0, setupWire: s.setupWire === true,
   });
 }
 
@@ -238,7 +241,7 @@ function DealSwitches({ value, set }: { value: PlanState; set: (p: Partial<PlanS
       <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${on ? "bg-sky-500" : "bg-white/15"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${on ? "left-[18px]" : "left-0.5"}`} /></span>
     </button>
   );
-  const payment = value.payment !== false, agreement = value.agreement !== false, recurring = value.recurring !== false, tax = !!value.taxOn;
+  const payment = value.payment !== false, agreement = value.agreement !== false, recurring = value.recurring !== false, tax = !!value.taxOn, wire = value.setupWire === true;
   return (
     <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
       <div className="text-[11px] uppercase tracking-wider text-white/50">Payment & agreement</div>
@@ -247,7 +250,9 @@ function DealSwitches({ value, set }: { value: PlanState; set: (p: Partial<PlanS
         {row("Service agreement", agreement ? "They sign the service agreement" : "Nothing to sign", agreement, () => set({ agreement: !agreement }))}
         {row("Recurring fee", recurring ? "Monthly / commission after setup" : "Setup only — one-time", recurring, () => set({ recurring: !recurring }))}
         {row("Sales tax", tax ? "Added on top of every charge" : "No tax", tax, () => set({ taxOn: !tax }))}
+        {payment && value.cadence !== "annual" && row("Setup by wire", wire ? "They pay the setup by bank wire" : "Off: they pay the setup by card on Pay & Sign", wire, () => set({ setupWire: !wire }))}
       </div>
+      {payment && wire && value.cadence !== "annual" && <p className="text-[11px] text-amber-200/80">Wire: the deal isn't paid until the wire arrives and you mark it received (Billing). Activation Meeting (4) stays locked until then.</p>}
       {tax && (
         <label className="flex items-center gap-2 text-[12px] text-white/70">Tax rate
           <Input type="number" min={0} max={20} step={0.01} value={value.taxRate ?? ""} onChange={(e) => set({ taxRate: Number(e.target.value || 0) })} placeholder="6.25" className="h-8 w-24 bg-white/5 border-white/10 text-white" />%
