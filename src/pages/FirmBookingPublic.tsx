@@ -11,6 +11,9 @@ import { Label } from "@/components/ui/label";
 import { BookingSlotPicker } from "@/components/BookingSlotPicker";
 import { computeAvailableSlots, daysOffOf, weeklyMapToRows, DEFAULT_MIN_NOTICE_MINUTES } from "@/lib/availabilitySlots";
 import { bookingPageTitle, safeColor, type BookingBrand } from "@/lib/bookingBrand";
+import { FormRenderer } from "@/components/firm/FormFieldsEditor";
+import { missingRequired } from "@/lib/firmFormFill";
+import type { FormField } from "@/lib/firmForms";
 
 const db = supabase as any;
 interface Cal { id: string; name: string; timezone: string; availability: any; min_notice_minutes: number | null; booking_title: string | null; booking_description: string | null; firm_name: string; client_id: string }
@@ -26,6 +29,9 @@ export default function FirmBookingPublic() {
   // Dec 23 2026 (Niko): white-label page in the firm's name, owner, colors and logo (get_public_firm_branding).
   const [brand, setBrand] = useState<BookingBrand | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  // Dec 30 2026 (Niko): the firm's own booking questions (Forms & Booking → Booking questions) show here too.
+  const [form, setForm] = useState<{ title: string; intro: string | null; fields: FormField[] } | null>(null);
+  const [answers, setAnswers] = useState<Record<string, any>>({});
 
   useEffect(() => {
     (async () => {
@@ -35,6 +41,7 @@ export default function FirmBookingPublic() {
       const { data: b } = await db.rpc("get_public_firm_branding", { _slug_or_id: decodeURIComponent(slug || "") });
       if (b) setBrand(b as BookingBrand);
       if (!c) return;
+      db.rpc("get_public_firm_booking_form", { _slug_or_id: decodeURIComponent(slug || "") }).then(({ data: q }: any) => { if (q && Array.isArray(q.fields) && q.fields.length) setForm(q); }, () => {});
       const now = new Date();
       const { data: rows } = await db.rpc("get_public_firm_booked_slots", { _calendar_id: c.id, _from: now.toISOString(), _to: new Date(now.getTime() + 15 * 86400000).toISOString() });
       setBooked((rows || []).map((r: any) => ({ start: new Date(r._starts_at), end: new Date(r._ends_at) })));
@@ -68,8 +75,16 @@ export default function FirmBookingPublic() {
   }, [cal, booked]);
 
   const book = async () => {
-    setErr(""); setBusy(true);
-    const { error } = await db.rpc("firm_public_book", { _slug_or_id: decodeURIComponent(slug || ""), _starts_at: slot, _name: f.name, _email: f.email, _phone: f.phone, _company: f.company, _notes: f.notes });
+    setErr("");
+    const miss = form ? missingRequired(form.fields, answers) : [];
+    if (miss.length) { setErr(`Please answer: ${miss.map((m) => m.label).join(", ")}`); return; }
+    setBusy(true);
+    const { data: eventId, error } = await db.rpc("firm_public_book", { _slug_or_id: decodeURIComponent(slug || ""), _starts_at: slot, _name: f.name, _email: f.email, _phone: f.phone, _company: f.company, _notes: f.notes });
+    if (!error && form && eventId) {
+      const labeled: Record<string, { q: string; a: unknown }> = {};
+      for (const x of form.fields) if (x.type !== "heading" && answers[x.id] !== undefined && answers[x.id] !== "" && !(Array.isArray(answers[x.id]) && !answers[x.id].length)) labeled[x.id] = { q: x.label, a: answers[x.id] };
+      if (Object.keys(labeled).length) await db.rpc("firm_public_book_answers", { _event_id: eventId, _answers: labeled }).then(() => {}, () => {});
+    }
     setBusy(false);
     if (error) { setErr(error.message.replace(/^.*?:\s*/, "")); return; }
     setDone(new Date(slot).toLocaleString([], { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }));
@@ -120,6 +135,13 @@ export default function FirmBookingPublic() {
         <div><Label className="text-white/70">Company (optional)</Label><Input value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
         <div className="sm:col-span-2"><Label className="text-white/70">Anything we should know? (optional)</Label><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
       </div>
+      {form && (
+        <div className="mt-6 rounded-xl bg-white p-5 text-slate-900">
+          <p className="text-base font-bold">{form.title}</p>
+          {form.intro && <p className="mt-1 text-sm text-slate-600">{form.intro}</p>}
+          <div className="mt-4"><FormRenderer fields={form.fields} answers={answers} onAnswer={(id, v) => setAnswers((x) => ({ ...x, [id]: v }))} /></div>
+        </div>
+      )}
       {err && <p className="mt-3 text-sm text-red-300">{err}</p>}
       <Button onClick={book} disabled={busy || !slot || !f.name.trim() || !f.email.trim() || !f.phone.trim()} className="mt-5 w-full text-white hover:opacity-90" style={{ background: color }}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Book this time"}

@@ -13,7 +13,8 @@ import { stepEntries, stepsReport } from "@/lib/firmStepsReport";
 import type { ReactNode } from "react";
 
 const db = supabase as any;
-const FIN = ["ria", "advisor", "hybrid", "insurance"];
+// Dec 30 2026 (Niko): recruiters get their own steps board too (Lead → … → Engaged).
+const FIN = ["ria", "advisor", "hybrid", "insurance", "recruiter"];
 interface L { id: string; business_name: string | null; owner_name: string | null; pipeline_stage: string | null; firm_step: string | null; city: string | null; state: string | null; dead_at: string | null }
 
 /** Which step a lead is on: its own firm_step, else the first step inside its Cold/Warm/Hot/Won stage. */

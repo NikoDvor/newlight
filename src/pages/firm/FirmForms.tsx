@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, ExternalLink, RotateCcw, Inbox } from "lucide-react";
+import { Copy, ExternalLink, RotateCcw, Inbox, Eye, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useFirm } from "./firmCtx";
 import { PageHeader, card, db, inputCls, NotReady } from "./firmUi";
-import { FormFieldsEditor } from "@/components/firm/FormFieldsEditor";
-import { FORM_KINDS, formTemplate, formSlug, SOA_KIND, SOA_TEMPLATE, type AnyFormKind, type FormKind, type FormField } from "@/lib/firmForms";
+import { FormFieldsEditor, FormRenderer } from "@/components/firm/FormFieldsEditor";
+import { formKindsFor, formTemplate, formSlug, SOA_KIND, SOA_TEMPLATE, type AnyFormKind, type FormKind, type FormField } from "@/lib/firmForms";
 
 interface FormRow { id: string; kind: AnyFormKind; title: string; intro: string | null; slug: string; fields: FormField[]; active: boolean }
 interface Sub { id: string; form_id: string; contact_name: string | null; email: string | null; phone: string | null; answers: Record<string, { q: string; a: any }>; created_at: string }
@@ -21,6 +21,10 @@ export default function FirmForms() {
   const [draft, setDraft] = useState<{ title: string; intro: string; fields: FormField[] } | null>(null);
   const [subs, setSubs] = useState<Sub[]>([]);
   const [saving, setSaving] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [meetSlug, setMeetSlug] = useState<string | null>(null);
+  const kinds = formKindsFor(firm.firm_type);
 
   const load = useCallback(async () => {
     const { data, error } = await db.from("firm_forms").select("*").eq("client_id", firm.id);
@@ -28,6 +32,8 @@ export default function FirmForms() {
     setRows(data || []);
     const s = await db.from("firm_form_submissions").select("*").eq("client_id", firm.id).order("created_at", { ascending: false }).limit(50);
     setSubs(s.data || []);
+    const c = await db.from("firm_bdr_calendars").select("booking_slug, booking_active, created_at").eq("client_id", firm.id).eq("booking_active", true).order("created_at").limit(1);
+    setMeetSlug(c.data?.[0]?.booking_slug || null);
   }, [firm.id]);
   useEffect(() => { load(); }, [load]);
 
@@ -36,7 +42,9 @@ export default function FirmForms() {
     if (rows === null) return;
     const t = row || (kind === "soa" ? SOA_TEMPLATE : formTemplate(firm.firm_type, kind as FormKind));
     setDraft({ title: t.title, intro: t.intro || "", fields: t.fields });
+    setDirty(false);
   }, [rows, row, kind, firm.firm_type]);
+  const edit = (d: { title: string; intro: string; fields: FormField[] }) => { setDraft(d); setDirty(true); };
 
   if (missing) return <><PageHeader title="Forms" /><NotReady /></>;
 
@@ -49,19 +57,22 @@ export default function FirmForms() {
       : await db.from("firm_forms").insert({ ...payload, slug: formSlug(firm.business_name, kind as FormKind) });
     setSaving(false);
     if (error) return toast.error(error.message);
-    toast.success(row ? "Saved" : "Saved and published"); load();
+    setDirty(false); toast.success(row ? "Saved" : "Saved and published"); load();
   };
   const link = row ? `${window.location.origin}/f/${row.slug}` : "";
   const mine = subs.filter((s) => s.form_id === row?.id);
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Forms" sub="Your booking, discovery and onboarding forms. Each has its own link to share." />
+      <PageHeader title="Forms & Booking" sub="The questions you ask at each step. Pick a form, change the questions, then Save." />
+      {firm.firm_type === "recruiter" && (
+        <p className="mb-3 text-xs text-white/55">Your process: <b className="text-white/80">Intro call</b> (booking questions) → <b className="text-white/80">Job intake</b> → fee agreement → <b className="text-white/80">New client setup</b>.</p>
+      )}
       <div className="mb-4 grid gap-2 sm:grid-cols-3">
-        {[...FORM_KINDS, ...(firm.firm_type === "insurance" || firm.firm_type === "hybrid" ? [SOA_KIND] : [])].map((k) => {
+        {[...kinds, ...(firm.firm_type === "insurance" || firm.firm_type === "hybrid" ? [{ ...SOA_KIND, when: "Fill it from the prospect before the sales meeting." }] : [])].map((k) => {
           const live = rows?.find((r) => r.kind === k.k);
           return (
-            <button key={k.k} onClick={() => setKind(k.k)} className={`text-left rounded-xl border p-3 ${kind === k.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
+            <button key={k.k} onClick={() => { if (dirty && !window.confirm("You have changes that aren't saved. Leave this form?")) return; setKind(k.k); setPreview(false); }} className={`text-left rounded-xl border p-3 ${kind === k.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
               <div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">{k.l}</p>
                 <span className={`text-[10px] rounded-full px-2 py-0.5 ${live ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 text-white/45"}`}>{live ? "Live" : "Not published"}</span></div>
               <p className="text-[11px] text-white/45 mt-1">{k.hint}</p>
@@ -69,8 +80,18 @@ export default function FirmForms() {
           );
         })}
       </div>
-      {row && (
+      {(() => { const k = [...kinds, { ...SOA_KIND, when: "" }].find((x) => x.k === kind); return k?.when ? <p className="mb-3 text-[11px] text-white/50">Where it shows: {k.when}</p> : null; })()}
+      {kind === "booking" && meetSlug && (
+        <div className={`${card} p-3 mb-2 flex flex-wrap items-center gap-2`}>
+          <span className="text-[11px] text-white/55 w-full">Your booking page (they pick a time and answer these questions)</span>
+          <Input readOnly value={`${window.location.origin}/meet/${meetSlug}`} className={`flex-1 text-xs ${inputCls}`} />
+          <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/meet/${meetSlug}`); toast.success("Link copied"); }}><Copy className="h-3.5 w-3.5 mr-1" /> Copy</Button>
+          <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => window.open(`/meet/${meetSlug}`, "_blank", "noopener")}><ExternalLink className="h-3.5 w-3.5 mr-1" /> Open</Button>
+        </div>
+      )}
+      {row && kind === "booking" && (
         <div className={`${card} p-3 mb-4 flex flex-wrap items-center gap-2`}>
+          <span className="text-[11px] text-white/55 w-full">Request link (no time picking: they ask for a call and it lands in your Dialer)</span>
           <Input readOnly value={link} className={`flex-1 text-xs ${inputCls}`} />
           <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy className="h-3.5 w-3.5 mr-1" /> Copy</Button>
           <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => window.open(link, "_blank", "noopener")}><ExternalLink className="h-3.5 w-3.5 mr-1" /> Open</Button>
@@ -78,13 +99,35 @@ export default function FirmForms() {
       )}
       {draft && (
         <div className={`${card} p-5`}>
-          <Input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} className={`text-base font-semibold ${inputCls}`} />
-          <textarea value={draft.intro} onChange={(e) => setDraft({ ...draft, intro: e.target.value })} rows={2} className={`mt-2 w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="Intro text" />
-          <p className="mt-3 mb-2 text-[11px] text-white/45">Name, email and phone are always asked first.</p>
-          <FormFieldsEditor fields={draft.fields} onChange={(fields) => setDraft({ ...draft, fields })} />
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button onClick={save} disabled={saving} className="bg-[hsl(211,96%,55%)]">{saving ? "Saving…" : row ? "Save" : "Save and publish"}</Button>
-            <Button variant="ghost" className="text-white/50" onClick={() => { const t = kind === "soa" ? SOA_TEMPLATE : formTemplate(firm.firm_type, kind); setDraft({ title: t.title, intro: t.intro, fields: t.fields }); }}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Reset to template</Button>
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-lg border border-white/10 p-0.5">
+              <button onClick={() => setPreview(false)} className={`flex items-center gap-1 rounded-md px-3 py-1 text-xs ${!preview ? "bg-white/15 text-white" : "text-white/55"}`}><Pencil className="h-3 w-3" /> Edit</button>
+              <button onClick={() => setPreview(true)} className={`flex items-center gap-1 rounded-md px-3 py-1 text-xs ${preview ? "bg-white/15 text-white" : "text-white/55"}`}><Eye className="h-3 w-3" /> Preview</button>
+            </div>
+            <span className="text-[11px] text-white/45">{preview ? "What the other person sees." : "Name, email and phone are always asked first, so you don't need to add them."}</span>
+          </div>
+          {preview ? (
+            <div className="rounded-xl bg-white p-5 text-slate-900">
+              <p className="text-lg font-bold">{draft.title}</p>
+              {draft.intro && <p className="mt-1 text-sm text-slate-600">{draft.intro}</p>}
+              <div className="mt-4"><FormRenderer fields={draft.fields} answers={{}} onAnswer={() => {}} disabled /></div>
+            </div>
+          ) : (
+            <>
+              <label className="block text-[11px] text-white/55">Form title
+                <Input value={draft.title} onChange={(e) => edit({ ...draft, title: e.target.value })} className={`mt-1 text-base font-semibold ${inputCls}`} />
+              </label>
+              <label className="mt-2 block text-[11px] text-white/55">Short intro at the top
+                <textarea value={draft.intro} onChange={(e) => edit({ ...draft, intro: e.target.value })} rows={2} className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="Intro text" />
+              </label>
+              <p className="mt-4 mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">Questions</p>
+              <FormFieldsEditor fields={draft.fields} onChange={(fields) => edit({ ...draft, fields })} />
+            </>
+          )}
+          <div className="sticky bottom-0 mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-[hsla(218,42%,9%,.95)] py-2">
+            <Button onClick={save} disabled={saving || (!dirty && !!row)} className="bg-[hsl(211,96%,55%)]">{saving ? "Saving…" : row ? "Save" : "Save and publish"}</Button>
+            <span className={`text-[11px] ${dirty ? "text-amber-200" : "text-white/40"}`}>{dirty ? "Changes not saved yet" : row ? "All changes saved" : "Not published yet"}</span>
+            <Button variant="ghost" className="ml-auto text-white/50" onClick={() => { if (!window.confirm("Go back to the original questions? Your edits on this form are replaced (until you Save, nothing changes).")) return; const t = kind === "soa" ? SOA_TEMPLATE : formTemplate(firm.firm_type, kind); edit({ title: t.title, intro: t.intro, fields: t.fields }); }}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Start over from the template</Button>
           </div>
         </div>
       )}

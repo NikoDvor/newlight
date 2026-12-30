@@ -54,6 +54,19 @@ export default function FirmFillForm({ leadId, name, email, phone }: { leadId: s
       client_id: scope.clientId, form_id: form.id, lead_id: leadId, contact_name: name || null, email: email || null, phone: phone || null,
       answers: a, filled_by: u.user?.id || null, fill_method: method, recording_ref: rec.trim() || null, agreed_at: agreedAt ? new Date(agreedAt).toISOString() : null,
     });
+    // Dec 30 2026 (Niko): a recruiter's Job intake moves the prospect to their "Job intake done" step (never backwards, never off Won).
+    if (!error && scope.firmType === "recruiter" && form.kind === "discovery") {
+      const [{ data: t }, { data: l }] = await Promise.all([
+        db.from("firm_templates").select("content").eq("kind", "pipeline_stages").maybeSingle(),
+        db.from("nl_bdr_leads").select("firm_step, pipeline_stage").eq("id", leadId).maybeSingle(),
+      ]);
+      const stages: string[] = Array.isArray(t?.content) ? t.content : [];
+      const target = stages.find((s) => /job intake/i.test(s));
+      const at = (s: string | null | undefined) => stages.findIndex((x) => x.toLowerCase() === String(s || "").toLowerCase());
+      if (target && l && l.pipeline_stage !== "won" && at(l.firm_step) < at(target)) {
+        await db.from("nl_bdr_leads").update({ firm_step: target, pipeline_stage: "hot" }).eq("id", leadId);
+      }
+    }
     if (!error && soa) {
       const { data: l } = await db.from("nl_bdr_leads").select("close_record").eq("id", leadId).maybeSingle();
       await db.from("nl_bdr_leads").update({ close_product: "medicare", close_record: tickStep(l?.close_record, "soa_signed", true, u.user?.id || null, new Date(agreedAt).toISOString(), `${method}${rec ? ` · ${rec}` : ""}`) }).eq("id", leadId);

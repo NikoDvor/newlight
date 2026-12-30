@@ -89,7 +89,7 @@ export default function FirmAdminLayout() {
   useViewAs(); // re-render when the preview changes (the person is stored with it)
   const vp = isAdmin ? getViewPerson() : null;
   const asUserId = vp && firm && vp.client_id === firm.id ? vp.user_id : null;
-  const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: salesmanDemo || !!asUserId, asUserId } : null), [firm, firmType, steps, salesmanDemo, asUserId]);
+  const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: salesmanDemo, asUserId, isDemo: !!firm.is_demo } : null), [firm, firmType, steps, salesmanDemo, asUserId]);
   if (scope && getAccountScope() !== scope) setAccountScope(scope);
   useLayoutEffect(() => {
     setAccountScope(scope);
@@ -345,7 +345,7 @@ export default function FirmAdminLayout() {
           {asUserId && vp && (
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs sm:px-6" style={{ background: "hsla(197,100%,50%,.10)", borderColor: "hsla(197,100%,60%,.35)" }}>
               <Eye className="h-3.5 w-3.5 text-sky-300" />
-              <span className="flex-1 min-w-[200px] text-white/85"><b>Viewing as {vp.name}</b>: exactly what they see, with their own leads. Look only: nothing you click is saved, and it doesn't show on their side.</span>
+              <span className="flex-1 min-w-[200px] text-white/85"><b>Managing as {vp.name}</b>: exactly what they see, with their own leads and calendar. Changes you make save to their account. Your visit and changes don't show in their History.</span>
               <button type="button" onClick={() => { setViewAs(null); navigate("/firm"); }} className="rounded-md border border-white/20 px-2 py-0.5 font-semibold text-white/80 hover:text-white">Stop viewing</button>
             </div>
           )}

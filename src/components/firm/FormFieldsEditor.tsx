@@ -1,4 +1,5 @@
 import { ArrowUp, ArrowDown, Trash2, Plus } from "lucide-react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { FIELD_TYPES, type FormField, type FieldType } from "@/lib/firmForms";
@@ -6,43 +7,74 @@ import { FIELD_TYPES, type FormField, type FieldType } from "@/lib/firmForms";
 const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
 const HAS_OPTIONS: FieldType[] = ["select", "multiselect"];
 
-/** Edits a form's fields in place: label, type, required, options, help. Shared by Activation Meeting (4) and the firm's Forms page. */
+/** Edits a form's fields in place. Dec 30 2026 (Niko: "make it user friendly"): one tidy row per question — the
+ *  question, what kind of answer, Required — and the extras (choices, help text) only when you open "More".
+ *  Shared by Activation Meeting (4) and the firm's Forms page. */
 export function FormFieldsEditor({ fields, onChange, compact }: { fields: FormField[]; onChange: (f: FormField[]) => void; compact?: boolean }) {
+  const [open, setOpen] = useState<string | null>(null);
   const set = (i: number, patch: Partial<FormField>) => onChange(fields.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const move = (i: number, d: number) => { const n = [...fields]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
-  const add = () => onChange([...fields, { id: `f${Date.now().toString(36)}`, label: "New question", type: "text" }]);
+  const add = (type: FieldType) => { const id = `f${Date.now().toString(36)}`; onChange([...fields, { id, label: type === "heading" ? "New section" : "New question", type }]); setOpen(id); };
+  let q = 0;
 
   return (
-    <div className="space-y-2">
-      {fields.map((x, i) => (
-        <div key={x.id} className={`rounded-xl border p-3 ${x.type === "heading" ? "border-[hsla(197,92%,60%,.3)] bg-[hsla(197,92%,60%,.06)]" : "border-white/10 bg-white/[0.03]"}`}>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input value={x.label} onChange={(e) => set(i, { label: e.target.value })} className={`flex-1 min-w-[12rem] ${inputCls} ${x.type === "heading" ? "font-semibold" : ""}`} />
-            <select value={x.type} onChange={(e) => set(i, { type: e.target.value as FieldType, options: HAS_OPTIONS.includes(e.target.value as FieldType) ? (x.options?.length ? x.options : ["Option 1", "Option 2"]) : undefined })}
-              className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-2 text-xs text-white">
-              {FIELD_TYPES.map((t) => <option key={t.k} value={t.k} className="bg-[hsl(220,35%,12%)]">{t.l}</option>)}
-            </select>
-            {x.type !== "heading" && (
-              <label className="flex items-center gap-1 text-[11px] text-white/60">
-                <input type="checkbox" checked={!!x.required} onChange={(e) => set(i, { required: e.target.checked })} /> Required
-              </label>
-            )}
-            <div className="flex gap-1">
-              <button type="button" onClick={() => move(i, -1)} className="text-white/35 hover:text-white"><ArrowUp className="h-4 w-4" /></button>
-              <button type="button" onClick={() => move(i, 1)} className="text-white/35 hover:text-white"><ArrowDown className="h-4 w-4" /></button>
-              <button type="button" onClick={() => onChange(fields.filter((_, j) => j !== i))} className="text-white/35 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
+    <div className="space-y-1.5">
+      {fields.map((x, i) => {
+        const head = x.type === "heading";
+        if (!head) q += 1;
+        const isOpen = open === x.id;
+        const needsChoices = HAS_OPTIONS.includes(x.type);
+        return (
+          <div key={x.id} className={`rounded-xl border ${head ? "mt-3 border-[hsla(197,92%,60%,.3)] bg-[hsla(197,92%,60%,.06)]" : "border-white/10 bg-white/[0.03]"}`}>
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <span className="w-7 shrink-0 text-center text-[11px] text-white/40">{head ? "§" : q}</span>
+              <Input value={x.label} onChange={(e) => set(i, { label: e.target.value })} placeholder={head ? "Section name" : "Type the question"}
+                className={`flex-1 min-w-[12rem] h-9 ${inputCls} ${head ? "font-semibold" : ""}`} />
+              {!head && (
+                <select value={x.type} title="What kind of answer"
+                  onChange={(e) => set(i, { type: e.target.value as FieldType, options: HAS_OPTIONS.includes(e.target.value as FieldType) ? (x.options?.length ? x.options : ["Option 1", "Option 2"]) : undefined })}
+                  className="h-9 rounded-md border border-white/10 bg-white/[0.06] px-2 text-xs text-white">
+                  {FIELD_TYPES.filter((t) => t.k !== "heading").map((t) => <option key={t.k} value={t.k} className="bg-[hsl(220,35%,12%)]">{t.l}</option>)}
+                </select>
+              )}
+              {!head && (
+                <button type="button" onClick={() => set(i, { required: !x.required })}
+                  className={`h-9 rounded-md border px-2 text-[11px] ${x.required ? "border-amber-300/40 bg-amber-300/10 text-amber-100" : "border-white/10 text-white/45"}`}>
+                  {x.required ? "Required" : "Optional"}
+                </button>
+              )}
+              {!compact && !head && (
+                <button type="button" onClick={() => setOpen(isOpen ? null : x.id)} className="h-9 rounded-md border border-white/10 px-2 text-[11px] text-white/60 hover:text-white">
+                  {isOpen ? "Less" : needsChoices ? `Choices (${(x.options || []).length})` : "More"}
+                </button>
+              )}
+              <div className="flex gap-1">
+                <button type="button" title="Move up" onClick={() => move(i, -1)} className="text-white/35 hover:text-white"><ArrowUp className="h-4 w-4" /></button>
+                <button type="button" title="Move down" onClick={() => move(i, 1)} className="text-white/35 hover:text-white"><ArrowDown className="h-4 w-4" /></button>
+                <button type="button" title="Delete" onClick={() => { if (window.confirm(`Delete "${x.label}"?`)) onChange(fields.filter((_, j) => j !== i)); }} className="text-white/35 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
+              </div>
             </div>
+            {!compact && isOpen && !head && (
+              <div className="space-y-2 border-t border-white/10 px-3 pb-3 pt-2 sm:pl-12">
+                {needsChoices && (
+                  <label className="block text-[11px] text-white/55">Choices (one per line)
+                    <textarea rows={Math.min(8, Math.max(3, (x.options || []).length + 1))} value={(x.options || []).join("\n")}
+                      onChange={(e) => set(i, { options: e.target.value.split("\n").map((o) => o.trim()).filter(Boolean) })}
+                      className={`mt-1 w-full rounded-md border px-2 py-1.5 text-xs ${inputCls}`} />
+                  </label>
+                )}
+                <label className="block text-[11px] text-white/55">Help text under the question (optional)
+                  <Input value={x.help || ""} onChange={(e) => set(i, { help: e.target.value || undefined })} placeholder="e.g. A range is fine." className={`mt-1 text-xs ${inputCls}`} />
+                </label>
+              </div>
+            )}
           </div>
-          {!compact && HAS_OPTIONS.includes(x.type) && (
-            <Input value={(x.options || []).join(", ")} onChange={(e) => set(i, { options: e.target.value.split(",").map((o) => o.trim()).filter(Boolean) })}
-              placeholder="Options, separated by commas" className={`mt-2 text-xs ${inputCls}`} />
-          )}
-          {!compact && x.type !== "heading" && (
-            <Input value={x.help || ""} onChange={(e) => set(i, { help: e.target.value || undefined })} placeholder="Help text (optional)" className={`mt-2 text-xs ${inputCls}`} />
-          )}
-        </div>
-      ))}
-      <Button type="button" variant="outline" size="sm" onClick={add} className="border-white/15 bg-transparent text-white"><Plus className="h-3.5 w-3.5 mr-1" /> Add question</Button>
+        );
+      })}
+      <div className="flex flex-wrap gap-2 pt-1">
+        <Button type="button" variant="outline" size="sm" onClick={() => add("text")} className="border-white/15 bg-transparent text-white"><Plus className="h-3.5 w-3.5 mr-1" /> Add a question</Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => add("heading")} className="border-white/15 bg-transparent text-white/70"><Plus className="h-3.5 w-3.5 mr-1" /> Add a section</Button>
+      </div>
     </div>
   );
 }

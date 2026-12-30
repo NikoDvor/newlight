@@ -3,10 +3,20 @@
  * and templates everywhere"). When a list is empty, show greyed example rows of what will appear, clearly marked
  * "Example". Never counted in any number; purely visual.
  */
+import { getAccountScope } from "@/lib/accountScope";
+
+/** Dec 30 2026 (Niko): a live firm account never shows example rows ("he shouldn't have any leads or meetings yet"),
+ *  only the plain empty line. Demos and NewLight's own pages keep them. */
+export const plainEmpty = (note?: string) => {
+  const t = (note || "Nothing yet.").replace(/\s*(They (will )?list like this|They show like this|Here's what (it|they) will look like|It will look like this)[^.:]*:?\s*$/i, "").trim();
+  return /[.!?]$/.test(t) ? t : `${t}.`;
+};
 export interface ExampleRow { primary: string; secondary?: string; meta?: string }
 
 /** tone "light" for pages on the light theme (bg-background), e.g. the growth module pages. */
 export function ExampleRows({ note, rows, className = "", tone = "dark" }: { note?: string; rows: ExampleRow[]; className?: string; tone?: "dark" | "light" }) {
+  const scope = getAccountScope();
+  if (scope && !scope.isDemo) return <p className={`text-[11px] ${tone === "light" ? "text-muted-foreground" : "text-white/45"} ${className}`}>{plainEmpty(note)}</p>;
   if (tone === "light") return (
     <div className={`space-y-1.5 select-none text-left ${className}`} aria-label="Example of what shows here">
       <p className="text-[11px] text-muted-foreground">{note || "Nothing yet. Here's what it will look like:"}</p>

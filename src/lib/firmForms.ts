@@ -12,6 +12,15 @@ export const FORM_KINDS: { k: FormKind; l: string; hint: string }[] = [
   { k: "discovery", l: "Discovery questionnaire", hint: "Sent before or used during the discovery meeting." },
   { k: "onboarding", l: "New-client onboarding", hint: "After they sign: household details, beneficiaries, trusted contact, documents." },
 ];
+/** Dec 30 2026 (Niko): the form cards in the firm's own words, in the order they're used, with where each one shows. */
+export function formKindsFor(firmType: string | null | undefined): { k: FormKind; l: string; hint: string; when: string }[] {
+  if (firmType === "recruiter") return [
+    { k: "booking", l: "1 · Booking questions", hint: "What a hiring firm or advisor answers when they book an intro call with you.", when: "Shows on your booking page and its own request link. Answers land in your Dialer and pipeline." },
+    { k: "discovery", l: "2 · Job intake", hint: "You fill it with the hiring firm on the job intake call: the seat, pay, book and process.", when: "Fill it from the prospect (Fill a form). Saving it moves them to Job intake done." },
+    { k: "onboarding", l: "3 · New client setup", hint: "After they sign your fee agreement: billing, contacts, search type, fee and guarantee.", when: "Fill it from the prospect once they're engaged." },
+  ];
+  return FORM_KINDS.map((k, i) => ({ ...k, l: `${i + 1} · ${k.l}`, when: k.k === "booking" ? "Shows on your booking page and its own request link. Answers land in your Dialer and pipeline." : "Fill it from the prospect (Fill a form)." }));
+}
 export const FIELD_TYPES: { k: FieldType; l: string }[] = [
   { k: "heading", l: "Section heading" }, { k: "text", l: "Short answer" }, { k: "textarea", l: "Long answer" }, { k: "email", l: "Email" },
   { k: "phone", l: "Phone" }, { k: "number", l: "Number" }, { k: "currency", l: "Dollar amount" }, { k: "date", l: "Date" },
