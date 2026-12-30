@@ -20,6 +20,7 @@ interface ClientItem {
   workspace_slug: string;
   status: string;
   firm?: boolean;
+  firm_type?: string | null;
 }
 
 export function WorkspaceSwitcher() {
@@ -36,7 +37,8 @@ export function WorkspaceSwitcher() {
   const [demosOpen, setDemosOpen] = useState(false);
   const [staffOpen, setStaffOpen] = useState(false);
 
-  useEffect(() => {
+  // Dec 30 2026 (Niko): reload every time the switcher opens, so a firm activated in this session shows at once.
+  const load = () => {
     // Only live clients (paid + signed on Pay & Sign, activated on Activation Meeting (4)) and the demo account. Firm accounts first.
     // Prospects created at the Discovery Meeting (1) booking live in Admin → Clients → Prospects.
     loadClientTiers().then(({ live }) => {
@@ -54,7 +56,8 @@ export function WorkspaceSwitcher() {
         setOtherDemos(rows.filter((r) => !ids.has(r.id) && r.onboarding_stage !== "prospect_demo")
           .sort((a, b) => a.business_name.localeCompare(b.business_name)));
       });
-  }, []);
+  };
+  useEffect(() => { load(); }, []);
 
   const filteredClients = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -93,10 +96,10 @@ export function WorkspaceSwitcher() {
   };
 
   const handleClientSwitch = (client: ClientItem) => {
-    // Activation Meeting (4) firm accounts open in the firm app.
+    // Activation Meeting (4) firm accounts open in the firm app. Dec 30 2026 (Niko): a won firm opens exactly as its
+    // owner sees it (recruiters: Owner who works his own leads), never with a View as left over from a demo.
     if (client.firm) {
-      try { sessionStorage.setItem("nl-firm-last", client.id); } catch { /* storage off */ }
-      navigate("/firm");
+      openDemo(client, client.firm_type ? demoSeats(client.firm_type).find((x) => x.label === "Owner")?.position ?? null : null);
       return;
     }
     setViewMode("workspace");
@@ -105,7 +108,7 @@ export function WorkspaceSwitcher() {
   };
 
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => { if (open) load(); }}>
       <DropdownMenuTrigger asChild>
         <button className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-all duration-200 hover:bg-white/10" style={{
           background: "hsla(211,96%,60%,.12)",
@@ -143,22 +146,8 @@ export function WorkspaceSwitcher() {
           <Shield className="h-3.5 w-3.5 text-[hsl(var(--nl-neon))]" />
           Admin Portal
         </DropdownMenuItem>
-        {/* Dec 26 2026 (Niko): every NewLight staff member's default view, previewed without logging in as anyone. */}
         <DropdownMenuSeparator className="bg-white/10" />
-        <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setStaffOpen((o) => !o); }}
-          className="gap-2 cursor-pointer text-white/60 text-[10px] uppercase tracking-wider hover:bg-white/10 focus:bg-white/10 focus:text-white">
-          {staffOpen || preview ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}Staff views
-          <span className="ml-auto normal-case tracking-normal text-white/35">{STAFF_VIEWS.length}</span>
-        </DropdownMenuItem>
-        {(staffOpen || !!preview) && STAFF_VIEWS.map((v) => (
-          <DropdownMenuItem key={v.key} onClick={() => openStaffView(v.key, v.home)}
-            className={`gap-2 cursor-pointer text-white/80 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white ${preview?.key === v.key ? "bg-[hsla(211,96%,60%,.12)]" : ""}`}>
-            <UserCircle className="h-3.5 w-3.5 text-[hsl(var(--nl-sky))]" />
-            <span className="flex flex-col leading-tight"><span>{v.label}</span><span className="text-[10px] text-white/40">{v.note}</span></span>
-          </DropdownMenuItem>
-        ))}
-        <DropdownMenuSeparator className="bg-white/10" />
-        <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Client Workspaces · won clients</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Won clients</DropdownMenuLabel>
         <div className="px-2 pb-2">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/30" />
@@ -180,8 +169,8 @@ export function WorkspaceSwitcher() {
             <DropdownMenuItem disabled className="text-white/30 text-xs">{search.trim() ? "No won clients match" : "No won clients yet"}</DropdownMenuItem>
           )}
           {filteredClients.map((c) => (
+            <div key={c.id}>
             <DropdownMenuItem
-              key={c.id}
               onClick={() => handleClientSwitch(c)}
               className={`gap-2 cursor-pointer text-white/80 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white ${activeClientId === c.id && !isAdminView ? "bg-[hsla(211,96%,60%,.12)]" : ""}`}
             >
@@ -189,7 +178,31 @@ export function WorkspaceSwitcher() {
               <span className="truncate">{c.business_name}</span>
               <span className={`ml-auto text-[10px] px-1.5 py-0.5 rounded-full ${
                 c.firm ? "bg-emerald-400/15 text-emerald-300" : c.status === "active" ? "bg-[hsla(197,92%,68%,.15)] text-[hsl(var(--nl-sky))]" : "bg-white/5 text-white/30"
-              }`}>{c.firm ? "firm" : c.status}</span>
+              }`}>{c.firm ? "live" : c.status}</span>
+            </DropdownMenuItem>
+            {c.firm && c.firm_type && (
+              <div className="flex flex-wrap gap-1 pb-1.5 pl-7">
+                <span className="text-[10px] text-white/35 self-center">Open as</span>
+                {demoSeats(c.firm_type).map((seat) => (
+                  <DropdownMenuItem key={seat.position} onClick={() => openDemo(c, seat.position)}
+                    className="cursor-pointer rounded-full border border-white/15 px-2 py-0.5 text-[10px] text-white/75 hover:text-white focus:bg-white/10 focus:text-white">{seat.label}</DropdownMenuItem>
+                ))}
+              </div>
+            )}
+            </div>
+          ))}
+          {/* Dec 26 2026 (Niko): every NewLight staff member's default view, previewed without logging in as anyone. */}
+          <DropdownMenuSeparator className="bg-white/10" />
+          <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setStaffOpen((o) => !o); }}
+            className="gap-2 cursor-pointer text-white/60 text-[10px] uppercase tracking-wider hover:bg-white/10 focus:bg-white/10 focus:text-white">
+            {staffOpen || preview ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}Staff views
+            <span className="ml-auto normal-case tracking-normal text-white/35">{STAFF_VIEWS.length}</span>
+          </DropdownMenuItem>
+          {(staffOpen || !!preview) && STAFF_VIEWS.map((v) => (
+            <DropdownMenuItem key={v.key} onClick={() => openStaffView(v.key, v.home)}
+              className={`gap-2 cursor-pointer text-white/80 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white ${preview?.key === v.key ? "bg-[hsla(211,96%,60%,.12)]" : ""}`}>
+              <UserCircle className="h-3.5 w-3.5 text-[hsl(var(--nl-sky))]" />
+              <span className="flex flex-col leading-tight"><span>{v.label}</span><span className="text-[10px] text-white/40">{v.note}</span></span>
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator className="bg-white/10" />
