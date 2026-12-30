@@ -37,7 +37,7 @@ CREATE OR REPLACE FUNCTION public.firm_set_dialing_week(p_client_id uuid, p_week
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE _uid uuid := auth.uid();
 BEGIN
-  IF _uid IS NULL OR NOT (private.is_admin_or_operator(_uid) OR private.firm_can_manage_team(_uid, p_client_id)) THEN RAISE EXCEPTION 'Not allowed'; END IF;
+  IF _uid IS NULL OR NOT (private.is_admin_or_operator(_uid) OR coalesce(private.firm_can_manage_team(_uid, p_client_id), false)) THEN RAISE EXCEPTION 'Not allowed'; END IF;
   IF extract(isodow FROM p_week_start) <> 1 THEN RAISE EXCEPTION 'Weeks start on Monday'; END IF;
   IF EXISTS (SELECT 1 FROM unnest(coalesce(p_days, '{}')) d WHERE d < 0 OR d > 6) THEN RAISE EXCEPTION 'Days are 0 (Sunday) to 6 (Saturday)'; END IF;
   INSERT INTO firm_dialing_weeks (client_id, week_start, days, set_by, set_at)
@@ -364,7 +364,7 @@ DECLARE _uid uuid := auth.uid(); r jsonb; nm text; st text; key text; bid uuid; 
   added int := 0; waiting int := 0; on_dialer int := 0; on_list int := 0; bad int := 0; ph text;
 BEGIN
   -- signed-in users with access, or the service role (signal-import's job-alert emails, read by the firm's own Claude)
-  IF NOT (coalesce(auth.role(), '') = 'service_role' OR (_uid IS NOT NULL AND (private.is_admin_or_operator(_uid) OR private.user_has_client_access(_uid, p_client_id)))) THEN RAISE EXCEPTION 'Not allowed'; END IF;
+  IF NOT (coalesce(auth.role(), '') = 'service_role' OR (_uid IS NOT NULL AND (private.is_admin_or_operator(_uid) OR coalesce(private.user_has_client_access(_uid, p_client_id), false)))) THEN RAISE EXCEPTION 'Not allowed'; END IF;
   IF p_origin NOT IN ('cfp_board', 'indeed', 'linkedin') THEN RAISE EXCEPTION 'Pick CFP Board, Indeed or LinkedIn'; END IF;
   IF jsonb_array_length(coalesce(p_rows, '[]')) > 1000 THEN RAISE EXCEPTION 'Paste at most 1,000 rows at a time'; END IF;
   FOR r IN SELECT * FROM jsonb_array_elements(coalesce(p_rows, '[]')) LOOP
@@ -416,3 +416,42 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
   FROM (SELECT * FROM firm_lead_pool WHERE client_id = p_client_id AND status = 'needs_enrichment' ORDER BY created_at LIMIT least(coalesce(p_limit, 100), 500)) x
 $$;
 REVOKE ALL ON FUNCTION public.firm_signal_to_enrich(uuid, integer) FROM PUBLIC, anon, authenticated;
+
+-- Dec 29 2026 (found in testing): user_has_client_access can return NULL for someone with no role (get_employee_client_id
+-- is NULL), and NOT(NULL) let them through these two checks. Same functions, with the check made strict.
+
+CREATE OR REPLACE FUNCTION public.firm_claim_signal_leads(p_client_id uuid, p_count integer DEFAULT 25)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE _uid uuid := auth.uid();
+BEGIN
+  IF _uid IS NULL THEN RAISE EXCEPTION 'Not signed in'; END IF;
+  IF NOT (private.is_admin_or_operator(_uid) OR coalesce(private.user_has_client_access(_uid, p_client_id), false)) THEN RAISE EXCEPTION 'Not allowed'; END IF;
+  RETURN private.firm_signal_claim(p_client_id, least(greatest(coalesce(p_count, 25), 1), 100),
+    CASE WHEN private.is_admin_or_operator(_uid) THEN coalesce(private.firm_signal_owner(p_client_id), _uid) ELSE _uid END);
+END $function$;
+
+CREATE OR REPLACE FUNCTION public.firm_signal_summary(p_client_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE _uid uuid := auth.uid(); out jsonb;
+BEGIN
+  IF _uid IS NULL OR NOT (private.is_admin_or_operator(_uid) OR coalesce(private.user_has_client_access(_uid, p_client_id), false)) THEN RAISE EXCEPTION 'Not allowed'; END IF;
+  SELECT jsonb_build_object(
+    'waiting', coalesce((SELECT jsonb_object_agg(coalesce(tier, 'none'), c) FROM (SELECT tier, count(*) c FROM firm_lead_pool WHERE client_id = p_client_id AND source = 'signal' AND status = 'new' AND assigned_to IS NULL GROUP BY tier) x), '{}'::jsonb),
+    'waiting_firms', (SELECT count(*) FROM firm_lead_pool WHERE client_id = p_client_id AND source = 'signal' AND status = 'new' AND assigned_to IS NULL AND list_kind = 'firm'),
+    'waiting_candidates', (SELECT count(*) FROM firm_lead_pool WHERE client_id = p_client_id AND source = 'signal' AND status = 'new' AND assigned_to IS NULL AND list_kind = 'candidate'),
+    'in_dialer_today', (SELECT count(*) FROM firm_nl_bdr_leads l JOIN clients c ON c.id = l.client_id WHERE l.client_id = p_client_id AND l.lead_source = 'signal'
+                          AND (l.created_at AT TIME ZONE coalesce(c.timezone, 'America/Los_Angeles'))::date = (now() AT TIME ZONE coalesce(c.timezone, 'America/Los_Angeles'))::date),
+    'last_pull', (SELECT to_jsonb(p) FROM firm_signal_pulls p WHERE p.client_id = p_client_id ORDER BY created_at DESC LIMIT 1),
+    'key_set_at', (SELECT import_key_set_at FROM firm_recruiter_settings WHERE client_id = p_client_id),
+    'closed_flags', (SELECT count(*) FROM firm_nl_bdr_leads WHERE client_id = p_client_id AND signal_closed_at IS NOT NULL AND released_at IS NULL AND closed_out_at IS NULL)
+  ) INTO out;
+  RETURN out;
+END $function$;

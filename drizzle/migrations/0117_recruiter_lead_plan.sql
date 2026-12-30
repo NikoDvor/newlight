@@ -31,7 +31,7 @@ CREATE OR REPLACE FUNCTION public.firm_set_lead_mix(p_client_id uuid, p_week_sta
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE _uid uuid := auth.uid(); tz text; this_week date;
 BEGIN
-  IF _uid IS NULL OR NOT (private.is_admin_or_operator(_uid) OR private.firm_can_manage_team(_uid, p_client_id)) THEN RAISE EXCEPTION 'Not allowed'; END IF;
+  IF _uid IS NULL OR NOT (private.is_admin_or_operator(_uid) OR coalesce(private.firm_can_manage_team(_uid, p_client_id), false)) THEN RAISE EXCEPTION 'Not allowed'; END IF;
   IF extract(isodow FROM p_week_start) <> 1 THEN RAISE EXCEPTION 'Weeks start on Monday'; END IF;
   IF p_ma_pct IS NULL OR p_ma_pct < 0 OR p_ma_pct > 100 THEN RAISE EXCEPTION 'M&A share is 0 to 100%%'; END IF;
   INSERT INTO firm_dialing_weeks (client_id, week_start, days, ma_pct, ma_revenue, salary_revenue, set_by, set_at)
@@ -294,14 +294,14 @@ CREATE OR REPLACE FUNCTION public.firm_email_plan(p_client_id uuid, p_day date D
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE _uid uuid := auth.uid(); cap int; route text; res jsonb;
 BEGIN
-  IF NOT (coalesce(auth.role(), '') = 'service_role' OR (_uid IS NOT NULL AND (private.is_admin_or_operator(_uid) OR private.user_has_client_access(_uid, p_client_id)))) THEN RAISE EXCEPTION 'Not allowed'; END IF;
+  IF NOT (coalesce(auth.role(), '') = 'service_role' OR (_uid IS NOT NULL AND (private.is_admin_or_operator(_uid) OR coalesce(private.user_has_client_access(_uid, p_client_id), false)))) THEN RAISE EXCEPTION 'Not allowed'; END IF;
   SELECT coalesce((addons->'email_drip'->>'daily_cap')::int, 800), coalesce(addons->'email_drip'->>'route', 'undecided') INTO cap, route
     FROM firm_recruiter_settings WHERE client_id = p_client_id;
   WITH due AS (
     SELECT e.*, b.dead_at, b.meeting_booked, b.pipeline_stage FROM firm_email_enrollments e
     LEFT JOIN LATERAL (SELECT l.dead_at, l.meeting_booked, l.pipeline_stage FROM firm_nl_bdr_leads l WHERE l.client_id = e.client_id AND lower(l.email) = e.email ORDER BY l.created_at DESC LIMIT 1) b ON true
     WHERE e.client_id = p_client_id AND e.status IN ('active', 'quarterly') AND e.next_due <= coalesce(p_day, current_date)
-      AND NOT coalesce(b.meeting_booked, false) AND coalesce(b.pipeline_stage, 'cold') NOT IN ('warm', 'hot', 'won')
+      AND coalesce(nullif(lower(b.meeting_booked), ''), 'no') IN ('no', 'false') AND coalesce(b.pipeline_stage, 'cold') NOT IN ('warm', 'hot', 'won')
       AND (b.dead_at IS NULL OR e.step >= 10)
   ), ranked AS (
     SELECT *, row_number() OVER (ORDER BY (step = 0), priority, next_due, enrolled_on) rn FROM due
