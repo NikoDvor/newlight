@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { addLeadNote } from "@/lib/leadNotes";
 import { DEFAULT_FACEBOOK_DM } from "@/lib/recruiterSettings";
-import { facebookSearchUrl, fillDm, laneLine, signalDetail, type SignalDetail } from "@/lib/signalDetail";
+import { careerTimeline, facebookSearchUrl, fillDm, laneLine, signalDetail, type SignalDetail } from "@/lib/signalDetail";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { getAccountScope } from "@/lib/accountScope";
 import { NotesTimeline } from "./NotesTimeline";
@@ -72,6 +72,16 @@ export function LeadQuickSheet({ lead, onClose }: { lead: QuickLead | null; onCl
                 {c.linkedin_url && <a href={c.linkedin_url} target="_blank" rel="noreferrer" className="text-[11px] text-[hsl(211,96%,68%)] hover:underline">LinkedIn</a>}
               </div>
             ))}</div>
+          </section>}
+          {lead.signal_lane === "candidate" && sd && careerTimeline(sd).length > 0 && <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+            <h3 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Career</h3>
+            <ol className="relative ml-1.5 space-y-2.5 border-l border-white/15 pl-4">{careerTimeline(sd).map((c, i) => (
+              <li key={c.firm + i} className="relative text-[12px]">
+                <span className={`absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full ${c.current ? "bg-[hsl(211,96%,60%)]" : "bg-white/30"}`} />
+                <p className="font-semibold text-white">{c.firm}{c.current ? <span className="ml-1.5 text-[10px] font-bold text-[hsl(211,96%,70%)]">NOW</span> : null}</p>
+                {(c.title || c.when) && <p className="text-white/55">{[c.title, c.when].filter(Boolean).join(" · ")}</p>}
+              </li>
+            ))}</ol>
           </section>}
           {lead.signal_lane === "candidate" && dm && <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
             <h3 className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Facebook message</h3>

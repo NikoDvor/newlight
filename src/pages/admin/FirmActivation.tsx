@@ -153,6 +153,14 @@ function RecruiterSetupCard({ value, onChange }: { value: RecruiterSetup; onChan
       <p className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">Facebook messages to candidates</p>
       <Field label="Facebook message draft"><textarea rows={3} className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={v.facebook_dm ?? DEFAULT_FACEBOOK_DM} onChange={(e) => up({ facebook_dm: e.target.value })} /></Field>
       <p className="mt-1 text-[11px] text-white/45">The dialer gives each candidate a "Find on Facebook" link and this message filled in. He sends it himself (Facebook doesn't allow automated messages) and taps "DM sent" to log it.</p>
+      <p className="mb-1 mt-4 text-[11px] font-semibold uppercase tracking-wider text-white/50">Fees for the Dialer's estimates</p>
+      <p className="mb-2 text-[11px] text-white/45">Used only to show "Est. fee" on each lead. Book-based: book AUM × yearly revenue % × success-fee %. Salaried roles: midpoint of the posted pay × the salaried-hire %. Leave the salaried % blank to hide that estimate.</p>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <Field label="Success fee (% of T-12)"><Input type="number" min={0} step="0.1" className={inputCls} placeholder="8" value={v.fees?.t12_pct ?? 8} onChange={(e) => up({ fees: { ...(v.fees || {}), t12_pct: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) } })} /></Field>
+        <Field label="Yearly revenue as % of AUM"><Input type="number" min={0} step="0.1" className={inputCls} placeholder="1" value={v.fees?.revenue_pct ?? 1} onChange={(e) => up({ fees: { ...(v.fees || {}), revenue_pct: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) } })} /></Field>
+        <Field label="Fee on salaried hires (% of first-year pay)"><Input type="number" min={0} step="0.1" className={inputCls} placeholder="e.g. 20" value={v.fees?.salary_pct ?? ""} onChange={(e) => up({ fees: { ...(v.fees || {}), salary_pct: e.target.value === "" ? null : Math.max(0, Number(e.target.value)) } })} /></Field>
+      </div>
+
       {v.addons.signing_billing && <div className="mt-4">
         <p className="mb-2 flex items-center text-[11px] font-semibold uppercase tracking-wider text-white/50">Who runs signing & billing<InfoTip text="Pick who sends fee agreements, bills retainers and invoices placements. Either way the app keeps every engagement, fee, placement and guarantee date so reports and check-ins work." /></p>
         <div className="grid gap-2 sm:grid-cols-2">

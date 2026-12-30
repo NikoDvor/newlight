@@ -137,6 +137,12 @@ export function cleanContact(v: unknown): Record<string, unknown> | null {
     email: clean(c.email, 200)?.toLowerCase() || null, linkedin_url: URL_(c.linkedin_url ?? c.linkedin), years_experience: NUM(c.years_experience),
     designations: STRS(c.designations), licenses: STRS(c.licenses), prior_firm: clean(c.prior_firm, 160), breakaway_date: clean(c.breakaway_date, 20),
     current_firm_since: clean(c.current_firm_since, 20), crd: clean(c.crd, 20)?.replace(/\D/g, "") || null,
+    // Dec 29 2026: the candidate's career timeline (firm, title, from/to dates) and an estimated book, when the pull has them.
+    career: Array.isArray(c.career) ? (c.career as unknown[]).slice(0, 15).map((x) => {
+      const r = (x || {}) as Record<string, unknown>; const firm = clean(r.firm ?? r.firm_name, 160);
+      return firm ? { firm, title: clean(r.title, 160), from: clean(r.from ?? r.start, 20), to: clean(r.to ?? r.end, 20) } : null;
+    }).filter(Boolean) : null,
+    book_aum: NUM(c.book_aum),
   };
   for (const k of Object.keys(out)) if (out[k] === null || (Array.isArray(out[k]) && !(out[k] as unknown[]).length)) delete out[k];
   return out;

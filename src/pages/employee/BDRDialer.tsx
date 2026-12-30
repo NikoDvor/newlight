@@ -27,6 +27,7 @@ import { FirmCallScript } from "@/components/employee/FirmCallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
 import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, outcomesForLead, RECRUITER_CANDIDATE_OUTCOMES, leadCallStats } from "@/lib/bdrOutcomes";
 import { signalDetail, laneLine, recruiterFit, LANE_LABEL, type SignalDetail } from "@/lib/signalDetail";
+import { AUM_BANDS, RECRUITER_SORTS, SIGNAL_TYPE_LABEL, aumBand, bookAum, estFee, inRecords, matchCandidates, money, recordKey, signalTypesOf, urgency, type FeeTerms, type RecruiterSort } from "@/lib/recruiterDialer";
 import { afterFirmOutcome } from "@/lib/firmOutcomeHook";
 import { getAccountScope } from "@/lib/accountScope";
 import { TIER_LABEL } from "@/lib/signalLeads"
@@ -176,7 +177,7 @@ const DIALER_TABLE_WIDTH = DIALER_COLS.reduce((a, b) => a + b, 0);
 // Dec 29 2026 (Niko): recruiter accounts get their own columns — #, Lead, Outcome (right after the name, so it's
 // reachable on a phone), Contacts (decision makers or the candidate, every number tappable), Role & fit, Location,
 // AUM, Staff, Calls, Called, Notes. Front Desk, Website and Booking Sys are NewLight's own selling columns.
-const RECRUITER_COLS = [48, 250, 230, 260, 280, 120, 96, 76, 110, 110, 300];
+const RECRUITER_COLS = [48, 250, 230, 150, 260, 300, 120, 96, 76, 110, 110, 300];
 const RECRUITER_TABLE_WIDTH = RECRUITER_COLS.reduce((a, b) => a + b, 0);
 
 export default function BDRDialer() {
@@ -213,6 +214,14 @@ export default function BDRDialer() {
   const [platforms, setPlatforms] = useState<Platform[]>([]);
   // Firm facts + decision makers for signal leads (kept on firm_lead_pool.data by the pull), and job-search titles.
   const [sigDet, setSigDet] = useState<Record<string, SignalDetail>>({});
+  // Dec 29 2026: recruiter extras — signal types and dates per pool row, fee terms, names already in their records, filters.
+  const [sigMeta, setSigMeta] = useState<Record<string, { types: string[]; last: string | null }>>({});
+  const [feeTerms, setFeeTerms] = useState<FeeTerms | null>(null);
+  const [knownNames, setKnownNames] = useState<Set<string>>(new Set());
+  const [rType, setRType] = useState("all");
+  const [rAum, setRAum] = useState("all");
+  const [rCust, setRCust] = useState("all");
+  const [rSort, setRSort] = useState<RecruiterSort>("signal");
   const [searchTitles, setSearchTitles] = useState<Record<string, string>>({});
   // Area/town order = the salesman's city queue (Territories). Lists show in the order they're worked,
   // and leads inside an area list are sorted town by town.
@@ -458,8 +467,9 @@ export default function BDRDialer() {
       const db = supabase as any;
       const add: Record<string, SignalDetail> = {};
       for (let i = 0; i < pools.length; i += 200) {
-        const { data } = await db.from("firm_lead_pool").select("id, data").in("id", pools.slice(i, i + 200));
+        const { data } = await db.from("firm_lead_pool").select("id, data, signals, last_signal_at").in("id", pools.slice(i, i + 200));
         for (const p of data || []) add[p.id] = signalDetail(p.data);
+        setSigMeta((prev) => ({ ...prev, ...Object.fromEntries((data || []).map((p: any) => [p.id, { types: signalTypesOf(p.signals), last: p.last_signal_at || null }])) }));
       }
       for (const id of pools) if (!add[id]) add[id] = signalDetail(null);
       setSigDet((prev) => ({ ...prev, ...add }));
@@ -469,6 +479,26 @@ export default function BDRDialer() {
       }
     })();
   }, [leads, isRecruiterAcct]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const cid = getAccountScope()?.clientId;
+    if (!isRecruiterAcct || !cid) return;
+    (async () => {
+      const db = supabase as any;
+      const [{ data: rs }, { data: hh }] = await Promise.all([
+        db.from("firm_recruiter_settings").select("addons").eq("client_id", cid).maybeSingle(),
+        db.from("firm_households").select("name").eq("client_id", cid).limit(5000),
+      ]);
+      setFeeTerms((rs?.addons?.fees as FeeTerms) || null);
+      setKnownNames(new Set((hh || []).map((h: any) => recordKey(h.name)).filter(Boolean)));
+    })();
+  }, [isRecruiterAcct]);
+  const rInfo = useCallback((l: Lead) => {
+    const sd = l.signal_pool_id ? sigDet[l.signal_pool_id] : undefined;
+    const meta = l.signal_pool_id ? sigMeta[l.signal_pool_id] : undefined;
+    const u = urgency(l, sd, meta?.last || null);
+    const fee = estFee(l, sd, feeTerms);
+    return { sd, meta, u, fee, aum: sd?.firm?.aum ?? null, gap: bookAum(l, sd) || 0 };
+  }, [sigDet, sigMeta, feeTerms]);
   const okNiche = useCallback((l: Lead) => activeNiche === ALL_NICHES || nicheOf(l) === activeNiche, [activeNiche]);
   const okState = useCallback((l: Lead) => activeState === ALL_STATES || stateOf(l) === activeState, [activeState]);
   const okCity = useCallback((l: Lead) => activeCity === ALL_CITIES || cityOf(l) === activeCity, [activeCity]);
@@ -504,9 +534,22 @@ export default function BDRDialer() {
       const byId = new Map(leads.map((l) => [l.id, l]));
       return queue.ids.map((id) => byId.get(id)).filter(Boolean) as typeof leads;
     }
-    const base = filtersOn ? listLeads.filter(l => okNiche(l) && okState(l) && okCity(l)) : listLeads;
+    let base = filtersOn ? listLeads.filter(l => okNiche(l) && okState(l) && okCity(l)) : listLeads;
+    if (isRecruiterAcct) {
+      if (rType !== "all" || rAum !== "all" || rCust !== "all") base = base.filter((l) => {
+        const sd = l.signal_pool_id ? sigDet[l.signal_pool_id] : undefined;
+        const meta = l.signal_pool_id ? sigMeta[l.signal_pool_id] : undefined;
+        return (rType === "all" || (meta?.types || []).includes(rType) || (rType === "lane:" + l.signal_lane))
+          && (rAum === "all" || aumBand(sd?.firm?.aum) === rAum)
+          && (rCust === "all" || (sd?.firm?.custodians || []).includes(rCust));
+      });
+      if (rSort !== "signal" && aumSort === "off") {
+        const key = (l: Lead) => { const r = rInfo(l); return rSort === "urgency" ? r.u.score : rSort === "fee" ? (r.fee?.amount || 0) : rSort === "gap" ? r.gap : Date.parse(r.meta?.last || (l as any).created_at || "") || 0; };
+        return [...base].sort((a, b) => key(b) - key(a));
+      }
+    }
     if (aumSort !== "off") {
-      const aumOf = (l: any) => { const v = l.pool_firm_id ? detailsByLead[l.id]?.firm?.aum : null; return v != null && isFinite(v) ? Number(v) : 0; };
+      const aumOf = (l: any) => { const v = l.pool_firm_id ? detailsByLead[l.id]?.firm?.aum : l.signal_pool_id ? sigDet[l.signal_pool_id]?.firm?.aum : null; return v != null && isFinite(v) ? Number(v) : 0; };
       const dir = aumSort === "asc" ? 1 : -1;
       return [...base].sort((a, b) => (aumOf(a) - aumOf(b)) * dir);
     }
@@ -521,7 +564,7 @@ export default function BDRDialer() {
       if (ta === tb) return 0;
       return tb > ta ? 1 : -1;
     });
-  }, [queue, leads, listLeads, filtersOn, okNiche, okState, okCity, showDialed, aumSort, detailsByLead, leadCalls, calledFilter]);
+  }, [queue, leads, listLeads, filtersOn, okNiche, okState, okCity, showDialed, aumSort, detailsByLead, leadCalls, calledFilter, isRecruiterAcct, rType, rAum, rCust, rSort, sigDet, sigMeta, rInfo]);
 
   useEffect(() => { if (!highlightId) setRenderCount(PAGE); }, [activeList, activeNiche, activeState, activeCity, showDialed, aumSort]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -1231,7 +1274,38 @@ export default function BDRDialer() {
 
       {/* Filters — firm type, state and city all combine, on top of the list tab */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex min-w-0 max-w-full items-center gap-1.5 flex-nowrap overflow-x-auto -mx-1 px-1 pb-0.5"
+        {isRecruiterAcct && (() => {
+          const types = new Map<string, number>(); const custs = new Map<string, number>();
+          for (const l of listLeads) {
+            for (const t of (l.signal_pool_id ? sigMeta[l.signal_pool_id]?.types : []) || []) types.set(t, (types.get(t) || 0) + 1);
+            for (const c of (l.signal_pool_id ? sigDet[l.signal_pool_id]?.firm?.custodians : []) || []) custs.set(c, (custs.get(c) || 0) + 1);
+          }
+          const sel = "rounded-full border border-white/15 bg-[hsla(215,35%,16%,.5)] px-2.5 py-1 text-[11px] font-semibold text-white/90 focus:outline-none";
+          return (
+            <div className="flex flex-wrap items-center gap-1.5">
+              <select aria-label="Signal type" value={rType} onChange={(e) => setRType(e.target.value)} className={sel}>
+                <option value="all" className="bg-[hsl(220,35%,12%)]">All signal types</option>
+                {[...types.entries()].map(([t, n]) => <option key={t} value={t} className="bg-[hsl(220,35%,12%)]">{SIGNAL_TYPE_LABEL[t] || t} ({n})</option>)}
+                <option value="lane:salary" className="bg-[hsl(220,35%,12%)]">Salary roles</option>
+                <option value="lane:ma" className="bg-[hsl(220,35%,12%)]">M&amp;A targets</option>
+                <option value="lane:candidate" className="bg-[hsl(220,35%,12%)]">Candidates</option>
+              </select>
+              <select aria-label="AUM" value={rAum} onChange={(e) => setRAum(e.target.value)} className={sel}>
+                <option value="all" className="bg-[hsl(220,35%,12%)]">Any AUM</option>
+                {AUM_BANDS.map((b) => <option key={b.k} value={b.k} className="bg-[hsl(220,35%,12%)]">{b.l}</option>)}
+              </select>
+              <select aria-label="Custodian" value={rCust} onChange={(e) => setRCust(e.target.value)} className={sel}>
+                <option value="all" className="bg-[hsl(220,35%,12%)]">Any custodian</option>
+                {[...custs.entries()].sort((a, b) => b[1] - a[1]).map(([c, n]) => <option key={c} value={c} className="bg-[hsl(220,35%,12%)]">{c} ({n})</option>)}
+              </select>
+              <select aria-label="Sort" value={rSort} onChange={(e) => setRSort(e.target.value as RecruiterSort)} className={sel}>
+                {RECRUITER_SORTS.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">Sort: {o.l}</option>)}
+              </select>
+              {(rType !== "all" || rAum !== "all" || rCust !== "all" || rSort !== "signal") && <button onClick={() => { setRType("all"); setRAum("all"); setRCust("all"); setRSort("signal"); }} className="px-1.5 text-[11px] font-semibold text-white/80 hover:text-white">Reset</button>}
+            </div>
+          );
+        })()}
+        <div className={`${isRecruiterAcct ? "hidden" : "flex"} min-w-0 max-w-full items-center gap-1.5 flex-nowrap overflow-x-auto -mx-1 px-1 pb-0.5`}
           style={{ WebkitOverflowScrolling: "touch", overscrollBehaviorX: "contain" }}>
           <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-white/85 mr-0.5">Firm type</span>
           {[[ALL_NICHES, niches.reduce((x, [, c]) => x + c, 0)] as [string, number], ...niches].map(([name, count]) => {
@@ -1302,6 +1376,7 @@ export default function BDRDialer() {
                 {isRecruiterAcct ? (<>
                   <th className="px-3 py-3 font-semibold border-b border-white/10" style={{ background: "hsl(215,35%,12%)" }}>Lead</th>
                   <th className="px-3 py-3 font-semibold border-b border-white/10">Outcome</th>
+                <th className="px-3 py-3 font-semibold border-b border-white/10" title="Urgency 0–100 and the estimated fee if filled">Urgency · fee</th>
                   <th className="px-3 py-3 font-semibold border-b border-white/10">Contacts</th>
                   <th className="px-3 py-3 font-semibold border-b border-white/10">Role &amp; fit</th>
                   <th className="px-3 py-3 font-semibold border-b border-white/10">Location</th>
@@ -1494,6 +1569,18 @@ export default function BDRDialer() {
                       )}
                     </td>
                     {isRecruiterAcct && outcomeCell}
+                    {isRecruiterAcct && (() => {
+                      const r = rInfo(lead);
+                      const tone = r.u.score >= 75 ? "hsl(0,85%,70%)" : r.u.score >= 50 ? "hsl(38,95%,65%)" : "hsl(211,96%,72%)";
+                      return (
+                        <td className="px-3 py-3 border-b border-white/5 text-xs leading-snug">
+                          <span className="inline-flex items-baseline gap-1 rounded-lg px-2 py-0.5 font-bold" style={{ background: "hsla(0,0%,100%,.05)", color: tone }} title={r.u.reasons.join(" · ")}><span className="text-base">{r.u.score}</span><span className="text-[10px] font-semibold opacity-80">/100</span></span>
+                          {r.u.reasons.map((t) => <p key={t} className="mt-0.5 text-[10px] text-white/50">{t}</p>)}
+                          {r.fee ? <p className="mt-1.5 font-semibold text-emerald-300" title={r.fee.basis}>Est. fee {money(r.fee.amount)}<span className="block text-[10px] font-normal text-white/45">{r.fee.basis}</span></p>
+                            : lead.signal_lane === "salary" && !feeTerms?.salary_pct ? <p className="mt-1.5 text-[10px] text-white/40">Est. fee: set the salaried-hire % in Form 4</p> : null}
+                        </td>
+                      );
+                    })()}
                     <td className="px-3 py-3 border-b border-white/5 text-white/70 break-words leading-snug">
                       {isPool ? (
                         <div className="flex flex-col gap-1">
@@ -1610,6 +1697,17 @@ export default function BDRDialer() {
                           {fv.facts.map((t) => <p key={t} className="text-white/65">{t}</p>)}
                           {fv.chips.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{fv.chips.map((c) => <span key={c} className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(211,96%,56%,.14)", color: "hsl(211,96%,72%)" }}>{c}</span>)}</div>}
                           {!fv.headline && !fv.facts.length && !fv.chips.length && <span className="text-white/30">—</span>}
+                          {inRecords(lead.business_name, knownNames) && <p className="mt-1"><span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(152,60%,45%,.16)", color: "hsl(152,60%,70%)" }}>Already in your records</span></p>}
+                          {lead.signal_lane === "salary" && (() => {
+                            const cands = leads.filter((x) => x.signal_lane === "candidate" && x.id !== lead.id).map((x) => ({ id: x.id, name: x.business_name, state: x.state, sd: x.signal_pool_id ? sigDet[x.signal_pool_id] : null }));
+                            const m = matchCandidates(lead, sd, cands);
+                            return m.length ? (
+                              <div className="mt-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1">
+                                <p className="text-[10px] font-bold uppercase tracking-wide text-white/45">Pitch these candidates</p>
+                                {m.map((c) => <button key={c.id} type="button" onClick={(e) => { e.stopPropagation(); const cl = leads.find((x) => x.id === c.id); if (cl) setQuickLead(cl); }} className="block text-left text-[11px] text-[hsl(211,96%,72%)] hover:underline">{c.name}<span className="text-white/45"> · {c.why}</span></button>)}
+                              </div>
+                            ) : null;
+                          })()}
                         </td>
                       );
                     })() : (

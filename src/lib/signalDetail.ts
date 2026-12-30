@@ -7,6 +7,8 @@
 export interface SignalContact {
   full_name: string; title?: string; is_owner?: boolean; mobile_phone?: string; office_phone?: string; email?: string; linkedin_url?: string;
   years_experience?: number; designations?: string[]; licenses?: string[]; prior_firm?: string; current_firm_since?: string;
+  /** Dec 29 2026: career timeline (most recent first or any order) and an estimated book, when the pull sends them. */
+  career?: { firm: string; title?: string | null; from?: string | null; to?: string | null }[]; book_aum?: number;
 }
 export interface SignalFirm {
   firm_type?: string; aum?: number; aum_growth_1y_pct?: number; aum_growth_3y_pct?: number; aum_growth_5y_pct?: number; employees?: number; total_reps?: number;
@@ -113,3 +115,23 @@ export function recruiterFit(lane: string | null | undefined, det: SignalDetail 
 }
 
 export const LANE_LABEL: Record<FitView["lane"], string> = { salary: "Salary role", ma: "M&A", candidate: "Candidate" };
+
+/** Dec 29 2026: a candidate's career, current firm on top, each with its years. Built from career[] or, failing that,
+ *  current firm + start date and the prior firm. */
+export function careerTimeline(det: SignalDetail | null | undefined, now = new Date()): { firm: string; title: string | null; when: string; current: boolean }[] {
+  const p = det?.contacts?.[0];
+  const yr = (d?: string | null) => (d ? d.slice(0, 4) : null);
+  const span = (from?: string | null, to?: string | null) => {
+    const a = daysSince(from || null, now), b = to ? daysSince(to, now) : 0;
+    const yrs = a !== null && b !== null ? Math.max(0, Math.round(((a - b) / 365) * 10) / 10) : null;
+    return [yr(from) && `${yr(from)}–${to ? yr(to) : "now"}`, yrs !== null ? `${yrs} yrs` : null].filter(Boolean).join(" · ");
+  };
+  if (p?.career?.length) {
+    return [...p.career].sort((x, y) => String(y.from || "").localeCompare(String(x.from || "")))
+      .map((c) => ({ firm: c.firm, title: c.title || null, when: span(c.from, c.to), current: !c.to }));
+  }
+  const out: { firm: string; title: string | null; when: string; current: boolean }[] = [];
+  if (det?.currentFirm) out.push({ firm: det.currentFirm, title: p?.title || null, when: span(p?.current_firm_since, null), current: true });
+  if (p?.prior_firm) out.push({ firm: p.prior_firm, title: null, when: "", current: false });
+  return out;
+}

@@ -33,6 +33,8 @@ export interface RecruiterSetup {
   email_drip?: EmailDripSetup;
   /** Facebook messages to candidates are sent by hand; this is the draft the app fills in. */
   facebook_dm?: string;
+  /** Dec 29 2026: fee terms used only for the Dialer's "Est. fee" (src/lib/recruiterDialer.ts estFee). */
+  fees?: { t12_pct?: number | null; revenue_pct?: number | null; salary_pct?: number | null };
 }
 /** Email drip (sends nothing until a route is connected). */
 export interface EmailDripSetup { on: boolean; route: "undecided" | "loxo" | "inboxes"; daily_cap: number; from_name: string; physical_address: string }
@@ -107,7 +109,8 @@ export function recruiterRow(clientId: string, s: RecruiterSetup, userId: string
     recording_announcement_ok: s.recording_announcement_ok, addons: { ...s.addons, billing_mode: s.addons.signing_billing ? (s.billing_mode || "newlight") : null,
       alert_inbox: s.addons.signal_leads && s.alert_inbox ? { ...s.alert_inbox, address: s.alert_inbox.address.trim().toLowerCase() } : null,
       email_drip: s.email_drip ? { ...s.email_drip, from_name: s.email_drip.from_name.trim(), physical_address: s.email_drip.physical_address.trim() } : null,
-      facebook_dm: (s.facebook_dm || "").trim() || DEFAULT_FACEBOOK_DM }, updated_by: userId, updated_at: nowIso,
+      facebook_dm: (s.facebook_dm || "").trim() || DEFAULT_FACEBOOK_DM,
+      fees: { t12_pct: s.fees?.t12_pct ?? 8, revenue_pct: s.fees?.revenue_pct ?? 1, salary_pct: s.fees?.salary_pct ?? null } }, updated_by: userId, updated_at: nowIso,
   };
 }
 

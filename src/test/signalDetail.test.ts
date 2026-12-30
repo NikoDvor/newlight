@@ -85,3 +85,17 @@ describe("recruiter Role & fit column (Dec 29 2026)", () => {
     expect(recruiterFit("salary", null, null, now)).toEqual({ lane: "salary", headline: null, facts: [], chips: [] });
   });
 });
+
+import { careerTimeline } from "@/lib/signalDetail";
+describe("candidate career timeline (Dec 29 2026)", () => {
+  const now = new Date("2026-12-30T12:00:00Z");
+  it("current firm on top with years", () => {
+    const t = careerTimeline({ firm: null, currentFirm: null, linkedin: null, contacts: [{ full_name: "R", career: [
+      { firm: "Merrill Lynch", title: "Advisor", from: "2013-06-01", to: "2018-02-28" }, { firm: "Cascade", title: "Senior Advisor", from: "2018-03-01" }] }] }, now);
+    expect(t[0]).toEqual({ firm: "Cascade", title: "Senior Advisor", when: "2018–now · 8.8 yrs", current: true });
+    expect(t[1].when).toBe("2013–2018 · 4.7 yrs");
+  });
+  it("falls back to current + prior firm", () => {
+    expect(careerTimeline({ firm: null, currentFirm: "Lakeshore", linkedin: null, contacts: [{ full_name: "D", title: "FA", prior_firm: "Edward Jones" }] }, now).map((c) => c.firm)).toEqual(["Lakeshore", "Edward Jones"]);
+  });
+});
