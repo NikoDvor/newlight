@@ -1,6 +1,6 @@
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useNavigate, useLocation } from "react-router-dom";
-import { Shield, Building2, ChevronDown, ChevronRight, Search, FlaskConical } from "lucide-react";
+import { Shield, Building2, ChevronDown, Search } from "lucide-react";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator, DropdownMenuLabel
 } from "@/components/ui/dropdown-menu";
@@ -12,7 +12,6 @@ import { setViewAs } from "@/lib/firmViewAs";
 import { positionHome } from "@/lib/firmModules";
 import { STAFF_VIEWS, setStaffPreview, getStaffPreview } from "@/lib/staffPreview";
 import { UserCircle } from "lucide-react";
-import { NEWLIGHT_DEMO_CLIENT_IDS } from "@/lib/newlightInternal";
 
 interface ClientItem {
   id: string;
@@ -30,30 +29,14 @@ export function WorkspaceSwitcher() {
   const [search, setSearch] = useState("");
   // Dec 23 2026 (Niko): one Enterprise demo per sub-account type, listed under the live clients.
   const [demos, setDemos] = useState<(ClientItem & { firm_type: string })[]>([]);
-  // Dec 29 2026 (Niko): Client Workspaces lists won clients only; every demo and the staff views sit in their own dropdowns.
-  const [otherDemos, setOtherDemos] = useState<(ClientItem & { firm_type: string; service_package?: string })[]>([]);
-  const [ours, setOurs] = useState<ClientItem[]>([]);
-  const [demosOpen, setDemosOpen] = useState(false);
-  const [staffOpen, setStaffOpen] = useState(false);
 
   useEffect(() => {
     // Only live clients (paid + signed on Pay & Sign, activated on Activation Meeting (4)) and the demo account. Firm accounts first.
     // Prospects created at the Discovery Meeting (1) booking live in Admin → Clients → Prospects.
-    loadClientTiers().then(({ live }) => {
-      const won = live.filter((c: any) => c.stage === "live" && !NEWLIGHT_DEMO_CLIENT_IDS.includes(c.id));
-      setClients([...won.filter((c) => c.firm), ...won.filter((c) => !c.firm)]);
-      setOurs(live.filter((c) => NEWLIGHT_DEMO_CLIENT_IDS.includes(c.id)));
-    });
-    (supabase as any).from("clients").select("id, business_name, workspace_slug, status, firm_type, sales_demo, service_package, onboarding_stage")
-      .eq("is_demo", true).in("firm_type", DEMO_TYPES.map((d) => d.type))
-      .then(({ data }: any) => {
-        const rows = (data || []) as (ClientItem & { firm_type: string; sales_demo?: boolean; service_package?: string; onboarding_stage?: string })[];
-        const picked = pickDemos(rows.filter((r) => r.service_package === "enterprise"));
-        setDemos(picked);
-        const ids = new Set(picked.map((d) => d.id));
-        setOtherDemos(rows.filter((r) => !ids.has(r.id) && r.onboarding_stage !== "prospect_demo")
-          .sort((a, b) => a.business_name.localeCompare(b.business_name)));
-      });
+    loadClientTiers().then(({ live }) => setClients([...live.filter((c) => c.firm), ...live.filter((c) => !c.firm)]));
+    (supabase as any).from("clients").select("id, business_name, workspace_slug, status, firm_type, sales_demo, service_package")
+      .eq("is_demo", true).eq("service_package", "enterprise").in("firm_type", DEMO_TYPES.map((d) => d.type))
+      .then(({ data }: any) => setDemos(pickDemos((data || []) as (ClientItem & { firm_type: string; sales_demo?: boolean })[])));
   }, []);
 
   const filteredClients = useMemo(() => {
@@ -67,11 +50,6 @@ export function WorkspaceSwitcher() {
     const q = search.trim().toLowerCase();
     return q ? demos.filter((d) => `${d.business_name} ${demoLabel(d.firm_type)}`.toLowerCase().includes(q)) : demos;
   }, [demos, search]);
-  const filteredOther = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return q ? otherDemos.filter((d) => `${d.business_name} ${demoLabel(d.firm_type)}`.toLowerCase().includes(q)) : otherDemos;
-  }, [otherDemos, search]);
-  const showDemos = demosOpen || !!search.trim();
 
   const isAdminView = location.pathname.startsWith("/admin");
   const preview = location.pathname.startsWith("/employee") ? getStaffPreview() : null;
@@ -144,12 +122,8 @@ export function WorkspaceSwitcher() {
         </DropdownMenuItem>
         {/* Dec 26 2026 (Niko): every NewLight staff member's default view, previewed without logging in as anyone. */}
         <DropdownMenuSeparator className="bg-white/10" />
-        <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setStaffOpen((o) => !o); }}
-          className="gap-2 cursor-pointer text-white/60 text-[10px] uppercase tracking-wider hover:bg-white/10 focus:bg-white/10 focus:text-white">
-          {staffOpen || preview ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}Staff views
-          <span className="ml-auto normal-case tracking-normal text-white/35">{STAFF_VIEWS.length}</span>
-        </DropdownMenuItem>
-        {(staffOpen || !!preview) && STAFF_VIEWS.map((v) => (
+        <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Staff views</DropdownMenuLabel>
+        {STAFF_VIEWS.map((v) => (
           <DropdownMenuItem key={v.key} onClick={() => openStaffView(v.key, v.home)}
             className={`gap-2 cursor-pointer text-white/80 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white ${preview?.key === v.key ? "bg-[hsla(211,96%,60%,.12)]" : ""}`}>
             <UserCircle className="h-3.5 w-3.5 text-[hsl(var(--nl-sky))]" />
@@ -157,7 +131,7 @@ export function WorkspaceSwitcher() {
           </DropdownMenuItem>
         ))}
         <DropdownMenuSeparator className="bg-white/10" />
-        <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Client Workspaces · won clients</DropdownMenuLabel>
+        <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Client Workspaces</DropdownMenuLabel>
         <div className="px-2 pb-2">
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/30" />
@@ -165,7 +139,7 @@ export function WorkspaceSwitcher() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search clients and demos..."
+              placeholder="Search clients..."
               className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-white/30 focus:outline-none focus:border-[hsla(211,96%,60%,.4)]"
               onClick={(e) => e.stopPropagation()}
             />
@@ -176,7 +150,7 @@ export function WorkspaceSwitcher() {
           style={{ maxHeight: "min(60vh, 400px)" }}
         >
           {filteredClients.length === 0 && (
-            <DropdownMenuItem disabled className="text-white/30 text-xs">{search.trim() ? "No won clients match" : "No won clients yet"}</DropdownMenuItem>
+            <DropdownMenuItem disabled className="text-white/30 text-xs">No clients found</DropdownMenuItem>
           )}
           {filteredClients.map((c) => (
             <DropdownMenuItem
@@ -191,15 +165,10 @@ export function WorkspaceSwitcher() {
               }`}>{c.firm ? "firm" : c.status}</span>
             </DropdownMenuItem>
           ))}
-          <DropdownMenuSeparator className="bg-white/10" />
-          <DropdownMenuItem onSelect={(e) => { e.preventDefault(); setDemosOpen((o) => !o); }}
-            className="gap-2 cursor-pointer text-white/60 text-[10px] uppercase tracking-wider hover:bg-white/10 focus:bg-white/10 focus:text-white">
-            {showDemos ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}Demo accounts
-            <span className="ml-auto normal-case tracking-normal text-white/35">{filteredDemos.length + filteredOther.length + ours.length}</span>
-          </DropdownMenuItem>
-          {showDemos && (
+          {filteredDemos.length > 0 && (
             <>
-              {filteredDemos.length > 0 && <DropdownMenuLabel className="text-white/35 text-[10px] pl-3">Enterprise · one per type</DropdownMenuLabel>}
+              <DropdownMenuSeparator className="bg-white/10" />
+              <DropdownMenuLabel className="text-white/40 text-[10px] uppercase tracking-wider">Demo accounts · Enterprise</DropdownMenuLabel>
               {filteredDemos.map((d) => (
                 <div key={d.id} className="px-1">
                   <DropdownMenuItem onClick={() => openDemo(d, null)}
@@ -216,23 +185,6 @@ export function WorkspaceSwitcher() {
                     ))}
                   </div>
                 </div>
-              ))}
-              {filteredOther.length > 0 && <DropdownMenuLabel className="text-white/35 text-[10px] pl-3">Other packages</DropdownMenuLabel>}
-              {filteredOther.map((d) => (
-                <DropdownMenuItem key={d.id} onClick={() => openDemo(d, null)}
-                  className="gap-2 cursor-pointer text-white/75 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white">
-                  <FlaskConical className="h-3.5 w-3.5 text-white/40" />
-                  <span className="truncate">{d.business_name}</span>
-                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-white/5 text-white/45">{demoLabel(d.firm_type)}</span>
-                </DropdownMenuItem>
-              ))}
-              {ours.map((c) => (
-                <DropdownMenuItem key={c.id} onClick={() => handleClientSwitch(c)}
-                  className="gap-2 cursor-pointer text-white/75 hover:text-white hover:bg-white/10 focus:bg-white/10 focus:text-white">
-                  <Building2 className="h-3.5 w-3.5 text-[hsl(var(--nl-neon))]" />
-                  <span className="truncate">{c.business_name}</span>
-                  <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded-full bg-white/5 text-white/45">ours</span>
-                </DropdownMenuItem>
               ))}
             </>
           )}

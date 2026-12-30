@@ -342,10 +342,6 @@ export default function FirmActivation() {
         draft: { form_data: { firm4: s }, current_step: idx + 1 },
       } });
       if (ae) throw ae;
-      // Dec 29 2026 (Niko): a recruiter account's owner does the calling, so the owner always gets My Work and the Dialer
-      // ("Also works own leads"); nobody has to remember to tick it after Activate.
-      if (s.firm_type === "recruiter" && /\S+@\S+\.\S+/.test(ownerEmail))
-        await db.from("firm_team_members").update({ sells: true }).eq("client_id", id).ilike("email", ownerEmail);
       // Dec 26 2026 (done-for-you): each person's meeting room, set by NewLight here.
       for (const r of s.team) {
         const room = (r.room || "").trim(); const em = r.email.trim().toLowerCase();
