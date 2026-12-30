@@ -59,6 +59,7 @@ function planFromDeal(base: PlanState, d: Deal): PlanState {
     commissionRateOngoing: Number(d.commission_rate_ongoing) || base.commissionRateOngoing,
     payment: t.payment !== false, agreement: t.agreement !== false, recurring: t.recurring !== false,
     taxOn: Number(t.tax_rate) > 0, taxRate: Number(t.tax_rate) > 0 ? Number(t.tax_rate) : base.taxRate,
+    setupWire: t.setup_wire === true,
   };
 }
 
@@ -223,7 +224,8 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
 
   const progress: FormStep[] = useMemo(() => formProgress({
     discoveryAt, skippedDiscovery: lead?.skipped_discovery, prepAt: deal?.close_prep_completed_at,
-    paidSignedAt: deal?.paid_signed_at || (deal?.pay_sign_status === "paid_signed" ? deal?.close_prep_completed_at || "" : null),
+    // Dec 29 2026: signed with payment off (Won · no charge) also finishes Pay & Sign (3), so Activation (4) opens.
+    paidSignedAt: deal?.paid_signed_at || (["paid_signed", "no_charge"].includes(String(deal?.pay_sign_status || "")) ? deal?.close_prep_completed_at || "done" : null),
     activatedAt: deal?.fully_activated_at, marks,
   }).slice(0, maxForm), [discoveryAt, lead, deal, marks, maxForm]);
   // Dec 29 2026 (Niko): a sent Onboarding Prep (2) can be opened again and re-sent until the client pays or signs.
@@ -301,6 +303,45 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
     toast.success("Skip undone"); load();
   };
 
+  // Body for close-prep-submit (Onboarding Prep (2)); also used by the Pay & Sign (3) "Take payment" switch.
+  const prepBody = (id: string, pl: PlanState, fields: { owner_name: string; email: string; phone: string }, meetingAt: string | null) => {
+    const isComm = pl.pkg === "growth" && pl.cadence === "monthly" && pl.ongoing === "commission";
+    return {
+      lead_id: id, package: pl.pkg, avg_client_value: pl.avgClient, billing_cadence: pl.cadence, payment_plan: pl.cadence === "annual" && pl.paymentPlan,
+      initial_fee: pl.setup, pricing_model: isComm ? "commission" : "retainer", recurring_fee: isComm ? null : pl.monthly,
+      commission_rate: isComm ? pl.commissionRate : null, commission_rate_ongoing: isComm ? pl.commissionRateOngoing : null,
+      retainer_kpi: kpi || null, closing_notes: closingNotes || null, closer_name: closerName.trim() || null,
+      meeting_starts_at: meetingAt, duration_minutes: 60, away: false, attendees: [],
+      client_details: { full_name: fields.owner_name, email: fields.email, phone: fields.phone, has_sales_team: team === "yes", sales_team_size: team === "yes" ? teamSize || null : null, compliance_restrictions: compliance, modules_of_interest: form1Modules(team, compliance) },
+      terms: termsOf(pl),
+    };
+  };
+
+  // Dec 29 2026 (Niko): "Take payment" on Pay & Sign (3), admins only. Off = sign only, setup $0, nothing charged
+  // (Won · no charge once they sign). Re-sends Onboarding Prep (2) with the same details; a new link replaces the old.
+  const [payBusy, setPayBusy] = useState(false);
+  const takePayment = (deal?.terms as any)?.payment !== false;
+  const setTakePayment = async (on: boolean) => {
+    if (!lead || !plan || !deal) return;
+    if (!editable.includes(2)) { toast.error("They've already paid or signed, so payment can't be changed here."); return; }
+    const prevSetup = Number((deal.terms as any)?.setup_before_no_pay ?? 0);
+    const next: PlanState = on
+      ? { ...plan, payment: true, setup: prevSetup > 0 ? prevSetup : plan.setup > 0 ? plan.setup : initialPlanState(defs, plan.avgClient).setup, editSetup: true }
+      : { ...plan, payment: false, setup: 0, editSetup: true };
+    setPayBusy(true);
+    try {
+      const body: any = prepBody(lead.id, next, { owner_name: lead.owner_name || "", email: lead.email || "", phone: lead.phone || "" }, null);
+      if (!on) body.terms = { ...body.terms, setup_before_no_pay: plan.setup };
+      const { data, error } = await supabase.functions.invoke("close-prep-submit", { body });
+      const err = (error as any)?.message || (data as any)?.error; if (err) throw new Error(err);
+      if ((data as any)?.envelope_share_token) setShareToken((data as any).envelope_share_token);
+      setPlan(next);
+      toast.success(on ? "Payment on · a new Pay & Sign link replaces the old one" : "Payment off · setup $0, sign only · a new link replaces the old one");
+      await load();
+    } catch (e: any) { toast.error(e?.message || "Couldn't change payment"); }
+    finally { setPayBusy(false); }
+  };
+
   // ── submit, in order ──
   const submit = async () => {
     setWorking(true);
@@ -341,16 +382,7 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
       }
       // Onboarding Prep (2)
       if (selected.includes(2) && plan) {
-        const isComm = plan.pkg === "growth" && plan.cadence === "monthly" && plan.ongoing === "commission";
-        const { data, error } = await supabase.functions.invoke("close-prep-submit", { body: {
-          lead_id: id, package: plan.pkg, avg_client_value: plan.avgClient, billing_cadence: plan.cadence, payment_plan: plan.cadence === "annual" && plan.paymentPlan,
-          initial_fee: plan.setup, pricing_model: isComm ? "commission" : "retainer", recurring_fee: isComm ? null : plan.monthly,
-          commission_rate: isComm ? plan.commissionRate : null, commission_rate_ongoing: isComm ? plan.commissionRateOngoing : null,
-          retainer_kpi: kpi || null, closing_notes: closingNotes || null, closer_name: closerName.trim() || null,
-          meeting_starts_at: f2Meet ? f2Slot : null, duration_minutes: 60, away: false, attendees: [],
-          client_details: { full_name: fields.owner_name, email: fields.email, phone: fields.phone, has_sales_team: team === "yes", sales_team_size: team === "yes" ? teamSize || null : null, compliance_restrictions: compliance, modules_of_interest: form1Modules(team, compliance) },
-          terms: termsOf(plan),
-        } });
+        const { data, error } = await supabase.functions.invoke("close-prep-submit", { body: prepBody(id!, plan, fields, f2Meet ? f2Slot : null) });
         const err = (error as any)?.message || (data as any)?.error; if (err) throw new Error(`Onboarding Prep (2): ${err}`);
         if ((data as any)?.envelope_share_token) setShareToken((data as any).envelope_share_token);
         log.push(editing2 ? "Onboarding Prep (2) updated · a new Pay & Sign link replaces the old one" : f2Meet ? "Onboarding Prep (2) sent · closing meeting booked" : "Onboarding Prep (2) sent (no closing meeting)");
@@ -431,6 +463,14 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
         <div className={box}>
           <p className="text-sm font-bold text-white">Pay & Sign (3)</p>
           <p className="mt-0.5 text-xs text-white/55">Do it with the client: open it on your screen share, or send it, and they pay and sign. This step turns done by itself once they have.</p>
+          {admin && editable.includes(2) && (
+            <button type="button" disabled={payBusy} onClick={() => setTakePayment(!takePayment)}
+              className={`mt-3 flex w-full items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left disabled:opacity-50 ${takePayment ? "border-sky-400/40 bg-sky-400/[0.07]" : "border-amber-400/40 bg-amber-400/[0.07]"}`}>
+              <span><span className="block text-[12.5px] font-semibold text-white">Take payment</span>
+                <span className="block text-[10.5px] text-white/50">{takePayment ? "On: they pay the setup by card (saved for the monthly) and sign" : "Off: setup $0, nothing charged — they only sign. Turn on to bill them."}</span></span>
+              {payBusy ? <Loader2 className="h-4 w-4 animate-spin text-white/60" /> : <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${takePayment ? "bg-sky-500" : "bg-white/15"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${takePayment ? "left-[18px]" : "left-0.5"}`} /></span>}
+            </button>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             <a href={payUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700"><ExternalLink className="h-3.5 w-3.5" />Open Pay & Sign with the client</a>
             <button onClick={async () => { await navigator.clipboard.writeText(payUrl); toast.success("Link copied"); }} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-xs font-semibold text-white/80 hover:bg-white/5"><Copy className="h-3.5 w-3.5" />Copy link</button>

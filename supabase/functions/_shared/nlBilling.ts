@@ -123,7 +123,7 @@ export async function planForDeal(sb: SB, deal: any, signDate: Date) {
     ongoing: deal.pricing_model === "commission" ? "commission" : "retainer",
     commissionRate: deal.commission_rate ?? undefined, commissionRateOngoing: deal.commission_rate_ongoing ?? undefined,
     signDate, madeBackDate: deal.made_back_at ? new Date(deal.made_back_at) : null,
-    recurring: dealTerms(deal).recurring, taxRate: dealTerms(deal).tax_rate ?? 0,
+    recurring: dealTerms(deal).recurring, taxRate: dealTerms(deal).tax_rate ?? 0, setupWire: dealTerms(deal).setup_wire,
   });
 }
 

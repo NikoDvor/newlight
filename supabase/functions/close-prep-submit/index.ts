@@ -145,7 +145,8 @@ Deno.serve(async (req) => {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      if (!(Number(initial_fee) > 0) || (isCommission ? !(Number(commission_rate) > 0) : !(Number(recurring_fee) > 0))) {
+      // Dec 29 2026 (Niko): Payment off ("Take payment" off on Pay & Sign (3)) = sign only, setup may be $0.
+      if ((termsIn.payment && !(Number(initial_fee) > 0)) || (isCommission ? !(Number(commission_rate) > 0) : !(Number(recurring_fee) > 0))) {
         return new Response(JSON.stringify({ error: "Setup fee and the ongoing fee or commission must be above zero." }), {
           status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -405,7 +406,7 @@ Deno.serve(async (req) => {
       const approval = "not_needed";
       const preview = buildPlan({ pkg, setup: setupN, monthly: monthlyN, cadence, paymentPlan, ongoing: isCommission ? "commission" : "retainer",
         commissionRate: commission_rate != null ? Number(commission_rate) : undefined, commissionRateOngoing: commission_rate_ongoing != null ? Number(commission_rate_ongoing) : undefined, signDate: pacificDate(),
-        recurring: termsIn.recurring, taxRate: termsIn.tax_rate ?? 0 });
+        recurring: termsIn.recurring, taxRate: termsIn.tax_rate ?? 0, setupWire: termsIn.setup_wire });
       planInfo = { pkg, dflt, custom, approval, preview };
     }
 

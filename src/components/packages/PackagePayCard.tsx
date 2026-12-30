@@ -146,7 +146,7 @@ export default function PackagePayCard({ token, deal, plan, enabled, onChanged }
             {done ? <CheckCircle2 className="h-5 w-5" /> : isWireFirst ? <Landmark className="h-5 w-5" /> : <CreditCard className="h-5 w-5" />}
           </div>
           <div>
-            <h2 className="text-base font-semibold">Step 2 · {PK[deal.package]} — {isWireFirst ? "first payment by wire" : "first payment"}</h2>
+            <h2 className="text-base font-semibold">Step 2 · {PK[deal.package]} — {isWireFirst ? "setup by bank wire" : "setup by card"}</h2>
             <p className="text-xs text-muted-foreground">
               {paid ? "Payment received." : clearing ? "Bank payment is clearing (1–4 business days). You can continue." : `${firstLine?.label || "Due today"}: ${money(firstAmount, true)}`}
             </p>
@@ -167,7 +167,7 @@ export default function PackagePayCard({ token, deal, plan, enabled, onChanged }
           {[firstLine, ...next].filter(Boolean).map((l, i) => (
             <li key={i} className="flex justify-between gap-3">
               <span className="text-muted-foreground">{fmtD(l.date)} · {l.label}{l.covers ? ` (${l.covers})` : ""}</span>
-              <span className="tabular-nums font-medium whitespace-nowrap">{l.amount != null ? money(l.amount, true) : "Varies"} · {l.method === "wire" ? "wire" : "automatic"}</span>
+              <span className="tabular-nums font-medium whitespace-nowrap">{l.amount != null ? money(l.amount, true) : "Varies"} · {l.method === "wire" ? "bank wire" : "card · automatic"}</span>
             </li>
           ))}
         </ul>
@@ -177,10 +177,10 @@ export default function PackagePayCard({ token, deal, plan, enabled, onChanged }
       {!isWireFirst && !paid && !clearing && (
         <Button onClick={() => call("plan_pay")} disabled={!!busy || awaitingApproval} className="w-full sm:w-auto">
           {busy === "pay" ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <CreditCard className="h-4 w-4 mr-2" />}
-          Pay {money(firstAmount, true)} — bank account or card
+          Pay {money(firstAmount, true)} setup by card
         </Button>
       )}
-      {!isWireFirst && !paid && !clearing && <p className="mt-2 text-[11px] text-muted-foreground">Your payment method is saved for the automatic monthly charges on the 1st. Bank account (ACH) is listed first.</p>}
+      {!isWireFirst && !paid && !clearing && <p className="mt-2 text-[11px] text-muted-foreground">Charged now. The same card is saved and charged automatically for each monthly payment on your schedule above. You can choose a bank account (ACH) instead on the next screen.</p>}
 
       {isWireFirst && !paid && !first && (
         <Button onClick={() => call("plan_pay")} disabled={!!busy || awaitingApproval} className="w-full sm:w-auto">

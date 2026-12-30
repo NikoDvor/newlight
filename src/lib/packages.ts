@@ -105,6 +105,8 @@ export interface PlanInput {
   recurring?: boolean;
   /** Sales tax in percent (e.g. 6.25), added on top of every charge; 0 / undefined = no tax. */
   taxRate?: number;
+  /** Dec 29 2026 (Niko): setup is paid by card unless this is on (the "Setup by wire" switch). Annual stays wire. */
+  setupWire?: boolean;
 }
 
 export interface ChargeLine {
@@ -190,7 +192,8 @@ export function annualCovers(pkg: PackageDefaults): string {
     : `Setup + ${a.months} months (first ${a.free} months free)`;
 }
 
-export function setupMethod(pkg: PackageKey): Method { return pkg === "growth" ? "stripe" : "wire"; }
+/** Dec 29 2026 (Niko): setup is paid by card for every package by default; "Setup by wire" switches it to a wire. */
+export function setupMethod(_pkg: PackageKey, wire = false): Method { return wire ? "wire" : "stripe"; }
 
 /** Builds the full dated schedule for the first ~13 months (+ next renewal for annual). */
 function buildPlanBase(p: PlanInput): PlanResult {
@@ -228,7 +231,7 @@ function buildPlanBase(p: PlanInput): PlanResult {
   }
 
   // Setup — always paid in full (the payment plan applies only to annual).
-  const sm = setupMethod(key);
+  const sm = setupMethod(key, !!p.setupWire);
   lines.push({ date: ymd(sign), kind: "setup", method: sm, amount: round2(p.setup), label: "Setup" });
 
   // Ongoing start
