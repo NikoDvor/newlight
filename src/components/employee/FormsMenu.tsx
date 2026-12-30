@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CalendarPlus, ChevronDown, ClipboardCheck, ClipboardList, Copy, ExternalLink, Mail, ScrollText, Settings2, Users } from "lucide-react";
+import { CalendarPlus, ChevronDown, ClipboardCheck, ClipboardList, Copy, FileText, ScrollText, Settings2, Users } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
@@ -9,6 +9,7 @@ import { ensureBdrCalendar } from "@/lib/bdrCalendar";
 import { fetchEligible, type Kind, type LeadRow } from "@/components/employee/FormLeadPicker";
 import { getAccountScope } from "@/lib/accountScope";
 import { runFirmStep } from "@/components/employee/FirmLeadSteps";
+import FirmFillForm from "@/components/employee/FirmFillForm";
 
 export interface FormsLead { id: string; business_name?: string | null; owner_name?: string | null; phone?: string | null; email?: string | null; crm_deal_id?: string | null }
 
@@ -71,20 +72,9 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
     try { await runFirmStep(step, lead as any); } catch (e: any) { toast({ title: "Couldn't save", description: e?.message, variant: "destructive" }); }
   };
   const [picker, setPicker] = useState<{ kind: Kind; rows: LeadRow[] } | null>(null);
-  // Dec 30 2026 (Niko): the firm's own forms (Job intake, New client setup…) to open, copy or send from the calendar.
-  const [firmForms, setFirmForms] = useState<{ id: string; title: string; slug: string }[]>([]);
-  useEffect(() => {
-    if (!firm) return;
-    (supabase as any).from("firm_forms").select("id, title, slug, kind").eq("active", true).neq("kind", "booking")
-      .then(({ data }: any) => setFirmForms((data || []).map((f: any) => ({ id: f.id, title: f.title, slug: f.slug }))), () => {});
-  }, [firm]);
-  const formUrl = (f: { slug: string }) => `${origin}/f/${f.slug}`;
-  const sendForm = (f: { title: string; slug: string }) => {
-    const to = lead?.email || "";
-    const hi = lead?.owner_name ? `Hi ${String(lead.owner_name).split(" ")[0]},` : "Hi,";
-    const body = `${hi}\n\nHere's the ${f.title} form. It takes a few minutes:\n${formUrl(f)}\n\nThanks!`;
-    window.location.href = `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(f.title)}&body=${encodeURIComponent(body)}`;
-  };
+  // Dec 30 2026 (Niko): the firm's own forms are filled by the recruiter / salesperson, never sent to the prospect:
+  // "Fill a form" opens the same dialog as the lead's Fill a form button (answers carry over from earlier forms).
+  const [fillOpen, setFillOpen] = useState(false);
 
   const pick = async (kind: Kind) => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -143,19 +133,9 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
             <CalendarPlus className="mr-2 h-4 w-4" /> Meeting link (extra meeting)
           </DropdownMenuItem>
           </>}
-          {firm && firmForms.length > 0 && <>
+          {firm && lead && <>
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-[11px] text-muted-foreground">Your forms</DropdownMenuLabel>
-            {firmForms.map((f) => (
-              <div key={f.id} className="px-2 py-1">
-                <p className="text-xs font-semibold">{f.title}</p>
-                <div className="mt-1 flex gap-1">
-                  <DropdownMenuItem className="h-7 flex-1 justify-center rounded border px-1 text-[11px]" onClick={() => sendForm(f)}><Mail className="mr-1 h-3 w-3" /> Email it</DropdownMenuItem>
-                  <DropdownMenuItem className="h-7 flex-1 justify-center rounded border px-1 text-[11px]" onClick={() => copy(formUrl(f), f.title)}><Copy className="mr-1 h-3 w-3" /> Copy</DropdownMenuItem>
-                  <DropdownMenuItem className="h-7 flex-1 justify-center rounded border px-1 text-[11px]" onClick={() => window.open(formUrl(f), "_blank", "noopener")}><ExternalLink className="mr-1 h-3 w-3" /> Open</DropdownMenuItem>
-                </div>
-              </div>
-            ))}
+            <DropdownMenuItem onClick={() => setFillOpen(true)} className="font-semibold"><FileText className="mr-2 h-4 w-4" /> Fill a form (intake, setup…)</DropdownMenuItem>
           </>}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => copy(form1Url, firm ? "Booking" : "Discovery Meeting (1)")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> {firm ? "Copy booking link" : "Copy Discovery Meeting (1) link"}</DropdownMenuItem>
@@ -164,6 +144,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
         </DropdownMenuContent>
       </DropdownMenu>
 
+      {firm && lead && fillOpen && <FirmFillForm leadId={lead.id} name={lead.owner_name || lead.business_name} email={lead.email} phone={lead.phone} hideTrigger open={fillOpen} onOpenChange={setFillOpen} />}
       <Dialog open={!!picker} onOpenChange={(v) => !v && setPicker(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>{picker?.kind === "close-prep" ? "Pick a lead for Onboarding Prep (2)" : "Pick a deal for Pay & Sign (3)"}</DialogTitle></DialogHeader>

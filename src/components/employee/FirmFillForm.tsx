@@ -16,9 +16,12 @@ import { tickStep } from "@/lib/firmCloseSteps";
 const db = supabase as any;
 interface F { id: string; kind: string; title: string; fields: FormField[] }
 
-export default function FirmFillForm({ leadId, name, email, phone }: { leadId: string; name?: string | null; email?: string | null; phone?: string | null }) {
+export default function FirmFillForm({ leadId, name, email, phone, hideTrigger, open: openProp, onOpenChange }: { leadId: string; name?: string | null; email?: string | null; phone?: string | null; hideTrigger?: boolean; open?: boolean; onOpenChange?: (o: boolean) => void }) {
   const scope = getAccountScope();
-  const [open, setOpen] = useState(false);
+  // Dec 30 2026 (Niko): the calendar's and Dialer's Forms menu opens this same dialog (controlled, no button).
+  const [openState, setOpenState] = useState(false);
+  const open = openProp ?? openState;
+  const setOpen = (o: boolean) => { setOpenState(o); onOpenChange?.(o); };
   const [forms, setForms] = useState<F[]>([]);
   const [form, setForm] = useState<F | null>(null);
   const [a, setA] = useState<Record<string, any>>({});
@@ -105,9 +108,9 @@ export default function FirmFillForm({ leadId, name, email, phone }: { leadId: s
 
   return (
     <>
-      <Button size="sm" variant="outline" className="text-xs h-7 border-white/15 bg-transparent text-white/80" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
+      {!hideTrigger && <Button size="sm" variant="outline" className="text-xs h-7 border-white/15 bg-transparent text-white/80" onClick={(e) => { e.stopPropagation(); setOpen(true); }}>
         <FileText className="h-3.5 w-3.5 mr-1" /> Fill a form
-      </Button>
+      </Button>}
       <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setForm(null); }}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
           <DialogHeader><DialogTitle>{form ? form.title : "Fill a form for this prospect"}</DialogTitle></DialogHeader>

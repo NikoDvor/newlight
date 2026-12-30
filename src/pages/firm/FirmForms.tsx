@@ -65,7 +65,7 @@ export default function FirmForms() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Forms & Booking" sub="The questions you ask at each step. Pick a form, change the questions, then Save." />
+      <PageHeader title="Forms & Booking" sub="The forms you and your team fill out with each person. They're also in the Forms menu on your calendar and Dialer. Forms people fill out on your landing pages and funnels live in Growth." />
       {firm.firm_type === "recruiter" && (
         <p className="mb-3 text-xs text-white/55">One booking link for everyone. <b className="text-white/80">Hiring firms:</b> intro call → Job intake → fee agreement + first payment → New client setup. <b className="text-white/80">Advisors:</b> intro call → Advisor intake → OK to share profile. Answers carry forward from one form to the next.</p>
       )}
@@ -93,7 +93,7 @@ export default function FirmForms() {
         ));
       })()}
       {(() => { const k = [...kinds, { ...SOA_KIND, when: "" }].find((x) => x.k === kind) as { when?: string } | undefined; return k?.when ? <p className="mb-3 text-[11px] text-white/50">Where it shows: {k.when}</p> : null; })()}
-      {kind === "booking" && meetSlug && (
+      {meetSlug && (
         <div className={`${card} p-3 mb-2 flex flex-wrap items-center gap-2`}>
           <span className="text-[11px] text-white/55 w-full">Your booking page (they pick a time and answer these questions)</span>
           <Input readOnly value={`${window.location.origin}/meet/${meetSlug}`} className={`flex-1 text-xs ${inputCls}`} />

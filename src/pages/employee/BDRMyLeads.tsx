@@ -960,13 +960,14 @@ export default function BDRMyLeads() {
         <div className="overflow-x-auto whitespace-nowrap scrollbar-hide -mx-1 px-1">
           <div className="flex gap-2">
             <Button className="flex-shrink-0" variant="outline" size="sm" onClick={() => setShowImport(true)}><Upload className="h-4 w-4 mr-1" /> Import</Button>
-            <Button className="flex-shrink-0" variant="ghost" size="sm" onClick={() => setShowHowTo(true)}>How to import &amp; research queue</Button>
+            {/* Dec 30 2026 (Niko): NewLight's own SEC research queue / Master Prompt never shows in a firm account. */}
+            {!getAccountScope() && <Button className="flex-shrink-0" variant="ghost" size="sm" onClick={() => setShowHowTo(true)}>How to import &amp; research queue</Button>}
             <Button className="flex-shrink-0" size="sm" onClick={() => setShowAdd(true)}><Plus className="h-4 w-4 mr-1" /> Add Lead</Button>
           </div>
         </div>
       </div>
 
-      <HowToImportModal open={showHowTo} onClose={() => setShowHowTo(false)} />
+      {!getAccountScope() && <HowToImportModal open={showHowTo} onClose={() => setShowHowTo(false)} />}
 
       {/* Tab switcher */}
       <div className="flex gap-1 rounded-xl p-1" style={{ background: "hsla(215,35%,10%,.6)" }}>
@@ -1141,7 +1142,7 @@ export default function BDRMyLeads() {
           {loading ? (
             <p className="text-sm text-muted-foreground text-center py-12">Loading...</p>
           ) : filtered.length === 0 ? (
-            <div className="text-center py-16"><p className="text-muted-foreground">No leads yet. Add your first lead or import from Claude.</p></div>
+            <div className="text-center py-16"><p className="text-muted-foreground">{getAccountScope()?.firmType === "recruiter" ? "No leads yet. Your daily leads land here each morning, or add one with Add Lead." : getAccountScope() ? "No leads yet. Add a lead or import a list." : "No leads yet. Add your first lead or import from Claude."}</p></div>
           ) : (
             <div className="space-y-2">
               {filtered.slice(0, shown).map(lead => {
@@ -2134,8 +2135,8 @@ function ImportModal({ open, onClose, onImport, existingLists }: { open: boolean
     <Dialog open={open} onOpenChange={onClose}>
       <DialogContent className="max-w-xl max-h-[85vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Import from Claude</DialogTitle>
-          <DialogDescription>Paste your cleaned lead table from the Lead Researcher prompt.</DialogDescription>
+          <DialogTitle>{getAccountScope() ? "Import leads" : "Import from Claude"}</DialogTitle>
+          <DialogDescription>{getAccountScope() ? "Paste a lead table (one lead per row, with a header row)." : "Paste your cleaned lead table from the Lead Researcher prompt."}</DialogDescription>
         </DialogHeader>
         {parsed.length === 0 ? (
           <div className="space-y-3">
