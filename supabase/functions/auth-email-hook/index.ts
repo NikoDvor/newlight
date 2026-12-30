@@ -4,7 +4,7 @@ import { parseEmailWebhookPayload } from 'npm:@lovable.dev/email-js'
 import { WebhookError, verifyWebhookRequest } from 'npm:@lovable.dev/webhooks-js'
 import { createClient } from 'npm:@supabase/supabase-js@2.119.2'
 import { Webhook } from 'npm:standardwebhooks@1.0.0'
-import { brandHtml, brandText } from '../_shared/emailBrand.ts'
+import { brandHtml, brandText, firmInviteEmail } from '../_shared/emailBrand.ts'
 import { brandForClient, brandForUser, type FirmEmailBrand } from '../_shared/firmBrandLookup.ts'
 import { SignupEmail } from '../_shared/email-templates/signup.tsx'
 import { InviteEmail } from '../_shared/email-templates/invite.tsx'
@@ -340,7 +340,16 @@ async function renderAndQueue(payload: any, run_id: string): Promise<Response> {
   } catch (e) {
     console.warn('Firm brand lookup failed', { message: e instanceof Error ? e.message : String(e) })
   }
-  if (firmBrand) {
+  if (firmBrand && emailType === 'invite') {
+    // Dec 29 2026 (Niko): a firm person's invite is its own designed email in the firm's look.
+    const meta = await lookupUserMetadata(payload.data.email)
+    const signInUrl = firmBrand.domain ? `https://${firmBrand.domain}` : firmBrand.slug ? `https://newlight-app.com/login/${firmBrand.slug}` : null
+    const inv = firmInviteEmail({ brand: firmBrand, confirmationUrl: payload.data.url, fullName: extraProps.fullName, roleLabel: extraProps.roleLabel,
+      role: cleanMeta(meta.invited_role), invitedAt: extraProps.invitedAt, signInUrl })
+    html = inv.html
+    text = inv.text
+    subject = inv.subject
+  } else if (firmBrand) {
     html = brandHtml(html, firmBrand)
     text = brandText(text, firmBrand)
     subject = brandText(subject, firmBrand)
