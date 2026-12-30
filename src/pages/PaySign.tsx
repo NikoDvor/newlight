@@ -159,6 +159,14 @@ export default function PaySign() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
 
+  const [payToggleBusy, setPayToggleBusy] = useState(false);
+  const setPayment = async (on: boolean) => {
+    setPayToggleBusy(true);
+    const { data, error } = await supabase.functions.invoke("pay-sign-context", { body: { share_token: token, action: "set_payment", payment: on } });
+    const err = (error as any)?.message || (data as any)?.error;
+    if (err) toast.error(err); else await load();
+    setPayToggleBusy(false);
+  };
   const load = async () => {
     if (!token) return;
     setLoading(true);
@@ -253,6 +261,7 @@ export default function PaySign() {
     if (d.package) {
       const PK: Record<string, string> = { growth: "Growth", command_center: "Command Center", enterprise: "Enterprise" };
       if (d.billing_cadence === "annual") return `${PK[d.package]} — annual ${money(d.annual_amount_first)} first year${d.payment_plan ? ` (2 payments of ${money(Number(d.annual_amount_first || 0) / 2)}, 30 days apart)` : ""}, then ${money(d.annual_amount_renewal)}/year`;
+      if ((d.terms || {}).payment === false) return `${PK[d.package]} — no charge today (sign only)`;
       const setup = `Setup ${money(d.initial_fee)}`;
       const ongoing = d.pricing_model === "commission" ? `${d.commission_rate}% commission year 1, ${d.commission_rate_ongoing}% after` : `${money(d.recurring_fee)}/month`;
       return `${PK[d.package]} — ${setup} + ${ongoing}${d.package === "growth" ? " (after the 90-day guarantee)" : ""}`;
@@ -266,7 +275,7 @@ export default function PaySign() {
   const isPkg = !!ctx?.deal?.package && !!ctx?.package_plan;
   const invoicePaid = ctx?.invoice?.invoice_status === "paid";
   // Dec 18 2026: the Onboarding Prep (2) switches — Payment off = no pay step; Service agreement off = nothing to sign.
-  const terms = (ctx?.deal?.terms || {}) as { payment?: boolean; agreement?: boolean };
+  const terms = (ctx?.deal?.terms || {}) as { payment?: boolean; agreement?: boolean; client_payment_choice?: boolean };
   const needPay = terms.payment !== false, needSign = terms.agreement !== false;
   // Nothing to sign → nothing to review first.
   useEffect(() => { if (ctx && !needSign) setReviewed(true); }, [ctx, needSign]);
@@ -574,6 +583,17 @@ export default function PaySign() {
                 <Button variant="outline" onClick={() => openDocument(agreementDoc.document_url)}>Open in new tab</Button>
               )}
             </div>
+          </Card>
+        )}
+
+        {/* Dec 29 2026 (Niko): the client's own "Pay now" switch, only when Onboarding Prep (2) allowed it. */}
+        {!bothDone && !signed && terms.client_payment_choice && !(isPkg && packagePayDone(ctx?.package_plan)) && !invoicePaid && (
+          <Card className="p-4 mb-6">
+            <button type="button" disabled={payToggleBusy} onClick={() => setPayment(!needPay)} className="flex w-full items-center justify-between gap-3 text-left disabled:opacity-50">
+              <span><span className="block text-sm font-semibold">Pay now</span>
+                <span className="block text-xs text-muted-foreground">{needPay ? "On: pay the setup by card today; the card is saved for the monthly payments." : "Off: nothing is charged today (setup $0). You only sign; NewLight will invoice you separately."}</span></span>
+              {payToggleBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <span className={cn("relative h-5 w-9 shrink-0 rounded-full transition", needPay ? "bg-primary" : "bg-muted")}><span className={cn("absolute top-0.5 h-4 w-4 rounded-full bg-white transition", needPay ? "left-[18px]" : "left-0.5")} /></span>}
+            </button>
           </Card>
         )}
 

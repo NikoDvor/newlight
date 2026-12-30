@@ -143,6 +143,24 @@ Deno.serve(async (req) => {
     return json({ ok: true, sms_consent: consent });
   }
 
+  // Dec 29 2026 (Niko): the client turns Payment on/off on Pay & Sign (3) — only when Onboarding Prep (2) allowed it
+  // ("Client can turn payment off"), and only before anything is paid or signed. Off = sign only, Won · no charge.
+  if (action === "set_payment") {
+    if (!deal) return json({ error: "No agreement found" }, 404);
+    const t = (deal.terms || {}) as Record<string, unknown>;
+    if (t.client_payment_choice !== true) return json({ error: "Payment can't be changed on this agreement." }, 403);
+    if (["paid", "paid_signed", "no_charge", "signed"].includes(String(deal.pay_sign_status || "")) || ["signed", "completed"].includes(String(envelope.status || "")))
+      return json({ error: "This agreement is already paid or signed." }, 409);
+    const { count } = await supabase.from("nl_billing_schedule").select("id", { count: "exact", head: true })
+      .eq("deal_id", deal.id).in("status", ["paid", "clearing", "processing"]);
+    if ((count ?? 0) > 0) return json({ error: "A payment has already been made." }, 409);
+    const on = body.payment === true;
+    const { error: upErr } = await supabase.from("crm_deals").update({ terms: { ...t, payment: on } }).eq("id", deal.id);
+    if (upErr) return json({ error: upErr.message }, 500);
+    await supabase.from("audit_logs").insert({ action: on ? "pay_sign_payment_on" : "pay_sign_payment_off", client_id: deal.provisioned_client_id || null, module: "billing", metadata: { by: "client", deal_id: deal.id, envelope_id: envelope.id } }).then(() => null, () => null);
+    return json({ ok: true, payment: on });
+  }
+
   if (action === "context") {
     // Also fetch items for the sign panel
     const { data: items } = await supabase

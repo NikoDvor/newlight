@@ -7,14 +7,15 @@
 //  - recurring off: setup only — no monthly, commission or annual-renewal rows ever.
 //  - tax_rate     : sales tax on top of every charge; nl_billing_schedule.amount is the total charged, tax_amount the tax.
 //  - setup_wire   : (Dec 29 2026) the setup is paid by bank wire; off / missing = by card (every package).
+//  - client_payment_choice : (Dec 29 2026) the client may turn Payment off themselves on Pay & Sign (3) (sign only).
 
-export interface DealTerms { payment: boolean; agreement: boolean; recurring: boolean; tax_rate: number | null; setup_wire: boolean }
+export interface DealTerms { payment: boolean; agreement: boolean; recurring: boolean; tax_rate: number | null; setup_wire: boolean; client_payment_choice: boolean }
 
 // deno-lint-ignore no-explicit-any
 export function dealTerms(deal: any): DealTerms {
   const t = (deal && typeof deal.terms === "object" && deal.terms) || {};
   const rate = Number(t.tax_rate);
-  return { payment: t.payment !== false, agreement: t.agreement !== false, recurring: t.recurring !== false, tax_rate: rate > 0 ? rate : null, setup_wire: t.setup_wire === true };
+  return { payment: t.payment !== false, agreement: t.agreement !== false, recurring: t.recurring !== false, tax_rate: rate > 0 ? rate : null, setup_wire: t.setup_wire === true, client_payment_choice: t.client_payment_choice === true };
 }
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
