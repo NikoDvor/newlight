@@ -1,5 +1,5 @@
 import { PasswordRules } from "@/components/auth/PasswordRules";
-import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
+import { PASSWORD_HINT, passwordProblemFull } from "@/lib/passwordRules";
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { RECOVERY_QUESTIONS } from "@/lib/recoveryQuestions";
@@ -98,7 +98,7 @@ export default function ActivateAccount() {
       toast.error("Passwords do not match");
       return;
     }
-    { const bad = passwordProblem(password); if (bad) { toast.error(bad); return; } }
+    { const bad = await passwordProblemFull(password); if (bad) { toast.error(bad); return; } }
 
     setLoading(true);
     const { error } = await supabase.auth.updateUser({ password });

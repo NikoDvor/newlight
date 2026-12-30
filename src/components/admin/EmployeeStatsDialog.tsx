@@ -1,5 +1,5 @@
 import { PasswordRules } from "@/components/auth/PasswordRules";
-import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
+import { PASSWORD_HINT, passwordProblemFull } from "@/lib/passwordRules";
 import { fetchRows } from "@/lib/salesBoard";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -336,7 +336,7 @@ export function EmployeeStatsDialog(props: Props) {
             {pwOpen && (
               <form className="rounded-lg border border-white/10 bg-white/[0.03] p-3 space-y-2" onSubmit={async (e) => {
                 e.preventDefault();
-                { const bad = passwordProblem(pw1); if (bad) return toast.error(bad); }
+                { const bad = await passwordProblemFull(pw1); if (bad) return toast.error(bad); }
                 if (pw1 !== pw2) return toast.error("The two passwords don't match");
                 await invokeAction("set_password", { password: pw1 });
                 setPw1(""); setPw2(""); setPwOpen(false);

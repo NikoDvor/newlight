@@ -1,5 +1,5 @@
 import { PasswordRules } from "@/components/auth/PasswordRules";
-import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
+import { PASSWORD_HINT, passwordProblemFull } from "@/lib/passwordRules";
 import { motion } from "framer-motion";
 import { useState, useEffect, useMemo } from "react";
 import { Card } from "@/components/ui/card";
@@ -416,7 +416,7 @@ export default function AdminTeam() {
     if (!manualFullName.trim() || !manualEmail.trim() || !manualPassword) {
       toast.error("Full name, email, and temporary password are required"); return;
     }
-    { const bad = passwordProblem(manualPassword); if (bad) { toast.error(bad); return; } }
+    { const bad = await passwordProblemFull(manualPassword); if (bad) { toast.error(bad); return; } }
     const phoneTrimmed = manualPhone.trim();
     const phoneRequired = ["bdr", "sdr"].includes(manualRolePreset);
     if (phoneRequired && !phoneTrimmed) {

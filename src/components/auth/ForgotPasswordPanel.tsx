@@ -1,5 +1,5 @@
 import { PasswordRules } from "@/components/auth/PasswordRules";
-import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
+import { PASSWORD_HINT, passwordProblemFull } from "@/lib/passwordRules";
 import { useEffect, useState } from "react";
 import { Loader2, Mail, KeyRound, LifeBuoy, ArrowLeft } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,7 +84,7 @@ function QuestionFlow({ email, onDone }: { email: string; onDone: () => void }) 
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setMsg(null);
-    { const bad = passwordProblem(pw); if (bad) return setMsg({ t: "err", text: bad }); }
+    { const bad = await passwordProblemFull(pw); if (bad) return setMsg({ t: "err", text: bad }); }
     if (pw !== pw2) return setMsg({ t: "err", text: "The two passwords don't match." });
     setBusy(true);
     const { data, error } = await call({ action: "reset_with_answer", email, answer, new_password: pw });

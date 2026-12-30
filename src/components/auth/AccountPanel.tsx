@@ -1,5 +1,5 @@
 import { PasswordRules } from "@/components/auth/PasswordRules";
-import { passwordProblem, PASSWORD_HINT } from "@/lib/passwordRules";
+import { PASSWORD_HINT, passwordProblemFull } from "@/lib/passwordRules";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -69,7 +69,7 @@ function PasswordForm() {
   const [m, setM] = useState<{ t: "ok" | "err"; text: string } | null>(null);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setM(null);
-    { const bad = passwordProblem(pw); if (bad) return setM({ t: "err", text: bad }); }
+    { const bad = await passwordProblemFull(pw); if (bad) return setM({ t: "err", text: bad }); }
     if (pw !== pw2) return setM({ t: "err", text: "The two passwords don't match." });
     setBusy(true);
     if (!(await hasSession())) { setBusy(false); return setM({ t: "err", text: SESSION_MSG }); }
