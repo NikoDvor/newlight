@@ -263,8 +263,10 @@ Deno.serve(async (req) => {
         });
 
     // A signup trigger gives every brand-new auth user a default client_team role (no client). Staff invites
-    // shouldn't keep it (Dec 10 2026).
-    if (!roleError && !isClientRole && !alreadyExisted) {
+    // shouldn't keep it (Dec 10 2026), and neither should firm invites (Dec 29 2026, Niko): a firm person keeps only
+    // the role tied to their own firm. Kept only when the role being given IS that no-firm client_team role.
+    const gaveRealRole = !isClientRole || targetClientId !== null;
+    if (!roleError && !alreadyExisted && gaveRealRole) {
       await adminClient.from("user_roles").delete().eq("user_id", userId).eq("role", "client_team").is("client_id", null);
     }
 
