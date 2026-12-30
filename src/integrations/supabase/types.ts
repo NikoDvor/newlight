@@ -7983,6 +7983,43 @@ export type Database = {
           },
         ]
       }
+      firm_crm_names: {
+        Row: {
+          client_id: string
+          email: string | null
+          external_id: string
+          kind: string
+          name: string | null
+          name_key: string | null
+          phone10: string | null
+          provider: string
+          synced_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          email?: string | null
+          external_id: string
+          kind: string
+          name?: string | null
+          name_key?: string | null
+          phone10?: string | null
+          provider: string
+          synced_at?: string
+        }
+        Update: {
+          client_id?: string
+          email?: string | null
+          external_id?: string
+          kind?: string
+          name?: string | null
+          name_key?: string | null
+          phone10?: string | null
+          provider?: string
+          synced_at?: string
+        }
+        Relationships: []
+      }
       firm_crm_tasks: {
         Row: {
           assigned_user: string | null
@@ -23477,6 +23514,10 @@ export type Database = {
       firm_set_dialing_week: {
         Args: { p_client_id: string; p_days: number[]; p_week_start: string }
         Returns: undefined
+      }
+      firm_set_fees: {
+        Args: { p_client_id: string; p_fees: Json }
+        Returns: Json
       }
       firm_set_lead_mix: {
         Args: {
