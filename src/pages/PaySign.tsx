@@ -99,6 +99,24 @@ function StepIndicator({ current, paid, signed, scheduled }: { current: StepKey;
 }
 
 
+/** Dec 29 2026: browsers (iPhone Safari above all) block opening a data: link in a new tab, so it opens as a file instead. */
+function openDocument(url: string) {
+  try {
+    if (url.startsWith("data:")) {
+      const [head, body] = url.split(",", 2);
+      const mime = (head.match(/^data:([^;,]+)/) || [])[1] || "text/html";
+      const isB64 = /;base64/i.test(head);
+      const bytes = isB64 ? Uint8Array.from(atob(body), (ch) => ch.charCodeAt(0)) : new TextEncoder().encode(decodeURIComponent(body));
+      const blobUrl = URL.createObjectURL(new Blob([bytes], { type: mime }));
+      const w = window.open(blobUrl, "_blank");
+      if (!w) window.location.href = blobUrl;
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+      return;
+    }
+    window.open(url, "_blank", "noopener");
+  } catch { window.open(url, "_blank", "noopener"); }
+}
+
 export default function PaySign() {
   const { token } = useParams<{ token: string }>();
   const [searchParams] = useSearchParams();
@@ -289,18 +307,25 @@ export default function PaySign() {
     ? "sign"
     : "schedule";
 
-  const startDraw = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  // Dec 29 2026 (Niko): drawing works with a finger on phones (pointer events, no page scroll while drawing), lands where the
+  // finger is (the canvas is scaled by CSS), and uses a real color (canvas can't read CSS variables, so the ink was invisible).
+  const canvasPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const c = canvasRef.current!; const rect = c.getBoundingClientRect();
+    return { x: (e.clientX - rect.left) * (c.width / rect.width), y: (e.clientY - rect.top) * (c.height / rect.height) };
+  };
+  const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    e.preventDefault();
     drawing.current = true;
     const c = canvasRef.current!; const ctx2 = c.getContext("2d")!;
-    ctx2.strokeStyle = "hsl(var(--primary))"; ctx2.lineWidth = 2; ctx2.beginPath();
-    const rect = c.getBoundingClientRect();
-    ctx2.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+    try { c.setPointerCapture(e.pointerId); } catch { /* older browsers */ }
+    ctx2.strokeStyle = "#3b82f6"; ctx2.lineWidth = 3; ctx2.lineCap = "round"; ctx2.lineJoin = "round"; ctx2.beginPath();
+    const pt = canvasPoint(e); ctx2.moveTo(pt.x, pt.y);
   };
-  const moveDraw = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const moveDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return;
+    e.preventDefault();
     const c = canvasRef.current!; const ctx2 = c.getContext("2d")!;
-    const rect = c.getBoundingClientRect();
-    ctx2.lineTo(e.clientX - rect.left, e.clientY - rect.top); ctx2.stroke();
+    const pt = canvasPoint(e); ctx2.lineTo(pt.x, pt.y); ctx2.stroke();
     setDrawn(true);
   };
   const endDraw = () => { drawing.current = false; };
@@ -546,9 +571,7 @@ export default function PaySign() {
                 </Button>
               )}
               {agreementDoc?.document_url && (
-                <Button variant="outline" asChild>
-                  <a href={agreementDoc.document_url} target="_blank" rel="noreferrer">Open in new tab</a>
-                </Button>
+                <Button variant="outline" onClick={() => openDocument(agreementDoc.document_url)}>Open in new tab</Button>
               )}
             </div>
           </Card>
@@ -624,7 +647,8 @@ export default function PaySign() {
                   <TabsContent value="draw" className="pt-3 space-y-2">
                     <canvas ref={canvasRef} width={600} height={140}
                       className="w-full border border-border rounded bg-white/[0.02] cursor-crosshair"
-                      onMouseDown={startDraw} onMouseMove={moveDraw} onMouseUp={endDraw} onMouseLeave={endDraw} />
+                      style={{ touchAction: "none" }}
+                      onPointerDown={startDraw} onPointerMove={moveDraw} onPointerUp={endDraw} onPointerCancel={endDraw} onPointerLeave={endDraw} />
                     <div className="flex justify-end"><Button size="sm" variant="ghost" onClick={clearDraw}>Clear</Button></div>
                   </TabsContent>
                 </Tabs>
