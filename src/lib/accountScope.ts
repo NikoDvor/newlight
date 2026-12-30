@@ -10,6 +10,7 @@
 // Firms save only to those copies (plus FIRM_WRITABLE_SHARED); every other table stays read-only for them.
 import type { FirmTypeKey } from "@/lib/subAccountPlan";
 import { TENANT_TABLES } from "@/lib/tenantTables.generated";
+import { LEAD_LINKED, currentSideFilter, keepRows } from "@/lib/recruiterSide";
 
 export interface AccountScope {
   clientId: string;
@@ -25,6 +26,22 @@ export interface AccountScope {
 }
 
 let current: AccountScope | null = null;
+
+/** Dec 30 2026 (Niko): on a recruiter's Statistics / AI Insights, narrow reads to the picked list (recruiterSide.ts). */
+function sideScoped(scope: AccountScope, table: string, b: any): any {
+  if (scope.firmType !== "recruiter" || !b) return b;
+  const f = currentSideFilter();
+  if (!f) return b;
+  if (table === "nl_bdr_leads") {
+    return f.side === "candidate" ? b.eq("signal_lane", "candidate") : b.or("signal_lane.is.null,signal_lane.neq.candidate");
+  }
+  const kind = LEAD_LINKED[table];
+  if (!kind || !f.ids || typeof b.then !== "function") return b;
+  const sets = f.ids;
+  const then = b.then.bind(b);
+  b.then = (res: any, rej: any) => then((r: any) => res(r && Array.isArray(r.data) ? { ...r, data: keepRows(r.data, kind, sets) } : r), rej);
+  return b;
+}
 export const getAccountScope = () => current;
 export function setAccountScope(scope: AccountScope | null) { current = scope; }
 
@@ -186,7 +203,7 @@ export function scopedFrom(scope: AccountScope, table: string, real: (name: stri
   // Writes: only the firm's own copies (and a few reviewed shared tables), never while view-only, never clients.
   const canWrite = !scope.readOnly && !isClients && (!!copy || FIRM_WRITABLE_SHARED.has(table));
   return {
-    select: (cols?: any, o?: any) => firmFilters(qb.select(copy ? firmSelect(cols) : cols, o).eq(col, scope.clientId), scope.clientId),
+    select: (cols?: any, o?: any) => sideScoped(scope, table, firmFilters(qb.select(copy ? firmSelect(cols) : cols, o).eq(col, scope.clientId), scope.clientId)),
     insert: (rows: any, o?: any) => (canWrite ? qb.insert(withClient(rows, scope.clientId), o) : locked()),
     upsert: (rows: any, o?: any) => (canWrite ? qb.upsert(withClient(rows, scope.clientId), o) : locked()),
     update: (v: any, o?: any) => (canWrite ? firmFilters(qb.update(v, o).eq(col, scope.clientId), scope.clientId) : locked()),

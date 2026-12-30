@@ -35,6 +35,7 @@ import { repWords } from "@/lib/firmWorkspace";
 import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
 import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
 import { toast } from "sonner";
+import { RecruiterSideScope } from "@/components/firm/RecruiterSideSwitch";
 import { getAccountScope, onFirmDnc, setAccountScope, type AccountScope } from "@/lib/accountScope";
 
 interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null; is_demo?: boolean | null }
@@ -400,7 +401,9 @@ export default function FirmAdminLayout() {
                             </div>
                           </div>
                         </div>
-                      ) : <PageErrorBoundary><AsPerson userId={asUserId}><Outlet key={firm.id} /></AsPerson></PageErrorBoundary>}
+                      ) : <PageErrorBoundary><AsPerson userId={asUserId}>{firm.firm_type === "recruiter" && (location.pathname === "/firm" || location.pathname.startsWith("/firm/statistics"))
+                          ? <RecruiterSideScope><Outlet key={firm.id} /></RecruiterSideScope>
+                          : <Outlet key={firm.id} />}</AsPerson></PageErrorBoundary>}
                     </FirmSessionContext.Provider></QueryClientProvider>
                   : (!isAdmin && me === null) ? null
                   : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} salesOnly={!!moduleForPath(location.pathname, firmType)?.salesOnly} onHome={() => navigate(positionHome(position))} />
