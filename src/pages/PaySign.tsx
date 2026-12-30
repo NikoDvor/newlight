@@ -551,6 +551,12 @@ export default function PaySign() {
                     <span className="text-muted-foreground text-xs block">Setup fee</span>
                     <span className="font-medium">${Number(ctx.proposal.setup_fee ?? 0).toLocaleString()}</span>
                   </div>
+                  {!needPay && (
+                    <div>
+                      <span className="text-muted-foreground text-xs block">Due today</span>
+                      <span className="font-medium text-emerald-500">$0 · sign only</span>
+                    </div>
+                  )}
                   <div>
                     <span className="text-muted-foreground text-xs block">Monthly</span>
                     <span className="font-medium">${Number(ctx.proposal.monthly_fee ?? 0).toLocaleString()}</span>

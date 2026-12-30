@@ -24,6 +24,7 @@ export interface ProgressInput {
   prepAt?: string | null;             // crm_deals.close_prep_completed_at
   paidSignedAt?: string | null;       // crm_deals.paid_signed_at (or pay_sign_status paid_signed)
   activatedAt?: string | null;        // crm_deals.fully_activated_at
+  noCharge?: boolean;                 // Dec 29 2026: signed with payment off (Won · no charge)
   marks?: FormMark[];
 }
 export interface FormStep { n: FormNo; name: string; state: FormState; at: string | null; reason: string | null; how: string }
@@ -33,7 +34,7 @@ export function formProgress(p: ProgressInput): FormStep[] {
   const real: Record<FormNo, { at: string | null; how: string } | null> = {
     1: p.discoveryAt ? { at: p.discoveryAt, how: "Meeting booked" } : null,
     2: p.prepAt ? { at: p.prepAt, how: "Sent" } : null,
-    3: p.paidSignedAt ? { at: p.paidSignedAt, how: "Paid and signed" } : null,
+    3: p.paidSignedAt ? { at: p.paidSignedAt, how: p.noCharge ? "Signed · no charge" : "Paid and signed" } : null,
     4: p.activatedAt ? { at: p.activatedAt, how: "Live" } : null,
   };
   const out: FormStep[] = [];

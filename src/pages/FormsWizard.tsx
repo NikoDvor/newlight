@@ -227,7 +227,7 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
     discoveryAt, skippedDiscovery: lead?.skipped_discovery, prepAt: deal?.close_prep_completed_at,
     // Dec 29 2026: signed with payment off (Won · no charge) also finishes Pay & Sign (3), so Activation (4) opens.
     paidSignedAt: deal?.paid_signed_at || (["paid_signed", "no_charge"].includes(String(deal?.pay_sign_status || "")) ? deal?.close_prep_completed_at || "done" : null),
-    activatedAt: deal?.fully_activated_at, marks,
+    activatedAt: deal?.fully_activated_at, marks, noCharge: deal?.pay_sign_status === "no_charge",
   }).slice(0, maxForm), [discoveryAt, lead, deal, marks, maxForm]);
   // Dec 29 2026 (Niko): a sent Onboarding Prep (2) can be opened again and re-sent until the client pays or signs.
   const editable = useMemo(() => (isNew ? [] : editableForms(progress, deal?.pay_sign_status)), [isNew, progress, deal]);
@@ -475,7 +475,7 @@ function LeadWizard({ leadId, admin, maxForm, base, userId }: { leadId: string; 
       {!step && admin && progress[3] && progress[3].state === "open" && lead?.provisioned_client_id && (
         <div className={box}>
           <p className="text-sm font-bold text-white">Activation Meeting (4)</p>
-          <p className="mt-0.5 text-xs text-white/55">They've paid and signed. Run the Activation Meeting to make their account live.</p>
+          <p className="mt-0.5 text-xs text-white/55">{deal?.pay_sign_status === "no_charge" ? "They've signed (no charge)." : "They've paid and signed."} Run the Activation Meeting to make their account live.</p>
           <button onClick={() => navigate(`/admin/firm-activation/${lead.provisioned_client_id}`)} className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700">Open Activation Meeting (4)<ArrowRight className="h-3.5 w-3.5" /></button>
         </div>
       )}
