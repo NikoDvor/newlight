@@ -53,8 +53,8 @@ describe("Team & Access screens render", () => {
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "Teams" }));
     expect(screen.getByDisplayValue("East")).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "History" }));
-    await waitFor(() => expect(screen.getByText("Added Sam Rep as Sales rep (licensed)")).toBeTruthy());
+    // Dec 30 2026 (Niko): firm accounts have no History tab (it stays on the admin Firm teams hub, tested below).
+    expect(screen.queryByRole("tab", { name: "History" })).toBeNull();
     setAccountScope(null);
   });
   it("admin Firm teams hub lists every firm's people with history", async () => {

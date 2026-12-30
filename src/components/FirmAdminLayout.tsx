@@ -117,6 +117,18 @@ export default function FirmAdminLayout() {
     (supabase as any).from("firm_team_members").select("user_id, full_name, email, position, sells, status").eq("client_id", firm.id).not("user_id", "is", null)
       .then(({ data }: any) => setPeople(((data || []) as any[]).filter((m) => m.status !== "removed")));
   }, [isAdmin, firm?.id, accessVer]);
+  // Dec 30 2026 (Niko): an admin opening a LIVE firm (any way in: switcher, Open a firm, Switch firm) lands as its
+  // owner, with the owner's own data — once per firm per tab, so "Everything" or another View as choice sticks.
+  useEffect(() => {
+    if (!isAdmin || !firm || firm.is_demo || !people.length) return;
+    const key = `nl-firm-auto-owner-${firm.id}`;
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, "1"); } catch { return; }
+    if (getViewPerson()?.client_id === firm.id) return;
+    const owner = people.find((m) => /owner|principal|founder/i.test(String(m.position)));
+    if (!owner) return;
+    setViewPerson({ user_id: owner.user_id, name: owner.full_name || owner.email, position: owner.position, sells: !!owner.sells, client_id: firm.id });
+    setViewAs(owner.position + (owner.sells ? SELLS_SUFFIX : ""));
+  }, [isAdmin, firm, people]);
   // Dec 23 2026 (Niko): two-step sign-in by email or text code, only when the firm turned it on (owner only or
   // everyone; Form 4 or Settings → Team logins). NewLight staff are never asked. Idle sign-out goes with it.
   // Dec 26 2026 (Niko, white label): the firm's logo in the sidebar, its name/icon/color on the tab and the installed app.
@@ -293,7 +305,7 @@ export default function FirmAdminLayout() {
                     {/* Dec 23 2026: switching position lands on that position's home, not a page it can't open. */}
                     {positions.map((p) => <DropdownMenuItem key={p} onClick={() => { setViewPerson(null); setViewAs(p); navigate(positionHome(p)); }}>{positionName(p, firmType)}</DropdownMenuItem>)}
                     {/* Dec 30 2026: an owner who also works their own leads (how a recruiter's owner is set up). */}
-                    {positions.filter((p) => /owner/i.test(p)).map((p) => <DropdownMenuItem key={p + "+s"} onClick={() => { setViewPerson(null); setViewAs(p + SELLS_SUFFIX); navigate("/firm"); }}>{positionName(p, firmType)} + works own leads</DropdownMenuItem>)}
+                    {firm?.is_demo && positions.filter((p) => /owner/i.test(p)).map((p) => <DropdownMenuItem key={p + "+s"} onClick={() => { setViewPerson(null); setViewAs(p + SELLS_SUFFIX); navigate("/firm"); }}>{positionName(p, firmType)} + works own leads</DropdownMenuItem>)}
                     {/* Dec 30 2026: see exactly what one person sees, with their own leads, calendar and numbers. Look-only. */}
                     {people.length > 0 && <><DropdownMenuSeparator /><DropdownMenuLabel>View as a person (look only)</DropdownMenuLabel></>}
                     {people.map((m) => (

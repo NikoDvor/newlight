@@ -89,7 +89,8 @@ export default function FirmPositions() {
     { k: "people", l: "People", show: true },
     { k: "positions", l: "Positions & pages", show: true },
     { k: "teams", l: "Teams", show: true },
-    { k: "history", l: "History", show: canManageTeam },
+    // Dec 30 2026 (Niko): no History tab in firm accounts (NewLight keeps it on Admin → Team & Access → Firm teams).
+    { k: "history", l: "History", show: false },
   ];
 
   return (

@@ -57,18 +57,18 @@ export function WeeklyReviews({ clients, fixedClientId }: { clients: { id: strin
                     <span className="block truncate text-[11px] text-white/45">{r === "loading" || !r ? "Building…" : r === "error" ? "Couldn't build" : r.period.label}</span>
                   </span>
                 </button>
-                {typeof r === "object" && <span className="hidden max-w-[360px] truncate text-[11px] text-white/55 md:block">{r.sections[0].lines[0]}</span>}
+                {typeof r === "object" && <span className="hidden max-w-[360px] truncate text-[11px] text-white/55 md:block">{shownSections(r)[0]?.lines[0]}</span>}
                 <button title="Rebuild" onClick={() => load(c.id, c.name)} className="rounded-lg p-1.5 text-white/40 hover:text-white"><RefreshCw className={`h-3.5 w-3.5 ${r === "loading" ? "animate-spin" : ""}`} /></button>
-                <button disabled={typeof r !== "object"} onClick={() => typeof r === "object" && downloadDoc(reviewDoc(r), `${c.name} - weekly review`)}
+                <button disabled={typeof r !== "object"} onClick={() => typeof r === "object" && downloadDoc(reviewDoc({ ...r, sections: shownSections(r) }), `${c.name} - weekly review`)}
                   className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-xs font-semibold text-white/80 hover:bg-white/5 disabled:opacity-40"><Download className="h-3.5 w-3.5" />Draft</button>
               </div>
               {isOpen && (r === "loading" || !r) && <div className="inline-flex items-center gap-2 px-4 pb-4 text-sm text-white/60"><Loader2 className="h-4 w-4 animate-spin" />Building the review…</div>}
               {isOpen && r === "error" && <p className="px-4 pb-4 text-sm text-red-300">Couldn't build this review. Try rebuild.</p>}
               {isOpen && typeof r === "object" && (
                 <div className="grid gap-3 border-t border-white/10 p-3 lg:grid-cols-2">
-                  {r.sections.map((s) => (
+                  {shownSections(r).map((s, idx) => (
                     <section key={s.key} className="rounded-lg border border-white/10 bg-black/20 p-3">
-                      <h3 className="mb-2 text-sm font-semibold text-white"><span className="mr-1.5 text-white/40">{s.n}.</span>{s.title}</h3>
+                      <h3 className="mb-2 text-sm font-semibold text-white"><span className="mr-1.5 text-white/40">{idx + 1}.</span>{s.title}</h3>
                       {s.stats.length > 0 && <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
                         {s.stats.map((x) => (
                           <div key={x.label} className="rounded-md bg-white/[0.04] px-2 py-1.5">
@@ -89,4 +89,9 @@ export function WeeklyReviews({ clients, fixedClientId }: { clients: { id: strin
       </div>
     </div>
   );
+}
+
+/** Dec 30 2026 (Niko): the review leaves out "Week at a glance" and "What NewLight did" (sections 1 and 2). */
+function shownSections(r: { sections: { n: number; key: string; title: string; stats: any[]; lines: string[] }[] }) {
+  return r.sections.filter((s) => s.key !== "glance" && s.key !== "did");
 }

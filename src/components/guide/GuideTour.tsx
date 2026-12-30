@@ -262,7 +262,7 @@ export function TourButton({ portal, className = "" }: { portal: Portal; classNa
   useEffect(() => { readProgress(portal).then((p) => setAt(p.at && !p.done_at ? p.at : null)).catch(() => {}); }, [portal]);
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>
-      <button type="button" onClick={() => startTour({ mode: "full" })} className="inline-flex items-center gap-1.5 rounded-lg bg-[hsl(197,100%,50%)] px-3 py-1.5 text-xs font-semibold text-[hsl(222,50%,6%)]">Take the app tour</button>
+      <button type="button" onClick={() => startTour({ mode: "full" })} className="relative z-10 inline-flex items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20" style={{ color: "#fff" }}>Take the app tour</button>
       {at && <button type="button" onClick={() => startTour({ mode: "full", resume: true })} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/80 hover:bg-white/10">Continue where you left off</button>}
     </div>
   );

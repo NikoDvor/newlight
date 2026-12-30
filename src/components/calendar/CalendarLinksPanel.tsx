@@ -3,6 +3,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/hooks/use-toast";
 import { CalendarLinkHelp } from "@/components/calendar/CalendarLinkHelp";
+import { getAccountScope } from "@/lib/accountScope";
+
+const SHOW_FEED = false;
 
 /**
  * Calendar links (Dec 28 2026, Niko · Day 3) — no Google/Microsoft app needed.
@@ -86,6 +89,7 @@ export function CalendarLinksPanel() {
   return (
     <section className="space-y-3">
       <div className="text-xs uppercase tracking-wider text-white/50 font-semibold">Your own calendar</div>
+      {getAccountScope() && <MeetingRoomField />}
       {avail.length > 0 && (
         <div className="space-y-1.5 rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
           <p className="text-sm text-white/85">Connect your calendar (live)</p>
@@ -107,7 +111,8 @@ export function CalendarLinksPanel() {
           })}
         </div>
       )}
-      <div className="space-y-1.5">
+      {/* Dec 30 2026 (Niko): "Add your meetings to your calendar" (the feed link) is hidden for now. */}
+      {SHOW_FEED && <div className="space-y-1.5">
         <p className="text-sm text-white/85">Add your meetings to your calendar</p>
         <p className="text-[11px] text-white/45">A private link your Google, Outlook or Apple calendar subscribes to. New and moved meetings show up there within a few hours (Google can take up to a day).</p>
         {feed && <Input readOnly value={feed} onFocus={(e) => e.currentTarget.select()} className="bg-white/5 border-white/10 text-white h-9 text-xs" />}
@@ -115,7 +120,7 @@ export function CalendarLinksPanel() {
           {st?.has_feed ? "Make a new link" : "Get my calendar link"}
         </button>
         {st?.has_feed && !feed && <p className="text-[11px] text-white/40">Your link is set up. For safety it's shown only once; make a new one if you lost it.</p>}
-      </div>
+      </div>}
       <div className="space-y-1.5">
         <p className="text-sm text-white/85">Block your busy times</p>
         <p className="text-[11px] text-white/45">Paste your calendar's private link. Only the times are read, never what the events are.</p>
@@ -129,5 +134,43 @@ export function CalendarLinksPanel() {
           : <p className="text-[11px] text-emerald-300/80">{st.busy_count} busy times blocked{synced ? ` · checked ${synced}` : ""} · re-checked every 15 minutes</p>)}
       </div>
     </section>
+  );
+}
+
+/** Dec 30 2026 (Niko): the Zoom (or Teams / Meet) link that goes on every meeting booked with you — confirmation emails,
+ *  reminders and calendar invites use it ({meeting_link}). Saved on your team row (firm_team_members.meeting_room_url). */
+function MeetingRoomField() {
+  const scope = getAccountScope();
+  const [v, setV] = useState("");
+  const [saved, setSaved] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user || !scope) return;
+      const { data } = await (supabase as any).from("firm_team_members").select("meeting_room_url").eq("client_id", scope.clientId).eq("user_id", user.id).maybeSingle();
+      setV(data?.meeting_room_url || ""); setSaved(data?.meeting_room_url || null);
+    })();
+  }, [scope?.clientId]);
+  const save = async () => {
+    const url = v.trim();
+    if (url && !/^https:\/\/[^\s]+\.[^\s]+/i.test(url)) { toast({ title: "Paste the full link", description: "It starts with https:// (for example https://zoom.us/j/1234567890).", variant: "destructive" }); return; }
+    setBusy(true);
+    const { data: { user } } = await supabase.auth.getUser();
+    const { error } = await (supabase as any).from("firm_team_members").update({ meeting_room_url: url || null }).eq("client_id", scope!.clientId).eq("user_id", user!.id);
+    setBusy(false);
+    if (error) { toast({ title: "Couldn't save", description: error.message, variant: "destructive" }); return; }
+    setSaved(url || null); toast({ title: url ? "Meeting link saved" : "Meeting link removed" });
+  };
+  return (
+    <div className="space-y-1.5 rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
+      <p className="text-sm text-white/85">Your Zoom link (goes on every meeting booked with you)</p>
+      <p className="text-[11px] text-white/45">In Zoom: Meetings → Personal Room → copy the invite link. Teams or Google Meet links work too. It's added to booking confirmations, reminders and calendar invites.</p>
+      <div className="flex gap-2">
+        <Input value={v} onChange={(e) => setV(e.target.value)} placeholder="https://zoom.us/j/1234567890" className="bg-white/5 border-white/10 text-white h-9 flex-1 text-xs" />
+        <button type="button" onClick={save} disabled={busy || v.trim() === (saved || "")} className="rounded-md border border-white/15 px-3 text-xs font-semibold text-white/85 hover:bg-white/5 disabled:opacity-40">{busy ? "Saving…" : "Save"}</button>
+      </div>
+      {!saved && <p className="text-[11px] text-amber-200/80">No link yet, so meetings booked with you have no video link.</p>}
+    </div>
   );
 }

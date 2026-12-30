@@ -309,7 +309,10 @@ export function firmNav(firmType: FirmTypeKey, steps: number[], position?: strin
   const access = person ? withPerson(pos, firmGroups(firmType).flatMap((g) => g.modules.map((m) => m.key)), person) : pos;
   sells = sells || !!customFor(position)?.sells;
   // Dec 22 2026: "Works their own leads" adds the salesperson tools (My Work) to any position.
-  const can = (x: FirmModule) => (sells && x.salesOnly) || (access === ALL_ACCESS ? !x.salesOnly : access.includes(x.key));
+  // Dec 30 2026 (Niko): an owner/manager who also works leads has no My Work → Dashboard: AI Insights is their home and
+  // carries the parts that aren't already there (FirmOwnerWork). Salespeople keep their Dashboard.
+  const ownerSells = sells && !(position && isSalesperson(position));
+  const can = (x: FirmModule) => !(ownerSells && x.key === "my-today") && ((sells && x.salesOnly) || (access === ALL_ACCESS ? !x.salesOnly : access.includes(x.key)));
   const groups = firmGroups(firmType)
     .filter((g) => stepsAllow(g.steps, steps))
     .map((g) => ({ ...g, modules: g.modules.filter((x) => stepsAllow(x.steps, steps) && can(x)) }))

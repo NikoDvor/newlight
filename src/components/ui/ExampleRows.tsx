@@ -8,7 +8,7 @@ import { getAccountScope } from "@/lib/accountScope";
 /** Dec 30 2026 (Niko): a live firm account never shows example rows ("he shouldn't have any leads or meetings yet"),
  *  only the plain empty line. Demos and NewLight's own pages keep them. */
 export const plainEmpty = (note?: string) => {
-  const t = (note || "Nothing yet.").replace(/\s*(They (will )?list like this|They show like this|Here's what (it|they) will look like|It will look like this)[^.:]*:?\s*$/i, "").trim();
+  const t = (note || "Nothing yet.").replace(/\s*[^.!?]*:\s*$/, "").trim() || "Nothing yet.";
   return /[.!?]$/.test(t) ? t : `${t}.`;
 };
 export interface ExampleRow { primary: string; secondary?: string; meta?: string }

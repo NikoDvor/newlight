@@ -3,6 +3,7 @@ import { LEGACY_PATHS } from "@/lib/legacyRoutes";
 import LegacyRedirect from "@/components/LegacyRedirect";
 import { lazy, Suspense } from "react";
 import { SalesmanGuard } from "@/components/SalesmanGuard";
+import { FirmOwnerWork } from "@/components/firm/FirmOwnerWork";
 import { FirmProspectsPage, FirmStepsReport, FirmStepsStrip } from "@/components/firm/FirmStepsBoard";
 import { FirmTeamToday } from "@/components/firm/FirmTeamToday";
 import { FirmMyOnboarding } from "@/components/firm/FirmMyOnboarding";
@@ -525,7 +526,7 @@ const App = () => {
               {/* Client Workspace */}
               {/* Firm accounts (Dec 15 2026 restart): NewLight's admin pages, scoped to one firm and trimmed to its package. */}
               <Route path="/firm" element={<FirmAdminLayout />}>
-                <Route index element={<><FirmMyOnboarding /><FirmHomeStrip /><FirmTeamToday /><FirmStepsStrip /><AdminPipeline /></>} />
+                <Route index element={<><FirmMyOnboarding /><FirmHomeStrip /><FirmOwnerWork /><FirmTeamToday /><FirmStepsStrip /><AdminPipeline /></>} />
                 <Route path="pipeline/:tab" element={<AdminPipeline />} />
                 {/* Dec 18 2026: Growth Systems → AI Growth Advisor (the service view, for this firm only). */}
                 <Route path="growth" element={<FirmGrowthAdvisor />} />

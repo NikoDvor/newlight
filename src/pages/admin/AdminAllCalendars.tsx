@@ -2,6 +2,7 @@ import { hoursSummary } from "@/components/admin/CalendarTemplates";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { getAccountScope } from "@/lib/accountScope";
 import { NEWLIGHT_DEMO_CLIENT_IDS } from "@/lib/newlightInternal";
 import { CalendarTemplates } from "@/components/admin/CalendarTemplates";
 import {
@@ -281,13 +282,17 @@ export default function AdminAllCalendars({
             upcoming: ct.upcoming,
             active: !!c.booking_active,
             hours: `${hoursSummary(c.availability)}${c.timezone ? ` · ${String(c.timezone).split("/").pop()?.replace("_", " ")}` : ""}`,
+            // Dec 30 2026 (Niko): inside a firm account the booking page is the firm's own /meet page (its branding and
+            // booking questions); NewLight's /sales/book pages don't serve firm calendars ("link no longer active").
             links: c.booking_slug
-              ? [
+              ? (getAccountScope()
+                ? [{ label: "Booking page (picks a time, asks your booking questions)", path: `/meet/${c.booking_slug}` }]
+                : [
                   { label: "Discovery Meeting (1) booking page", path: `/sales/book/${c.booking_slug}` },
                   { label: "Meeting Link (no form)", path: `/sales/meet/${c.booking_slug}` },
-                ]
+                ])
               : [],
-            note: c.calendar_type === "service" ? "Hosts Pay & Sign onboarding meetings" : "Also receives: Onboarding Prep closing meetings",
+            note: getAccountScope() ? undefined : c.calendar_type === "service" ? "Hosts Pay & Sign onboarding meetings" : "Also receives: Onboarding Prep closing meetings",
           } as UnifiedCalendar;
         }),
         ...genCals.map((c) => {
