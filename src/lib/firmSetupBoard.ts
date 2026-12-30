@@ -84,11 +84,15 @@ export function firmAlerts(f: FirmFacts): FirmAlert[] {
   return a;
 }
 
-/** Is today one of the account's dialing days? (dialing_days like ["mon","tue"]; empty = Mon–Fri) */
-export function isPullDay(days: string[] | null | undefined, now: Date, tz = "America/Los_Angeles") {
+/** Is today one of the account's dialing days? firm_recruiter_settings.dialing_days is numbers (0 = Sun … 6 = Sat, the
+ *  app's format); day names ("mon") are accepted too. Empty = Mon–Fri. Dec 30 2026: numbers used to crash the
+ *  AI Growth Advisor ("f.toLowerCase is not a function"). */
+const DOW = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+export function isPullDay(days: (string | number)[] | null | undefined, now: Date, tz = "America/Los_Angeles") {
   let dow: string;
-  try { dow = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz }).format(now).toLowerCase(); } catch { dow = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][now.getDay()]; }
-  const list = days && days.length ? days.map((d) => d.toLowerCase().slice(0, 3)) : ["mon", "tue", "wed", "thu", "fri"];
+  try { dow = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: tz }).format(now).toLowerCase(); } catch { dow = DOW[now.getDay()]; }
+  const name = (d: string | number) => typeof d === "number" ? DOW[((d % 7) + 7) % 7] : String(d ?? "").toLowerCase().slice(0, 3);
+  const list = Array.isArray(days) && days.length ? days.map(name) : ["mon", "tue", "wed", "thu", "fri"];
   return list.includes(dow.slice(0, 3));
 }
 

@@ -49,5 +49,9 @@ describe("done-for-you setup board", () => {
     expect(isPullDay(null, new Date("2026-12-26T20:00:00Z"))).toBe(false); // Saturday
     expect(isPullDay(["sat"], new Date("2026-12-26T20:00:00Z"))).toBe(true);
     expect(isPullDay([], new Date("2026-12-28T20:00:00Z"))).toBe(true);
+    // Dec 30 2026: the app stores numbers (0 = Sun); these crashed the Growth Advisor before.
+    expect(isPullDay([1, 2, 3, 4, 5], new Date("2026-12-28T20:00:00Z"))).toBe(true); // Monday
+    expect(isPullDay([1, 2, 3, 4, 5], new Date("2026-12-26T20:00:00Z"))).toBe(false); // Saturday
+    expect(isPullDay([6], new Date("2026-12-26T20:00:00Z"))).toBe(true);
   });
 });
