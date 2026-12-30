@@ -184,6 +184,11 @@ const RECRUITER_FORMS: Record<FormKind, FormTemplate> = {
       f("Number of openings", "number", { audience: "firm" }),
       f("Office location or remote", "text", { audience: "firm" }),
       f("Book size you're hiring for", "select", { options: BOOK, audience: "firm" }),
+      // Dec 30 2026 (Mike meeting): what he needs on a hiring firm before the call, filled from the lead when he can.
+      f("Title of the role they're filling", "text", { audience: "firm", help: "The exact title on their side." }),
+      f("Why is it open?", "select", { audience: "firm", options: ["Someone left", "New seat (growth)", "Replacing a poor fit", "Succession / retirement", "Other"] }),
+      f("What happened (details)", "text", { audience: "firm" }),
+      f("When did the last person leave?", "date", { audience: "firm", help: "If someone left. Leave blank for a new seat." }),
       f("Your current firm", "text", { audience: "candidate", help: "Kept confidential. We never contact your firm." }),
       f("Role you want", "select", { required: true, options: ADVISOR_ROLES, audience: "candidate" }),
       f("Where you'd like to work (or remote)", "text", { audience: "candidate" }),

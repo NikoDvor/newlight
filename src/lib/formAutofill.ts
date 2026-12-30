@@ -1,0 +1,58 @@
+// Forms filled from the lead (Dec 30 2026, Mike meeting): when a recruiter opens a form on a lead, the answers the
+// cold-outreach data already knows are filled in — the role being hired, why the seat is open, when the last person
+// left, firm name, location, firm type, AUM, custodians, and for candidates their firm, title and book. They become one
+// more "earlier answers" source for carryAnswers (src/lib/firmForms.ts), after anything a person already typed.
+// Pure; nothing is invented: a fact the lead doesn't have stays blank. Tested in src/test/formAutofill.test.ts.
+import type { SignalDetail } from "@/lib/signalDetail";
+
+export interface AutofillLead { business_name?: string | null; owner_name?: string | null; city?: string | null; state?: string | null; signal_lane?: string | null; why_now?: string | null }
+export interface AutofillSignal { type: string; label?: string | null; date?: string | null; source?: string | null }
+
+const FIRM_TYPE: Record<string, string> = { ria: "RIA", hybrid: "Hybrid RIA", family_office: "Multi-family office", mfo: "Multi-family office", bd: "Broker-dealer / IBD", ibd: "Broker-dealer / IBD", wirehouse: "Wirehouse", bank: "Bank or trust" };
+const aumRange = (n?: number) => (typeof n !== "number" ? null : n < 250e6 ? "Under $250M" : n < 1e9 ? "$250M–$1B" : n < 5e9 ? "$1B–$5B" : n < 25e9 ? "$5B–$25B" : "Over $25B");
+const bookRange = (n?: number) => (typeof n !== "number" ? null : n < 50e6 ? "Under $50M" : n < 100e6 ? "$50M–$100M" : n < 250e6 ? "$100M–$250M" : n < 500e6 ? "$250M–$500M" : n < 1e9 ? "$500M–$1B" : "Over $1B");
+const day = (iso?: string | null) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : null);
+
+/** Why the seat is open, in the booking form's own choices, from the strongest matching signal. */
+export function whyOpen(signals: AutofillSignal[]): { choice: string; detail: string | null; leftOn: string | null } | null {
+  const by = (t: string[]) => signals.find((s) => t.includes(String(s.type || "").toLowerCase()));
+  const left = by(["advisor_left", "teammates_left", "breakaway"]);
+  if (left) return { choice: "Someone left", detail: left.label || null, leftOn: day(left.date) };
+  const succ = by(["succession", "leadership_change"]);
+  if (succ) return { choice: "Succession / retirement", detail: succ.label || null, leftOn: null };
+  const grow = by(["growth", "fast_growth", "new_office", "acquisition", "new_advisors", "job_post"]);
+  if (grow) return { choice: grow.type === "job_post" ? "New seat (growth)" : "New seat (growth)", detail: grow.label || null, leftOn: null };
+  return null;
+}
+
+/** The lead's known facts as labeled answers ({ q, a }), matched to form questions by carryAnswers. */
+export function leadAnswers(lead: AutofillLead, sd: SignalDetail | null, signals: AutofillSignal[] = []): Record<string, { q: string; a: unknown }> {
+  const out: Record<string, { q: string; a: unknown }> = {};
+  const put = (q: string, a: unknown) => { if (a != null && a !== "" && !(Array.isArray(a) && !a.length)) out[q] = { q, a }; };
+  const loc = [lead.city, lead.state].filter(Boolean).join(", ") || null;
+  const f = sd?.firm || null;
+  if (lead.signal_lane === "candidate") {
+    const p = sd?.contacts?.[0];
+    put("Current firm", sd?.currentFirm || null);
+    put("Your current firm", sd?.currentFirm || null);
+    put("Where you'd like to work (or remote)", loc);
+    put("Assets you manage", bookRange(p?.book_aum));
+    put("Years in the industry", p?.years_experience ?? null);
+    put("Licenses and designations", [...(p?.licenses || []), ...(p?.designations || [])].map((x) => (/^series\s*\d+$/i.test(x) ? x.replace(/^series\s*/i, "Series ") : /cfp/i.test(x) ? "CFP®" : x)));
+    return out;
+  }
+  put("Firm name", lead.business_name || null);
+  put("Office location or remote", loc);
+  put("Title of the role they're filling", f?.role_posted || null);
+  put("Role you're hiring for", f?.role_posted || null);
+  const w = whyOpen(signals);
+  if (w) {
+    put("Why is it open?", w.choice);
+    put("What happened (details)", w.detail);
+    put("When did the last person leave?", w.leftOn);
+  }
+  put("Firm type", f?.firm_type ? FIRM_TYPE[f.firm_type] || null : null);
+  put("Firm AUM", aumRange(f?.aum));
+  put("Custodian(s)", (f?.custodians || []).map((c) => c.trim()));
+  return out;
+}

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { leadAnswers, whyOpen } from "@/lib/formAutofill";
+import { carryAnswers, formTemplate, fieldsFor, CANDIDATE_FORMS } from "@/lib/firmForms";
+import { signalDetail } from "@/lib/signalDetail";
+
+describe("forms filled from the lead (Dec 30 2026, Mike meeting)", () => {
+  const sd = signalDetail({ firm_detail: { firm_type: "ria", aum: 1.2e9, custodians: ["Schwab", "Fidelity"], role_posted: "Lead Advisor" } });
+  const sig = [{ type: "advisor_left", label: "Jane Roe left for Big Wire", date: "2026-11-02", source: "AdvizorPro" }];
+  it("says why the seat is open and when the last person left", () => {
+    expect(whyOpen(sig)).toEqual({ choice: "Someone left", detail: "Jane Roe left for Big Wire", leftOn: "2026-11-02" });
+    expect(whyOpen([{ type: "job_post", label: "Posted on Indeed" }])?.choice).toBe("New seat (growth)");
+    expect(whyOpen([])).toBeNull();
+  });
+  it("fills the booking form's firm path and the Job intake", () => {
+    const facts = leadAnswers({ business_name: "Acme Wealth", city: "Ojai", state: "CA", signal_lane: "salary" }, sd, sig);
+    const bk = fieldsFor(formTemplate("recruiter", "booking").fields, "firm");
+    const got = carryAnswers(bk, [{ answers: facts }]);
+    const val = (label: string) => got[bk.find((x) => x.label === label)!.id];
+    expect(val("Firm name")).toBe("Acme Wealth");
+    expect(val("Title of the role they're filling")).toBe("Lead Advisor");
+    expect(val("Why is it open?")).toBe("Someone left");
+    expect(val("When did the last person leave?")).toBe("2026-11-02");
+    expect(val("Office location or remote")).toBe("Ojai, CA");
+    const ji = formTemplate("recruiter", "discovery").fields;
+    const g2 = carryAnswers(ji, [{ answers: facts }]);
+    expect(g2[ji.find((x) => x.label === "Firm type")!.id]).toBe("RIA");
+    expect(g2[ji.find((x) => x.label === "Firm AUM")!.id]).toBe("$1B–$5B");
+    expect(g2[ji.find((x) => x.label === "Custodian(s)")!.id]).toEqual(["Schwab", "Fidelity"]);
+  });
+  it("typed answers win over lead facts; nothing is invented", () => {
+    const facts = leadAnswers({ business_name: "Acme Wealth" }, null, []);
+    const bk = formTemplate("recruiter", "booking").fields;
+    const firmName = bk.find((x) => x.label === "Firm name")!;
+    expect(carryAnswers(bk, [{ answers: { a: { q: "Firm name", a: "Acme Wealth LLC" } } }, { answers: facts }])[firmName.id]).toBe("Acme Wealth LLC");
+    expect(Object.keys(facts)).toEqual(["Firm name"]);
+  });
+  it("candidates get their own facts", () => {
+    const c = signalDetail({ current_firm: "Big Wire", contacts: [{ full_name: "A B", years_experience: 12, book_aum: 180e6, licenses: ["Series 7"], designations: ["CFP"] }] });
+    const facts = leadAnswers({ signal_lane: "candidate", state: "IL" }, c, []);
+    const f = CANDIDATE_FORMS.candidate_intake.fields;
+    const got = carryAnswers(f, [{ answers: facts }]);
+    expect(got[f.find((x) => x.label === "Current firm")!.id]).toBe("Big Wire");
+    expect(got[f.find((x) => x.label === "Assets you manage")!.id]).toBe("$100M–$250M");
+    expect(got[f.find((x) => x.label === "Licenses and designations")!.id]).toEqual(["Series 7", "CFP®"]);
+  });
+});

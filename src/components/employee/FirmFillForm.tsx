@@ -9,7 +9,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
-import { carryAnswers, labelAnswers, type FormField } from "@/lib/firmForms";
+import { AUDIENCE_KEY, carryAnswers, fieldsFor, hasAudiences, labelAnswers, type FormField } from "@/lib/firmForms";
+import { leadAnswers } from "@/lib/formAutofill";
+import { signalDetail } from "@/lib/signalDetail";
 import { FILL_METHODS, missingRequired, soaProblems, type FillMethod } from "@/lib/firmFormFill";
 import { tickStep } from "@/lib/firmCloseSteps";
 
@@ -32,17 +34,32 @@ export default function FirmFillForm({ leadId, name, email, phone, hideTrigger, 
 
   useEffect(() => {
     if (!open) return;
-    db.from("firm_forms").select("id, kind, title, fields").eq("active", true).neq("kind", "booking").then(({ data }: any) => setForms(data || []), () => {});
+    // Dec 30 2026 (Mike meeting): the booking questions are filled here too when he books from a call.
+    const ORDER = ["booking", "discovery", "candidate_intake", "onboarding", "candidate_onboarding", "soa"];
+    db.from("firm_forms").select("id, kind, title, fields").eq("active", true)
+      .then(({ data }: any) => setForms(((data || []) as F[]).sort((x, y) => ORDER.indexOf(x.kind) - ORDER.indexOf(y.kind))), () => {});
   }, [open]);
   if (!scope) return null;
 
-  // Dec 30 2026 (Niko): answers from this lead's earlier forms (booking → intake → setup) are filled in; still editable.
+  // Dec 30 2026 (Niko + Mike meeting): answers from this lead's earlier forms (booking → intake → setup) and what the
+  // cold-outreach data already knows (role, why it's open, when the last person left, firm facts) are filled in.
   const pick = async (f: F) => {
     setForm(f); setA({}); setMethod(null); setRec(""); setAgreedAt(new Date().toISOString().slice(0, 16));
-    const { data } = await db.from("firm_form_submissions").select("answers, created_at").eq("lead_id", leadId).order("created_at", { ascending: false }).limit(20);
+    const [{ data }, { data: lead }] = await Promise.all([
+      db.from("firm_form_submissions").select("answers, created_at").eq("lead_id", leadId).order("created_at", { ascending: false }).limit(20),
+      db.from("nl_bdr_leads").select("business_name, owner_name, city, state, signal_lane, signal_pool_id, why_now").eq("id", leadId).maybeSingle(),
+    ]);
     const earlier = ((data || []) as { answers: any }[]).filter((x) => x.answers && typeof x.answers === "object");
-    const carried = carryAnswers(f.fields || [], earlier);
-    if (Object.keys(carried).length) { setA(carried); toast({ title: `${Object.keys(carried).length} answers filled in from earlier forms`, description: "Check them and change anything that's different." }); }
+    let facts: Record<string, { q: string; a: unknown }> = {};
+    if (lead) {
+      const pool = lead.signal_pool_id ? (await db.from("firm_lead_pool").select("data, signals").eq("id", lead.signal_pool_id).maybeSingle()).data : null;
+      facts = leadAnswers(lead, pool ? signalDetail(pool.data) : null, Array.isArray(pool?.signals) ? pool.signals : []);
+    }
+    const carried: Record<string, unknown> = carryAnswers(f.fields || [], [...earlier, { answers: facts }]);
+    if (hasAudiences(f.fields || [])) carried[AUDIENCE_KEY] = lead?.signal_lane === "candidate" ? "candidate" : "firm";
+    const n = Object.keys(carried).filter((k) => k !== AUDIENCE_KEY).length;
+    setA(carried);
+    if (n) toast({ title: `${n} answers filled in from the lead and earlier forms`, description: "Check them and change anything that's different." });
   };
   const set = (id: string, v: unknown) => setA((x) => ({ ...x, [id]: v }));
 
@@ -119,7 +136,14 @@ export default function FirmFillForm({ leadId, name, email, phone, hideTrigger, 
               : <p className="text-sm text-muted-foreground">No forms switched on yet. A manager can turn them on in Forms.</p>
           ) : (
             <div className="space-y-3 text-sm">
-              {(form.fields || []).map(field)}
+              {hasAudiences(form.fields || []) && (
+                <div className="flex gap-2 text-xs">
+                  {(["firm", "candidate"] as const).map((k) => (
+                    <Button key={k} size="sm" variant={a[AUDIENCE_KEY] === k ? "default" : "outline"} className="h-7 text-xs" onClick={() => set(AUDIENCE_KEY, k)}>{k === "firm" ? "Hiring firm" : "Advisor"}</Button>
+                  ))}
+                </div>
+              )}
+              {fieldsFor(form.fields || [], a[AUDIENCE_KEY]).map(field)}
               <div className="rounded-md border p-3 space-y-2">
                 <label className="block text-xs">How they agreed / how you filled it *
                   <select className={input} value={method || ""} onChange={(e) => setMethod((e.target.value || null) as FillMethod | null)}>
