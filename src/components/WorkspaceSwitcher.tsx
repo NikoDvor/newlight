@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { loadClientTiers } from "@/lib/clientTiers";
 import { supabase } from "@/integrations/supabase/client";
 import { DEMO_TYPES, pickDemos, demoLabel, demoSeats } from "@/lib/demoAccounts";
-import { setViewAs, viewAsParts } from "@/lib/firmViewAs";
+import { setViewAs, viewAsParts, setViewPerson, SELLS_SUFFIX } from "@/lib/firmViewAs";
 import { positionHome } from "@/lib/firmModules";
 import { STAFF_VIEWS, setStaffPreview, getStaffPreview } from "@/lib/staffPreview";
 import { UserCircle } from "lucide-react";
@@ -21,6 +21,7 @@ interface ClientItem {
   status: string;
   firm?: boolean;
   firm_type?: string | null;
+  stage?: string;
 }
 
 export function WorkspaceSwitcher() {
@@ -90,6 +91,7 @@ export function WorkspaceSwitcher() {
   // Demos open as the owner (everything) or straight into a seat (salesperson / broker) via the firm's View as.
   const openDemo = (d: ClientItem, position: string | null) => {
     try { sessionStorage.setItem("nl-firm-last", d.id); } catch { /* storage off */ }
+    setViewPerson(null);
     setViewAs(position);
     const vp = viewAsParts(position);
     navigate(vp.sells ? "/firm" : positionHome(vp.position));
@@ -99,7 +101,21 @@ export function WorkspaceSwitcher() {
     // Activation Meeting (4) firm accounts open in the firm app. Dec 30 2026 (Niko): a won firm opens exactly as its
     // owner sees it (recruiters: Owner who works his own leads), never with a View as left over from a demo.
     if (client.firm) {
-      openDemo(client, client.firm_type ? demoSeats(client.firm_type).find((x) => x.label === "Owner")?.position ?? null : null);
+      // Dec 30 2026 (Niko): a live firm whose owner has a login opens AS that owner (their own leads, calendar and
+      // numbers), look-only; nothing is saved and it doesn't show on their side. Otherwise the generic owner seat.
+      const fallback = () => openDemo(client, client.firm_type ? demoSeats(client.firm_type).find((x) => x.label === "Owner")?.position ?? null : null);
+      if (client.stage !== "live") { fallback(); return; }
+      (supabase as any).from("firm_team_members").select("user_id, full_name, email, position, sells, status, created_at")
+        .eq("client_id", client.id).not("user_id", "is", null).order("created_at")
+        .then(({ data }: any) => {
+          const rows = ((data || []) as any[]).filter((m) => m.status !== "removed");
+          const owner = rows.find((m) => /owner|principal|founder/i.test(String(m.position))) || null;
+          if (!owner) { fallback(); return; }
+          try { sessionStorage.setItem("nl-firm-last", client.id); } catch { /* storage off */ }
+          setViewPerson({ user_id: owner.user_id, name: owner.full_name || owner.email, position: owner.position, sells: !!owner.sells, client_id: client.id });
+          setViewAs(owner.position + (owner.sells ? SELLS_SUFFIX : ""));
+          navigate("/firm");
+        }, fallback);
       return;
     }
     setViewMode("workspace");
