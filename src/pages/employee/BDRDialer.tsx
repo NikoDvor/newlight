@@ -1537,7 +1537,9 @@ export default function BDRDialer() {
                       {/* Dec 23 2026: signal leads say why they're here (tier + why-now with date and source) */}
                       {lead.signal_tier && (
                         <div className="mt-1 space-y-0.5">
-                          <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(0,85%,60%,.16)", color: "hsl(0,85%,75%)" }}>Signal · {TIER_LABEL[lead.signal_tier as keyof typeof TIER_LABEL] || lead.signal_tier}</span>
+                          <span className="rounded-full px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(0,85%,60%,.16)", color: "hsl(0,85%,75%)" }}
+                            title={isRecruiterAcct ? "Signal strength. A: an advisor left, a job post, an acquisition or a breakaway. B: growth, a team move, a new advisor or firm. C: timing, like a tenure milestone or succession." : undefined}>
+                            {isRecruiterAcct && ["A", "B", "C"].includes(String(lead.signal_tier)) ? `Tier ${lead.signal_tier} signal` : `Signal · ${TIER_LABEL[lead.signal_tier as keyof typeof TIER_LABEL] || lead.signal_tier}`}</span>
                           {platformsOf(lead).map((p) => <span key={p} className="ml-1 rounded px-1.5 py-0.5 text-[9px] font-semibold text-white/70" style={{ background: "hsla(0,0%,100%,.07)" }}>{platformLabel(p)}</span>)}
                           {platformsOf(lead).length > 1 && <span className="ml-1 rounded px-1.5 py-0.5 text-[9px] font-bold" style={{ background: "hsla(152,60%,45%,.16)", color: "hsl(152,60%,70%)" }}>Duplicate · on {platformsOf(lead).length} platforms</span>}
                           {lead.why_now && <p className="text-[11px] font-normal text-white/60" title={lead.why_now}>{lead.why_now.split("\n")[0]}</p>}

@@ -114,7 +114,7 @@ export function recruiterFit(lane: string | null | undefined, det: SignalDetail 
   return { lane: l, headline: f?.role_posted ? `Hiring: ${f.role_posted}` : null, facts, chips };
 }
 
-export const LANE_LABEL: Record<FitView["lane"], string> = { salary: "Salary role", ma: "M&A", candidate: "Candidate" };
+export const LANE_LABEL: Record<FitView["lane"], string> = { salary: "Hiring · salary role", ma: "M&A target", candidate: "Candidate" };
 
 /** Dec 29 2026: a candidate's career, current firm on top, each with its years. Built from career[] or, failing that,
  *  current firm + start date and the prior firm. */
