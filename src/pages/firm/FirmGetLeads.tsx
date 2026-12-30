@@ -47,7 +47,8 @@ export default function FirmGetLeads() {
       {scope?.firmType === "recruiter" && <SignalLeadsPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
       {scope?.firmType === "recruiter" && <SearchesPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
       {scope?.firmType === "recruiter" && <EmailPlanCard clientId={scope.clientId} />}
-      {scope && scope.firmType !== "recruiter" && <LeadSourcesPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
+      {/* Dec 29 2026 (Niko): recruiters keep the Calendly option, so they get lead links too. */}
+      {scope && <LeadSourcesPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
       {scope && ["ria", "advisor", "hybrid", "insurance"].includes(scope.firmType || "") && <PoolAutopilotPanel clientId={scope.clientId} canManage={session.canManageTeam} />}
       <div className="grid gap-4 lg:grid-cols-3">
         <div className="rounded-2xl border border-white/10 p-4 sm:p-5 lg:col-span-2" style={card}>

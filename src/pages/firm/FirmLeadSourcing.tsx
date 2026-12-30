@@ -39,7 +39,7 @@ export default function FirmLeadSourcing() {
     <div className="space-y-6">
       <NewLightHero title="Lead Sourcing" subtitle="Load the lead pool from public registries or your own list, then hand leads to your salespeople." />
       {/* Dec 23 2026: the firm's own lead links / CSV and the DOL 5500 autopilot also live here, so managers who don't sell can reach them. */}
-      {scope.firmType !== "recruiter" && <LeadSourcesPanel clientId={scope.clientId} canManage={canManageTeam} />}
+      <LeadSourcesPanel clientId={scope.clientId} canManage={canManageTeam} />
       {["ria", "advisor", "hybrid", "insurance"].includes(scope.firmType || "") && <PoolAutopilotPanel clientId={scope.clientId} canManage={canManageTeam} />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[["In the pool", sum.total], ["Available", sum.available], ["With a salesman", sum.assigned], ["Do not call", sum.dnc]].map(([l, v]) => (
