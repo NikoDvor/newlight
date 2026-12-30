@@ -7,6 +7,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowUpRight, Download, Radio, Search, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { AdSpendPanel } from "@/components/service/AdSpendPanel";
+import { ClientSuccessPanel } from "@/components/admin/ClientSuccessPanel";
 import { firmHealth, type FirmOverview } from "@/lib/firmHealth";
 import { firmSteps } from "@/lib/firmAdminNav";
 import { CAT_LABEL, timeline, timelineCsv, type ActivityItem, type Cat } from "@/lib/clientActivity";
@@ -146,6 +147,8 @@ export default function AdminClientOverview() {
         <Tile label="Paid NewLight" value={firm ? usd0(firm.money.paid_total) : "—"} sub={firm?.money.next ? `next ${usd0(firm.money.next.amount || 0)} ${firm.money.next.due_date.slice(5, 10).replace("-", "/")}` : undefined} />
         <Tile label="Team" value={firm ? firm.team.total : "—"} sub={firm ? `${firm.team.active} signed in` : undefined} />
       </div>
+
+      <ClientSuccessPanel clientId={clientId} firmType={firm?.firm_type} />
 
       <AdSpendPanel fixedClientId={clientId} />
 
