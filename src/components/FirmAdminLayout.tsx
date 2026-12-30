@@ -2,7 +2,7 @@ import { PageErrorBoundary } from "@/components/ChunkErrorBoundary";
 // Firm account (Dec 15 2026 restart): NewLight's admin layout, sidebar and pages, limited to one firm.
 // The firm's package · Activation Meeting (4) decides which admin modules show; its firm type decides the wording.
 // Data scoping is done once, in src/lib/accountScope.ts — pages render only after the scope is set.
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Building2, ChevronDown, Eye, Lock, LogOut, ShieldCheck, UserCircle, Zap } from "lucide-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -29,7 +29,8 @@ import { useIdleSignOut } from "@/components/firm/FirmMfa";
 import { TwoStepScreen, useStaffTwoStep, useTwoStep } from "@/components/firm/FirmTwoStep";
 import { applyBrand, cleanBrand, rememberBrand, resetBrand, type FirmBrand } from "@/lib/firmBrand";
 import { watchFirmWords } from "@/lib/firmWords";
-import { setViewAs, useViewAs, viewAsParts, SELLS_SUFFIX } from "@/lib/firmViewAs";
+import { setViewAs, useViewAs, viewAsParts, SELLS_SUFFIX, getViewPerson, setViewPerson } from "@/lib/firmViewAs";
+import { WorkspaceContext } from "@/contexts/WorkspaceContext";
 import { repWords } from "@/lib/firmWorkspace";
 import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
 import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
@@ -84,7 +85,11 @@ export default function FirmAdminLayout() {
   // Dec 17 2026: a salesman may open his own booked prospects' demo accounts, view-only (database rules allow
   // nothing else); the scope's readOnly makes every save in the app say so instead of failing.
   const salesmanDemo = !isAdmin && userRole === "marketing_staff" && !!firm?.is_demo;
-  const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: salesmanDemo } : null), [firm, firmType, steps, salesmanDemo]);
+  // Dec 30 2026 (Niko): an admin viewing as one of the firm's people (View as → a person): look-only, their own data.
+  useViewAs(); // re-render when the preview changes (the person is stored with it)
+  const vp = isAdmin ? getViewPerson() : null;
+  const asUserId = vp && firm && vp.client_id === firm.id ? vp.user_id : null;
+  const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: salesmanDemo || !!asUserId, asUserId } : null), [firm, firmType, steps, salesmanDemo, asUserId]);
   if (scope && getAccountScope() !== scope) setAccountScope(scope);
   useLayoutEffect(() => {
     setAccountScope(scope);
@@ -105,6 +110,13 @@ export default function FirmAdminLayout() {
   // Dec 26 2026: the firm's own positions and each person's extras (migration 0103) load into the access store.
   const [accessVer, setAccessVer] = useState(0);
   const positions = useMemo(() => firmPositions(firmType), [firmType, accessVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Dec 30 2026: the firm's people with a login, for View as → a person (admins only).
+  const [people, setPeople] = useState<{ user_id: string; full_name: string | null; email: string; position: string; sells: boolean | null }[]>([]);
+  useEffect(() => {
+    if (!isAdmin || !firm?.id) { setPeople([]); return; }
+    (supabase as any).from("firm_team_members").select("user_id, full_name, email, position, sells, status").eq("client_id", firm.id).not("user_id", "is", null)
+      .then(({ data }: any) => setPeople(((data || []) as any[]).filter((m) => m.status !== "removed")));
+  }, [isAdmin, firm?.id, accessVer]);
   // Dec 23 2026 (Niko): two-step sign-in by email or text code, only when the firm turned it on (owner only or
   // everyone; Form 4 or Settings → Team logins). NewLight staff are never asked. Idle sign-out goes with it.
   // Dec 26 2026 (Niko, white label): the firm's logo in the sidebar, its name/icon/color on the tab and the installed app.
@@ -271,7 +283,7 @@ export default function FirmAdminLayout() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" className={`flex max-w-[9rem] sm:max-w-[14rem] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${position ? "border-amber-400/40 text-amber-200" : "border-white/10 text-white/70 hover:text-white"}`}>
-                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{position ? `${positionName(position, firmType)}${viewAsSells ? " + own leads" : ""}` : "View as"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
+                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{asUserId && vp ? `As ${vp.name}` : position ? `${positionName(position, firmType)}${viewAsSells ? " + own leads" : ""}` : "View as"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
@@ -279,9 +291,16 @@ export default function FirmAdminLayout() {
                     <DropdownMenuItem onClick={() => { setViewAs(null); navigate("/firm"); }}>Everything (no position)</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     {/* Dec 23 2026: switching position lands on that position's home, not a page it can't open. */}
-                    {positions.map((p) => <DropdownMenuItem key={p} onClick={() => { setViewAs(p); navigate(positionHome(p)); }}>{positionName(p, firmType)}</DropdownMenuItem>)}
+                    {positions.map((p) => <DropdownMenuItem key={p} onClick={() => { setViewPerson(null); setViewAs(p); navigate(positionHome(p)); }}>{positionName(p, firmType)}</DropdownMenuItem>)}
                     {/* Dec 30 2026: an owner who also works their own leads (how a recruiter's owner is set up). */}
-                    {positions.filter((p) => /owner/i.test(p)).map((p) => <DropdownMenuItem key={p + "+s"} onClick={() => { setViewAs(p + SELLS_SUFFIX); navigate("/firm"); }}>{positionName(p, firmType)} + works own leads</DropdownMenuItem>)}
+                    {positions.filter((p) => /owner/i.test(p)).map((p) => <DropdownMenuItem key={p + "+s"} onClick={() => { setViewPerson(null); setViewAs(p + SELLS_SUFFIX); navigate("/firm"); }}>{positionName(p, firmType)} + works own leads</DropdownMenuItem>)}
+                    {/* Dec 30 2026: see exactly what one person sees, with their own leads, calendar and numbers. Look-only. */}
+                    {people.length > 0 && <><DropdownMenuSeparator /><DropdownMenuLabel>View as a person (look only)</DropdownMenuLabel></>}
+                    {people.map((m) => (
+                      <DropdownMenuItem key={m.user_id} onClick={() => { setViewPerson({ user_id: m.user_id, name: m.full_name || m.email, position: m.position, sells: !!m.sells, client_id: firm!.id }); setViewAs(m.position + (m.sells ? SELLS_SUFFIX : "")); navigate("/firm"); }}>
+                        {m.full_name || m.email}<span className="ml-1 text-white/45">· {positionName(m.position, firmType)}{m.sells ? " + own leads" : ""}</span>
+                      </DropdownMenuItem>
+                    ))}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
@@ -323,6 +342,13 @@ export default function FirmAdminLayout() {
           {scope && allowed && session.canManageTeam && !(session.previewing && isSalesperson(position)) && (
             <QueryClientProvider client={queryClient}><PaymentDueBand /></QueryClientProvider>
           )}
+          {asUserId && vp && (
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs sm:px-6" style={{ background: "hsla(197,100%,50%,.10)", borderColor: "hsla(197,100%,60%,.35)" }}>
+              <Eye className="h-3.5 w-3.5 text-sky-300" />
+              <span className="flex-1 min-w-[200px] text-white/85"><b>Viewing as {vp.name}</b>: exactly what they see, with their own leads. Look only: nothing you click is saved, and it doesn't show on their side.</span>
+              <button type="button" onClick={() => { setViewAs(null); navigate("/firm"); }} className="rounded-md border border-white/20 px-2 py-0.5 font-semibold text-white/80 hover:text-white">Stop viewing</button>
+            </div>
+          )}
           {firm.is_demo && (
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs sm:px-6" style={{ background: "hsla(38,92%,50%,.10)", borderColor: "hsla(38,92%,55%,.35)" }}>
               <Eye className="h-3.5 w-3.5 text-amber-300" />
@@ -362,7 +388,7 @@ export default function FirmAdminLayout() {
                             </div>
                           </div>
                         </div>
-                      ) : <PageErrorBoundary><Outlet key={firm.id} /></PageErrorBoundary>}
+                      ) : <PageErrorBoundary><AsPerson userId={asUserId}><Outlet key={firm.id} /></AsPerson></PageErrorBoundary>}
                     </FirmSessionContext.Provider></QueryClientProvider>
                   : (!isAdmin && me === null) ? null
                   : <NotInPackage pkg={pkgLabel(firm.service_package)} position={position} salesOnly={!!moduleForPath(location.pathname, firmType)?.salesOnly} onHome={() => navigate(positionHome(position))} />
@@ -391,4 +417,12 @@ function NotInPackage({ pkg, position, salesOnly, onHome }: { pkg: string; posit
       <button onClick={onHome} className="mt-4 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>Back to dashboard</button>
     </div>
   );
+}
+
+/** Dec 30 2026: while an admin views as a person, firm pages see that person as "the user" (their own rows load). */
+function AsPerson({ userId, children }: { userId: string | null; children: ReactNode }) {
+  const ws = useWorkspace();
+  const value = useMemo(() => (userId && ws.user ? { ...ws, user: { ...ws.user, id: userId } } : ws), [ws, userId]);
+  if (!userId) return <>{children}</>;
+  return <WorkspaceContext.Provider value={value as any}>{children}</WorkspaceContext.Provider>;
 }

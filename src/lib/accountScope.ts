@@ -17,6 +17,9 @@ export interface AccountScope {
   firmType: FirmTypeKey;
   steps: number[];
   readOnly: boolean;
+  /** Dec 30 2026: an admin viewing the firm as one of its people. Reads load that person's own rows; nothing saves,
+   *  no write RPC or edge function runs, so nothing changes in their account. */
+  asUserId?: string | null;
 }
 
 let current: AccountScope | null = null;
@@ -127,6 +130,7 @@ export function firmFunctionBody(scope: AccountScope, name: string, body: any): 
 }
 
 export const VIEW_ONLY_MESSAGE = "This is a view-only demo. Nothing here can be changed.";
+export const LOOK_ONLY_MESSAGE = "You're viewing as someone else: look only. Nothing here is saved.";
 export const NOT_SAVABLE_MESSAGE = "This can't be changed from a firm account yet.";
 export const NOT_READY_MESSAGE = "Not connected for firm accounts yet.";
 /** A NewLight-side action (service tools, NewLight billing, NewLight messages) pressed inside a firm account. */
@@ -174,7 +178,7 @@ export function scopedFrom(scope: AccountScope, table: string, real: (name: stri
     return { select: () => stubQuery(ok([])), insert: () => stubQuery(fail(NOT_READY_MESSAGE)), upsert: () => stubQuery(fail(NOT_READY_MESSAGE)), update: () => stubQuery(fail(NOT_READY_MESSAGE)), delete: () => stubQuery(fail(NOT_READY_MESSAGE)) };
   }
   const qb = real(copy || table);
-  const locked = () => stubQuery(fail(scope.readOnly ? VIEW_ONLY_MESSAGE : NOT_SAVABLE_MESSAGE));
+  const locked = () => stubQuery(fail(scope.asUserId ? LOOK_ONLY_MESSAGE : scope.readOnly ? VIEW_ONLY_MESSAGE : NOT_SAVABLE_MESSAGE));
   if (SHARED_TABLES.has(table)) return { select: (...a: any[]) => qb.select(...a), insert: locked, upsert: locked, update: locked, delete: locked };
   const col = isClients ? "id" : "client_id";
   // Writes: only the firm's own copies (and a few reviewed shared tables), never while view-only, never clients.
@@ -210,6 +214,15 @@ export function installAccountScope(client: any) {
   installedOn.add(client);
   const from = client.from.bind(client);
   const rpc = client.rpc.bind(client);
+  // Viewing as a person: pages that ask "who is signed in?" get that person's id (their own leads, calendar and
+  // numbers load). The access token stays the admin's, so database rules still check the admin.
+  if (client.auth?.getUser) {
+    const getUser = client.auth.getUser.bind(client.auth);
+    client.auth.getUser = async (...a: any[]) => {
+      const r = await getUser(...a);
+      return current?.asUserId && r?.data?.user ? { ...r, data: { ...r.data, user: { ...r.data.user, id: current.asUserId } } } : r;
+    };
+  }
   client.from = (table: string) => (current ? scopedFrom(current, table, from) : from(table));
   client.rpc = (fn: string, args?: Record<string, unknown>, opts?: unknown) => {
     if (!current) return rpc(fn, args, opts);
@@ -226,6 +239,7 @@ export function installAccountScope(client: any) {
       return Promise.resolve(scopedFrom(current, "firm_dnc", from).upsert({ phone_normalized: n, reason: String(args?._reason || "Marked in the Dialer") }, { onConflict: "client_id,phone_normalized", ignoreDuplicates: true }))
         .then((r: any) => ({ data: null, error: r.error || null }));
     }
+    if (current.asUserId && isWriteRpc(fn)) return stubQuery(fail(LOOK_ONLY_MESSAGE));
     if (FIRM_RPC_MAP[fn]) return rpc(FIRM_RPC_MAP[fn], { ...(args || {}), p_client_id: current.clientId }, opts);
     if (FIRM_RPCS_AS_IS.has(fn)) return rpc(fn, args, opts);
     if (!FIRM_RPCS.has(fn)) return stubQuery(isWriteRpc(fn) ? fail(NOT_READY_MESSAGE) : ok(null));
@@ -249,6 +263,7 @@ export function installAccountScope(client: any) {
       const invoke = fns.invoke.bind(fns);
       fns.invoke = (name: string, opts?: any) => {
         if (!current) return invoke(name, opts);
+        if (current.asUserId) return Promise.resolve({ data: null, error: { message: LOOK_ONLY_MESSAGE } });
         const body = firmFunctionBody(current, name, opts && opts.body);
         if (!body) return Promise.resolve({ data: null, error: { message: NEWLIGHT_RUNS_IT } });
         return invoke(name, { ...(opts || {}), body });

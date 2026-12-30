@@ -58,6 +58,9 @@ export function historyItems(changes: ChangeRow[], logins: LoginRow[], names: Re
   const who = (id: string | null) => (id ? names[id] || "NewLight staff" : "System");
   const out: HistoryItem[] = [];
   for (const c of changes) {
+    // Dec 30 2026 (Niko): NewLight staff's own changes and sign-ins stay off the firm's History (they're kept on the
+    // admin side, AdminTeamsHub). Only the firm's own people (names) and the system show here.
+    if (c.changed_by && !names[c.changed_by]) continue;
     if (c.table_name === "firm_team_members") {
       if (opts.memberId && c.row_id !== opts.memberId) continue;
       const name = c.after?.full_name || c.before?.full_name || c.after?.email || c.before?.email || "Someone";
@@ -79,6 +82,7 @@ export function historyItems(changes: ChangeRow[], logins: LoginRow[], names: Re
   }
   for (const l of logins) {
     if (opts.userId && l.user_id !== opts.userId) continue;
+    if (!names[l.user_id]) continue;
     out.push({ at: l.signed_in_at, who: names[l.user_id] || "Someone", text: `${names[l.user_id] || "Someone"} signed in${l.aal === "aal2" ? " (two-step passed)" : ""}`, kind: "login" });
   }
   return out.sort((a, b) => b.at.localeCompare(a.at));
