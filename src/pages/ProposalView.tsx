@@ -49,31 +49,30 @@ export default function ProposalView() {
   }, [token]);
 
   // Canvas drawing helpers
-  const startDraw = (e: React.MouseEvent | React.TouchEvent) => {
-    setIsDrawing(true);
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = "touches" in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
-    const y = "touches" in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
+  // Dec 29 2026: finger, pen or mouse (pointer events), scaled to the canvas so the line lands under the finger.
+  const padPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const c = e.currentTarget; const r = c.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height };
   };
-  const draw = (e: React.MouseEvent | React.TouchEvent) => {
-    if (!isDrawing) return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+  const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    setIsDrawing(true);
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const ctx = e.currentTarget.getContext("2d");
     if (!ctx) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = "touches" in e ? e.touches[0].clientX - rect.left : e.clientX - rect.left;
-    const y = "touches" in e ? e.touches[0].clientY - rect.top : e.clientY - rect.top;
-    ctx.lineWidth = 2;
+    const pt = padPoint(e);
+    ctx.beginPath();
+    ctx.moveTo(pt.x, pt.y);
+  };
+  const draw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!isDrawing) return;
+    const ctx = e.currentTarget.getContext("2d");
+    if (!ctx) return;
+    const pt = padPoint(e);
+    ctx.lineWidth = 3;
     ctx.lineCap = "round";
-    ctx.strokeStyle = "#1e40af";
-    ctx.lineTo(x, y);
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#3b82f6";
+    ctx.lineTo(pt.x, pt.y);
     ctx.stroke();
     setHasSignature(true);
   };
@@ -290,13 +289,8 @@ export default function ProposalView() {
                   width={400}
                   height={120}
                   className="w-full h-[120px] cursor-crosshair touch-none"
-                  onMouseDown={startDraw}
-                  onMouseMove={draw}
-                  onMouseUp={endDraw}
-                  onMouseLeave={endDraw}
-                  onTouchStart={startDraw}
-                  onTouchMove={draw}
-                  onTouchEnd={endDraw}
+                  style={{ touchAction: "none" }}
+                  onPointerDown={startDraw} onPointerMove={draw} onPointerUp={endDraw} onPointerCancel={endDraw} onPointerLeave={endDraw}
                 />
                 <button onClick={clearCanvas} className="absolute top-1 right-1 text-[9px] text-white/30 hover:text-white/60 px-2 py-0.5 rounded bg-white/5">Clear</button>
               </div>
