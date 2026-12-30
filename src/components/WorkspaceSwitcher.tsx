@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from "react";
 import { loadClientTiers } from "@/lib/clientTiers";
 import { supabase } from "@/integrations/supabase/client";
 import { DEMO_TYPES, pickDemos, demoLabel, demoSeats } from "@/lib/demoAccounts";
-import { setViewAs } from "@/lib/firmViewAs";
+import { setViewAs, viewAsParts } from "@/lib/firmViewAs";
 import { positionHome } from "@/lib/firmModules";
 import { STAFF_VIEWS, setStaffPreview, getStaffPreview } from "@/lib/staffPreview";
 import { UserCircle } from "lucide-react";
@@ -88,7 +88,8 @@ export function WorkspaceSwitcher() {
   const openDemo = (d: ClientItem, position: string | null) => {
     try { sessionStorage.setItem("nl-firm-last", d.id); } catch { /* storage off */ }
     setViewAs(position);
-    navigate(positionHome(position));
+    const vp = viewAsParts(position);
+    navigate(vp.sells ? "/firm" : positionHome(vp.position));
   };
 
   const handleClientSwitch = (client: ClientItem) => {

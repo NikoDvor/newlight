@@ -29,7 +29,7 @@ import { useIdleSignOut } from "@/components/firm/FirmMfa";
 import { TwoStepScreen, useStaffTwoStep, useTwoStep } from "@/components/firm/FirmTwoStep";
 import { applyBrand, cleanBrand, rememberBrand, resetBrand, type FirmBrand } from "@/lib/firmBrand";
 import { watchFirmWords } from "@/lib/firmWords";
-import { setViewAs, useViewAs } from "@/lib/firmViewAs";
+import { setViewAs, useViewAs, viewAsParts, SELLS_SUFFIX } from "@/lib/firmViewAs";
 import { repWords } from "@/lib/firmWorkspace";
 import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
 import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
@@ -100,7 +100,8 @@ export default function FirmAdminLayout() {
   useEffect(() => { if (plainWords && mainEl) return watchFirmWords(mainEl, repWords(scope?.firmType), scope?.firmType); }, [plainWords, mainEl, scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
   // Whose access limits the app: a firm user's own position (Positions & Access), or for NewLight admins a
   // "View as" preview. The scope is set above, so this read is limited to the firm.
-  const viewAs = useViewAs();
+  const viewAsRaw = useViewAs();
+  const { position: viewAs, sells: viewAsSells } = viewAsParts(viewAsRaw);
   // Dec 26 2026: the firm's own positions and each person's extras (migration 0103) load into the access store.
   const [accessVer, setAccessVer] = useState(0);
   const positions = useMemo(() => firmPositions(firmType), [firmType, accessVer]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -152,7 +153,7 @@ export default function FirmAdminLayout() {
   useEffect(() => () => setCustomAccess([], null), [scope?.clientId]);
   const myPosition = me && me.firm === firm?.id ? me.position : null;
   // A NewLight admin previewing a position sees it without the "works own leads" extra.
-  const mySells = !!(me && me.firm === firm?.id && me.sells) && !(isAdmin && !!viewAs);
+  const mySells = (!!(me && me.firm === firm?.id && me.sells) && !(isAdmin && !!viewAs)) || (isAdmin && viewAsSells);
 
   // Calling rules for every call link in the firm account: do-not-call, calling hours, licensed states.
   useEffect(() => {
@@ -270,7 +271,7 @@ export default function FirmAdminLayout() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button type="button" className={`flex max-w-[9rem] sm:max-w-[14rem] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${position ? "border-amber-400/40 text-amber-200" : "border-white/10 text-white/70 hover:text-white"}`}>
-                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{position ? positionName(position, firmType) : "View as"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
+                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{position ? `${positionName(position, firmType)}${viewAsSells ? " + own leads" : ""}` : "View as"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
@@ -279,6 +280,8 @@ export default function FirmAdminLayout() {
                     <DropdownMenuSeparator />
                     {/* Dec 23 2026: switching position lands on that position's home, not a page it can't open. */}
                     {positions.map((p) => <DropdownMenuItem key={p} onClick={() => { setViewAs(p); navigate(positionHome(p)); }}>{positionName(p, firmType)}</DropdownMenuItem>)}
+                    {/* Dec 30 2026: an owner who also works their own leads (how a recruiter's owner is set up). */}
+                    {positions.filter((p) => /owner/i.test(p)).map((p) => <DropdownMenuItem key={p + "+s"} onClick={() => { setViewAs(p + SELLS_SUFFIX); navigate("/firm"); }}>{positionName(p, firmType)} + works own leads</DropdownMenuItem>)}
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}

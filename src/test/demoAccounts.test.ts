@@ -82,3 +82,19 @@ describe("niche names and the compliance layout (Dec 26 2026)", () => {
     }
   });
 });
+
+import { viewAsParts, SELLS_SUFFIX } from "@/lib/firmViewAs";
+import { demoSeats as seatsFor } from "@/lib/demoAccounts";
+describe("recruiter demo opens as the live owner (Dec 30 2026)", () => {
+  it("previews can carry 'works own leads'", () => {
+    expect(viewAsParts("Agency owner / principal" + SELLS_SUFFIX)).toEqual({ position: "Agency owner / principal", sells: true });
+    expect(viewAsParts("Compliance")).toEqual({ position: "Compliance", sells: false });
+    expect(viewAsParts(null)).toEqual({ position: null, sells: false });
+  });
+  it("the recruiter demo's first seat is the owner who works his own leads", () => {
+    const s = seatsFor("recruiter");
+    expect(s[0].label).toBe("Owner");
+    expect(viewAsParts(s[0].position).sells).toBe(true);
+    expect(seatsFor("ria")[0].label).not.toBe("Owner");
+  });
+});

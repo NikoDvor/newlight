@@ -14,3 +14,11 @@ export function setViewAs(position: string | null) {
 export function useViewAs(): string | null {
   return useSyncExternalStore((f) => { listeners.add(f); return () => listeners.delete(f); }, () => value, () => null);
 }
+
+/** Dec 30 2026 (Niko): a preview can also carry "Also works own leads" (a position + SELLS_SUFFIX), so a demo opens
+ *  exactly as an owner who calls — e.g. a recruiter account's owner. */
+export const SELLS_SUFFIX = " +sells";
+export function viewAsParts(v: string | null | undefined): { position: string | null; sells: boolean } {
+  if (!v) return { position: null, sells: false };
+  return v.endsWith(SELLS_SUFFIX) ? { position: v.slice(0, -SELLS_SUFFIX.length), sells: true } : { position: v, sells: false };
+}
