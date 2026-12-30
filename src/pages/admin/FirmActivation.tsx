@@ -11,6 +11,7 @@ import type { ModuleAccessLevel } from "@/lib/firmActivation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { LoxoConnectCard } from "@/components/firm/LoxoConnectCard";
+import { RecruiterPaperwork } from "@/components/firm/RecruiterPaperwork";
 import { Check, ChevronLeft, ChevronRight, Plus, Trash2, AlertTriangle, Rocket, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -636,6 +637,13 @@ export default function FirmActivation() {
             </div>
             {s.firm_type === "recruiter" && <RecruiterSetupCard value={s.recruiter || emptyRecruiterSetup()} onChange={(v) => set("recruiter", v)} />}
             {s.firm_type === "recruiter" && clientId && <LoxoConnectCard clientId={clientId} inputCls={inputCls} />}
+            {s.firm_type === "recruiter" && clientId && (
+              <div className={box}>
+                <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/60">His agreements and payment</p>
+                <p className="mb-3 text-[11px] text-white/50">A hiring firm counts as won only once his fee agreement is signed and the first payment arrives. Upload his templates and his bank's wire instruction sheet here. On each deal he attaches the signed agreement and the wire confirmation in Step & records.</p>
+                <RecruiterPaperwork clientId={clientId} editable />
+              </div>
+            )}
             <div className={box}>
               <p className="mb-3 text-xs font-bold uppercase tracking-wider text-white/60">Brand</p>
               <div className="grid gap-3 sm:grid-cols-2">

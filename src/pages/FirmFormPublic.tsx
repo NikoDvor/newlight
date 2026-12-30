@@ -3,7 +3,7 @@ import { useParams } from "react-router-dom";
 import { CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { FormRenderer } from "@/components/firm/FormFieldsEditor";
-import { missingRequired, type FormField } from "@/lib/firmForms";
+import { labelAnswers, missingRequired, type FormField } from "@/lib/firmForms";
 
 // Public firm form (booking / discovery / onboarding) at /f/:slug. No texts or emails are sent yet.
 export default function FirmFormPublic() {
@@ -27,7 +27,7 @@ export default function FirmFormPublic() {
     if (!who.name.trim() || (!who.email.trim() && !who.phone.trim())) return setErr("Please add your name and an email or phone number.");
     if (missing.length) return setErr(`Please answer: ${missing.slice(0, 3).join("; ")}${missing.length > 3 ? "…" : ""}`);
     setBusy(true); setErr("");
-    const labeled = Object.fromEntries(form.fields.filter((f) => f.type !== "heading" && answers[f.id] != null).map((f) => [f.id, { q: f.label, a: answers[f.id] }]));
+    const labeled = labelAnswers(form.fields, answers);
     const { error } = await (supabase as any).rpc("firm_form_submit", { p_slug: slug, p_name: who.name, p_email: who.email, p_phone: who.phone, p_answers: labeled });
     setBusy(false);
     if (error) return setErr(error.message);

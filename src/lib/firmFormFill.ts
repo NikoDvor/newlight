@@ -2,7 +2,7 @@
 // The salesperson fills the firm's discovery / onboarding / Scope of Appointment form during the call or meeting.
 // A Medicare SOA records the beneficiary's own agreement: on a recorded call (the recording is kept) or signed in
 // person; the agent never agrees for them. Pure; tested in src/test/firmFormFill.test.ts.
-import type { FormField } from "@/lib/firmForms";
+import { AUDIENCE_KEY, fieldsFor, hasAudiences, type FormField } from "@/lib/firmForms";
 
 export type FillMethod = "recorded_call" | "in_person" | "video_meeting" | "phone_notes";
 export const FILL_METHODS: { k: FillMethod; l: string }[] = [
@@ -16,7 +16,8 @@ const empty = (v: unknown) => v == null || v === "" || (Array.isArray(v) && v.le
 
 /** Required questions still blank. */
 export function missingRequired(fields: FormField[], answers: Record<string, unknown>): FormField[] {
-  return fields.filter((f) => f.type !== "heading" && f.required && empty(answers[f.id]));
+  if (hasAudiences(fields) && !answers[AUDIENCE_KEY]) return [{ id: AUDIENCE_KEY, label: "Are you hiring, or an advisor?", type: "select", required: true }];
+  return fieldsFor(fields, answers[AUDIENCE_KEY]).filter((f) => f.type !== "heading" && f.required && empty(answers[f.id]));
 }
 
 /** What still blocks saving a Scope of Appointment, in plain words (empty = OK to save). */

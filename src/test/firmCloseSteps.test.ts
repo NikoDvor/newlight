@@ -8,7 +8,8 @@ describe("firm close steps", () => {
     expect(closeSteps("advisor").map((s) => s.k)).toContain("regbi_record");
     expect(closeSteps("advisor").map((s) => s.k)).toContain("trusted_contact");
     expect(closeSteps("insurance").map((s) => s.k)).toEqual(["quote", "application", "underwriting", "issued", "delivered"]);
-    expect(closeSteps("recruiter")).toEqual([]);
+    expect(closeSteps("recruiter").map((s) => s.k)).toEqual(["agreement_signed", "payment_received"]);
+    expect(closeSteps("recruiter", "candidate")).toEqual([]);
   });
   it("Medicare adds the Scope of Appointment and TPMO disclaimer; annuities add the best-interest record", () => {
     expect(closeSteps("insurance", "medicare").slice(0, 2).map((s) => s.k)).toEqual(["soa_signed", "tpmo_disclaimer"]);
@@ -23,7 +24,9 @@ describe("firm close steps", () => {
     expect(canMarkWon("ria", rec)).toBe(true);
     rec = tickStep(rec, "agreement_signed", false, "u1");
     expect(closeMissing("ria", rec).map((s) => s.k)).toEqual(["agreement_signed"]);
-    expect(canMarkWon("recruiter", {})).toBe(true);
+    expect(canMarkWon("recruiter", {})).toBe(false);
+    expect(canMarkWon("recruiter", {}, "candidate")).toBe(true);
+    expect(closeMissing("recruiter", tickStep({}, "agreement_signed", true, "u1")).map((s) => s.k)).toEqual(["payment_received"]);
   });
   it("the firm's own steps sit inside cold, warm, hot and won", () => {
     const st = defaultTemplate("ria", "pipeline_stages");

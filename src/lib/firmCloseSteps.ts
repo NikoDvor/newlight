@@ -6,7 +6,7 @@ import type { FirmTypeKey } from "@/lib/subAccountPlan";
 import { recruiterCoreStage } from "@/lib/firmWorkspace";
 
 export type Core = "cold" | "warm" | "hot" | "won";
-export type Product = "medicare" | "annuity" | null;
+export type Product = "medicare" | "annuity" | "candidate" | null;
 export interface CloseStep { k: string; l: string; hint: string }
 export interface CloseRecord { [k: string]: { at: string; by: string | null; note?: string | null } | undefined }
 
@@ -14,7 +14,7 @@ const S = (k: string, l: string, hint: string): CloseStep => ({ k, l, hint });
 const CRS = S("crs_delivered", "Form CRS delivered", "Given before or at the first recommendation or agreement (SEC Form CRS).");
 const TRUSTED = S("trusted_contact", "Trusted contact asked", "Name and contact of a trusted person requested when the account opens (FINRA 4512).");
 
-export const CLOSE_STEPS: Record<"ria" | "advisor" | "hybrid" | "insurance", CloseStep[]> = {
+export const CLOSE_STEPS: Record<"ria" | "advisor" | "hybrid" | "insurance" | "recruiter", CloseStep[]> = {
   ria: [
     CRS,
     S("adv_delivered", "Form ADV 2A/2B delivered", "Brochure and brochure supplement given before or at signing."),
@@ -44,6 +44,12 @@ export const CLOSE_STEPS: Record<"ria" | "advisor" | "hybrid" | "insurance", Clo
     S("issued", "Policy issued", "Policy number recorded."),
     S("delivered", "Policy delivered", "Delivery receipt signed; free-look period starts."),
   ],
+  // Dec 30 2026 (Niko): a recruiter wins a hiring firm only with the signed fee agreement AND the first payment
+  // (retainer, or the first invoice on a contingent search). Candidates (product "candidate") need neither.
+  recruiter: [
+    S("agreement_signed", "Fee agreement signed", "Attach the signed retained or contingent agreement."),
+    S("payment_received", "First payment received", "Retainer or first invoice paid. Attach the wire confirmation or receipt."),
+  ],
 };
 /** Extra records for regulated products (CMS for Medicare, NAIC #275 for annuities). */
 export const PRODUCT_STEPS: Record<"medicare" | "annuity", CloseStep[]> = {
@@ -56,10 +62,11 @@ export const PRODUCT_STEPS: Record<"medicare" | "annuity", CloseStep[]> = {
 
 const financial = (t?: string | null): t is keyof typeof CLOSE_STEPS => !!t && t in CLOSE_STEPS;
 
-/** Every record this sale needs before it can be marked won. Recruiters and agencies have none here. */
+/** Every record this sale needs before it can be marked won. Agencies have none; recruiters need agreement + payment for firms. */
 export function closeSteps(firmType: string | null | undefined, product: Product = null): CloseStep[] {
   if (!financial(firmType)) return [];
-  const extra = firmType === "insurance" || firmType === "hybrid" ? (product ? PRODUCT_STEPS[product] : []) : product === "annuity" ? PRODUCT_STEPS.annuity : [];
+  if (firmType === "recruiter") return product === "candidate" ? [] : CLOSE_STEPS.recruiter;
+  const extra = firmType === "insurance" || firmType === "hybrid" ? (product === "medicare" || product === "annuity" ? PRODUCT_STEPS[product] : []) : product === "annuity" ? PRODUCT_STEPS.annuity : [];
   return [...extra, ...CLOSE_STEPS[firmType]];
 }
 export function closeMissing(firmType: string | null | undefined, rec: CloseRecord | null | undefined, product: Product = null): CloseStep[] {

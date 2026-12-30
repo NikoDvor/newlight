@@ -2,7 +2,7 @@ import { ArrowUp, ArrowDown, Trash2, Plus } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { FIELD_TYPES, type FormField, type FieldType } from "@/lib/firmForms";
+import { AUDIENCE_KEY, FIELD_TYPES, fieldsFor, hasAudiences, type Audience, type FormField, type FieldType } from "@/lib/firmForms";
 
 const inputCls = "bg-white/[0.06] border-white/10 text-white placeholder:text-white/30";
 const HAS_OPTIONS: FieldType[] = ["select", "multiselect"];
@@ -10,7 +10,7 @@ const HAS_OPTIONS: FieldType[] = ["select", "multiselect"];
 /** Edits a form's fields in place. Dec 30 2026 (Niko: "make it user friendly"): one tidy row per question — the
  *  question, what kind of answer, Required — and the extras (choices, help text) only when you open "More".
  *  Shared by Activation Meeting (4) and the firm's Forms page. */
-export function FormFieldsEditor({ fields, onChange, compact }: { fields: FormField[]; onChange: (f: FormField[]) => void; compact?: boolean }) {
+export function FormFieldsEditor({ fields, onChange, compact, twoPath }: { fields: FormField[]; onChange: (f: FormField[]) => void; compact?: boolean; twoPath?: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const set = (i: number, patch: Partial<FormField>) => onChange(fields.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   const move = (i: number, d: number) => { const n = [...fields]; const j = i + d; if (j < 0 || j >= n.length) return; [n[i], n[j]] = [n[j], n[i]]; onChange(n); };
@@ -42,6 +42,14 @@ export function FormFieldsEditor({ fields, onChange, compact }: { fields: FormFi
                   className={`h-9 rounded-md border px-2 text-[11px] ${x.required ? "border-amber-300/40 bg-amber-300/10 text-amber-100" : "border-white/10 text-white/45"}`}>
                   {x.required ? "Required" : "Optional"}
                 </button>
+              )}
+              {twoPath && (
+                <select value={x.audience || ""} title="Who is asked this" onChange={(e) => set(i, { audience: (e.target.value || undefined) as Audience | undefined })}
+                  className={`h-9 rounded-md border px-2 text-[11px] ${x.audience === "firm" ? "border-sky-400/40 bg-sky-400/10 text-sky-100" : x.audience === "candidate" ? "border-violet-400/40 bg-violet-400/10 text-violet-100" : "border-white/10 bg-white/[0.06] text-white/70"}`}>
+                  <option value="" className="bg-[hsl(220,35%,12%)]">Everyone</option>
+                  <option value="firm" className="bg-[hsl(220,35%,12%)]">Firms only</option>
+                  <option value="candidate" className="bg-[hsl(220,35%,12%)]">Advisors only</option>
+                </select>
               )}
               {!compact && !head && (
                 <button type="button" onClick={() => setOpen(isOpen ? null : x.id)} className="h-9 rounded-md border border-white/10 px-2 text-[11px] text-white/60 hover:text-white">
@@ -80,10 +88,30 @@ export function FormFieldsEditor({ fields, onChange, compact }: { fields: FormFi
 }
 
 /** Renders a form for filling in (public page and preview). */
-export function FormRenderer({ fields, answers, onAnswer, disabled }: { fields: FormField[]; answers: Record<string, any>; onAnswer: (id: string, v: any) => void; disabled?: boolean }) {
+export function FormRenderer({ fields: all, answers, onAnswer, disabled }: { fields: FormField[]; answers: Record<string, any>; onAnswer: (id: string, v: any) => void; disabled?: boolean }) {
   const base = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-400";
+  // Dec 30 2026 (Niko): two-path forms ask "hiring or advisor?" first, then show only that path's questions.
+  // The picker works in previews too (local state), so the firm can see both paths.
+  const [localAud, setLocalAud] = useState<Audience | undefined>(undefined);
+  const twoPath = hasAudiences(all);
+  const aud = (answers[AUDIENCE_KEY] as Audience | undefined) ?? localAud;
+  const fields = twoPath ? (aud ? fieldsFor(all, aud) : []) : all;
+  const pick = (a: Audience) => { setLocalAud(a); onAnswer(AUDIENCE_KEY, a); };
   return (
     <div className="space-y-4">
+      {twoPath && (
+        <div>
+          <span className="block text-sm font-medium text-slate-700 mb-1">I am… <span className="text-red-500">*</span></span>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {(["firm", "candidate"] as Audience[]).map((a) => (
+              <button type="button" key={a} onClick={() => pick(a)}
+                className={`rounded-lg border px-3 py-2.5 text-left text-sm font-medium ${aud === a ? "border-sky-500 bg-sky-50 text-sky-800" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`}>
+                {a === "firm" ? "A firm hiring advisors" : "An advisor exploring a move"}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {fields.map((x) => {
         if (x.type === "heading") return <p key={x.id} className="pt-2 text-sm font-bold text-slate-800 border-b border-slate-200 pb-1">{x.label}</p>;
         const v = answers[x.id];

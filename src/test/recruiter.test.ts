@@ -48,7 +48,8 @@ describe("Recruiter firm type", () => {
     expect(pb.steps.find((s) => s.k === "paid")?.text).toContain("[Fee]");
     expect(profileFields("recruiter").map((f) => f.k)).toContain("Guarantee");
     expect(formTemplate("recruiter", "discovery").title).toBe("Job intake");
-    expect(formTemplate("recruiter", "booking").fields[0].options).toEqual(["A firm hiring advisors", "An advisor or planner exploring a move"]);
+    const bk = formTemplate("recruiter", "booking").fields;
+    expect(bk.some((x) => x.audience === "firm") && bk.some((x) => x.audience === "candidate")).toBe(true);
     const intake = formTemplate("recruiter", "discovery").fields.map((x) => x.label).join(" | ");
     for (const w of ["Custodian", "Broker Protocol", "Minimum book", "Non-solicit", "licenses"]) expect(intake).toContain(w);
     for (const k of ["booking", "discovery", "onboarding"] as const) expect(formTemplate("recruiter", k).fields.some((x) => /birth|\bage\b/i.test(x.label))).toBe(false);

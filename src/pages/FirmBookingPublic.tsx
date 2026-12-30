@@ -13,7 +13,7 @@ import { computeAvailableSlots, daysOffOf, weeklyMapToRows, DEFAULT_MIN_NOTICE_M
 import { bookingPageTitle, safeColor, type BookingBrand } from "@/lib/bookingBrand";
 import { FormRenderer } from "@/components/firm/FormFieldsEditor";
 import { missingRequired } from "@/lib/firmFormFill";
-import type { FormField } from "@/lib/firmForms";
+import { labelAnswers, type FormField } from "@/lib/firmForms";
 
 const db = supabase as any;
 interface Cal { id: string; name: string; timezone: string; availability: any; min_notice_minutes: number | null; booking_title: string | null; booking_description: string | null; firm_name: string; client_id: string }
@@ -81,8 +81,7 @@ export default function FirmBookingPublic() {
     setBusy(true);
     const { data: eventId, error } = await db.rpc("firm_public_book", { _slug_or_id: decodeURIComponent(slug || ""), _starts_at: slot, _name: f.name, _email: f.email, _phone: f.phone, _company: f.company, _notes: f.notes });
     if (!error && form && eventId) {
-      const labeled: Record<string, { q: string; a: unknown }> = {};
-      for (const x of form.fields) if (x.type !== "heading" && answers[x.id] !== undefined && answers[x.id] !== "" && !(Array.isArray(answers[x.id]) && !answers[x.id].length)) labeled[x.id] = { q: x.label, a: answers[x.id] };
+      const labeled = labelAnswers(form.fields, answers);
       if (Object.keys(labeled).length) await db.rpc("firm_public_book_answers", { _event_id: eventId, _answers: labeled }).then(() => {}, () => {});
     }
     setBusy(false);

@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { closeMissing, closeSteps, firmCoreStage, stepForCore, tickStep, type CloseRecord, type Product } from "@/lib/firmCloseSteps";
 import { defaultTemplate } from "@/lib/firmWorkspace";
+import { RecruiterPaperwork } from "@/components/firm/RecruiterPaperwork";
 import { consentNeed, consentScript, mayRecord, type ConsentMark } from "@/lib/recordingConsent";
 
 const db = supabase as any;
@@ -29,7 +30,7 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
     (async () => {
       const [{ data: t }, { data: l }, { data: u }] = await Promise.all([
         db.from("firm_templates").select("content").eq("kind", "pipeline_stages").maybeSingle(),
-        db.from("nl_bdr_leads").select("firm_step, close_record, close_product, state").eq("id", leadId).maybeSingle(),
+        db.from("nl_bdr_leads").select("firm_step, close_record, close_product, state, signal_lane").eq("id", leadId).maybeSingle(),
         supabase.auth.getUser(),
       ]);
       const { data: m } = await db.from("bdr_calendar_events").select("id, starts_at, metadata").eq("lead_id", leadId)
@@ -37,7 +38,7 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
       setMeet(m?.[0] || null);
       const list = Array.isArray(t?.content) && t.content.length ? (t.content as string[]) : defaultTemplate(firmType, "pipeline_stages");
       setStages(list);
-      setRow({ firm_step: l?.firm_step || stepForCore(firmType, list, pipelineStage), close_record: l?.close_record || {}, close_product: (l?.close_product || null) as Product, state: l?.state || null });
+      setRow({ firm_step: l?.firm_step || stepForCore(firmType, list, pipelineStage), close_record: l?.close_record || {}, close_product: (firmType === "recruiter" && l?.signal_lane === "candidate" ? "candidate" : l?.close_product || null) as Product, state: l?.state || null });
       setUid(u.user?.id || null);
     })().catch(() => {});
   }, [open, leadId, firmType, pipelineStage]);
@@ -61,6 +62,18 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
     const rec = tickStep(row.close_record, k, on, uid);
     if (await save({ close_record: rec })) setRow({ ...row, close_record: rec });
   };
+  // Dec 30 2026 (Niko): attach the signed agreement / wire confirmation; it's kept in the firm's Documents (Vault)
+  // and the record is ticked with the file's name.
+  const attach = async (k: string, f: File) => {
+    if (!row || !scope) return;
+    const path = `${scope.clientId}/leads/${leadId}/${Date.now()}-${f.name.replace(/[^\w.-]+/g, "_")}`;
+    const up = await db.storage.from("firm-vault").upload(path, f);
+    if (up.error) { toast({ title: "Couldn't upload", description: up.error.message, variant: "destructive" }); return; }
+    const { error } = await db.from("firm_vault_items").insert({ title: f.name, category: k === "agreement_signed" ? "agreement" : "statement", storage_path: path, mime_type: f.type || null, size_bytes: f.size, uploaded_by: uid });
+    if (error) { toast({ title: "Couldn't save the file", description: error.message, variant: "destructive" }); return; }
+    const rec = tickStep(row.close_record, k, true, uid, new Date().toISOString(), `File: ${f.name}`);
+    if (await save({ close_record: rec })) { setRow({ ...row, close_record: rec }); toast({ title: "Attached and ticked", description: `${f.name} is in Documents.` }); }
+  };
   const setProduct = async (p: Product) => {
     if (!row) return;
     if (await save({ close_product: p })) setRow({ ...row, close_product: p });
@@ -74,7 +87,7 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
     setMeet({ ...meet, metadata });
     toast({ title: answer === "yes" ? "Consent saved: you can record" : "Saved: don't record this meeting" });
   };
-  if (!scope || !["ria", "advisor", "hybrid", "insurance"].includes(String(firmType))) return null;
+  if (!scope || !["ria", "advisor", "hybrid", "insurance", "recruiter"].includes(String(firmType))) return null;
 
   return (
     <>
@@ -118,6 +131,12 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
                   </div>
                 );
               })()}
+              {firmType === "recruiter" && steps.length > 0 && (
+                <div>
+                  <p className="text-xs font-semibold">Your paperwork to send</p>
+                  <div className="mt-2"><RecruiterPaperwork clientId={scope.clientId} dark={false} /></div>
+                </div>
+              )}
               <div>
                 <p className="text-xs font-semibold">Records needed before won {missing.length ? <span className="text-amber-500">· {missing.length} to go</span> : <span className="text-emerald-500">· all done</span>}</p>
                 <ul className="mt-2 space-y-2">
@@ -126,7 +145,12 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
                     return (
                       <li key={s.k} className="flex gap-2">
                         <input type="checkbox" className="mt-1" checked={!!done?.at} onChange={(e) => tick(s.k, e.target.checked)} />
-                        <div><p className="font-medium">{s.l}</p><p className="text-[11px] text-muted-foreground">{s.hint}{done?.at ? ` · ticked ${new Date(done.at).toLocaleDateString()}` : ""}</p></div>
+                        <div className="flex-1"><p className="font-medium">{s.l}</p><p className="text-[11px] text-muted-foreground">{s.hint}{done?.at ? ` · ticked ${new Date(done.at).toLocaleDateString()}` : ""}{done?.note ? ` · ${done.note}` : ""}</p></div>
+                        {firmType === "recruiter" && (
+                          <label className="shrink-0 cursor-pointer rounded-md border px-2 py-1 text-[11px]">Attach
+                            <input type="file" className="hidden" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx" onChange={(e) => { const f = e.target.files?.[0]; if (f) attach(s.k, f); e.currentTarget.value = ""; }} />
+                          </label>
+                        )}
                       </li>
                     );
                   })}

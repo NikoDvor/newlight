@@ -43,8 +43,10 @@ export async function firmMovedForward(lead: CloseLead, userId: string) {
 export async function firmWon(lead: CloseLead, userId: string) {
   // Dec 23 2026 (Phase 3): a financial firm's sale needs its close records first (Form CRS, Reg BI, SOA…).
   const scope = getAccountScope();
-  const { data: rec } = await db.from("nl_bdr_leads").select("close_record, close_product").eq("id", lead.id).maybeSingle();
-  const missing = closeMissing(scope?.firmType, rec?.close_record, (rec?.close_product || null) as Product);
+  const { data: rec } = await db.from("nl_bdr_leads").select("close_record, close_product, signal_lane").eq("id", lead.id).maybeSingle();
+  // Recruiters: a candidate needs no fee agreement or payment (same rule as private.firm_close_guard).
+  const product = (scope?.firmType === "recruiter" && rec?.signal_lane === "candidate" ? "candidate" : rec?.close_product || null) as Product;
+  const missing = closeMissing(scope?.firmType, rec?.close_record, product);
   if (missing.length && !scope?.readOnly) throw new Error(`Tick these in Step & records first: ${missing.map((m) => m.l).join(", ")}`);
   const now = new Date().toISOString();
   const dealId = await ensureDeal(lead, userId, "closed_won");

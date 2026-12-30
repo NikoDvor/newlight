@@ -9,7 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
-import type { FormField } from "@/lib/firmForms";
+import { carryAnswers, labelAnswers, type FormField } from "@/lib/firmForms";
 import { FILL_METHODS, missingRequired, soaProblems, type FillMethod } from "@/lib/firmFormFill";
 import { tickStep } from "@/lib/firmCloseSteps";
 
@@ -33,7 +33,14 @@ export default function FirmFillForm({ leadId, name, email, phone }: { leadId: s
   }, [open]);
   if (!scope) return null;
 
-  const pick = (f: F) => { setForm(f); setA({}); setMethod(null); setRec(""); setAgreedAt(new Date().toISOString().slice(0, 16)); };
+  // Dec 30 2026 (Niko): answers from this lead's earlier forms (booking → intake → setup) are filled in; still editable.
+  const pick = async (f: F) => {
+    setForm(f); setA({}); setMethod(null); setRec(""); setAgreedAt(new Date().toISOString().slice(0, 16));
+    const { data } = await db.from("firm_form_submissions").select("answers, created_at").eq("lead_id", leadId).order("created_at", { ascending: false }).limit(20);
+    const earlier = ((data || []) as { answers: any }[]).filter((x) => x.answers && typeof x.answers === "object");
+    const carried = carryAnswers(f.fields || [], earlier);
+    if (Object.keys(carried).length) { setA(carried); toast({ title: `${Object.keys(carried).length} answers filled in from earlier forms`, description: "Check them and change anything that's different." }); }
+  };
   const set = (id: string, v: unknown) => setA((x) => ({ ...x, [id]: v }));
 
   const save = async () => {
@@ -52,7 +59,7 @@ export default function FirmFillForm({ leadId, name, email, phone }: { leadId: s
     const { data: u } = await supabase.auth.getUser();
     const { error } = await db.from("firm_form_submissions").insert({
       client_id: scope.clientId, form_id: form.id, lead_id: leadId, contact_name: name || null, email: email || null, phone: phone || null,
-      answers: a, filled_by: u.user?.id || null, fill_method: method, recording_ref: rec.trim() || null, agreed_at: agreedAt ? new Date(agreedAt).toISOString() : null,
+      answers: labelAnswers(form.fields || [], a), filled_by: u.user?.id || null, fill_method: method, recording_ref: rec.trim() || null, agreed_at: agreedAt ? new Date(agreedAt).toISOString() : null,
     });
     // Dec 30 2026 (Niko): a recruiter's Job intake moves the prospect to their "Job intake done" step (never backwards, never off Won).
     if (!error && scope.firmType === "recruiter" && form.kind === "discovery") {

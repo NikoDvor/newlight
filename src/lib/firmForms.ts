@@ -3,7 +3,10 @@
 import type { FirmTypeKey } from "@/lib/subAccountPlan";
 
 export type FieldType = "heading" | "text" | "textarea" | "email" | "phone" | "number" | "currency" | "date" | "select" | "multiselect" | "yesno" | "scale" | "consent";
-export interface FormField { id: string; label: string; type: FieldType; required?: boolean; options?: string[]; help?: string }
+/** audience (Dec 30 2026, Niko · recruiter booking): "firm" or "candidate" questions show only after the person picks
+ *  that path at the top of the form ("I'm hiring" / "I'm an advisor"); no audience = asked of everyone. */
+export type Audience = "firm" | "candidate";
+export interface FormField { id: string; label: string; type: FieldType; required?: boolean; options?: string[]; help?: string; audience?: Audience }
 export type FormKind = "booking" | "discovery" | "onboarding";
 export interface FormTemplate { kind: FormKind; title: string; intro: string; fields: FormField[] }
 
@@ -13,11 +16,13 @@ export const FORM_KINDS: { k: FormKind; l: string; hint: string }[] = [
   { k: "onboarding", l: "New-client onboarding", hint: "After they sign: household details, beneficiaries, trusted contact, documents." },
 ];
 /** Dec 30 2026 (Niko): the form cards in the firm's own words, in the order they're used, with where each one shows. */
-export function formKindsFor(firmType: string | null | undefined): { k: FormKind; l: string; hint: string; when: string }[] {
+export function formKindsFor(firmType: string | null | undefined): { k: FormKind | CandidateFormKind; l: string; hint: string; when: string; side?: "firm" | "candidate" }[] {
   if (firmType === "recruiter") return [
-    { k: "booking", l: "1 · Booking questions", hint: "What a hiring firm or advisor answers when they book an intro call with you.", when: "Shows on your booking page and its own request link. Answers land in your Dialer and pipeline." },
-    { k: "discovery", l: "2 · Job intake", hint: "You fill it with the hiring firm on the job intake call: the seat, pay, book and process.", when: "Fill it from the prospect (Fill a form). Saving it moves them to Job intake done." },
-    { k: "onboarding", l: "3 · New client setup", hint: "After they sign your fee agreement: billing, contacts, search type, fee and guarantee.", when: "Fill it from the prospect once they're engaged." },
+    { k: "booking", side: undefined, l: "1 · Booking questions", hint: "One booking link: they pick \"I'm hiring\" or \"I'm an advisor\" and get that path's questions.", when: "Shows on your booking page and its own request link. Answers land in your Dialer and pipeline." },
+    { k: "discovery", side: "firm", l: "2 · Job intake", hint: "You fill it with the hiring firm on the job intake call: the seat, pay, book and process.", when: "Fill it from the prospect (Fill a form). Saving it moves them to Job intake done." },
+    { k: "onboarding", side: "firm", l: "3 · New client setup", hint: "After they sign your fee agreement: billing, contacts, search type, fee and guarantee.", when: "Fill it from the prospect once they're engaged. Won needs the signed agreement and the first payment (Step & records)." },
+    { k: "candidate_intake", side: "candidate", l: "2 · Advisor intake", hint: "You fill it with the advisor on your first real call: book, licenses, what they want next.", when: "Fill it from the candidate (Fill a form). Answers from their booking carry over." },
+    { k: "candidate_onboarding", side: "candidate", l: "3 · OK to share profile", hint: "The advisor's OK, firm by name, before you send their profile anywhere.", when: "Fill it with the candidate, or Email it to them from the calendar's Forms button." },
   ];
   return FORM_KINDS.map((k, i) => ({ ...k, l: `${i + 1} · ${k.l}`, when: k.k === "booking" ? "Shows on your booking page and its own request link. Answers land in your Dialer and pipeline." : "Fill it from the prospect (Fill a form)." }));
 }
@@ -174,16 +179,20 @@ const LICENSES = ["Series 65", "Series 66", "Series 7", "Series 63", "Life & hea
 const RECRUITER_FORMS: Record<FormKind, FormTemplate> = {
   booking: { kind: "booking", title: "Talk with our team", intro: "Tell us whether your firm is hiring or you're an advisor thinking about your next move, and we'll set up a short, confidential call.",
     fields: [
-      f("I am…", "select", { required: true, options: ["A firm hiring advisors", "An advisor or planner exploring a move"] }),
-      f("Firm name (if hiring)", "text"),
-      f("Role you're hiring for, or the role you want", "select", { required: true, options: ADVISOR_ROLES }),
-      f("Location or remote", "text"),
-      f("Book size (assets you manage or are hiring for)", "select", { options: BOOK, help: "A range is fine. No client names." }),
+      f("Firm name", "text", { required: true, audience: "firm" }),
+      f("Role you're hiring for", "select", { required: true, options: ADVISOR_ROLES, audience: "firm" }),
+      f("Number of openings", "number", { audience: "firm" }),
+      f("Office location or remote", "text", { audience: "firm" }),
+      f("Book size you're hiring for", "select", { options: BOOK, audience: "firm" }),
+      f("Your current firm", "text", { audience: "candidate", help: "Kept confidential. We never contact your firm." }),
+      f("Role you want", "select", { required: true, options: ADVISOR_ROLES, audience: "candidate" }),
+      f("Where you'd like to work (or remote)", "text", { audience: "candidate" }),
+      f("Assets you manage", "select", { options: BOOK, audience: "candidate", help: "A range is fine. No client names." }),
       f("How soon?", "select", { options: ["As soon as possible", "Within 3 months", "3–6 months", "6–12 months", "Just exploring"] }),
       f("How would you like to meet?", "select", { options: FORMAT }),
       f("Best days and times for you", "text", { help: "e.g. weekday mornings" }),
       f("How did you hear about us?", "select", { options: ["Referral", "LinkedIn", "Google search", "Industry event", "AI assistant (ChatGPT etc.)", "Other"] }),
-      f("Your details are kept confidential and never shared with a firm without your OK.", "heading"),
+      f("Your details are kept confidential and never shared with a firm without your OK.", "heading", { audience: "candidate" }),
       CONTACT_CONSENT,
     ] },
   discovery: { kind: "discovery", title: "Job intake", intro: "A few details about the seat so we bring you advisors who fit — and who can bring their clients.",
@@ -231,6 +240,45 @@ const RECRUITER_FORMS: Record<FormKind, FormTemplate> = {
       f("How do you prefer we reach you?", "select", { options: ["Email", "Phone", "Text", "Video call"] }),
     ] },
 };
+/** Recruiters' advisor-side forms (Dec 30 2026, Niko). Never age, gender, birth date or client names. */
+export type CandidateFormKind = "candidate_intake" | "candidate_onboarding";
+export const CANDIDATE_FORMS: Record<CandidateFormKind, { kind: CandidateFormKind; title: string; intro: string; fields: FormField[] }> = {
+  candidate_intake: { kind: "candidate_intake", title: "Advisor intake", intro: "A confidential look at where you are and what you want next, so we only bring you seats that fit.",
+    fields: [
+      h("Where you are now"),
+      f("Current firm", "text", { help: "Kept confidential. We never contact your firm or share your name with it." }),
+      f("Firm type", "select", { options: ["RIA", "Hybrid RIA", "Multi-family office", "Broker-dealer / IBD", "Wirehouse", "Bank or trust", "Other"] }),
+      f("Your role", "select", { required: true, options: ADVISOR_ROLES }),
+      f("Years in the industry", "number"),
+      f("Licenses and designations", "multiselect", { options: LICENSES }),
+      f("Custodian or platform you use now", "multiselect", { options: CUSTODIANS }),
+      h("Your book"),
+      f("Assets you manage", "select", { required: true, options: BOOK }),
+      f("Households you serve", "number"),
+      f("Revenue, last 12 months (range)", "select", { options: ["Under $250K", "$250K–$500K", "$500K–$1M", "$1M–$2M", "Over $2M"] }),
+      f("How much of your book do you expect to follow you?", "select", { options: ["Under 50%", "50–75%", "75–90%", "Over 90%", "Not sure"], help: "An estimate only. Never list client names." }),
+      f("Agreements you signed (Broker Protocol, non-solicit, non-compete)", "textarea", { help: "What they say in a sentence or two. No copies needed yet." }),
+      f("Any disclosures on your U4 / BrokerCheck?", "yesno", { help: "Firms check anyway, so it helps to know first." }),
+      h("What you want next"),
+      f("Role you want", "select", { required: true, options: ADVISOR_ROLES }),
+      f("Firm types you'd consider", "multiselect", { options: ["RIA", "Hybrid RIA", "Multi-family office", "Broker-dealer / IBD", "Wirehouse", "Bank or trust", "Starting my own firm"] }),
+      f("Where you'd like to work (or remote)", "text"),
+      f("Pay model you want", "multiselect", { options: ["Salary + bonus", "Revenue share / payout %", "Equity or partnership track", "Transition package / forgivable note", "Not sure yet"] }),
+      f("Pay you'd need to move (range)", "text"),
+      f("Transition support you'd need", "textarea", { help: "e.g. paperwork team, licensing costs, marketing" }),
+      f("Why are you thinking about a move?", "textarea"),
+      f("How soon?", "select", { options: ["As soon as possible", "Within 3 months", "3–6 months", "6–12 months", "Just exploring"] }),
+      f("Firms we must never share your profile with", "textarea", { help: "Your current firm is always on this list." }),
+      f("We share your profile with a firm only after you OK that firm by name.", "heading"),
+    ] },
+  candidate_onboarding: { kind: "candidate_onboarding", title: "OK to share your profile", intro: "Which firms we may introduce you to, and what we may share with them.",
+    fields: [
+      f("Firms you OK us to share your profile with", "textarea", { required: true, help: "One per line. We share with these firms only." }),
+      f("What we may share", "multiselect", { required: true, options: ["Your name", "Current firm", "Assets you manage (range)", "Licenses and designations", "Resume", "Pay you'd need"] }),
+      f("Anything we must not share", "textarea"),
+      f("I agree you may share my profile with the firms above, and only those firms. I can take this back at any time.", "consent", { required: true }),
+    ] },
+};
 export const FORM_TEMPLATES: Record<FirmTypeKey, Record<FormKind, FormTemplate>> = { ...FORM_TEMPLATES_BASE, recruiter: RECRUITER_FORMS, agency: FORM_TEMPLATES_BASE.ria };
 
 export const formTemplate = (firmType: string | null | undefined, kind: FormKind): FormTemplate => {
@@ -239,12 +287,13 @@ export const formTemplate = (firmType: string | null | undefined, kind: FormKind
 };
 
 /** Public link slug: firm name + kind + short random. */
-export const formSlug = (firmName: string, kind: FormKind) =>
+export const formSlug = (firmName: string, kind: string) =>
   `${firmName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "firm"}-${kind}-${Math.random().toString(36).slice(2, 7)}`;
 
 /** Required answers that are missing (headings never count). */
 export function missingRequired(fields: FormField[], answers: Record<string, unknown>): string[] {
-  return fields.filter((x) => x.required && x.type !== "heading").filter((x) => {
+  if (hasAudiences(fields) && !answers[AUDIENCE_KEY]) return ["Are you hiring, or an advisor?"];
+  return fieldsFor(fields, answers[AUDIENCE_KEY]).filter((x) => x.required && x.type !== "heading").filter((x) => {
     const v = answers[x.id];
     return v == null || v === "" || v === false || (Array.isArray(v) && v.length === 0);
   }).map((x) => x.label);
@@ -254,7 +303,7 @@ export function missingRequired(fields: FormField[], answers: Record<string, unk
 // meeting ({form_link} in the approved confirmation). CMS: the beneficiary chooses the product types to discuss;
 // signed SOAs and sales-call recordings are kept 6 years (CY2027 rule, from Oct 1 2026). No 48-hour wait for 2027 plan years. Kept apart from FormKind so activation's
 // three standard forms stay as they are.
-export type AnyFormKind = FormKind | "soa";
+export type AnyFormKind = FormKind | "soa" | CandidateFormKind;
 export const SOA_KIND = { k: "soa" as const, l: "Medicare Scope of Appointment", hint: "Signed before a Medicare sales meeting: the plan types the person agrees to discuss." };
 const soaField = (id: string, label: string, type: FieldType, extra: Partial<FormField> = {}): FormField => ({ id, label, type, ...extra });
 export const SOA_TEMPLATE: { kind: "soa"; title: string; intro: string; fields: FormField[] } = {
@@ -273,3 +322,67 @@ export const SOA_TEMPLATE: { kind: "soa"; title: string; intro: string; fields: 
     soaField("consent", "I agree to discuss the products checked above. I understand this is not an enrollment.", "consent", { required: true }),
   ],
 };
+
+/** The starting template for any form card (standard, candidate or SOA). */
+export function anyFormTemplate(firmType: string | null | undefined, kind: AnyFormKind): { title: string; intro: string; fields: FormField[] } {
+  if (kind === "soa") return JSON.parse(JSON.stringify(SOA_TEMPLATE));
+  if (kind === "candidate_intake" || kind === "candidate_onboarding") return JSON.parse(JSON.stringify(CANDIDATE_FORMS[kind]));
+  return formTemplate(firmType, kind);
+}
+
+// ── Two-path forms (Dec 30 2026, Niko) ─────────────────────────────────────────────────────────────────────
+export const AUDIENCE_KEY = "_aud";
+export const AUDIENCE_LABEL: Record<Audience, string> = { firm: "A firm hiring advisors", candidate: "An advisor exploring a move" };
+export const hasAudiences = (fields: FormField[]) => fields.some((x) => x.audience === "firm" || x.audience === "candidate");
+/** The questions this person sees: everyone's, plus their path's once they've picked one. */
+export function fieldsFor(fields: FormField[], aud: unknown): FormField[] {
+  if (!hasAudiences(fields)) return fields;
+  return fields.filter((x) => !x.audience || x.audience === aud);
+}
+/** Answers saved as { id: { q, a } }, only for questions on the person's path, plus which path they picked. */
+export function labelAnswers(fields: FormField[], answers: Record<string, unknown>): Record<string, { q: string; a: unknown; k?: string }> {
+  const out: Record<string, { q: string; a: unknown; k?: string }> = {};
+  const aud = answers[AUDIENCE_KEY] as Audience | undefined;
+  if (hasAudiences(fields) && (aud === "firm" || aud === "candidate")) out[AUDIENCE_KEY] = { q: "I am…", a: AUDIENCE_LABEL[aud], k: aud };
+  for (const x of fieldsFor(fields, aud)) {
+    const v = answers[x.id];
+    if (x.type === "heading" || v == null || v === "" || (Array.isArray(v) && !v.length)) continue;
+    out[x.id] = { q: x.label, a: v };
+  }
+  return out;
+}
+
+const norm = (t: string) => t.toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+/** Questions that mean the same thing on the next form (booking → intake → setup). */
+const SAME: string[][] = [
+  ["firm name", "legal firm name"],
+  ["role you re hiring for", "role", "role you re hiring for or the role you want"],
+  ["office location or remote", "office location", "location or remote"],
+  ["book size you re hiring for", "minimum book the advisor should bring"],
+  ["your current firm", "current firm"],
+  ["role you want", "your role"],
+  ["assets you manage", "book size"],
+  ["where you d like to work"],
+  ["how soon"],
+];
+const groupOf = (label: string) => { const n = norm(label); return SAME.findIndex((g) => g.includes(n)); };
+/** Answers from earlier forms that fit this form's questions (same question, or one that means the same).
+ *  Choices are only carried when they're still a valid option. Later forms win over earlier ones. */
+export function carryAnswers(fields: FormField[], earlier: { answers: Record<string, { q: string; a: unknown }> }[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const x of fields) {
+    if (x.type === "heading" || x.type === "consent") continue;
+    const n = norm(x.label), g = groupOf(x.label);
+    for (const s of earlier) {
+      const hit = Object.values(s.answers || {}).find((e) => e && typeof e === "object" && e.q && (norm(e.q) === n || (g >= 0 && groupOf(e.q) === g)));
+      if (!hit || hit.a == null || hit.a === "") continue;
+      let v: unknown = hit.a;
+      if (x.type === "select") { if (typeof v !== "string" || !(x.options || []).includes(v)) continue; }
+      else if (x.type === "multiselect") { const arr = (Array.isArray(v) ? v : [v]).filter((o) => (x.options || []).includes(String(o))); if (!arr.length) continue; v = arr; }
+      else if (x.type === "number" || x.type === "currency") { const num = Number(String(v).replace(/[^0-9.]/g, "")); if (!Number.isFinite(num) || String(v).trim() === "") continue; v = num; }
+      else if (typeof v !== "string" && typeof v !== "number") continue;
+      out[x.id] = v; break;
+    }
+  }
+  return out;
+}

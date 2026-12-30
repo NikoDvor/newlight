@@ -7,7 +7,8 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useFirm } from "./firmCtx";
 import { PageHeader, card, db, inputCls, NotReady } from "./firmUi";
 import { FormFieldsEditor, FormRenderer } from "@/components/firm/FormFieldsEditor";
-import { formKindsFor, formTemplate, formSlug, SOA_KIND, SOA_TEMPLATE, type AnyFormKind, type FormKind, type FormField } from "@/lib/firmForms";
+import { RecruiterPaperwork } from "@/components/firm/RecruiterPaperwork";
+import { anyFormTemplate, formKindsFor, formSlug, SOA_KIND, type AnyFormKind, type FormField } from "@/lib/firmForms";
 
 interface FormRow { id: string; kind: AnyFormKind; title: string; intro: string | null; slug: string; fields: FormField[]; active: boolean }
 interface Sub { id: string; form_id: string; contact_name: string | null; email: string | null; phone: string | null; answers: Record<string, { q: string; a: any }>; created_at: string }
@@ -40,7 +41,7 @@ export default function FirmForms() {
   const row = rows?.find((r) => r.kind === kind);
   useEffect(() => {
     if (rows === null) return;
-    const t = row || (kind === "soa" ? SOA_TEMPLATE : formTemplate(firm.firm_type, kind as FormKind));
+    const t = row || anyFormTemplate(firm.firm_type, kind);
     setDraft({ title: t.title, intro: t.intro || "", fields: t.fields });
     setDirty(false);
   }, [rows, row, kind, firm.firm_type]);
@@ -54,7 +55,7 @@ export default function FirmForms() {
     const payload = { client_id: firm.id, kind, title: draft.title, intro: draft.intro || null, fields: draft.fields, updated_by: user?.id, updated_at: new Date().toISOString() };
     const { error } = row
       ? await db.from("firm_forms").update(payload).eq("id", row.id)
-      : await db.from("firm_forms").insert({ ...payload, slug: formSlug(firm.business_name, kind as FormKind) });
+      : await db.from("firm_forms").insert({ ...payload, slug: formSlug(firm.business_name, kind) });
     setSaving(false);
     if (error) return toast.error(error.message);
     setDirty(false); toast.success(row ? "Saved" : "Saved and published"); load();
@@ -66,10 +67,18 @@ export default function FirmForms() {
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Forms & Booking" sub="The questions you ask at each step. Pick a form, change the questions, then Save." />
       {firm.firm_type === "recruiter" && (
-        <p className="mb-3 text-xs text-white/55">Your process: <b className="text-white/80">Intro call</b> (booking questions) → <b className="text-white/80">Job intake</b> → fee agreement → <b className="text-white/80">New client setup</b>.</p>
+        <p className="mb-3 text-xs text-white/55">One booking link for everyone. <b className="text-white/80">Hiring firms:</b> intro call → Job intake → fee agreement + first payment → New client setup. <b className="text-white/80">Advisors:</b> intro call → Advisor intake → OK to share profile. Answers carry forward from one form to the next.</p>
       )}
-      <div className="mb-4 grid gap-2 sm:grid-cols-3">
-        {[...kinds, ...(firm.firm_type === "insurance" || firm.firm_type === "hybrid" ? [{ ...SOA_KIND, when: "Fill it from the prospect before the sales meeting." }] : [])].map((k) => {
+      {(() => {
+        const all = [...kinds, ...(firm.firm_type === "insurance" || firm.firm_type === "hybrid" ? [{ ...SOA_KIND, when: "Fill it from the prospect before the sales meeting.", side: undefined }] : [])];
+        const groups = firm.firm_type === "recruiter"
+          ? [{ t: "Both", list: all.filter((k) => !k.side) }, { t: "Hiring firms", list: all.filter((k) => k.side === "firm") }, { t: "Advisors", list: all.filter((k) => k.side === "candidate") }]
+          : [{ t: "", list: all }];
+        return groups.map((g) => (
+      <div key={g.t} className="mb-3">
+        {g.t && <p className="mb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">{g.t}</p>}
+      <div className="grid gap-2 sm:grid-cols-3">
+        {g.list.map((k) => {
           const live = rows?.find((r) => r.kind === k.k);
           return (
             <button key={k.k} onClick={() => { if (dirty && !window.confirm("You have changes that aren't saved. Leave this form?")) return; setKind(k.k); setPreview(false); }} className={`text-left rounded-xl border p-3 ${kind === k.k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,96%,60%,.12)]" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}>
@@ -80,7 +89,10 @@ export default function FirmForms() {
           );
         })}
       </div>
-      {(() => { const k = [...kinds, { ...SOA_KIND, when: "" }].find((x) => x.k === kind); return k?.when ? <p className="mb-3 text-[11px] text-white/50">Where it shows: {k.when}</p> : null; })()}
+      </div>
+        ));
+      })()}
+      {(() => { const k = [...kinds, { ...SOA_KIND, when: "" }].find((x) => x.k === kind) as { when?: string } | undefined; return k?.when ? <p className="mb-3 text-[11px] text-white/50">Where it shows: {k.when}</p> : null; })()}
       {kind === "booking" && meetSlug && (
         <div className={`${card} p-3 mb-2 flex flex-wrap items-center gap-2`}>
           <span className="text-[11px] text-white/55 w-full">Your booking page (they pick a time and answer these questions)</span>
@@ -95,6 +107,13 @@ export default function FirmForms() {
           <Input readOnly value={link} className={`flex-1 text-xs ${inputCls}`} />
           <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { navigator.clipboard.writeText(link); toast.success("Link copied"); }}><Copy className="h-3.5 w-3.5 mr-1" /> Copy</Button>
           <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => window.open(link, "_blank", "noopener")}><ExternalLink className="h-3.5 w-3.5 mr-1" /> Open</Button>
+        </div>
+      )}
+      {firm.firm_type === "recruiter" && kind === "onboarding" && (
+        <div className={`${card} p-4 mb-3`}>
+          <p className="text-sm font-semibold text-white">Your agreements and payment</p>
+          <p className="mb-3 text-[11px] text-white/55">A hiring firm is won once the fee agreement is signed and the first payment arrives. Keep your templates and wire instructions here, then attach the signed copy and the wire confirmation on the deal (Step &amp; records).</p>
+          <RecruiterPaperwork clientId={firm.id} editable />
         </div>
       )}
       {draft && (
@@ -121,13 +140,13 @@ export default function FirmForms() {
                 <textarea value={draft.intro} onChange={(e) => edit({ ...draft, intro: e.target.value })} rows={2} className={`mt-1 w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} placeholder="Intro text" />
               </label>
               <p className="mt-4 mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/50">Questions</p>
-              <FormFieldsEditor fields={draft.fields} onChange={(fields) => edit({ ...draft, fields })} />
+              <FormFieldsEditor fields={draft.fields} twoPath={firm.firm_type === "recruiter" && kind === "booking"} onChange={(fields) => edit({ ...draft, fields })} />
             </>
           )}
           <div className="sticky bottom-0 mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-[hsla(218,42%,9%,.95)] py-2">
             <Button onClick={save} disabled={saving || (!dirty && !!row)} className="bg-[hsl(211,96%,55%)]">{saving ? "Saving…" : row ? "Save" : "Save and publish"}</Button>
             <span className={`text-[11px] ${dirty ? "text-amber-200" : "text-white/40"}`}>{dirty ? "Changes not saved yet" : row ? "All changes saved" : "Not published yet"}</span>
-            <Button variant="ghost" className="ml-auto text-white/50" onClick={() => { if (!window.confirm("Go back to the original questions? Your edits on this form are replaced (until you Save, nothing changes).")) return; const t = kind === "soa" ? SOA_TEMPLATE : formTemplate(firm.firm_type, kind); edit({ title: t.title, intro: t.intro, fields: t.fields }); }}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Start over from the template</Button>
+            <Button variant="ghost" className="ml-auto text-white/50" onClick={() => { if (!window.confirm("Go back to the original questions? Your edits on this form are replaced (until you Save, nothing changes).")) return; const t = anyFormTemplate(firm.firm_type, kind); edit({ title: t.title, intro: t.intro, fields: t.fields }); }}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Start over from the template</Button>
           </div>
         </div>
       )}
