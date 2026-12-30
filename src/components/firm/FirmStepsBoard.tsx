@@ -12,6 +12,7 @@ import FirmFillForm from "@/components/employee/FirmFillForm";
 import { stepEntries, stepsReport } from "@/lib/firmStepsReport";
 import type { ReactNode } from "react";
 import { CANDIDATE_STEPS, candidateCore, candidateStepOf, sideOf, type Side } from "@/lib/recruiterLists";
+import { currentSideFilter } from "@/lib/recruiterSide";
 
 const db = supabase as any;
 // Dec 30 2026 (Niko): recruiters get their own steps board too (Lead → … → Engaged).
@@ -168,11 +169,17 @@ export function FirmStepsReport() {
       .gte("changed_at", new Date(Date.now() - (days + 120) * 86400000).toISOString()).order("changed_at").limit(20000)
       .then(({ data }: any) => setLog(data || []), () => setLog([]));
   }, [on, days]);
+  // Dec 30 2026 (Niko): follows the recruiter's Hiring firms / Candidates switch (recruiterSide.ts).
+  const sideF = currentSideFilter();
+  const cand = scope?.firmType === "recruiter" && sideF?.side === "candidate";
+  const shownStages: string[] = cand ? [...CANDIDATE_STEPS] : stages;
+  const coreOf = (s: string) => (cand ? candidateCore(s) : firmCoreStage(scope?.firmType, stages, s));
   const rows = useMemo(() => {
-    if (!log || !stages.length) return [];
-    const entries = stepEntries(log, (core) => stepForCore(scope?.firmType, stages, core));
-    return stepsReport(stages, entries, new Date(Date.now() - days * 86400000), new Date());
-  }, [log, stages, days, scope?.firmType]);
+    if (!log || !shownStages.length) return [];
+    const own = sideF?.ids ? log.filter((r: any) => sideF.ids!.leads.has(r.row_id)) : log;
+    const entries = stepEntries(own, (core) => (cand ? candidateStepOf({ pipeline_stage: core }) : stepForCore(scope?.firmType, stages, core)));
+    return stepsReport(shownStages, entries, new Date(Date.now() - days * 86400000), new Date());
+  }, [log, stages, days, scope?.firmType, cand, sideF?.ids]);
   if (!on) return null;
   return (
     <div className="mb-4 rounded-2xl border border-white/10 bg-[hsla(218,42%,9%,.9)] p-4">
@@ -189,7 +196,7 @@ export function FirmStepsReport() {
             <thead className="text-white/45"><tr><th className="py-1 text-left">Step</th><th className="text-right">Entered</th><th className="text-right">Moved on</th><th className="text-right">Conversion</th><th className="text-right">Median days</th></tr></thead>
             <tbody>{rows.map((r) => (
               <tr key={r.step} className="border-t border-white/5">
-                <td className="py-1.5">{r.step} <span className="text-[10px] text-white/35">{firmCoreStage(scope?.firmType, stages, r.step)}</span></td>
+                <td className="py-1.5">{r.step} <span className="text-[10px] text-white/35">{coreOf(r.step)}</span></td>
                 <td className="text-right">{r.entered}</td><td className="text-right">{r.conversion == null ? "—" : r.movedOn}</td>
                 <td className="text-right">{r.conversion == null ? "—" : `${Math.round(r.conversion * 100)}%`}</td>
                 <td className="text-right">{r.medianDays == null ? "—" : r.medianDays.toFixed(1)}</td>
