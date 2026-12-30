@@ -6,12 +6,15 @@ import { isSalesperson } from "@/lib/firmModules";
 import { RepScorecard } from "@/components/employee/RepScorecard";
 import { MeetingsNeedingOutcomeCard } from "@/components/employee/MeetingOutcomeSheet";
 import { YourForms } from "@/components/employee/YourForms";
+import { FirmTodos } from "@/components/firm/FirmTodos";
 
 export function FirmOwnerWork() {
   const s = useFirmSession();
-  if (!s?.sells || (s.position && isSalesperson(s.position))) return null;
+  if (s?.position && isSalesperson(s.position)) return null;
+  if (!s?.sells) return <div className="mx-auto mb-4 max-w-7xl"><FirmTodos /></div>;
   return (
     <div className="mx-auto mb-4 max-w-7xl space-y-4">
+      <FirmTodos />
       <RepScorecard />
       <MeetingsNeedingOutcomeCard />
       <YourForms />

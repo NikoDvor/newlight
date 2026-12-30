@@ -6,6 +6,7 @@ import { monthReport, monthReportHtml } from "@/lib/firmMonthReport";
 import { currentBrand } from "@/lib/firmBrand";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { ModuleCompliancePanel } from "@/components/compliance/ModuleCompliancePanel";
+import { LinkedInPostVault } from "@/components/firm/LinkedInPostVault";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CheckCircle2, Circle, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -74,7 +75,8 @@ export function ChannelProfiles({ channel }: { channel: "gbp" | "linkedin" }) {
   return (
     <div className="space-y-6">
       <NewLightHero title={gbp ? "Google Business Profile" : "LinkedIn"} subtitle={gbp ? "Each office's listing: verified, posting and collecting reviews within your policy." : "The company page and each advisor's profile, kept active with approved posts."} />
-      <DoneForYou does="we add, claim and verify each listing and page, and keep them posting." you="approving posts in the Approval Queue." />
+      <DoneForYou does="we add, claim and verify each listing and page, and keep them posting." you={gbp ? "approving posts in the Approval Queue." : "reviewing each post below (Good, Not good or Edit it myself) by Sunday at 5 PM."} />
+      {!gbp && <LinkedInPostVault />}
       <ModuleCompliancePanel key={channel} module={gbp ? "gbp" : "linkedin"} title={gbp ? "Google Business Profile posts & review replies" : "LinkedIn posts & profiles"} />
       <Box>
         <H>{gbp ? "Add a listing" : "Add a page or profile"}</H>

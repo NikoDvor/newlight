@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Copy, KeyRound, Loader2, Radar, RefreshCw } from "lucide-react";
@@ -126,7 +127,9 @@ export function SignalLeadsPanel({ clientId, canManage }: { clientId: string; ca
 
       <PasteListPanel clientId={clientId} onImported={load} />
 
-      {canManage && (
+      {/* Dec 30 2026 (Niko): the import key is set-up plumbing NewLight handles; only staff managing the account see it
+          (a new key would stop his nightly Claude task until the task is updated). */}
+      {canManage && !!getAccountScope()?.asUserId && (
         <div className={card}>
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-white"><KeyRound className="h-4 w-4" />Connect the Claude pull</p>
           <p className="mt-1 text-[12px] text-white/55">The morning pull runs in this account's own Claude with its AdvizorPro connector and posts to the import link with this key. Only a fingerprint of the key is stored.</p>

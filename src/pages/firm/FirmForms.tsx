@@ -107,11 +107,11 @@ export default function FirmForms() {
             <span className="text-[11px] text-white/45">{preview ? "What the other person sees." : "Name, email and phone are always asked first, so you don't need to add them."}</span>
           </div>
           {preview ? (
-            <div className="rounded-xl bg-white p-5 text-slate-900">
+            <div data-no-backing style={{ textShadow: "none" }}><div className="rounded-xl bg-white p-5 text-slate-900">
               <p className="text-lg font-bold">{draft.title}</p>
               {draft.intro && <p className="mt-1 text-sm text-slate-600">{draft.intro}</p>}
               <div className="mt-4"><FormRenderer fields={draft.fields} answers={{}} onAnswer={() => {}} disabled /></div>
-            </div>
+            </div></div>
           ) : (
             <>
               <label className="block text-[11px] text-white/55">Form title

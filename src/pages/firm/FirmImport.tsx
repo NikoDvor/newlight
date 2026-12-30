@@ -1,4 +1,5 @@
 import { CrmHubCard } from "@/components/firm/CrmHubCard";
+import { LoxoConnectCard } from "@/components/firm/LoxoConnectCard";
 import { DoneForYou } from "@/components/firm/DoneForYou";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
@@ -112,6 +113,8 @@ export default function FirmImport() {
       </div>
       {!recruiter && <WealthboxCard firmId={firm.id} />}
       {!recruiter && <CrmHubCard firmId={firm.id} />}
+      {/* Dec 30 2026 (Niko): a recruiter's connected Loxo shows here as his CRM (status, last sync, Sync now). */}
+      {recruiter && <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4"><p className="mb-2 text-sm font-semibold text-white">Your CRM: Loxo</p><LoxoConnectCard clientId={firm.id} inputCls="border-white/15 bg-black/30 text-white" /></div>}
       <FeedCard firmId={firm.id} provider={provider} side={recruiter ? side : null} />
       <p className="mt-3 text-[11px] text-white/35">Import by file or by a daily link works with any CRM. Two-way sync: HubSpot, Pipedrive, Wealthbox, and any CRM through Zapier or Make.</p>
     </div>
