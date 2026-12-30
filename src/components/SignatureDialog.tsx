@@ -80,23 +80,23 @@ export function SignatureDialog({
   const updateItem = (id: string, k: keyof DocItem, v: string) =>
     setItems(items.map((i) => (i.id === id ? { ...i, [k]: v } : i)));
 
-  const startDraw = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    drawing.current = true;
-    const c = canvasRef.current!;
-    const ctx = c.getContext("2d")!;
-    ctx.strokeStyle = "hsl(var(--primary))";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    const rect = c.getBoundingClientRect();
-    ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+  // Dec 29 2026: finger, pen or mouse (pointer events), scaled to the canvas so the line lands under the finger.
+  const padPoint = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const c = e.currentTarget; const r = c.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * c.width, y: ((e.clientY - r.top) / r.height) * c.height };
   };
-  const moveDraw = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const startDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    drawing.current = true;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const ctx = e.currentTarget.getContext("2d")!;
+    ctx.strokeStyle = "#3b82f6"; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.beginPath();
+    const pt = padPoint(e); ctx.moveTo(pt.x, pt.y);
+  };
+  const moveDraw = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!drawing.current) return;
-    const c = canvasRef.current!;
-    const ctx = c.getContext("2d")!;
-    const rect = c.getBoundingClientRect();
-    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
-    ctx.stroke();
+    const ctx = e.currentTarget.getContext("2d")!;
+    const pt = padPoint(e); ctx.lineTo(pt.x, pt.y); ctx.stroke();
     setDrawn(true);
   };
   const endDraw = () => { drawing.current = false; };
@@ -292,10 +292,8 @@ export function SignatureDialog({
                   width={600}
                   height={140}
                   className="w-full border border-border rounded bg-white/[0.02] cursor-crosshair"
-                  onMouseDown={startDraw}
-                  onMouseMove={moveDraw}
-                  onMouseUp={endDraw}
-                  onMouseLeave={endDraw}
+                  style={{ touchAction: "none" }}
+                  onPointerDown={startDraw} onPointerMove={moveDraw} onPointerUp={endDraw} onPointerCancel={endDraw} onPointerLeave={endDraw}
                 />
                 <div className="flex justify-end">
                   <Button size="sm" variant="ghost" onClick={clearDraw}>Clear</Button>

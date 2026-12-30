@@ -168,3 +168,6 @@
 - Pay & Sign (3) counts as done for `no_charge` as well as `paid_signed`, so Activation Meeting (4) opens after a sign-only close.
 - The client-facing Pay now switch only shows when Form 2 allowed it; never show it by default.
 - Recruiter Dialer columns (Dec 29 2026, Niko): recruiter accounts get their own columns in BDRDialer (RECRUITER_COLS): #, Lead (tier, platforms, why-now, lane chip), Outcome (right after the name so phones reach it), Contacts (firm main line + decision makers with tappable mobile/office numbers; candidates' own numbers, email, LinkedIn), Role & fit (recruiterFit in src/lib/signalDetail.ts, tested: role/pay/posted/source/advisors lost; ownership/growth/clients/founded; current firm/tenure/experience/designations/licenses/prior firm/search), Location, AUM, Staff, Calls, Called, Notes. Front Desk, Website and Booking Sys stay on NewLight's and other firms' Dialers only.
+
+## Signature pads (Dec 29 2026)
+- Every signature canvas (PaySign, SignatureDialog, ProposalView, ClientCloseAndSign) uses pointer events + `touchAction: none`, scales the point to the canvas size, and draws blue (#3b82f6, width 3, round). Never go back to mouse-only handlers.
