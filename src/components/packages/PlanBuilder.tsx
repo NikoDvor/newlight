@@ -244,7 +244,7 @@ function DealSwitches({ value, set }: { value: PlanState; set: (p: Partial<PlanS
       <span className={`relative h-5 w-9 shrink-0 rounded-full transition ${on ? "bg-sky-500" : "bg-white/15"}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition ${on ? "left-[18px]" : "left-0.5"}`} /></span>
     </button>
   );
-  const payment = value.payment !== false, agreement = value.agreement !== false, recurring = value.recurring !== false, tax = !!value.taxOn, wire = value.setupWire === true, choice = value.clientPaymentChoice === true;
+  const payment = value.payment !== false, agreement = value.agreement !== false, recurring = value.recurring !== false, tax = !!value.taxOn, wire = value.setupWire === true;
   return (
     <div className="space-y-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
       <div className="text-[11px] uppercase tracking-wider text-white/50">Payment & agreement</div>
@@ -253,7 +253,6 @@ function DealSwitches({ value, set }: { value: PlanState; set: (p: Partial<PlanS
         {row("Service agreement", agreement ? "They sign the service agreement" : "Nothing to sign", agreement, () => set({ agreement: !agreement }))}
         {row("Recurring fee", recurring ? "Monthly / commission after setup" : "Setup only — one-time", recurring, () => set({ recurring: !recurring }))}
         {row("Sales tax", tax ? "Added on top of every charge" : "No tax", tax, () => set({ taxOn: !tax }))}
-        {payment && row("Client can turn payment off", choice ? "They see a Pay now switch on Pay & Sign (3) and can sign only" : "Off: they must pay on Pay & Sign (3)", choice, () => set({ clientPaymentChoice: !choice }))}
         {payment && value.cadence !== "annual" && row("Setup by wire", wire ? "They pay the setup by bank wire" : "Off: they pay the setup by card on Pay & Sign", wire, () => set({ setupWire: !wire }))}
       </div>
       {payment && wire && value.cadence !== "annual" && <p className="text-[11px] text-amber-200/80">Wire: the deal isn't paid until the wire arrives and you mark it received (Billing). Activation Meeting (4) stays locked until then.</p>}

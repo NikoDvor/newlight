@@ -586,8 +586,8 @@ export default function PaySign() {
           </Card>
         )}
 
-        {/* Dec 29 2026 (Niko): the client's own "Pay now" switch, only when Onboarding Prep (2) allowed it. */}
-        {!bothDone && !signed && terms.client_payment_choice && !(isPkg && packagePayDone(ctx?.package_plan)) && !invoicePaid && (
+        {/* Dec 29 2026 (Niko): the client's own "Pay now" switch, on every agreement, on by default. */}
+        {!bothDone && !signed && !(isPkg && packagePayDone(ctx?.package_plan)) && !invoicePaid && (
           <Card className="p-4 mb-6">
             <button type="button" disabled={payToggleBusy} onClick={() => setPayment(!needPay)} className="flex w-full items-center justify-between gap-3 text-left disabled:opacity-50">
               <span><span className="block text-sm font-semibold">Pay now</span>
