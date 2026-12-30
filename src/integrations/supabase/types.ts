@@ -23380,6 +23380,14 @@ export type Database = {
         Returns: Json
       }
       firm_intake_new_token: { Args: { p_source_id: string }; Returns: string }
+      firm_linkedin_review_todos: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      firm_linkedin_todos_close: {
+        Args: { p_client_id: string }
+        Returns: number
+      }
       firm_log_data_export: {
         Args: { p_client_id: string; p_rows: number; p_tables: number }
         Returns: undefined
@@ -23427,6 +23435,17 @@ export type Database = {
           zoom_join_url: string
         }[]
       }
+      firm_my_todos: {
+        Args: { p_user_id?: string }
+        Returns: {
+          created_at: string
+          due_on: string
+          id: string
+          notes: string
+          title: string
+          urgent: boolean
+        }[]
+      }
       firm_noshows_to_rebook: {
         Args: { p_client_id: string; p_user?: string }
         Returns: {
@@ -23468,6 +23487,10 @@ export type Database = {
           _slug_or_id: string
           _starts_at: string
         }
+        Returns: string
+      }
+      firm_public_book_answers: {
+        Args: { _answers: Json; _event_id: string }
         Returns: string
       }
       firm_reassign_leads: {
@@ -23580,6 +23603,7 @@ export type Database = {
           member_id: string
         }[]
       }
+      firm_todo_done: { Args: { p_id: string }; Returns: undefined }
       firm_transfer_owner: {
         Args: {
           p_client_id: string
@@ -23645,6 +23669,10 @@ export type Database = {
           _ends_at: string
           _starts_at: string
         }[]
+      }
+      get_public_firm_booking_form: {
+        Args: { _slug_or_id: string }
+        Returns: Json
       }
       get_public_firm_branding: { Args: { _slug_or_id: string }; Returns: Json }
       get_public_firm_calendar: {
@@ -24508,6 +24536,10 @@ export type Database = {
           p_item: string
           p_note?: string
         }
+        Returns: Json
+      }
+      svc_client_edit_post: {
+        Args: { p_id: string; p_note?: string; p_text: string }
         Returns: Json
       }
       svc_client_review: {
