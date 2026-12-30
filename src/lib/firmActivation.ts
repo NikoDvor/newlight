@@ -85,6 +85,9 @@ export interface Firm4State {
   // 7 · Phone, texting & email
   business_phone: string; text_number: string; a2p_owner: string; text_use: string; quiet_hours: string; email_domain: string;
   current_crm: string; crm_import: string; consent_source: string; dnc_list: string;
+  /** Dec 29 2026 (Niko): how the National Do Not Call registry is handled (DNC_CHOICES). Activate writes it to
+   *  firm_compliance_settings: business_only → calls_businesses_only; registered → SAN + last check date. */
+  dnc_choice?: DncChoice; dnc_san?: string; dnc_checked_on?: string;
   // Their software (Business & compliance stage)
   custodians: string; portfolio_tool: string; planning_tool: string; notetaker: string; esign_tool: string; calendar_tool: string;
   fmo_upline: string; carriers: string;
@@ -97,6 +100,23 @@ export interface Firm4State {
   two_step_method?: "email" | "sms";
   notes: string;
 }
+
+export type DncChoice = "" | "registered" | "will_register" | "business_only" | "not_now";
+/** The four Do Not Call choices, what each does in the app, and what it means for the firm. Not legal advice. */
+export const DNC_CHOICES: { k: Exclude<DncChoice, "">; l: string; does: string; means: string }[] = [
+  { k: "registered", l: "Already registered: enter the account number (SAN)",
+    does: "Numbers on the registry are blocked in the Dialer once the area-code lists are uploaded in Contact Rules. Everyone else can be called.",
+    means: "Safest choice. The lists must be downloaded and uploaded again every 31 days, or calls to personal numbers are blocked until they are." },
+  { k: "will_register", l: "Will sign up now (free for up to 5 area codes)",
+    does: "Until the lists are uploaded, the Dialer blocks calls to personal numbers (business numbers can still be called). It goes on their setup checklist.",
+    means: "Sign up at telemarketers.donotcall.gov (about 15 minutes, free for the first 5 area codes; more area codes cost a yearly fee). Then the same as \"Already registered\", including the 31-day refresh." },
+  { k: "business_only", l: "We only call businesses (no registry)",
+    does: "The Dialer stops checking the registry and lets every number be called, personal cell phones included. Their own do-not-contact list and opt-outs still apply.",
+    means: "They are confirming every call is to a business or is not a sales call. Recruiting calls to advisors about a job generally aren't sales calls, but if any call counts as telemarketing to someone on the registry, the risk is theirs: fines can reach tens of thousands of dollars per call, and people can sue for $500–$1,500 per call. Worth checking with their own attorney." },
+  { k: "not_now", l: "Decide later (do nothing for now)",
+    does: "The Dialer keeps blocking calls to personal numbers, including candidates' cell phones. Business numbers can still be called. It stays on their setup checklist.",
+    means: "No legal risk from the registry, but they can't call candidates on personal numbers from the app, and calls made outside the app aren't recorded or protected by its checks." },
+];
 
 export type ModuleAccessLevel = "view" | "approve" | "collaborate";
 const access = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, { status: "" as AccessStatus, by: "", date: "", note: "" }]));
@@ -116,7 +136,7 @@ export function emptyFirm4(): Firm4State {
     team: [], payout_approver: "",
     templates: templatesFor("ria"), playbook: starterPlaybook("ria"), forms: formsFor("ria"),
     business_phone: "", text_number: "", a2p_owner: "", text_use: "", quiet_hours: "9 PM – 8 AM their time", email_domain: "",
-    current_crm: "", crm_import: "", consent_source: "", dnc_list: "",
+    current_crm: "", crm_import: "", consent_source: "", dnc_list: "", dnc_choice: "", dnc_san: "", dnc_checked_on: "",
     custodians: "", portfolio_tool: "", planning_tool: "", notetaker: "", esign_tool: "", calendar_tool: "", fmo_upline: "", carriers: "", notes: "",
   };
 }
@@ -154,6 +174,11 @@ export function waitingItems(s: Firm4State): string[] {
     if (!s.team.length) out.push("Add your team");
     if (!s.a2p_owner) out.push("Register business texting (carrier A2P 10DLC)");
     if (!s.email_domain) out.push("Set up your email sending domain");
+    const dnc = s.dnc_choice || "";
+    if (!dnc) out.push("Choose how the National Do Not Call registry is handled");
+    else if (dnc === "will_register") out.push("Sign up for the National Do Not Call registry (telemarketers.donotcall.gov), then upload the area-code lists in Contact Rules");
+    else if (dnc === "registered" && !s.dnc_checked_on) out.push("Upload the Do Not Call registry area-code lists in Contact Rules");
+    else if (dnc === "not_now") out.push("Decide on the Do Not Call registry: calls to personal numbers stay blocked until then");
     if (s.current_crm && s.current_crm !== "None" && !s.crm_import) out.push(s.firm_type === "recruiter" ? `Export your candidates and clients from ${s.current_crm}` : `Export your clients from ${s.current_crm}`);
   }
   return out;

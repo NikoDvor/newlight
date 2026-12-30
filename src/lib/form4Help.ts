@@ -62,6 +62,9 @@ export const FORM4_HELP: Record<string, string> = {
   "Import plan": "How their existing contacts come in: an export they send, one we pull, or a fresh start.",
   "Where their contacts' consent came from": "How their existing contacts agreed to hear from them. Decides which contacts may be texted.",
   "Do-not-contact list": "People and numbers that must never be contacted. Honored on every channel at once.",
+  "National Do Not Call registry": "The government's list of personal numbers that don't want sales calls. Pick how the firm handles it; the note under the choice says what it does in the app and what it means for them. Activate applies it to Contact Rules.",
+  "Registry account number (SAN)": "The firm's subscription account number from telemarketers.donotcall.gov. Shown on that site after they sign in.",
+  "Lists last checked on": "The date they last downloaded their area-code lists. Calls to personal numbers are blocked 31 days after this date until they download again.",
   // Recruiter card
   "Daily floor": "The fewest business leads expected in the dialer by 8 AM on a dialing day (usually pulls per night × leads per pull, e.g. 2 × 20 = 40). If the morning list comes in under it, Jordan is notified and the account shows \"NewLight is currently handling this\".",
   "Email provider for job alerts": "Which email service gets their LinkedIn, Indeed and CFP Board job alerts. Their Claude connects to it (Gmail or Outlook connector) to read new alerts each night. Not sure? Leave it and ask in the meeting.",
