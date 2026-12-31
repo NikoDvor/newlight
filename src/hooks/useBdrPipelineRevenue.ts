@@ -83,7 +83,11 @@ export function useBdrPipelineRevenue(
           }
           return { data: out };
         })(),
-        clientId
+        // Dec 31 2026: inside a firm account the card is handed NewLight's internal id (AdminPipeline is reused). Never
+        // read NewLight's agency settings there: read the firm's own client row.
+        getAccountScope()?.clientId && getAccountScope()?.firmType !== "agency"
+          ? (supabase as any).from("clients").select("id,revenue_target,avg_deal_value").eq("id", getAccountScope()!.clientId).maybeSingle()
+          : clientId
           ? isNewLightInternal(clientId)
             // NewLight's own target lives in admin settings, not a sub-account (Dec 2026).
             ? (supabase as any).from("agency_settings").select("revenue_target,avg_deal_value").limit(1).maybeSingle()
@@ -107,7 +111,7 @@ export function useBdrPipelineRevenue(
         clientRes?.data?.revenue_target != null ? Number(clientRes.data.revenue_target) : null,
       );
       // Dec 31 2026: a firm account never borrows NewLight's $51,500 — unset is FIRM_UNSET (-1): 0 until the firm sets its own value.
-      const firmScope = !!clientId && !isNewLightInternal(clientId) && getAccountScope()?.firmType && getAccountScope()?.firmType !== "agency";
+      const firmScope = !!getAccountScope()?.clientId && !!getAccountScope()?.firmType && getAccountScope()?.firmType !== "agency";
       setSeedTicket(Number(clientRes?.data?.avg_deal_value) > 0 ? Number(clientRes.data.avg_deal_value) : firmScope ? -1 : null);
 
       const names: Record<string, string> = {};

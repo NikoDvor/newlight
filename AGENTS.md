@@ -246,3 +246,4 @@
 ## Firm AI Insights: no NewLight steps or numbers (Dec 31 2026)
 - RIA/Advisor/Hybrid/Insurance belts use src/lib/firmPipeline.ts (same stop ids as NewLight's PIPELINE, firm words per type; firmCellText relabels count lines). Never show NewLight packages, Calculator, Onboarding Prep or salesman pay in a firm. Recruiters keep recruiterPipeline.ts; the "agency" demo keeps PIPELINE.
 - Pipeline value: a firm with no clients.avg_deal_value uses FIRM_UNSET (-1) → $0 until set (never $51,500). Form 4 asks "What a new client is worth to them" → clients.avg_deal_value; firm owners/managers can also set it on the card.
+- AdminPipeline is reused as a firm's AI Insights and hands the revenue card NewLight's internal id. useBdrPipelineRevenue reads the firm's own clients row whenever getAccountScope() is a firm (never agency_settings); the card saves a firm's value to that firm.
