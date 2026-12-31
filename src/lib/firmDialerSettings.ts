@@ -8,6 +8,9 @@ export interface AdvancedOption { on: boolean; by?: string; at?: string; proof?:
 
 export interface DialerSettings {
   routing: "owner" | "round_robin" | "claim";
+  /** Dec 31 2026 (Niko): "own" (default) — a salesperson sees only leads assigned to them (plus unclaimed ones);
+   *  "team" — every salesperson sees the firm's whole list. Enforced in the database (private.firm_own_leads_ids). */
+  lead_visibility?: "own" | "team";
   reassign_minutes: number;
   speed_goal_minutes: number;
   alerts: { in_app: boolean; email: boolean; sms: boolean };
@@ -40,6 +43,7 @@ export function defaultDialer(firmType: string | null | undefined, teamSize = 1)
   const bd = t === "advisor" || t === "hybrid";
   return {
     routing: teamSize >= 3 ? "round_robin" : "owner",
+    lead_visibility: "own",
     reassign_minutes: ins ? 5 : 15,
     speed_goal_minutes: 5,
     alerts: { in_app: true, email: true, sms: false },

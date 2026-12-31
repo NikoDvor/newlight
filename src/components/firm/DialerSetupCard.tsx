@@ -35,6 +35,12 @@ export function DialerSetupCard({ value, onChange, firmType, by }: { value: Dial
             <option value="round_robin" className="bg-[hsl(220,35%,12%)]">Round robin across salespeople</option>
             <option value="claim" className="bg-[hsl(220,35%,12%)]">A shared list salespeople claim from</option>
           </select></label>
+        <label className="text-xs text-white/60">Who sees which leads
+          <select className={sel} value={value.lead_visibility || "own"} onChange={(e) => up({ lead_visibility: e.target.value as any })}>
+            <option value="own" className="bg-[hsl(220,35%,12%)]">Each salesperson sees only their own leads</option>
+            <option value="team" className="bg-[hsl(220,35%,12%)]">Every salesperson sees the whole team's leads</option>
+          </select>
+          <span className="mt-1 block text-[10.5px] text-white/40">Owners and managers always see everything. Unclaimed leads on a shared list stay visible so they can be claimed.</span></label>
         <label className="text-xs text-white/60">Speed goal (minutes to first call)
           <input type="number" min={1} max={120} className={sel} value={value.speed_goal_minutes} onChange={(e) => up({ speed_goal_minutes: Math.max(1, Number(e.target.value) || 5) })} /></label>
         <label className="text-xs text-white/60">Reassign if untouched after (minutes)

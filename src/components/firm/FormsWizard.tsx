@@ -7,6 +7,9 @@ import { supabase } from "@/integrations/supabase/client";
 import FirmFillForm from "@/components/employee/FirmFillForm";
 import FirmCloseChecklist from "@/components/employee/FirmCloseChecklist";
 import { formKindsFor } from "@/lib/firmForms";
+import { getAccountScope } from "@/lib/accountScope";
+import { useFirmSession } from "@/lib/firmTeam";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 const db = supabase as any;
 interface Lead { id: string; business_name: string | null; owner_name: string | null; email: string | null; phone: string | null; signal_lane: string | null; pipeline_stage: string | null; firm_step: string | null; close_record: Record<string, any> | null }
@@ -14,6 +17,10 @@ interface Step { key: string; title: string; moves: string; done: boolean; form?
 
 export function FormsWizard({ firmType }: { firmType: string | null }) {
   const kinds = formKindsFor(firmType);
+  // Dec 31 2026: a salesperson (or an admin viewing as one) picks from their own leads only, never the whole firm's.
+  const session = useFirmSession();
+  const { user } = useWorkspace();
+  const onlyMine = getAccountScope()?.asUserId || (!session.canManageTeam ? user?.id || null : null);
   const info = (k: string) => kinds.find((x) => x.k === k);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Lead[]>([]);
@@ -24,12 +31,13 @@ export function FormsWizard({ firmType }: { firmType: string | null }) {
   useEffect(() => {
     const t = setTimeout(async () => {
       let qb = db.from("nl_bdr_leads").select("id, business_name, owner_name, email, phone, signal_lane, pipeline_stage, firm_step, close_record").is("released_at", null).order("updated_at", { ascending: false }).limit(8);
+      if (onlyMine) qb = qb.eq("user_id", onlyMine);
       if (q.trim()) qb = qb.or(`business_name.ilike.%${q.trim().replace(/[%,()]/g, "")}%,owner_name.ilike.%${q.trim().replace(/[%,()]/g, "")}%`);
       const { data } = await qb;
       setHits((data || []) as Lead[]);
     }, 250);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, onlyMine]);
 
   const reload = useCallback(async (id: string) => {
     const [{ data: l }, { data: subs }, { data: forms }] = await Promise.all([

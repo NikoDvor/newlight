@@ -55,22 +55,76 @@ export const RECRUITER_CANDIDATE_OBJECTIONS: Record<string, string> = {
   r_location: "Family or location",
 };
 
+
+// Dec 31 2026 (Niko, readiness): RIA, Advisor, Hybrid and Insurance accounts lose households and policyholders, not
+// marketing clients. Same idea as the recruiter lists: their own keys (f_…), shared went_silent/other.
+export const FIRM_CLIENT_LOST: Record<string, string> = {
+  f_staying: "Staying with their current advisor",
+  f_fees: "Fees too high",
+  f_not_ready: "Not ready to move money yet",
+  f_too_small: "Too small for our minimums",
+  f_spouse_no: "Spouse or partner said no",
+  f_trust: "Didn't trust the plan yet",
+  f_risk: "Worried about market risk",
+  f_chose_other: "Chose another firm",
+  f_diy: "Wants to do it themselves",
+  f_timing: "Bad timing",
+  went_silent: "Went silent",
+  other: "Other",
+};
+export const INSURANCE_LOST: Record<string, string> = {
+  i_premium: "Premium too high",
+  i_has_coverage: "Already has coverage",
+  i_other_carrier: "Went with another agent or carrier",
+  i_declined: "Didn't qualify / declined by carrier",
+  i_spouse_no: "Spouse or partner said no",
+  i_not_needed: "Doesn't think they need it",
+  i_health_exam: "Didn't want the medical exam",
+  i_timing: "Bad timing",
+  went_silent: "Went silent",
+  other: "Other",
+};
+export const FIRM_CLIENT_OBJECTIONS: Record<string, string> = {
+  f_o_advisor: "I already have an advisor",
+  f_o_fees: "What do you charge? Too much",
+  f_o_diy: "I can do this myself",
+  f_o_market: "Waiting for the market",
+  f_o_spouse: "Need to talk to my spouse",
+  f_o_trust: "How do I know I can trust you?",
+  f_o_small: "I don't have enough to invest",
+  f_o_timing: "Not the right time",
+};
+export const INSURANCE_OBJECTIONS: Record<string, string> = {
+  i_o_price: "It's too expensive",
+  i_o_have: "I already have coverage through work",
+  i_o_need: "I don't need it right now",
+  i_o_think: "I need to think about it",
+  i_o_spouse: "Need to talk to my spouse",
+  i_o_exam: "I don't want a medical exam",
+  i_o_shop: "I want to shop around",
+};
+const financial = (ft: string | null | undefined) => ft === "ria" || ft === "advisor" || ft === "hybrid" || ft === "insurance";
+
 const NL_OBJECTIONS: Record<string, string> = Object.fromEntries(MEETING_OBJECTIONS.map((o) => [o.key, shortObjection(o.label)]));
 
 /** The lost reasons to offer for this account and lead side (key → label, in display order). */
 export function lostReasonsFor(firmType: string | null | undefined, side: LeadSide | null | undefined): Record<string, string> {
   if (firmType === "recruiter") return side === "candidate" ? RECRUITER_CANDIDATE_LOST : RECRUITER_FIRM_LOST;
+  if (firmType === "insurance") return INSURANCE_LOST;
+  if (financial(firmType)) return FIRM_CLIENT_LOST;
   return LOST_REASONS as unknown as Record<string, string>;
 }
 
 /** The objections to offer for this account and lead side (key → label). */
 export function objectionsFor(firmType: string | null | undefined, side: LeadSide | null | undefined): Record<string, string> {
   if (firmType === "recruiter") return side === "candidate" ? RECRUITER_CANDIDATE_OBJECTIONS : RECRUITER_FIRM_OBJECTIONS;
+  if (firmType === "insurance") return INSURANCE_OBJECTIONS;
+  if (financial(firmType)) return FIRM_CLIENT_OBJECTIONS;
   return NL_OBJECTIONS;
 }
 
-const ALL_REASONS: Record<string, string> = { ...(LOST_REASONS as unknown as Record<string, string>), ...RECRUITER_FIRM_LOST, ...RECRUITER_CANDIDATE_LOST };
-const ALL_OBJECTIONS: Record<string, string> = { ...NL_OBJECTIONS, ...RECRUITER_FIRM_OBJECTIONS, ...RECRUITER_CANDIDATE_OBJECTIONS };
+const ALL_REASONS: Record<string, string> = { ...(LOST_REASONS as unknown as Record<string, string>), ...RECRUITER_FIRM_LOST, ...RECRUITER_CANDIDATE_LOST, ...FIRM_CLIENT_LOST, ...INSURANCE_LOST };
+const ALL_OBJECTIONS: Record<string, string> = { ...NL_OBJECTIONS, ...RECRUITER_FIRM_OBJECTIONS, ...RECRUITER_CANDIDATE_OBJECTIONS, ...FIRM_CLIENT_OBJECTIONS, ...INSURANCE_OBJECTIONS };
 
 /** Label for any stored lost-reason key (falls back to the key with underscores as spaces). */
 export const lostReasonLabel = (k: string | null | undefined) => (k ? ALL_REASONS[k] || k.replace(/_/g, " ") : "");

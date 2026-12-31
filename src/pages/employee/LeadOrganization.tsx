@@ -641,11 +641,12 @@ function Insights({ data, facts, now }: { data: Data; facts: Facts; now: number 
         <div className="grid grid-cols-3 gap-2">
           {week.map((w) => (<div key={w.k} className="rounded-lg border border-white/10 bg-white/[0.03] p-2"><p className="text-[11px] text-white/55">{w.k}</p><p className="text-xl font-black tabular-nums" style={{ color: w.v ? w.c : undefined }}>{w.v}</p></div>))}
         </div>
-        <div className="mt-3 rounded-lg border border-[hsla(142,72%,50%,.35)] bg-[hsla(142,72%,40%,.08)] p-3">
+        {/* Dec 31 2026: NewLight's own 35% setup-fee pay; never inside a firm account. */}
+        {!getAccountScope() && <div className="mt-3 rounded-lg border border-[hsla(142,72%,50%,.35)] bg-[hsla(142,72%,40%,.08)] p-3">
           <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-white/55">Commission on the line</p>
           <p className="text-2xl font-black tabular-nums text-[hsl(142,72%,60%)]">{money(onLine)}</p>
           <p className="text-[11px] text-white/50">35% of the setup fee on Hot deals not yet paid &amp; signed</p>
-        </div>
+        </div>}
       </section>
       <section className={`${box} p-4`}>
         <div className="mb-2 flex items-center justify-between"><h2 className="text-sm font-bold text-white">When calls connect</h2><span className="text-[11px] text-white/45">Pacific time · {heat.n} calls</span></div>

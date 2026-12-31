@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { scopedText } from "@/lib/firmAdminNav";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useState } from "react";
@@ -273,7 +274,7 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
             <div className="rounded-xl border bg-white/[0.02] p-2 space-y-1.5" style={{ borderColor: c.color }}>
               <div className="flex items-center justify-between px-1 pb-1 text-xs font-semibold" style={{ color: c.color }}><span>{c.label} · {col.count}</span>{fullBtn(c.key)}</div>
               {colSearchBox(c.key)}
-              {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? "$10,000 + $5,000/mo" : c.hint }]} /></div>}
+              {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: getAccountScope() ? "The Lee Family" : "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? (getAccountScope() ? c.hint : "$10,000 + $5,000/mo") : c.hint }]} /></div>}
               {col.rows.map(renderCard)}
               <Pager k={c.key} count={col.count} />
             </div>
@@ -295,7 +296,7 @@ export default function PipelineBoard({ scope, repUserId }: { scope: "team" | "m
               </div>
               {colSearchBox(c.key)}
               <div className="p-2 space-y-1.5 overflow-y-auto" style={{ maxHeight: "62vh" }}>
-                {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? "$10,000 + $5,000/mo" : c.hint }]} /></div>}
+                {col.rows.length === 0 && !loading && <div className="py-2"><ExampleRows note="No leads here yet. A card looks like:" rows={[{ primary: getAccountScope() ? "The Lee Family" : "Summit Wealth Partners", secondary: "Dana Lee · Niko Dvortcsak", meta: c.key === "won" ? (getAccountScope() ? c.hint : "$10,000 + $5,000/mo") : c.hint }]} /></div>}
                 {col.rows.map(renderCard)}
               </div>
               <Pager k={c.key} count={col.count} />

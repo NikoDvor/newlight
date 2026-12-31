@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { MEETING_OBJECTIONS, shortObjection } from "@/lib/objections";
+import { getAccountScope } from "@/lib/accountScope";
+import { objectionsFor, sideOfLane } from "@/lib/lostReasons";
 import { CalendarClock, Copy, ExternalLink, Globe, Linkedin, Loader2, Mail, MessageSquare, Phone, Skull, StickyNote, Video, X } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
@@ -193,9 +195,9 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
               <div className="mb-2 rounded-lg border border-[hsla(197,100%,60%,.4)] bg-[hsla(197,100%,55%,.08)] p-2.5">
                 <p className="mb-2 text-[12px] text-white/80">Any objections on that call? <span className="text-white/50">(optional — tap any)</span></p>
                 <div className="flex flex-wrap gap-1.5">
-                  {MEETING_OBJECTIONS.map((c) => (
+                  {(getAccountScope() ? Object.entries(objectionsFor(getAccountScope()?.firmType, sideOfLane((lead as any)?.signal_lane))).map(([key, label]) => ({ key, label })) : MEETING_OBJECTIONS.map((c) => ({ key: c.key, label: shortObjection(c.label) }))).map((c) => (
                     <button key={c.key} disabled={objDone.includes(c.key)} className={action} onClick={() => logObjection(c.key)}>
-                      {objDone.includes(c.key) ? "✓ " : ""}{shortObjection(c.label)}
+                      {objDone.includes(c.key) ? "✓ " : ""}{c.label}
                     </button>
                   ))}
                   <button className={action} onClick={() => setAskObj(false)}>{objDone.length ? "Done" : "None"}</button>
