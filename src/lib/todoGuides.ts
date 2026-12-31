@@ -1,8 +1,21 @@
 // Click-by-click help on a firm person's to-dos (Dec 31 2026, Niko). A to-do whose notes are "guide:<key>" shows a
 // "Show me how" list and a button straight to the place it's done. Pure; tested in src/test/todoGuides.test.ts.
-export interface TodoGuide { to: string; button: string; steps: string[]; clears?: string }
+export interface TodoGuide {
+  to?: string; button?: string; steps: string[]; clears?: string;
+  /** Dec 31 2026: answered right in the to-do (a number box + Save) instead of on another page. */
+  input?: { rpc: string; arg: string; label: string; placeholder: string; done: string };
+}
 
 export const TODO_GUIDES: Record<string, TodoGuide> = {
+  placements: {
+    steps: [
+      "Type how many advisors and planners you've placed in your career (your best honest count).",
+      "Click Save. Your booking page shows it right away as \"<number>+ placements\".",
+      "From then on, every placement you log in the app adds to it by itself.",
+    ],
+    clears: "This ticks itself off when you save.",
+    input: { rpc: "firm_set_placements", arg: "p_count", label: "Placements so far", placeholder: "e.g. 250", done: "Saved. Your booking page now shows it." },
+  },
   profile: {
     to: "/firm/settings#my-profile", button: "Open Your profile",
     steps: [
@@ -15,13 +28,13 @@ export const TODO_GUIDES: Record<string, TodoGuide> = {
     clears: "Tick this off once both are saved.",
   },
   script: {
-    to: "/firm/my/dialer?script=edit", button: "Open the script editor",
+    to: "/firm/training?script=edit#call-script", button: "Open your call script",
     steps: [
-      "In the left menu, open My Work → Dialer.",
-      "At the top right of the Dialer, click the \"Script\" button.",
-      "At the top of the panel that opens, click \"Edit script\" (the button above opens it for you).",
-      "Write your opening for hiring firms and for advisors, your questions, your answers to objections and your voicemail. One line per line.",
-      "Click Save. Everyone on your team sees it on the Script button while they call.",
+      "In the left menu, open Team → Training.",
+      "Find the \"Call script\" box (the button above opens it for you). We started it with a draft for hiring firms and advisors.",
+      "Read each part: My script, First call, They asked, Questions, Objections, Voicemail. Change any line to how you really say it. One line per step.",
+      "Click \"Save script\". Your team sees it on the Dialer's Script button while they call.",
+      "Below it, \"Call buttons\" lets you rename or add the buttons your team taps after a call.",
     ],
     clears: "Tick this off once it's saved.",
   },

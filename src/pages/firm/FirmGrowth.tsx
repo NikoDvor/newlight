@@ -11,6 +11,8 @@ import { LinkedInPostVault } from "@/components/firm/LinkedInPostVault";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FirmPractice } from "@/components/employee/FirmPractice";
 import { ObjectionBank, TrainingGuideSetup } from "@/components/firm/TrainingGuide";
+import { CallScriptEditor } from "@/components/firm/CallScriptEditor";
+import { CallButtonsEditor } from "@/components/firm/CallButtonsEditor";
 import { trainingOnly } from "@/lib/trainingGuide";
 import { CheckCircle2, Circle, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -325,6 +327,8 @@ function StarterTrainingLoader({ existing, firmType, onDone }: { existing: strin
   const [busy, setBusy] = useState(false);
   useEffect(() => { db.from("firm_templates").select("kind, content").then(({ data }: any) => setTpl(data || [])); }, []);
   if (!tpl) return null;
+  // Dec 31 2026: a firm that already has its own training (renamed or rewritten items) isn't offered the starters again.
+  if (existing.length >= 3) return null;
   const missing = missingStarter(buildStarterTraining(firmType, tpl), existing);
   if (!missing.length) return null;
   return (
@@ -350,6 +354,7 @@ export function Training() {
   const training = useMemo(() => trainingOnly(items.rows), [items.rows]);
   const [practice, setPractice] = useState<{ key: string; n: number } | null>(null);
   const startSetup = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("setup") === "1";
+  const startScript = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("script") === "edit";
   const [done, setDone] = useState<{ item_id: string; user_id: string }[]>([]);
   const [team, setTeam] = useState<{ user_id: string | null; full_name: string; position: string }[]>([]);
   const loadDone = useCallback(async () => { const { data } = await db.from("firm_training_done").select("item_id, user_id"); setDone(data || []); }, []);
@@ -367,9 +372,12 @@ export function Training() {
       <DoneForYou does="we write your scripts, rules and yearly sign-offs from your Activation Meeting." you="your team finishes them." />
       {position && <Box><p className="text-sm text-white/80">{prog.ready ? "All required training done." : `${prog.done} of ${prog.total} required items done.`} <span className="text-white/45">Training never blocks anything: you can call and use every page before it's done.</span></p></Box>}
       {manage && <TrainingGuideSetup items={items.rows} reload={items.load} positions={positions} firmType={scope.firmType} startOpen={startSetup} />}
+      {/* Dec 31 2026 (Niko): the call script and the Dialer's buttons are edited here, not in the Dialer. */}
+      <CallScriptEditor canEdit={manage} startOpen={startScript} />
+      {manage && <CallButtonsEditor canEdit={manage} />}
       <ObjectionBank items={items.rows} reload={items.load} canManage={manage} recruiter={scope.firmType === "recruiter"} firmType={scope.firmType} onPractice={(key) => setPractice({ key, n: Date.now() })} />
       <TrainingPractice canManage={manage} scenario={practice} />
-      {manage && <StarterTrainingLoader existing={items.rows.map((i: any) => i.title)} firmType={scope.firmType} onDone={items.load} />}
+      {manage && <StarterTrainingLoader existing={training.map((i: any) => i.title)} firmType={scope.firmType} onDone={items.load} />}
       {manage && (() => {
         // Dec 23 2026 (Phase 5): yearly attestations, one set per calendar year (annualSignOffs in endorsementRules.ts).
         const year = new Date().getFullYear();

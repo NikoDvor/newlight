@@ -76,29 +76,10 @@ describe("firm time zone at activation", () => {
   });
 });
 
-import { DNC_CHOICES, type Firm4State } from "@/lib/firmActivation";
-describe("Do Not Call choice (Dec 29 2026)", () => {
-  const base = (): Firm4State => ({ ...emptyFirm4(), package: "enterprise", firm_type: "recruiter" });
-  const dncItems = (s: Firm4State) => waitingItems(s).filter((x) => /Do Not Call/i.test(x));
-  it("asks for a choice until one is made", () => {
-    expect(dncItems(base())).toEqual(["Choose how the National Do Not Call registry is handled"]);
-  });
-  it("business only leaves nothing to do", () => {
-    expect(dncItems({ ...base(), dnc_choice: "business_only" })).toEqual([]);
-  });
-  it("will register and decide later stay on the checklist", () => {
-    expect(dncItems({ ...base(), dnc_choice: "will_register" })[0]).toMatch(/Sign up for the National Do Not Call registry/);
-    expect(dncItems({ ...base(), dnc_choice: "not_now" })[0]).toMatch(/personal numbers stay blocked/);
-  });
-  it("registered needs the lists uploaded until a check date is given", () => {
-    expect(dncItems({ ...base(), dnc_choice: "registered", dnc_san: "123" })[0]).toMatch(/Upload the Do Not Call registry/);
-    expect(dncItems({ ...base(), dnc_choice: "registered", dnc_san: "123", dnc_checked_on: "2026-12-30" })).toEqual([]);
-  });
-  it("every choice explains what it does and what it means", () => {
-    expect(DNC_CHOICES.map((c) => c.k)).toEqual(["registered", "will_register", "business_only", "not_now"]);
-    for (const c of DNC_CHOICES) { expect(c.does.length).toBeGreaterThan(40); expect(c.means.length).toBeGreaterThan(40); }
-  });
-  it("packages without the Dialer don't ask", () => {
-    expect(dncItems({ ...base(), package: "growth" })).toEqual([]);
+import { type Firm4State } from "@/lib/firmActivation";
+describe("Do Not Call (Dec 31 2026: removed)", () => {
+  it("never asks about the registry", () => {
+    const base = (): Firm4State => ({ ...emptyFirm4(), package: "enterprise", firm_type: "recruiter" });
+    expect(waitingItems(base()).filter((x) => /Do Not Call/i.test(x))).toEqual([]);
   });
 });

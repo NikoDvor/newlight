@@ -5,12 +5,12 @@ const base = { numberReady: false, dncOk: false, leads: 0, wording: 0, texts: fa
 describe("start dialing guide", () => {
   it("lists the steps with who does each, and never names NewLight", () => {
     const s = dialSteps(base);
-    expect(s.map((x) => x.k)).toEqual(["number", "registry", "dnc", "leads", "wording", "texting"]);
+    expect(s.map((x) => x.k)).toEqual(["number", "registry", "leads", "wording", "texting"]);
     expect(s.find((x) => x.k === "leads")!.who).toBe("You");
     expect(s.find((x) => x.k === "texting")!.optional).toBe(true);
     expect(s.map((x) => x.title + x.why).join(" ")).not.toMatch(/NewLight/);
   });
-  it("can dial once the Do Not Call check is done and there are leads (a number isn't required: tel: links work)", () => {
+  it("can dial once there are leads (no Do Not Call step since Dec 31 2026) (a number isn't required: tel: links work)", () => {
     expect(canStartDialing(dialSteps(base))).toBe(false);
     expect(canStartDialing(dialSteps({ ...base, dncOk: true, leads: 3 }))).toBe(true);
   });

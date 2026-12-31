@@ -22,8 +22,8 @@ describe("state call rules (Dec 28 2026)", () => {
   });
   it("cap is 3 everywhere; canContact blocks a closed day", () => {
     expect(stateCap("CA")).toBe(3);
-    const sunPa = canContact({ channel: "call", state: "PA", now: new Date("2027-01-03T17:00:00Z"), mode: "enforce" });
-    expect(sunPa.level).toBe("block");
+    const sunPa = canContact({ channel: "call", state: "PA", now: new Date("2027-01-03T17:00:00Z"), mode: "warn" });
+    expect(sunPa.level).toBe("warn");
     expect(sunPa.reasons.join()).toMatch(/no sales calls today/);
   });
 });

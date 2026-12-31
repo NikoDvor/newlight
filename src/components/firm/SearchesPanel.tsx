@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Briefcase, Flame, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { DESIGNATION_HINT, FIRM_TYPE_HINT, LICENSE_HINT, STATUS_LABEL, draftFromRow, emptySearch, searchProblems, searchRow, type SearchDraft, type SearchStatus } from "@/lib/searches";
+import { TALENT_POOL, DESIGNATION_HINT, FIRM_TYPE_HINT, LICENSE_HINT, STATUS_LABEL, draftFromRow, emptySearch, searchProblems, searchRow, type SearchDraft, type SearchStatus } from "@/lib/searches";
 import { searchQuotas } from "@/lib/leadPlan";
 
 /**
@@ -19,6 +19,8 @@ interface Row { id: string; hiring_firm: string; title: string; location: string
 export function SearchesPanel({ clientId, canManage }: { clientId: string; canManage: boolean }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [perRun, setPerRun] = useState(50);
+  // Dec 31 2026 (Niko): candidate leads on/off and how often searches run (firm_set_candidate_plan).
+  const [plan, setPlan] = useState<{ on: boolean; cadence: "daily" | "weekly" }>({ on: true, cadence: "weekly" });
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [edit, setEdit] = useState<{ id: string | null; d: SearchDraft } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -26,11 +28,12 @@ export function SearchesPanel({ clientId, canManage }: { clientId: string; canMa
   const load = useCallback(async () => {
     const [s, set, leads] = await Promise.all([
       db.from("firm_searches").select("*").eq("client_id", clientId).order("opened_at", { ascending: false }),
-      db.from("firm_recruiter_settings").select("candidate_share").eq("client_id", clientId).maybeSingle(),
+      db.from("firm_recruiter_settings").select("candidate_share, candidates_on, candidate_cadence").eq("client_id", clientId).maybeSingle(),
       db.from("firm_nl_bdr_leads").select("search_id").eq("client_id", clientId).not("search_id", "is", null).limit(5000),
     ]);
     setRows(s.data || []);
     setPerRun(set.data?.candidate_share ?? 50);
+    setPlan({ on: set.data?.candidates_on !== false, cadence: set.data?.candidate_cadence === "daily" ? "daily" : "weekly" });
     const c: Record<string, number> = {};
     for (const l of leads.data || []) c[l.search_id] = (c[l.search_id] || 0) + 1;
     setCounts(c);
@@ -46,7 +49,7 @@ export function SearchesPanel({ clientId, canManage }: { clientId: string; canMa
     const { error } = edit.id ? await db.from("firm_searches").update(row).eq("id", edit.id) : await db.from("firm_searches").insert(row);
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    toast.success(edit.id ? "Search saved" : "Search opened. Candidates come on the next run day.");
+    toast.success(edit.id ? "Search saved" : plan.on ? "Search opened. Candidates come on the next run." : "Search saved. Turn candidate leads on to start getting advisors.");
     setEdit(null); load();
   };
   const setStatus = async (r: Row, status: SearchStatus) => {
@@ -61,6 +64,12 @@ export function SearchesPanel({ clientId, canManage }: { clientId: string; canMa
     const { error } = await db.from("firm_searches").update({ urgent_until: until }).eq("id", r.id);
     if (error) toast.error(error.message); else { toast.success(until ? "Urgent: candidates every night for 7 days" : "Back to the weekly run"); load(); }
   };
+  const savePlan = async (next: { on: boolean; cadence: "daily" | "weekly" }) => {
+    const prev = plan; setPlan(next);
+    const { error } = await db.rpc("firm_set_candidate_plan", { p_client_id: clientId, p_on: next.on, p_cadence: next.cadence });
+    if (error) { setPlan(prev); toast.error(error.message); return; }
+    toast.success(!next.on ? "Candidate leads off. Your nightly list is hiring firms only." : next.cadence === "daily" ? "Candidate leads on: every dialing day." : "Candidate leads on: once a week.");
+  };
   const inp = "w-full rounded-md border border-white/10 bg-black/20 px-2 py-1.5 text-[12px] text-white placeholder:text-white/30";
   const d = edit?.d;
   const up = (p: Partial<SearchDraft>) => edit && setEdit({ ...edit, d: { ...edit.d, ...p } });
@@ -68,15 +77,29 @@ export function SearchesPanel({ clientId, canManage }: { clientId: string; canMa
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="inline-flex items-center gap-2 text-sm font-semibold text-white"><Briefcase className="h-4 w-4" />Job searches</p>
-        {canManage && !edit && <button onClick={() => setEdit({ id: null, d: emptySearch() })} className="inline-flex items-center gap-1 rounded-lg bg-[hsl(211,96%,56%)] px-2.5 py-1 text-xs font-semibold text-white"><Plus className="h-3.5 w-3.5" />New search</button>}
+        <p className="inline-flex items-center gap-2 text-sm font-semibold text-white"><Briefcase className="h-4 w-4" />Candidate leads</p>
+        {canManage && !edit && <button onClick={() => setEdit({ id: null, d: emptySearch() })} className="inline-flex items-center gap-1 rounded-lg bg-[hsl(211,96%,56%)] px-2.5 py-1 text-xs font-semibold text-white"><Plus className="h-3.5 w-3.5" />New candidate search</button>}
       </div>
-      <p className="mt-1 text-[12px] text-white/55">Each client job gets a search. {perRun} candidates a week are found for the open ones, split by weight; urgent searches get candidates every night.</p>
+      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/10 p-2.5">
+        <button type="button" disabled={!canManage} onClick={() => savePlan({ ...plan, on: !plan.on })}
+          className={`relative h-6 w-11 rounded-full transition ${plan.on ? "bg-emerald-500" : "bg-white/15"} disabled:opacity-50`} aria-label="Candidate leads on or off">
+          <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${plan.on ? "left-[22px]" : "left-0.5"}`} />
+        </button>
+        <span className="text-[12px] font-semibold text-white">{plan.on ? "Candidate leads are on" : "Candidate leads are off"}</span>
+        {plan.on && <label className="ml-auto inline-flex items-center gap-1.5 text-[11px] text-white/60">Find candidates
+          <select disabled={!canManage} value={plan.cadence} onChange={(e) => savePlan({ ...plan, cadence: e.target.value as "daily" | "weekly" })} className="rounded-md border border-white/10 bg-black/30 px-1.5 py-1 text-[11px] text-white">
+            <option value="daily" className="bg-[hsl(220,35%,12%)]">every dialing day</option>
+            <option value="weekly" className="bg-[hsl(220,35%,12%)]">once a week (Monday)</option>
+          </select></label>}
+      </div>
+      <p className="mt-1.5 text-[12px] text-white/55">{plan.on
+        ? <>Add a search with the role and city you want advisors for (a client's job, or no client yet). Up to {perRun} candidates per run are found for the open searches, split by weight, and land in your Dialer under "Candidates". Urgent searches get candidates every night.</>
+        : <>Off: your nightly list is hiring firms only. Turn it on and add a role and city to start getting advisors.</>}</p>
       {edit && d && <div className="mt-3 space-y-2 rounded-xl border border-white/10 bg-black/10 p-3">
         <div className="grid gap-2 sm:grid-cols-2">
-          <F l="Hiring firm"><input className={inp} value={d.hiring_firm} onChange={(e) => up({ hiring_firm: e.target.value })} /></F>
+          <F l="Hiring firm (optional: leave empty if there's no client yet)"><input className={inp} value={d.hiring_firm} onChange={(e) => up({ hiring_firm: e.target.value })} /></F>
           <F l="Role title"><input className={inp} value={d.title} onChange={(e) => up({ title: e.target.value })} placeholder="Lead Advisor" /></F>
-          <F l="Location"><input className={inp} value={d.location} onChange={(e) => up({ location: e.target.value })} placeholder="Irvine, CA" /></F>
+          <F l="City or area"><input className={inp} value={d.location} onChange={(e) => up({ location: e.target.value })} placeholder="Irvine, CA" /></F>
           <F l="Pay range ($)"><div className="flex gap-1"><input className={inp} value={d.comp_min} onChange={(e) => up({ comp_min: e.target.value })} placeholder="from" /><input className={inp} value={d.comp_max} onChange={(e) => up({ comp_max: e.target.value })} placeholder="to" /></div></F>
           <F l={`Licenses (${LICENSE_HINT})`}><input className={inp} value={d.req.licenses} onChange={(e) => upR({ licenses: e.target.value })} /></F>
           <F l={`Designations (${DESIGNATION_HINT})`}><input className={inp} value={d.req.designations} onChange={(e) => upR({ designations: e.target.value })} /></F>
@@ -107,7 +130,7 @@ export function SearchesPanel({ clientId, canManage }: { clientId: string; canMa
           return (
             <div key={r.id} className="rounded-xl border border-white/10 bg-white/[0.02] p-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-[13px] font-semibold text-white">{r.title}<span className="font-normal text-white/55"> · {r.confidential ? `${r.hiring_firm} (confidential)` : r.hiring_firm}{r.location ? ` · ${r.location}` : ""}</span></p>
+                <p className="text-[13px] font-semibold text-white">{r.title}<span className="font-normal text-white/55"> · {r.hiring_firm === TALENT_POOL ? "no client yet" : r.confidential ? `${r.hiring_firm} (confidential)` : r.hiring_firm}{r.location ? ` · ${r.location}` : ""}</span></p>
                 <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[10px] text-white/70">{STATUS_LABEL[r.status]}{isUrgent ? " · urgent" : ""}</span>
               </div>
               <p className="mt-0.5 text-[11px] text-white/50">{[r.comp_min || r.comp_max ? `$${(r.comp_min || 0).toLocaleString()}–$${(r.comp_max || 0).toLocaleString()}` : null, r.status === "open" ? `${quotas[r.id] ?? 0} candidates a week` : null, `${counts[r.id] || 0} on his list so far`,

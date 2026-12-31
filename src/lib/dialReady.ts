@@ -18,8 +18,7 @@ export function dncOk(checkedOn: string | null | undefined, businessesOnly: bool
 
 /** Per account type: what the leads and texting steps must add (rules already enforced by the Dialer). */
 const LEAD_NOTE: Record<string, string> = {
-  insurance: " Medicare: call only people who asked to hear from you; the Dialer blocks the rest.",
-  recruiter: " Candidates' personal cell numbers follow the same Do Not Call rules as anyone else.",
+  insurance: " Medicare: call only people who asked to hear from you.",
 };
 const TEXT_NOTE: Record<string, string> = {
   advisor: " Your CCO also approves texting and every text is archived.",
@@ -41,10 +40,6 @@ export function dialSteps(f: DialFacts): DialStep[] {
       why: f.registryOn
         ? `Registered on ${f.registryOn} with the free caller registry AT&T, T-Mobile and Verizon use.`
         : "Your marketing team registers your number with the free caller registry AT&T, T-Mobile and Verizon use. It takes about a week; you can call in the meantime.",
-    },
-    {
-      k: "dnc", who: "NewLight", done: f.dncOk, title: "Do Not Call check", to: "/firm/compliance/contact-rules",
-      why: f.dncOk ? "Checked this month. The Dialer blocks any number on the list." : "Your marketing team checks your leads against the national Do Not Call list every month. The Dialer blocks listed numbers.",
     },
     {
       k: "leads", who: "You", done: f.leads > 0, title: "Leads to call", to: "/firm/my/get-leads",

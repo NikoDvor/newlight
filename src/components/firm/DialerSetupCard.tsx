@@ -53,17 +53,7 @@ export function DialerSetupCard({ value, onChange, firmType, by }: { value: Dial
           <input type="number" min={2} max={240} className={sel} value={value.reassign_minutes} onChange={(e) => up({ reassign_minutes: Math.max(2, Number(e.target.value) || 15) })} /></label>
         <label className="text-xs text-white/60">Cadence
           <div className="flex gap-2"><input type="number" min={1} max={12} className={sel} value={value.cadence.attempts} onChange={(e) => up({ cadence: { ...value.cadence, attempts: Number(e.target.value) || 6 } })} /><span className="self-center text-white/50">calls over</span><input type="number" min={1} max={60} className={sel} value={value.cadence.days} onChange={(e) => up({ cadence: { ...value.cadence, days: Number(e.target.value) || 14 } })} /><span className="self-center text-white/50">days</span></div></label>
-        <label className="text-xs text-white/60">Calling hours start (their time)
-          <input className={sel} value={value.calling_start} onChange={(e) => up({ calling_start: e.target.value })} /></label>
-        <label className="text-xs text-white/60">Calling hours end (their time)
-          <input className={sel} value={value.calling_end} onChange={(e) => up({ calling_end: e.target.value })} /></label>
-        <label className="text-xs text-white/60">Calls to people outside the rep's licensed states
-          <select className={sel} value={value.out_of_state} onChange={(e) => up({ out_of_state: e.target.value as any })}>
-            <option value="block" className="bg-[hsl(220,35%,12%)]">Block the call</option>
-            <option value="warn" className="bg-[hsl(220,35%,12%)]">Warn only</option>
-          </select></label>
       </div>
-      <p className="mt-2 text-[11px] text-white/40">Never more than 3 calls per number per day, and the stricter of these hours or the lead's state rule always wins.</p>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">
         <Toggle on={value.alerts.in_app} onClick={() => up({ alerts: { ...value.alerts, in_app: !value.alerts.in_app } })} label="New-lead alert in the app" />
         <Toggle on={value.alerts.email} onClick={() => up({ alerts: { ...value.alerts, email: !value.alerts.email } })} label="New-lead alert by email" />

@@ -197,8 +197,10 @@ function People({ members, roster, positions, teams, lastIn, canManage, isAdmin,
               {positions.map((p) => <option key={p} value={p}>{positionName(p, scope.firmType)}</option>)}
             </select>
             <input className={input} placeholder="Job title they use, e.g. Wealth advisor (optional)" value={adding.title || ""} onChange={(e) => setAdding({ ...adding, title: e.target.value })} />
-            <input className={input} placeholder={scope.firmType === "insurance" ? "License number (optional)" : scope.firmType === "recruiter" ? "Licenses or certifications (optional)" : "CRD / licenses (optional)"} value={adding.license || ""} onChange={(e) => setAdding({ ...adding, license: e.target.value })} />
-            <input className={input} placeholder="Licensed states, e.g. CA, TX (optional)" value={adding.states || ""} onChange={(e) => setAdding({ ...adding, states: e.target.value })} />
+            {scope.firmType !== "recruiter" && <>
+              <input className={input} placeholder={scope.firmType === "insurance" ? "License number (optional)" : "CRD / licenses (optional)"} value={adding.license || ""} onChange={(e) => setAdding({ ...adding, license: e.target.value })} />
+              <input className={input} placeholder="Licensed states, e.g. CA, TX (optional)" value={adding.states || ""} onChange={(e) => setAdding({ ...adding, states: e.target.value })} />
+            </>}
             <div className="sm:col-span-2">
               <input className={input} placeholder="Their calendar link (Google / Outlook / iCloud, optional)" value={(adding as any).calendar || ""} onChange={(e) => setAdding({ ...adding, calendar: e.target.value } as any)} />
               <p className="mt-1 text-[11px] text-white/40">Their busy times will block their booking links as soon as they sign in. They can change it later in My calendar.</p>

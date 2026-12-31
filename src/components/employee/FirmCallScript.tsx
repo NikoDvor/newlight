@@ -1,10 +1,12 @@
 // The Script button inside a firm account (Dec 23 2026, Niko): openings by firm type, the firm's own questions and
 // objection answers (Training → Your process, firm_templates), voicemail, and a Front desk tab only when the rep has
 // business leads. Rules: src/lib/firmScripts.ts (tested). NewLight's own Dialer keeps CallScript (gatekeeper / owner).
-// Dec 30 2026 (Niko): owners and managers (and NewLight managing the account) write their own script here — "Edit script"
-// saves firm_templates kind 'call_script'; "My script" opens first and each written tab replaces the starter lines.
+// Dec 30 2026 (Niko): owners and managers write their own script (firm_templates kind 'call_script'); "My script" opens
+// first and each written tab replaces the starter lines. Dec 31 2026 (Niko): editing moved to Team → Training
+// (CallScriptEditor below); the Dialer's Script button only shows the script.
 import { useEffect, useMemo, useState } from "react";
 import { Pencil, ScrollText } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -23,6 +25,7 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
   const session = useFirmSession();
   const canEdit = !!scope && !scope.readOnly && !(session?.position && isSalesperson(session.position));
   const ft = scope?.firmType || "ria";
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [tpl, setTpl] = useState<Record<string, string[]>>({});
   const [own, setOwn] = useState<OwnScript | null>(null);
@@ -35,8 +38,9 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("script");
-    if (q === "edit" || q === "open") { setOpen(true); setPendingEdit(q === "edit"); }
-  }, []);
+    if (q === "edit") { navigate("/firm/training?script=edit#call-script"); return; }
+    if (q === "open") setOpen(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Dec 31 2026 (Niko): the rep's own booking link, name and firm fill [Booking link], [Your name], [Firm name].
   const [fill, setFill] = useState<{ booking: string | null; me: string | null; firm: string | null; phone?: string | null }>({ booking: null, me: null, firm: null });
   useEffect(() => {
@@ -101,7 +105,7 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
           <SheetHeader>
             <div className="flex items-center gap-2 pr-6">
               <SheetTitle>{editing ? "Edit your script" : "Call script"}</SheetTitle>
-              {canEdit && !editing && <Button size="sm" variant="outline" className="ml-auto h-7 text-xs" onClick={startEdit}><Pencil className="h-3.5 w-3.5 mr-1" /> Edit script</Button>}
+              {canEdit && !editing && <Button size="sm" variant="outline" className="ml-auto h-7 text-xs" onClick={() => navigate("/firm/training?script=edit#call-script")}><Pencil className="h-3.5 w-3.5 mr-1" /> Edit in Training</Button>}
             </div>
           </SheetHeader>
           {editing ? (
@@ -131,7 +135,7 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
                 {cur.lines.map((l, i) => <li key={i} className="whitespace-pre-wrap rounded-lg border border-white/10 bg-white/[0.03] p-3 text-sm leading-relaxed text-white/85">{fillScriptBlanks(l, fill)}</li>)}
               </ol>
               {!hasBusinessLeads && cur.key === "front" && <p className="mt-4 text-[11px] text-white/40">{frontDeskNote}</p>}
-              <p className="mt-2 text-[11px] text-white/40">{canEdit ? "Tap Edit script to write your own. Your team sees it here." : "Your manager writes this script."}</p>
+              <p className="mt-2 text-[11px] text-white/40">{canEdit ? "Edit it in Team → Training → Call script. Your team sees it here." : "Your manager writes this script."}</p>
             </>
           )}
         </SheetContent>

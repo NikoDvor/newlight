@@ -4,8 +4,8 @@ import { setupSteps, type SetupFacts } from "@/components/firm/FirmGetStarted";
 const f = (p: Partial<SetupFacts> = {}): SetupFacts => ({ branded: false, teamInvited: 0, teamTotal: 1, calendar: false, approvedWording: 0, registryOk: false, a2p: null, leads: 0, sells: true, ...p });
 
 describe("firm getting started", () => {
-  it("a sales firm has seven steps, a growth-only firm two", () => {
-    expect(setupSteps(f()).length).toBe(7);
+  it("a sales firm has six steps, a growth-only firm two", () => {
+    expect(setupSteps(f()).length).toBe(6);
     expect(setupSteps(f({ sells: false })).map((s) => s.k)).toEqual(["brand", "team"]);
   });
   it("team is done once everyone but the owner is invited", () => {

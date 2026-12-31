@@ -13,7 +13,7 @@ import { scopedText } from "@/lib/firmAdminNav";
 const EXAMPLES: Record<string, string[]> = {
   admin: ["activate a client", "close rate", "app errors", "commission owed", "log in as a user"],
   employee: ["pull leads", "connect zoom", "log a call", "my close rate", "booking link"],
-  firm: ["invite a teammate", "calling hours", "change our logo", "export for an exam", "booking link"],
+  firm: ["invite a teammate", "change our logo", "export for an exam", "booking link"],
 };
 
 export function GuideSearch({ variant = "admin" }: { variant?: "admin" | "employee" }) {
@@ -59,7 +59,7 @@ export function GuideSearch({ variant = "admin" }: { variant?: "admin" | "employ
           <DialogTitle className="sr-only">Search the app</DialogTitle>
           <div className="flex items-center gap-2 border-b border-white/10 px-4">
             <Search className="h-4 w-4 shrink-0 text-white/40" />
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="Where is…? e.g. invite a teammate, calling hours, logo"
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} placeholder="Where is…? e.g. invite a teammate, logo"
               className="h-12 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-white/35" aria-label="Search" />
           </div>
           <div className="max-h-[60vh] overflow-y-auto p-2">

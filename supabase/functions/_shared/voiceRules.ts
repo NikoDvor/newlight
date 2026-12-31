@@ -97,6 +97,9 @@ const fmt = (m: number) => { const h = Math.floor(m / 60), mm = m % 60; const ap
 export function canContact(i: ContactInput): ContactCheck {
   const now = i.now || new Date();
   const lp = localParts(i.state, now);
+  // Dec 31 2026 (Niko): firm calls (enforce mode) have no restrictions: no do-not-call, hours, holiday, licensing or
+  // attempt limits. NewLight's own Dialer (warn mode) still shows its timing warnings.
+  if (i.channel === "call" && i.mode !== "warn") return { level: "ok", reasons: [], localLabel: lp.label };
   const reasons: string[] = [];
   let level: ContactLevel = "ok";
   const hard = (r: string) => { reasons.push(r); level = "block"; };

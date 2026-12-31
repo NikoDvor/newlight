@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useFirm } from "./firmCtx";
 import { PageHeader, card, db, Empty, NotReady, useFirmData } from "./firmUi";
+import { FeeAgreementPanel } from "@/components/firm/FeeAgreementPanel";
 
 // Dec 30 2026 (Niko): recruiters see recruiting names for the same stored keys.
 const REC_LABEL: Record<string, string> = { agreement: "Fee agreements", statement: "Offer letters", policy: "Resumes", planning: "Consent to share", id_verification: "ID verification", compliance: "Compliance", other: "Other" };
@@ -101,6 +102,8 @@ export default function FirmVault() {
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Client Vault" sub={`Private documents for your firm. Files for one ${words.client.toLowerCase()} also live on their profile.`} />
       <div className="mb-3 flex items-center gap-2 text-[11px] text-white/45"><Lock className="h-3.5 w-3.5" /> Private storage. Files on legal hold can't be deleted.</div>
+      {/* Dec 31 2026 (Niko): agreements sent for e-signature and wires, for every client (recruiters). */}
+      {firm.firm_type === "recruiter" && <div className={`mb-4 p-4 ${card}`}><FeeAgreementPanel /></div>}
       <VaultList />
       {d.households.length === 0 && <div className="mt-6"><Empty title={`No ${words.clients.toLowerCase()} yet`} body="Documents for a specific client are uploaded from their profile." /></div>}
     </div>

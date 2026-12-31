@@ -41,6 +41,7 @@ const NotFound = lazyP(() => import("./pages/NotFound"));
 const Auth = lazyP(() => import("./pages/Auth"));
 const PaySign = lazyP(() => import("./pages/PaySign"));
 const MeetingTextsOptIn = lazyP(() => import("./pages/MeetingTextsOptIn"));
+const FirmSignPublic = lazyP(() => import("./pages/FirmSignPublic"));
 const Activation = lazyP(() => import("./pages/Activation"));
 const ResetPassword = lazyP(() => import("./pages/ResetPassword"));
 const FirmLogin = lazyP(() => import("./pages/FirmLogin"));
@@ -308,6 +309,7 @@ const App = () => {
               
               <Route path="/pay-sign/:token" element={<PaySign />} />
               <Route path="/meeting-texts/:token" element={<MeetingTextsOptIn />} />
+              <Route path="/sign/:token" element={<FirmSignPublic />} />
               <Route path="/sign/:token" element={<PaySign />} />
               <Route path="/activation" element={<SalesmanGuard><Activation /></SalesmanGuard>} />
               <Route path="/site/:clientSlug/:pageSlug" element={<PublicSite />} />

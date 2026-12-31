@@ -175,17 +175,11 @@ export function waitingItems(s: Firm4State): string[] {
   if (!s.archiving_vendor) out.push(s.firm_type === "recruiter" ? "Confirm where emails, texts and candidate records are kept" : "Confirm how emails, texts and social posts are archived (5-year rule)");
   if (s.firm_type === "hybrid" && !s.broker_dealer) out.push("Name the broker-dealer that approves marketing");
   if (s.firm_type === "insurance" && !s.fmo_upline) out.push("Name the FMO / IMO upline");
-  if (s.firm_type === "recruiter" && !s.registration) out.push("Confirm agency licenses or registrations by state (where required)");
   if (s.firm_type === "recruiter") out.push(...recruiterWaiting(s.recruiter || emptyRecruiterSetup()));
   if (steps.includes(3)) {
     if (!s.team.length) out.push("Add your team");
     if (!s.a2p_owner) out.push("Register business texting (carrier A2P 10DLC)");
     if (!s.email_domain) out.push("Set up your email sending domain");
-    const dnc = s.dnc_choice || "";
-    if (!dnc) out.push("Choose how the National Do Not Call registry is handled");
-    else if (dnc === "will_register") out.push("Sign up for the National Do Not Call registry (telemarketers.donotcall.gov), then upload the area-code lists in Contact Rules");
-    else if (dnc === "registered" && !s.dnc_checked_on) out.push("Upload the Do Not Call registry area-code lists in Contact Rules");
-    else if (dnc === "not_now") out.push("Decide on the Do Not Call registry: calls to personal numbers stay blocked until then");
     if (s.current_crm && s.current_crm !== "None" && !s.crm_import) out.push(s.firm_type === "recruiter" ? `Export your candidates and clients from ${s.current_crm}` : `Export your clients from ${s.current_crm}`);
   }
   return out;

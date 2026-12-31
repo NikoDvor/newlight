@@ -202,7 +202,7 @@ export default function FirmSettings() {
     { title: "My Account", icon: UserCog, desc: "Your email, password and recovery methods", to: "/account-security" },
     { title: "Branding", icon: Palette, desc: `${scope.name}'s logo, colors and app name`, to: "/firm/branding" },
     { title: "Team & Access", icon: Shield, desc: "Positions, access and invites", to: "/firm/positions" },
-    { title: "Contact Rules", icon: ShieldCheck, desc: "Calling hours, do-not-call, licensed states and texting registration", to: "/firm/compliance/contact-rules" },
+    { title: "Contact Rules", icon: ShieldCheck, desc: "Texting registration, meeting messages and your do-not-contact list", to: "/firm/compliance/contact-rules" },
   ].filter((t) => t.to === "/account-security" || moduleAllowed(t.to, scope.steps, scope.firmType)), [scope]);
 
   return (

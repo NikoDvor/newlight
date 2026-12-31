@@ -80,7 +80,7 @@ export function PoolAutopilotPanel({ clientId, canManage }: { clientId: string; 
         <button disabled={busy} onClick={() => save(false)} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs text-white/85">Save</button>
         <button disabled={busy || !ap.on} onClick={() => save(true)} className="rounded-lg bg-[hsl(211,96%,56%)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Save and add today's now</button>
       </div>
-      <p className="text-[11px] text-white/40">These are business lines from public filings. Your Do Not Call list, numbers already in your Dialer and the calling-hours rules still apply. Never mention a company's plan numbers as advice; use them to ask good questions.</p>
+      <p className="text-[11px] text-white/40">These are business lines from public filings. Numbers already in your Dialer are skipped. Never mention a company's plan numbers as advice; use them to ask good questions.</p>
 
       {isAdmin && (
         <div className="rounded-xl border border-white/10 p-3">

@@ -15,11 +15,8 @@ describe("firm compliance board", () => {
     expect([s.waiting, s.blocked, s.changes, s.oldestDays]).toEqual([2, 1, 1, 6]);
     expect(s.issues.map((i) => i.level)).toEqual(["red", "amber", "amber"]);
   });
-  it("Do Not Call 31-day rule only for firms that call", () => {
-    expect(complianceSummary({ ...base, dncCheckedOn: "2026-11-01" }, now).issues[0].text).toContain("55 days");
-    expect(complianceSummary({ ...base, dncCheckedOn: null }, now).issues[0].level).toBe("red");
-    expect(complianceSummary({ ...base, dncCheckedOn: "2026-11-28" }, now).issues[0].level).toBe("amber");
-    expect(complianceSummary({ ...base, dncCheckedOn: null, hasCalling: false }, now).issues).toEqual([]);
+  it("never raises Do Not Call items (Dec 31 2026)", () => {
+    expect(complianceSummary({ ...base, dncCheckedOn: null }, now).issues).toEqual([]);
   });
   it("disclosures and CRD", () => {
     expect(complianceSummary({ ...base, disclosures: false, crd: "" }, now).issues.length).toBe(2);

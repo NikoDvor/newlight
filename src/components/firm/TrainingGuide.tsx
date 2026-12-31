@@ -81,7 +81,7 @@ export function TrainingGuideSetup({ items, reload, positions, firmType, startOp
                     {s.k === "review" && train.map((i) => <ReviewItem key={i.id} item={i} ok={reviewed.has(i.id)} onSaved={reload}
                       onOk={(v) => save({ reviewed: v ? [...reviewed, i.id] : [...reviewed].filter((x) => x !== i.id) })} />)}
                     {s.k === "review" && !train.length && <p className="text-[12px] text-amber-200/80">No training items yet. Use "Load starter training" on this page first.</p>}
-                    {s.k === "scripts" && <ScriptsStep items={items} reload={reload} recruiter={recruiter} firmType={firmType} onDialerScript={() => navigate("/firm/my/dialer?script=edit")} />}
+                    {s.k === "scripts" && <ScriptsStep items={items} reload={reload} recruiter={recruiter} firmType={firmType} onDialerScript={() => { navigate("/firm/training?script=edit#call-script"); setTimeout(() => document.getElementById("call-script")?.scrollIntoView({ behavior: "smooth" }), 200); }} />}
                     {s.k === "positions" && (
                       <>
                         {train.map((i) => (
@@ -161,7 +161,7 @@ function ScriptsStep({ items, reload, recruiter, firmType, onDialerScript }: { i
       {sides.map((o) => <OpenerBox key={o.title} o={o} item={items.find((i) => i.title === o.title)} reload={reload} count={items.length} />)}
       <div className="rounded-lg border border-white/10 p-2.5 text-[12px] text-white/70">
         The script your team reads on calls lives on the Dialer: <b>Dialer → Script (top right) → Edit script</b>.
-        <div className="mt-1.5"><Ghost onClick={onDialerScript}>Open the Dialer script editor</Ghost></div>
+        <div className="mt-1.5"><Ghost onClick={onDialerScript}>Open the call script below</Ghost></div>
       </div>
       <ObjectionBank items={items} reload={reload} canManage recruiter={recruiter} firmType={firmType} compact />
     </div>

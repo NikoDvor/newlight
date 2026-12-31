@@ -57,7 +57,7 @@ describe("Recruiter firm type", () => {
     expect(templatesFor("recruiter").objections.length).toBeGreaterThan(3);
     expect(starterDisclosures("recruiter").map((d) => d.label)).toContain("EEO");
     const s = { ...emptyFirm4(), firm_type: "recruiter" as const, package: "enterprise" as const };
-    expect(waitingItems(s)).toContain("Confirm agency licenses or registrations by state (where required)");
+    expect(waitingItems(s).some((x) => /licenses or registrations/.test(x))).toBe(false);
   });
   it("is in the edge functions' snapshot (prospect demos)", () => {
     expect(Object.keys(firmDemoContent())).toContain("recruiter");

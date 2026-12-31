@@ -198,7 +198,7 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
             <button type="button" onClick={() => onOpen(cur.lead)} className="rounded-md border border-white/15 px-3 py-1.5 text-[12px] text-white/85">Log outcome</button>
             <button type="button" onClick={advance} className="rounded-md px-3 py-1.5 text-[12px] text-white/55">Skip</button>
           </div>
-          <p className="mt-1 text-[10.5px] text-white/40">Logging an outcome moves you to the next lead. One line at a time; leads outside calling hours are skipped.</p>
+          <p className="mt-1 text-[10.5px] text-white/40">Logging an outcome moves you to the next lead. One line at a time.</p>
         </div>
       )}
       {view === "book" || view === "insights" || view === "practice" ? null : view === "team" && scope?.clientId ? <FirmSpeedBoard clientId={scope.clientId} goalMinutes={speed} /> : top.length === 0 ? (

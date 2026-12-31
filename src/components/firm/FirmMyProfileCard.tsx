@@ -63,8 +63,8 @@ export default function FirmMyProfileCard() {
     load();
   };
 
-  // Dec 31 2026 (Niko): each person enters their own license number and licensed states (the Dialer blocks calls
-  // outside those states). Signed in: firm_set_my_licenses (only these two fields). Managing as them: their row.
+  // Dec 31 2026 (Niko): each person enters their own license number and licensed states (for their managers; the
+  // Dialer never blocks by state). Hidden for recruiters. Signed in: firm_set_my_licenses (only these two fields). Managing as them: their row.
   const licLabel = scope.firmType === "insurance" ? "NPN / license number" : scope.firmType === "recruiter" ? "Licenses or certifications" : "CRD number / registrations";
   const saveLic = async () => {
     const states = sts.toUpperCase().split(/[^A-Z]+/).filter((x) => x.length === 2).join(", ");
@@ -74,7 +74,7 @@ export default function FirmMyProfileCard() {
       : await db.rpc("firm_set_my_licenses", { p_client_id: scope.clientId, p_license: lic.trim(), p_states: states });
     setBusy("");
     if (error) { toast.error("Couldn't save", { description: error.message }); return; }
-    toast.success("Licenses saved", { description: states ? `The Dialer lets you call people in ${states}.` : undefined });
+    toast.success("Licenses saved");
     load();
   };
 
@@ -102,16 +102,17 @@ export default function FirmMyProfileCard() {
         </div>
         {row && !row.meeting_room_url && <p className="text-[11px] text-amber-200/80">No link yet, so meetings booked with you have no video link.</p>}
       </div>
+      {scope.firmType !== "recruiter" && (
       <div className="space-y-1.5">
         <p className="flex items-center gap-1.5 text-sm text-white/85"><BadgeCheck className="h-4 w-4 text-white/50" /> My licenses</p>
-        <p className="text-[11px] text-white/45">Your {licLabel.toLowerCase()} and the states you're licensed or registered in. The Dialer only lets you call people in these states. Your managers see this too.</p>
+        <p className="text-[11px] text-white/45">Your {licLabel.toLowerCase()} and the states you're licensed or registered in. Your managers see this too.</p>
         <Input value={lic} onChange={(e) => setLic(e.target.value)} placeholder={licLabel} className="h-9 border-white/10 bg-white/5 text-xs text-white" />
         <div className="flex gap-2">
           <Input value={sts} onChange={(e) => setSts(e.target.value)} placeholder="States, e.g. CA, NV, AZ" className="h-9 flex-1 border-white/10 bg-white/5 text-xs text-white" />
           <button type="button" onClick={saveLic} disabled={busy !== "" || (lic.trim() === (row?.license || "") && sts.trim() === (row?.states || ""))} className="rounded-md border border-white/15 px-3 text-xs font-semibold text-white/85 hover:bg-white/5 disabled:opacity-40">Save</button>
         </div>
-        {row && !row.states && <p className="text-[11px] text-amber-200/80">No states yet. Add the states you're licensed in so the Dialer checks them.</p>}
       </div>
+      )}
     </div>
   );
 }

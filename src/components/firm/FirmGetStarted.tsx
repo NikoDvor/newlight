@@ -22,7 +22,6 @@ export function setupSteps(f: SetupFacts): SetupStep[] {
   if (f.sells) steps.push(
     { k: "calendar", title: "Calendars and booking links", why: "Meetings book straight onto each calendar from one link.", done: f.calendar, to: "/firm/my/calendar", newlight: true },
     { k: "wording", title: "Approve the reminder wording we wrote", why: "Your one step: confirmations and reminders only send wording your compliance lead approved.", done: f.approvedWording > 0, to: "/firm/compliance/library" },
-    { k: "registry", title: "Do Not Call registry check", why: "We run it every month on your registry account; the Dialer enforces it.", done: f.registryOk, to: "/firm/compliance/contact-rules", newlight: true },
     { k: "leads", title: "First leads loaded", why: "We import your list or load the pool; your salespeople claim from it.", done: f.leads > 0, to: "/firm/sales/lead-sourcing", newlight: true },
     { k: "texting", title: "Texting registration", why: f.a2p === "approved" ? "Approved." : f.a2p === "submitted" ? "Submitted: carriers usually take one to three weeks." : "NewLight registers your texting number. Email reminders work in the meantime.", done: f.a2p === "approved", to: "/firm/compliance/contact-rules", newlight: true },
   );

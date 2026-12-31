@@ -115,10 +115,9 @@ export function runSheet(i: RunSheetInput): RunStep[] {
   add(sells && { k: "compliance", phase: "call", title: "Compliance before anyone calls or texts", minutes: 5,
     do: [
       "Their compliance lead approves the reminder and confirmation wording in the Library. Nothing sends until they do.",
-      "Record their Do Not Call registry check (date) in Contact rules, or tick that they only call businesses.",
       "Upload their ADV Part 2 (or carrier appointments) and client agreement to Documents.",
     ],
-    auto: f ? { done: f.approved_wording > 0 && f.registry_ok, status: [f.approved_wording > 0 ? `${plural(f.approved_wording, "message")} approved` : "No wording approved", f.registry_ok ? "registry check recorded" : "no registry check"].join(" · ") } : null,
+    auto: f ? { done: f.approved_wording > 0, status: f.approved_wording > 0 ? `${plural(f.approved_wording, "message")} approved` : "No wording approved" } : null,
     link: { to: "/firm/compliance/library", label: "Compliance library" } });
 
   add(sells && { k: "leads", phase: "call", title: "Their first leads", minutes: 3,

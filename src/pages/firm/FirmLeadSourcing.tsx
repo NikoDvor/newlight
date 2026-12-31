@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import { LeadSourcesPanel } from "@/components/firm/LeadSourcesPanel";
 import { PoolAutopilotPanel } from "@/components/firm/PoolAutopilotPanel";
+import { SearchesPanel } from "@/components/firm/SearchesPanel";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { csvToPool, guessPoolMapping, poolSummary, POOL_FIELDS, POOL_LABELS, type PoolField, type PoolRow } from "@/lib/firmLeadPool";
@@ -39,6 +40,8 @@ export default function FirmLeadSourcing() {
     <div className="space-y-6">
       <NewLightHero title="Lead Sourcing" subtitle="Load the lead pool from public registries or your own list, then hand leads to your salespeople." />
       {/* Dec 23 2026: the firm's own lead links / CSV and the DOL 5500 autopilot also live here, so managers who don't sell can reach them. */}
+      {/* Dec 31 2026 (Niko): recruiters switch candidate leads on/off and add role + city searches here too. */}
+      {scope.firmType === "recruiter" && <SearchesPanel clientId={scope.clientId} canManage={canManageTeam} />}
       <LeadSourcesPanel clientId={scope.clientId} canManage={canManageTeam} />
       {["ria", "advisor", "hybrid", "insurance"].includes(scope.firmType || "") && <PoolAutopilotPanel clientId={scope.clientId} canManage={canManageTeam} />}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -70,7 +73,7 @@ export default function FirmLeadSourcing() {
           )}
         </div>
       </div>
-      <p className="text-[11px] text-white/35">Registries give business numbers. Uploaded consumer lists need a consent source, and the Dialer still checks do-not-call, calling hours and licensed states on every call.</p>
+      <p className="text-[11px] text-white/35">Registries give business numbers. Uploaded consumer lists need a consent source,.</p>
     </div>
   );
 }

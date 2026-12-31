@@ -1,3 +1,4 @@
+import { getAccountScope } from "@/lib/accountScope";
 // Calling-hours gate: no outbound sales calls before 8:00am or after 9:00pm in the recipient's local time.
 // Unknown state => the strictest window that is legal in every US zone for a Pacific-based team (8am-6pm Pacific).
 const ZONE: Record<string, string> = {
@@ -20,6 +21,8 @@ function hourIn(tz: string, d: Date): number {
 
 /** Returns null if calling is allowed now, otherwise a short reason. */
 export function callingHoursBlock(state: string | null | undefined, now = new Date()): string | null {
+  // Dec 31 2026 (Niko): firm accounts have no calling-hours limits.
+  if (getAccountScope()) return null;
   const tz = state ? ZONE[state.trim().toUpperCase()] : undefined;
   if (tz) {
     const h = hourIn(tz, now);

@@ -18,6 +18,8 @@ export function FirmTodos() {
   const scope = getAccountScope();
   const [rows, setRows] = useState<Todo[]>([]);
   const [howOpen, setHowOpen] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState<string | null>(null);
   const { isAdmin } = useWorkspace();
   const load = useCallback(async () => {
     // Dec 31 2026: NewLight staff viewing a firm without picking a person would get their own NewLight to-dos
@@ -32,6 +34,18 @@ export function FirmTodos() {
     const { error } = await (supabase as any).rpc("firm_todo_done", { p_id: id });
     if (error) return toast.error(error.message);
     setRows((r) => r.filter((x) => x.id !== id));
+  };
+  // Dec 31 2026: a to-do answered in place (e.g. "How many placements have you made?").
+  const submit = async (t: Todo, inp: NonNullable<ReturnType<typeof guideFor>>["input"]) => {
+    if (!inp || !scope?.clientId) return;
+    const n = Number(String(answer[t.id] || "").replace(/[^\d]/g, ""));
+    if (!String(answer[t.id] || "").trim() || !Number.isFinite(n)) return toast.error("Type a number first");
+    setSaving(t.id);
+    const { error } = await (supabase as any).rpc(inp.rpc, { p_client_id: scope.clientId, [inp.arg]: n });
+    setSaving(null);
+    if (error) return toast.error(error.message);
+    toast.success(inp.done);
+    setRows((r) => r.filter((x) => x.id !== t.id));
   };
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
@@ -51,11 +65,20 @@ export function FirmTodos() {
                   {to && <Link to={to} className="text-[12px] font-semibold text-sky-300 hover:underline">{g?.button || "Open"}</Link>}
                 </span>
               </div>
+              {g?.input && (
+                <div className="ml-6 mt-1.5 flex flex-wrap items-center gap-2">
+                  <label className="text-[12px] text-white/60" htmlFor={`todo-in-${t.id}`}>{g.input.label}</label>
+                  <input id={`todo-in-${t.id}`} inputMode="numeric" value={answer[t.id] || ""} onChange={(e) => setAnswer({ ...answer, [t.id]: e.target.value })}
+                    onKeyDown={(e) => { if (e.key === "Enter") submit(t, g.input); }} placeholder={g.input.placeholder}
+                    className="h-8 w-28 rounded-md border border-white/15 bg-white/5 px-2 text-[12px] text-white placeholder:text-white/35" />
+                  <button type="button" disabled={saving === t.id} onClick={() => submit(t, g.input)} className="rounded-md bg-white px-2.5 py-1 text-[12px] font-semibold text-[hsl(220,40%,12%)] disabled:opacity-50">{saving === t.id ? "Saving…" : "Save"}</button>
+                </div>
+              )}
               {g && how && (
                 <div className="ml-6 mt-1.5 rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
                   <ol className="list-decimal space-y-1 pl-4 text-[12px] text-white/75">{g.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <Link to={g.to} className="rounded-md px-2.5 py-1 text-[12px] font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>{g.button}</Link>
+                    {g.to && <Link to={g.to} className="rounded-md px-2.5 py-1 text-[12px] font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>{g.button}</Link>}
                     {g.clears && <span className="text-[11px] text-white/45">{g.clears}</span>}
                   </div>
                 </div>

@@ -27,7 +27,7 @@ import { parseLeadFlags, stripLeadFlags, getLeadPhones } from "@/lib/leadFlags";
 import CallScript from "@/components/employee/CallScript";
 import { FirmCallScript } from "@/components/employee/FirmCallScript";
 import RenameListButton from "@/components/employee/RenameListButton";
-import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, outcomesForLead, RECRUITER_CANDIDATE_OUTCOMES, leadCallStats } from "@/lib/bdrOutcomes";
+import { CORRECTION_MINUTES, NO_CONNECT, outcomesFor, outcomesForLead, leadCallStats } from "@/lib/bdrOutcomes";
 import { signalDetail, laneLine, recruiterFit, LANE_LABEL, type SignalDetail } from "@/lib/signalDetail";
 import { AUM_BANDS, RECRUITER_SORTS, SIGNAL_TYPE_LABEL, aumBand, bookAum, estFee, feeMissing, inRecords, matchCandidates, money, recordKey, signalTypesOf, urgency, type FeeTerms, type RecruiterSort } from "@/lib/recruiterDialer";
 import { RecruiterFeesDialog, UrgencyExplain, FeeExplain } from "@/components/firm/RecruiterFees";
@@ -186,9 +186,12 @@ const RECRUITER_TABLE_WIDTH = RECRUITER_COLS.reduce((a, b) => a + b, 0);
 
 export default function BDRDialer() {
   // Dec 23 2026: a recruiter account logs recruiting outcomes (bdrOutcomes.ts outcomesFor).
-  const OUTCOMES = useMemo(() => outcomesFor(getAccountScope()?.firmType), []);
+  // Dec 31 2026: the firm's own call buttons (Training → Call buttons) can arrive after the Dialer opens.
+  const [outcomeVer, setOutcomeVer] = useState(0);
+  useEffect(() => { const f = () => setOutcomeVer((v) => v + 1); window.addEventListener("nl-custom-outcomes", f); return () => window.removeEventListener("nl-custom-outcomes", f); }, []);
+  const OUTCOMES = useMemo(() => outcomesFor(getAccountScope()?.firmType), [outcomeVer]); // eslint-disable-line react-hooks/exhaustive-deps
   // Recruiter accounts: calls to advisors (candidate list) use the candidate outcomes; lookups and stats know both.
-  const ALL_OUTCOMES = useMemo(() => getAccountScope()?.firmType === "recruiter" ? [...OUTCOMES, ...RECRUITER_CANDIDATE_OUTCOMES.filter((o) => !OUTCOMES.some((x) => x.label === o.label))] : OUTCOMES, [OUTCOMES]);
+  const ALL_OUTCOMES = useMemo(() => { if (getAccountScope()?.firmType !== "recruiter") return OUTCOMES; const cand = outcomesForLead("recruiter", { signal_list: "candidate" }); return [...OUTCOMES, ...cand.filter((o) => !OUTCOMES.some((x) => x.label === o.label))]; }, [OUTCOMES]);
   const [quickLead, setQuickLead] = useState<QuickLead | null>(null);
   const navigate = useNavigate();
   const { activeClientId } = useWorkspace();
@@ -719,6 +722,7 @@ export default function BDRDialer() {
 
   // Flag do-not-call numbers among the rep's own (non-pool) leads.
   useEffect(() => {
+    if (getAccountScope()) return; // Dec 31 2026 (Niko): firm accounts call without do-not-call blocks
     const nums = Array.from(new Set(leads.filter(l => !l.pool_firm_id).flatMap(l => getLeadPhones(l).map(p => String(p.number)))));
     if (!nums.length) return;
     let cancelled = false;
@@ -1037,7 +1041,12 @@ export default function BDRDialer() {
     );
   }
 
-  const STAT_PILLS: { label: string; key: string; tone: string }[] = [
+  // Dec 31 2026 (Niko): firm accounts count their own buttons (recruiting outcomes, or the firm's edited ones).
+  const CAT_TONE: Record<string, string> = { closed: "hsl(142,72%,42%)", positive: "hsl(168,76%,48%)", no_contact: "hsl(215,14%,55%)", objection: "hsl(38,92%,55%)" };
+  const FIRM_PILLS: { label: string; key: string; tone: string }[] | null = getAccountScope()
+    ? [{ label: "Total Calls", key: "__total__", tone: "hsl(211,96%,60%)" }, ...ALL_OUTCOMES.map((o) => ({ label: o.label, key: o.label, tone: o.label === "Lost" ? "hsl(0,72%,55%)" : CAT_TONE[o.category] || "hsl(0,0%,70%)" }))]
+    : null;
+  const STAT_PILLS: { label: string; key: string; tone: string }[] = FIRM_PILLS || [
     { label: "Total Calls", key: "__total__", tone: "hsl(211,96%,60%)" },
     { label: "Won", key: "Won", tone: "hsl(142,72%,42%)" },
     { label: "Lost", key: "Lost", tone: "hsl(0,72%,55%)" },

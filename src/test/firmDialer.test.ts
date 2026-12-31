@@ -16,15 +16,14 @@ describe("voiceRules — who can be called now", () => {
     expect(c.level).toBe("ok");
     expect(c.localLabel).toMatch(/12:00/);
   });
-  it("outside hours: warns on NewLight's own Dialer, blocks on a firm Dialer", () => {
+  it("outside hours: warns on NewLight's own Dialer; firm Dialers never block (Dec 31 2026)", () => {
     expect(canContact({ channel: "call", state: "FL", now: LATE_ET, mode: "warn" }).level).toBe("warn");
-    const f = canContact({ channel: "call", state: "FL", now: LATE_ET, mode: "enforce" });
-    expect(f.level).toBe("block");
-    expect(f.nextOpen).toMatch(/8am/);
+    expect(canContact({ channel: "call", state: "FL", now: LATE_ET, mode: "enforce" }).level).toBe("ok");
   });
   it("Texas Sunday starts at noon", () => {
     expect(stateWindow("TX", 0).start).toBe(12 * 60);
-    expect(canContact({ channel: "call", state: "TX", now: SUNDAY_10AM_CT, mode: "enforce" }).level).toBe("block");
+    expect(canContact({ channel: "call", state: "TX", now: SUNDAY_10AM_CT, mode: "warn" }).level).toBe("warn");
+    expect(canContact({ channel: "call", state: "TX", now: SUNDAY_10AM_CT, mode: "enforce" }).level).toBe("ok");
   });
   it("3 attempts in 24h is the cap", () => {
     expect(canContact({ channel: "call", state: "NY", now: NOON_ET, attempts24h: MAX_ATTEMPTS_24H, mode: "warn" }).level).toBe("warn");
@@ -38,7 +37,7 @@ describe("voiceRules — who can be called now", () => {
     expect(canContact({ channel: "text", state: "NY", now: NOON_ET, mode: "enforce", textConsent: true }).level).toBe("ok");
   });
   it("the firm's own window narrows the default", () => {
-    expect(canContact({ channel: "call", state: "NY", now: NOON_ET, firmStart: "13:00", firmEnd: "17:00", mode: "enforce" }).level).toBe("block");
+    expect(canContact({ channel: "call", state: "NY", now: NOON_ET, firmStart: "13:00", firmEnd: "17:00", mode: "warn" }).level).toBe("warn");
     expect(parseClock("9:30 PM")).toBe(21 * 60 + 30);
     expect(isMobile("Mobile")).toBe(true);
   });

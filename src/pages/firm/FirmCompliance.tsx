@@ -358,15 +358,11 @@ export function ContactRules() {
   const me = useMe();
   const { s, save } = useSettings();
   const [dnc, setDnc] = useState<{ id: string; phone_normalized: string | null; email_normalized: string | null; channel: string | null; reason: string | null; created_at: string }[] | null>(null);
-  const [team, setTeam] = useState<{ full_name: string | null; email: string; position: string; states: string | null }[]>([]);
   const [add, setAdd] = useState("");
   const [hours, setHours] = useState({ start: "08:00", end: "21:00", a2p: "" });
   const load = useCallback(async () => {
-    const [{ data: d }, { data: t }] = await Promise.all([
-      db.from("firm_dnc").select("id, phone_normalized, email_normalized, channel, reason, created_at").order("created_at", { ascending: false }).limit(2000),
-      db.from("firm_team_members").select("full_name, email, position, states").neq("status", "removed"),
-    ]);
-    setDnc(d || []); setTeam(t || []);
+    const { data: d } = await db.from("firm_dnc").select("id, phone_normalized, email_normalized, channel, reason, created_at").order("created_at", { ascending: false }).limit(2000);
+    setDnc(d || []);
   }, []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (s) setHours({ start: s.calling_start, end: s.calling_end, a2p: s.a2p_status || "" }); }, [s]);
@@ -385,45 +381,28 @@ export function ContactRules() {
       const { error } = await db.from("firm_dnc").insert(newMails.map((m) => ({ email_normalized: m, reason: "Added in Contact Rules", channel: "manual", added_by: me.uid })));
       if (error) { toast.error(error.message); return; }
     }
-    toast.success(`${nums.length + mails.length} added: no calls, texts or emails`); setAdd(""); load();
+    toast.success(`${nums.length + mails.length} added: no texts or emails`); setAdd(""); load();
   };
   return (
     <div className="space-y-6">
-      <NewLightHero title="Contact Rules" subtitle="Do-not-call, calling hours, licensed states and texting registration in one place. The Dialer checks these on every call." />
-      <DoneForYou does="we run the Do Not Call registry check every month, register your texting, and set calling hours and your phone numbers." you="your registry account login, entered with us on a call." />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
-          <p className="text-sm font-semibold text-white">Calling hours and texting</p>
-          <p className="mt-1 text-xs text-white/45">In the called person's time zone. Federal rules allow 8 AM to 9 PM; the Dialer also applies each state's stricter hours, Sunday and holiday bans, and 3 calls per person per 24 hours.</p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <label className="text-[11px] text-white/50">Start<input type="time" className={input} disabled={!me.decide} value={hours.start} onChange={(e) => setHours({ ...hours, start: e.target.value })} /></label>
-            <label className="text-[11px] text-white/50">End<input type="time" className={input} disabled={!me.decide} value={hours.end} onChange={(e) => setHours({ ...hours, end: e.target.value })} /></label>
-          </div>
-          <label className="mt-2 block text-[11px] text-white/50">Texting registration (A2P 10DLC)
-            <select className={input} disabled={!me.decide} value={hours.a2p} onChange={(e) => setHours({ ...hours, a2p: e.target.value })}>
-              <option value="">Not started</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
-            </select>
-          </label>
-          {me.decide && <button onClick={() => save({ calling_start: hours.start, calling_end: hours.end, a2p_status: hours.a2p || null })} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>}
-          {hours.a2p !== "approved" && <p className="mt-2 text-[11px] text-amber-200/80">Business texting stays off until registration is approved.</p>}
-        </div>
-        <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
-          <p className="text-sm font-semibold text-white">Licensed states by person</p>
-          <div className="mt-2 divide-y divide-white/5">
-            {team.length === 0 ? <p className="text-sm text-white/45">Add your team in Positions & Access.</p> : team.map((t) => (
-              <div key={t.email} className="flex justify-between gap-2 py-2 text-sm"><span className="truncate text-white/80">{t.full_name || t.email}</span><span className="shrink-0 text-white/50">{t.states || "Not set"}</span></div>
-            ))}
-          </div>
-          <p className="mt-2 text-[11px] text-white/40">Set states on each person in Positions & Access. Salespeople can't dial states they aren't licensed in.</p>
-        </div>
+      <NewLightHero title="Contact Rules" subtitle="Texting registration, meeting messages and your do-not-contact list. Calling has no restrictions: call anyone, any time." />
+      <DoneForYou does="we register your texting and set up your phone numbers." you="nothing: calls are never blocked." />
+      <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
+        <p className="text-sm font-semibold text-white">Texting registration</p>
+        <label className="mt-2 block text-[11px] text-white/50">Texting registration (A2P 10DLC)
+          <select className={input} disabled={!me.decide} value={hours.a2p} onChange={(e) => setHours({ ...hours, a2p: e.target.value })}>
+            <option value="">Not started</option><option value="submitted">Submitted</option><option value="approved">Approved</option><option value="rejected">Rejected</option>
+          </select>
+        </label>
+        {me.decide && <button onClick={() => save({ a2p_status: hours.a2p || null })} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>}
+        {hours.a2p !== "approved" && <p className="mt-2 text-[11px] text-amber-200/80">Business texting from the app turns on once carriers approve the registration.</p>}
       </div>
-      <DncRegistryCard canEdit={me.decide} />
       <MessagesCard canEdit={me.decide} uid={me.uid} />
       <SendingDomainCard />
       <VoiceSetupPanel clientId={getAccountScope()!.clientId} title="In-app calling (NewLight staff)" />
       <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
         <p className="text-sm font-semibold text-white">Do-not-contact list <span className="text-white/40">· {dnc?.length ?? "…"}</span></p>
-        <p className="mt-1 text-xs text-white/45">One list for calls, texts and email. A STOP reply, an email unsubscribe or "don't call me" on a call adds the person here, with their other numbers and addresses.</p>
+        <p className="mt-1 text-xs text-white/45">Stops texts and emails to these people (a STOP reply or an email unsubscribe adds them). Calls are never blocked.</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <textarea className={`${input} min-h-[60px] max-w-md`} placeholder="Paste numbers or emails, one per line" value={add} onChange={(e) => setAdd(e.target.value)} />
           <button onClick={addNumbers} className="self-start rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Add to do-not-contact</button>
@@ -541,65 +520,6 @@ function MessagesCard({ canEdit, uid }: { canEdit: boolean; uid: string | null }
 export const registryFresh = (checkedOn: string | null | undefined, now = new Date()) =>
   !!checkedOn && (now.getTime() - new Date(`${checkedOn}T12:00:00Z`).getTime()) / 86400000 <= 31;
 
-function DncRegistryCard({ canEdit }: { canEdit: boolean }) {
-  const [v, setV] = useState<{ san: string; checked: string; bizOnly: boolean } | null>(null);
-  useEffect(() => {
-    db.from("firm_compliance_settings").select("dnc_registry_san, dnc_registry_checked_on, calls_businesses_only").maybeSingle()
-      .then(({ data }: any) => setV({ san: data?.dnc_registry_san || "", checked: data?.dnc_registry_checked_on || "", bizOnly: !!data?.calls_businesses_only }));
-  }, []);
-  // Dec 26 2026: every hook sits above the early return (a hook after it crashed Contact Rules, React #310).
-  const [up, setUp] = useState<{ done: number; total: number } | null>(null);
-  if (!v) return null;
-  const fresh = registryFresh(v.checked);
-  const days = v.checked ? Math.floor((Date.now() - new Date(`${v.checked}T12:00:00Z`).getTime()) / 86400000) : null;
-  // Dec 23 2026: upload the registry's number files (area codes you call). Every number lands on the firm's
-  // do-not-call list, which the Dialer, the lead pool and the signal-lead import all skip; the check date becomes today.
-  const uploadRegistry = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const nums = new Set<string>();
-    for (const f of Array.from(files)) for (const n of registryNumbers(await f.text())) nums.add(n);
-    const list = [...nums];
-    if (!list.length) { toast.error("No 10-digit phone numbers found in that file."); return; }
-    setUp({ done: 0, total: list.length });
-    for (let i = 0; i < list.length; i += 1000) {
-      const { error } = await db.from("firm_dnc").upsert(list.slice(i, i + 1000).map((n) => ({ phone_normalized: n, reason: "National DNC registry" })), { onConflict: "client_id,phone_normalized", ignoreDuplicates: true });
-      if (error) { toast.error(error.message); setUp(null); return; }
-      setUp({ done: Math.min(i + 1000, list.length), total: list.length });
-    }
-    const today = new Date().toISOString().slice(0, 10);
-    setV((x) => (x ? { ...x, checked: today } : x));
-    await db.from("firm_compliance_settings").upsert({ dnc_registry_checked_on: today, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
-    toast.success(`${list.length.toLocaleString()} registry numbers added to your do-not-call list.`);
-    setUp(null);
-  };
-  const saveIt = async () => {
-    const { error } = await db.from("firm_compliance_settings").upsert({ dnc_registry_san: v.san.trim() || null, dnc_registry_checked_on: v.checked || null, calls_businesses_only: v.bizOnly, updated_at: new Date().toISOString() }, { onConflict: "client_id" });
-    if (error) toast.error(error.message); else toast.success("Saved. The Dialer uses this right away after a page refresh.");
-  };
-  return (
-    <div className={`rounded-2xl border p-4 sm:p-5 ${v.bizOnly || fresh ? "border-white/10" : "border-amber-400/40"}`} style={card}>
-      <p className="text-sm font-semibold text-white">National Do Not Call registry</p>
-      <p className="mt-1 text-xs text-white/50">
-        Calling consumers? Federal rules require your firm to have its own registry subscription and to check your lists against it at least every 31 days.
-        Register at telemarketing.donotcall.gov, check your lists (or have your list vendor do it), then record the date here.
-      </p>
-      <div className="mt-3 grid gap-2 sm:grid-cols-2">
-        <label className="text-[11px] text-white/50">Subscription account number (SAN)<input className={input} disabled={!canEdit} value={v.san} onChange={(e) => setV({ ...v, san: e.target.value })} placeholder="From the registry site" /></label>
-        <label className="text-[11px] text-white/50">Lists last checked on<input type="date" className={input} disabled={!canEdit} value={v.checked} onChange={(e) => setV({ ...v, checked: e.target.value })} /></label>
-      </div>
-      <label className="mt-2 flex items-center gap-2 text-xs text-white/70"><input type="checkbox" disabled={!canEdit} checked={v.bizOnly} onChange={(e) => setV({ ...v, bizOnly: e.target.checked })} /> We only call businesses, not consumers</label>
-      <p className={`mt-2 text-[11px] ${v.bizOnly || fresh ? "text-emerald-300/80" : "text-amber-200/90"}`}>
-        {v.bizOnly ? "Business-only calling: registry checks aren't enforced. Make sure this is true." : fresh ? `Checked ${days === 0 ? "today" : `${days} day${days === 1 ? "" : "s"} ago`}. Next check due within ${31 - (days || 0)} days.` : v.checked ? `Last check was ${days} days ago: consumer calls are blocked until you check again.` : "No registry check recorded: consumer calls are blocked."}
-      </p>
-      {canEdit && <button onClick={saveIt} className="mt-3 rounded-lg px-3 py-2 text-xs font-semibold text-white" style={primary}>Save</button>}
-      {canEdit && <label className="mt-3 block text-[11px] text-white/55">Upload the registry's number files (text or CSV, the area codes you call). Numbers are added to your do-not-call list and today becomes the check date.
-        <input type="file" accept=".txt,.csv" multiple disabled={!!up} onChange={(e) => uploadRegistry(e.target.files)} className="mt-1 block text-xs text-white/70" /></label>}
-      {up && <p className="mt-1 text-[11px] text-white/60">Adding numbers… {up.done.toLocaleString()} of {up.total.toLocaleString()}</p>}
-    </div>
-  );
-}
-
-/** Registry download → 10-digit numbers (one per line or comma-separated; "805,5551234" area-code splits too). */
 export function registryNumbers(text: string): string[] {
   const out: string[] = [];
   for (const line of text.split(/\r?\n/)) {

@@ -12,6 +12,7 @@ import { closeMissing, closeSteps, firmCoreStage, stepForCore, tickStep, type Cl
 import { defaultTemplate } from "@/lib/firmWorkspace";
 import { CANDIDATE_STEPS, candidateCore, candidateGate, candidateStepOf } from "@/lib/recruiterLists";
 import { RecruiterPaperwork } from "@/components/firm/RecruiterPaperwork";
+import { FeeAgreementPanel } from "@/components/firm/FeeAgreementPanel";
 import { consentNeed, consentScript, mayRecord, type ConsentMark } from "@/lib/recordingConsent";
 
 const db = supabase as any;
@@ -24,6 +25,7 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
   // Dec 30 2026 (Niko): a recruiter's candidate uses the candidate steps (src/lib/recruiterLists.ts), not the firm's.
   const [cand, setCand] = useState(false);
   const [row, setRow] = useState<{ firm_step: string | null; close_record: CloseRecord; close_product: Product; state?: string | null } | null>(null);
+  const [who, setWho] = useState<{ name: string | null; email: string | null } | null>(null);
   // Recording consent (Dec 23 2026): asked at the start of the next meeting, kept on that meeting.
   const [meet, setMeet] = useState<{ id: string; starts_at: string; metadata: Record<string, unknown> | null } | null>(null);
   const [uid, setUid] = useState<string | null>(null);
@@ -33,7 +35,7 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
     (async () => {
       const [{ data: t }, { data: l }, { data: u }] = await Promise.all([
         db.from("firm_templates").select("content").eq("kind", "pipeline_stages").maybeSingle(),
-        db.from("nl_bdr_leads").select("firm_step, close_record, close_product, state, signal_lane").eq("id", leadId).maybeSingle(),
+        db.from("nl_bdr_leads").select("firm_step, close_record, close_product, state, signal_lane, owner_name, email").eq("id", leadId).maybeSingle(),
         supabase.auth.getUser(),
       ]);
       const { data: m } = await db.from("bdr_calendar_events").select("id, starts_at, metadata").eq("lead_id", leadId)
@@ -45,6 +47,7 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
       setStages(list);
       setRow({ firm_step: isCand ? candidateStepOf({ firm_step: l?.firm_step, pipeline_stage: pipelineStage }) : l?.firm_step || stepForCore(firmType, list, pipelineStage), close_record: l?.close_record || {}, close_product: (firmType === "recruiter" && l?.signal_lane === "candidate" ? "candidate" : l?.close_product || null) as Product, state: l?.state || null });
       setUid(u.user?.id || null);
+      setWho({ name: l?.owner_name || null, email: l?.email || null });
     })().catch(() => {});
   }, [open, leadId, firmType, pipelineStage]);
 
@@ -138,9 +141,12 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
                   </div>
                 );
               })()}
+              {firmType === "recruiter" && !cand && (
+                <FeeAgreementPanel leadId={leadId} lead={who} dark={false} />
+              )}
               {firmType === "recruiter" && steps.length > 0 && (
                 <div>
-                  <p className="text-xs font-semibold">Your paperwork to send</p>
+                  <p className="text-xs font-semibold">Your paperwork templates</p>
                   <div className="mt-2"><RecruiterPaperwork clientId={scope.clientId} dark={false} /></div>
                 </div>
               )}

@@ -66,7 +66,7 @@ export const RECRUITER_CANDIDATE_OUTCOMES: { label: string; objection: string | 
 ];
 /** Which outcome list a lead gets: candidates on a recruiter account get the candidate list. */
 export function outcomesForLead(firmType: string | null | undefined, lead: { signal_lane?: string | null; signal_list?: string | null }) {
-  if (firmType === "recruiter" && (lead.signal_lane === "candidate" || lead.signal_list === "candidate")) return RECRUITER_CANDIDATE_OUTCOMES;
+  if (firmType === "recruiter" && (lead.signal_lane === "candidate" || lead.signal_list === "candidate")) return withCustom(RECRUITER_CANDIDATE_OUTCOMES, custom?.candidate);
   return outcomesFor(firmType);
 }
 
@@ -99,7 +99,37 @@ export const PERSON_OUTCOMES: { label: string; objection: string | null; categor
 ];
 const PERSON_TYPES = new Set(["ria", "advisor", "hybrid", "insurance"]);
 export const outcomesFor = (firmType?: string | null) =>
-  firmType === "recruiter" ? RECRUITER_OUTCOMES : firmType && PERSON_TYPES.has(firmType) ? PERSON_OUTCOMES : OUTCOMES;
+  firmType === "recruiter" ? withCustom(RECRUITER_OUTCOMES, custom?.firm)
+    : firmType && PERSON_TYPES.has(firmType) ? withCustom(PERSON_OUTCOMES, custom?.firm) : OUTCOMES;
+
+// ── The firm's own call buttons (Dec 31 2026, Niko) ──
+// Owners edit their Dialer's answer and objection buttons in Team → Training → Call buttons (firm_templates kind
+// 'call_outcomes': { firm: [...], candidate: [...] }). The core buttons (Won, Lost, Schedule Callback, no-answer,
+// voicemail, gatekeeper, wrong number…) always stay, because pipeline moves and call stats depend on them.
+export type CustomOutcome = { label: string; category: "positive" | "objection" };
+export type CustomOutcomes = { firm?: CustomOutcome[] | null; candidate?: CustomOutcome[] | null };
+let custom: CustomOutcomes | null = null;
+/** Set once a firm account loads its call_outcomes template (null clears it). */
+export function setCustomOutcomes(c: CustomOutcomes | null) {
+  custom = c;
+  if (typeof window !== "undefined") window.dispatchEvent(new Event("nl-custom-outcomes"));
+}
+export const isCoreOutcome = (o: { label: string; category: OutcomeCategory }) =>
+  o.category === "closed" || o.category === "no_contact" || o.label === "Schedule Callback";
+/** Core buttons kept, the editable ones replaced by the firm's list (when it has one). Pure; tested. */
+export function withCustom<T extends { label: string; objection: string | null; category: OutcomeCategory }>(base: T[], list?: CustomOutcome[] | null): T[] {
+  if (!list || !list.length) return base;
+  const core = base.filter(isCoreOutcome);
+  const seen = new Set(core.map((o) => o.label.toLowerCase()));
+  const extra = list.map((c) => ({ label: c.label.trim().slice(0, 40), category: c.category }))
+    .filter((c) => c.label && !seen.has(c.label.toLowerCase()) && (seen.add(c.label.toLowerCase()), true))
+    .map((c) => ({ label: c.label, objection: c.category === "objection" ? c.label : null, category: c.category }) as T);
+  // Won / Lost first, then the firm's buttons, then the no-answer and callback buttons, as today.
+  return [...core.filter((o) => o.category === "closed"), ...extra.filter((o) => o.category === "positive"), ...core.filter((o) => o.category !== "closed"), ...extra.filter((o) => o.category === "objection")];
+}
+/** The editable buttons a firm starts from (its account type's defaults minus the core ones). */
+export const editableDefaults = (base: { label: string; objection: string | null; category: OutcomeCategory }[]): CustomOutcome[] =>
+  base.filter((o) => !isCoreOutcome(o)).map((o) => ({ label: o.label, category: o.category === "objection" ? "objection" : "positive" }));
 
 export function stageForOutcome(label: string, fallback?: string | null): "cold" | "warm" | "hot" | "won" {
   if (label === "Won") return "won";

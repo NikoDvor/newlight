@@ -28,7 +28,7 @@ import { PlaybookEditor } from "@/components/firm/PlaybookEditor";
 import { starterPlaybook, normalizePlaybook } from "@/lib/firmPlaybook";
 import {
   emptyFirm4, stagesFor, stepsForPackage, waitingItems, prefillFirm4, payWarning, templatesFor, formsFor,
-  rolesFor, crmOptions, crmSync, PAY_TYPES, firmTimezone, DNC_CHOICES, type DncChoice, type Firm4State, type AccessRow, type StageId, type TeamRow,
+  rolesFor, crmOptions, crmSync, PAY_TYPES, firmTimezone, type Firm4State, type AccessRow, type StageId, type TeamRow,
 } from "@/lib/firmActivation";
 import { demoRows, demoChildRows, DEMO_DOCS, DEMO_INSURANCE_DOCS, DEMO_RECRUITER_DOCS } from "@/lib/firmDemoSeed";
 import ActivationRunSheet from "@/components/firm/ActivationRunSheet";
@@ -421,8 +421,8 @@ export default function FirmActivation() {
       // Dec 23 2026: two-step sign-in choice → firm_compliance_settings (read by firm-two-step and the database policies).
       {
         // Dec 29 2026 (Niko): the Do Not Call choice goes to Contact Rules (only when one was picked, so a re-save never undoes Contact Rules edits).
-        const dnc: Record<string, unknown> = s.dnc_choice ? { calls_businesses_only: s.dnc_choice === "business_only" } : {};
-        if (s.dnc_choice === "registered") { if ((s.dnc_san || "").trim()) dnc.dnc_registry_san = s.dnc_san!.trim(); if (s.dnc_checked_on) dnc.dnc_registry_checked_on = s.dnc_checked_on; }
+        // Dec 31 2026 (Niko): no Do Not Call registry anywhere; every firm calls without restrictions.
+        const dnc: Record<string, unknown> = { calls_businesses_only: true };
         const { error: te } = await db.from("firm_compliance_settings").upsert({ client_id: id, two_step_scope: s.two_step_scope === "all" ? "all" : "owner", two_step_method: s.two_step_method || "email", ...dnc }, { onConflict: "client_id" });
         if (te) toast.error(`Two-step setting not saved: ${te.message}`);
       }
@@ -820,23 +820,6 @@ export default function FirmActivation() {
               <Field label="Import plan"><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.crm_import} onChange={(e) => set("crm_import", e.target.value)}>{["", "Export received", "Firm will export (we sent instructions)", "Start fresh"].map((o) => <option key={o} value={o} className="bg-[hsl(220,35%,12%)]">{o || "Choose…"}</option>)}</select></Field>
               <Field label="Where their contacts' consent came from" wide><Input className={inputCls} value={s.consent_source} onChange={(e) => set("consent_source", e.target.value)} /></Field>
               <Field label="Do-not-contact list" wide><Input className={inputCls} placeholder="File received / none" value={s.dnc_list} onChange={(e) => set("dnc_list", e.target.value)} /></Field>
-              {/* Dec 29 2026 (Niko): the firm picks how the registry is handled; Activate applies it to Contact Rules. */}
-              <Field label="National Do Not Call registry" wide><select className={`w-full rounded-md border px-3 py-2 text-sm ${inputCls}`} value={s.dnc_choice || ""} onChange={(e) => set("dnc_choice", e.target.value as DncChoice)}>
-                <option value="" className="bg-[hsl(220,35%,12%)]">Choose…</option>
-                {DNC_CHOICES.map((o) => <option key={o.k} value={o.k} className="bg-[hsl(220,35%,12%)]">{o.l}</option>)}
-              </select></Field>
-              {s.dnc_choice ? (() => { const c = DNC_CHOICES.find((o) => o.k === s.dnc_choice)!; return (
-                <div className="sm:col-span-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[12px] text-white/75">
-                  <p><b className="text-white">In the app:</b> {c.does}</p>
-                  <p className="mt-1"><b className="text-white">What it means for them:</b> {c.means}</p>
-                </div>); })() : (
-                <ul className="sm:col-span-2 space-y-1.5 rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2 text-[12px] text-white/75">
-                  {DNC_CHOICES.map((o) => <li key={o.k}><b className="text-white">{o.l}.</b> {o.does} {o.means}</li>)}
-                </ul>)}
-              {s.dnc_choice === "registered" && <>
-                <Field label="Registry account number (SAN)"><Input className={inputCls} placeholder="From telemarketers.donotcall.gov" value={s.dnc_san || ""} onChange={(e) => set("dnc_san", e.target.value)} /></Field>
-                <Field label="Lists last checked on"><Input type="date" className={inputCls} value={s.dnc_checked_on || ""} onChange={(e) => set("dnc_checked_on", e.target.value)} /></Field>
-              </>}
             </div>
             {s.firm_type && s.firm_type !== "recruiter" && (
               <DialerSetupCard firmType={s.firm_type} by="activation" value={s.dialer || defaultDialer(s.firm_type, s.team.length)} onChange={(v) => set("dialer", v)} />

@@ -36,6 +36,7 @@ import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } 
 import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
 import { toast } from "sonner";
 import { RecruiterSideScope } from "@/components/firm/RecruiterSideSwitch";
+import { setCustomOutcomes } from "@/lib/bdrOutcomes";
 import { getAccountScope, onFirmDnc, setAccountScope, type AccountScope } from "@/lib/accountScope";
 
 interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null; is_demo?: boolean | null }
@@ -180,30 +181,20 @@ export default function FirmAdminLayout() {
   // A NewLight admin previewing a position sees it without the "works own leads" extra.
   const mySells = (!!(me && me.firm === firm?.id && me.sells) && !(isAdmin && !!viewAs)) || (isAdmin && viewAsSells);
 
-  // Calling rules for every call link in the firm account: do-not-call, calling hours, licensed states.
+  // The firm's own Dialer buttons (Dec 31 2026, Niko): Training → Call buttons saves firm_templates 'call_outcomes'.
+  useEffect(() => {
+    if (!scope?.clientId || !mfaOk) return;
+    (supabase as any).from("firm_templates").select("content").eq("client_id", scope.clientId).eq("kind", "call_outcomes").maybeSingle()
+      .then(({ data }: any) => setCustomOutcomes(data?.content && typeof data.content === "object" ? data.content : null)).catch(() => {});
+    return () => setCustomOutcomes(null);
+  }, [scope?.clientId, mfaOk]);
+  // Call links in the firm account (Dec 31 2026, Niko): no dialing restrictions; the guard only routes calls to the firm's call app.
   useEffect(() => {
     if (!scope || !user || !mfaOk) return;
     const load = async (): Promise<GuardData> => {
-      const db = supabase as any;
-      const [{ data: d }, { data: leads }, { data: mine }, { data: cs }] = await Promise.all([
-        db.from("firm_dnc").select("phone_normalized").limit(50000),
-        db.from("nl_bdr_leads").select("phone_normalized, owner_direct_phone_normalized, front_desk_phone_normalized, phone, state").eq("user_id", user.id).limit(10000),
-        db.from("firm_team_members").select("position, states, sells").ilike("email", user.email || "").neq("status", "removed").limit(1).maybeSingle(),
-        db.from("firm_compliance_settings").select("calling_start, calling_end, dnc_registry_checked_on, calls_businesses_only, dialer_settings").maybeSingle(),
-      ]);
-      const leadState = new Map<string, string>();
-      for (const l of leads || []) for (const p of [l.phone_normalized, l.owner_direct_phone_normalized, l.front_desk_phone_normalized, l.phone]) {
-        const n = String(p || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
-        if (n.length === 10 && l.state) leadState.set(n, l.state);
-      }
-      return {
-        dnc: new Set(((d || []) as any[]).map((x) => x.phone_normalized)), leadState,
-        callApp: cs?.dialer_settings?.call_app === "ringcentral" ? "ringcentral" : "phone",
-        licensed: isSalesperson(mine?.position) || mine?.sells ? parseStates(mine?.states) : null,
-        start: cs?.calling_start || "08:00", end: cs?.calling_end || "21:00",
-        // Demo firms practice freely; real firms calling consumers need a registry check within 31 days.
-        registry: firm?.is_demo || cs?.calls_businesses_only ? null : { checkedOn: cs?.dnc_registry_checked_on || null },
-      };
+      const { data: cs } = await (supabase as any).from("firm_compliance_settings").select("dialer_settings").maybeSingle();
+      return { dnc: new Set<string>(), leadState: new Map<string, string>(), licensed: null, start: "00:00", end: "24:00", registry: null,
+        callApp: cs?.dialer_settings?.call_app === "ringcentral" ? "ringcentral" : "phone" };
     };
     const stop = startDialGuard(load, (reasons) => toast.error("Call blocked", { description: reasons.join(" · ") }));
     const off = onFirmDnc(guardAddDnc);
