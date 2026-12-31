@@ -803,6 +803,9 @@ function EventDetailDialog({ event, onClose, onDeleted, bookingUrl = "", onOpenL
   useEffect(() => {
     setVaultClient(null);
     if (!event) return;
+    // Dec 31 2026: the service vault is NewLight's record of its own client meetings — never inside a firm's
+    // account (every firm meeting has a client_id) and never on a blocked-time entry.
+    if (getAccountScope() || (event as any).metadata?.block) return;
     if (event.client_id) { setVaultClient(event.client_id); return; }
     if (!event.lead_id || !isServiceMeeting(event)) return;
     (supabase as any).from("nl_bdr_leads").select("provisioned_client_id").eq("id", event.lead_id).maybeSingle()

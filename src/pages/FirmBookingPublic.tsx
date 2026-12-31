@@ -174,8 +174,10 @@ export default function FirmBookingPublic() {
           {brand?.credentials && <p className="mt-0.5 text-xs text-white/55">{brand.credentials}</p>}
         </div>
       </div>
-      {(brand?.subtitle || cal.booking_description) && <p className="mt-2 text-sm text-white/60">{brand?.subtitle || cal.booking_description}</p>}
-      {brand?.bullets && <ul className="mt-3 space-y-1 text-sm text-white/70">{brand.bullets.split("\n").map((b) => b.trim()).filter(Boolean).map((b) => <li key={b} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" style={{ color }} />{b}</li>)}</ul>}
+      {/* Dec 31 2026 (Niko): a path link (?as=firm / ?as=candidate) speaks only to that reader. */}
+      {asPath ? <p className="mt-2 text-sm text-white/60">{asPath === "firm" ? "For firms hiring an advisor. Pick a time, answer a few quick questions about the seat, and we'll come prepared." : "For advisors thinking about a move. Confidential: pick a time, answer a few quick questions, and we'll come prepared."}</p>
+        : (brand?.subtitle || cal.booking_description) && <p className="mt-2 text-sm text-white/60">{brand?.subtitle || cal.booking_description}</p>}
+      {brand?.bullets && <ul className="mt-3 space-y-1 text-sm text-white/70">{brand.bullets.split("\n").map((b) => b.trim()).filter(Boolean).filter((b) => !(asPath === "firm" && /^advisors?:/i.test(b)) && !(asPath === "candidate" && /^firms?:/i.test(b))).map((b) => <li key={b} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" style={{ color }} />{b}</li>)}</ul>}
       <div className="mt-6">
         {slots.length ? <BookingSlotPicker layout="calendar" slots={slots} selectedSlot={slot} onSelectSlot={setSlot} /> : <p className="text-sm text-white/60">No open times in the next six weeks. Please contact the firm directly.</p>}
       </div>
@@ -189,8 +191,10 @@ export default function FirmBookingPublic() {
       </div>
       {form && (
         <div className="mt-6 rounded-xl bg-white p-5 text-slate-900">
-          {!(brand?.title) && bookingHeading(cal.booking_title, form.title) === form.title ? null : <p className="text-base font-bold">{form.title}</p>}
-          {form.intro && <p className="mt-1 text-sm text-slate-600">{form.intro}</p>}
+          {asPath ? <p className="text-base font-bold">{asPath === "firm" ? "About the seat" : "About you (kept confidential)"}</p>
+            : !(brand?.title) && bookingHeading(cal.booking_title, form.title) === form.title ? null : <p className="text-base font-bold">{form.title}</p>}
+          {asPath ? <p className="mt-1 text-sm text-slate-600">{asPath === "firm" ? "A few quick questions so the call is about your opening from the first minute." : "A few quick questions so the call is about your next move. We never contact your firm."}</p>
+            : form.intro && <p className="mt-1 text-sm text-slate-600">{form.intro}</p>}
           <div className="mt-4"><FormRenderer fields={form.fields} answers={answers} lockAudience={!!asPath} onAnswer={(id, v) => setAnswers((x) => ({ ...x, [id]: v }))} /></div>
         </div>
       )}
