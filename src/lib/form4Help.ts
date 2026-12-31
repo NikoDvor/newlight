@@ -13,6 +13,7 @@ export const FORM4_HELP: Record<string, string> = {
   "Website": "Their main website. We use it to check tracking, the booking link and how they describe themselves.",
   "City": "Where the firm is based. Sets the default service area and time zone.",
   "State": "The firm's home state. Decides which state rules show up in Compliance.",
+  "Mailing address (shown in their email footers)": "Their full street address. The law (CAN-SPAM) requires a postal address in every marketing email, so it goes in their email footers.",
   "CRD / NPN": "The firm's regulatory number (SEC/FINRA CRD for advisory firms, NPN for insurance). Lets us pull public filings instead of asking for them.",
   // Business & compliance
   "How they're registered": "SEC or state registered, broker-dealer affiliated, insurance-licensed or a recruiting agency. It sets which compliance rules apply to everything we publish.",
