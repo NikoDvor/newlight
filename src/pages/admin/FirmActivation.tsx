@@ -363,6 +363,8 @@ export default function FirmActivation() {
         const add = missingStarter(buildStarterTraining(s.firm_type, tpl || []), (have || []).map((x: any) => x.title));
         if (add.length) await db.from("firm_training_items").insert(add.map((m, i) => ({ client_id: id, title: m.title, kind: m.kind, content: m.content, required: m.required, sort: (have || []).length + i })));
       }
+      // Dec 31 2026: their own average client value drives their AI Insights pipeline value (never NewLight's $51,500).
+      if (Number(s.client_value) > 0) await db.from("clients").update({ avg_deal_value: Number(s.client_value) }).eq("id", id);
       // Dec 31 2026 (Mike activation): the owner's own row — room, calendar, phone, and whether he works leads.
       if (/\S+@\S+\.\S+/.test(ownerEmail)) {
         const oRoom = (s.owner_room || "").trim(), oCal = cleanCalendarLink(s.owner_calendar || "");
@@ -614,6 +616,7 @@ export default function FirmActivation() {
                 <Field label="States they're registered or licensed in"><Input className={inputCls} value={s.license_states} onChange={(e) => set("license_states", e.target.value)} /></Field>
                 <Field label={s.firm_type === "recruiter" ? "Placements per year" : s.firm_type === "insurance" ? "Annual premium written" : "Assets under management"}><Input className={inputCls} value={s.aum_or_premium} onChange={(e) => set("aum_or_premium", e.target.value)} /></Field>
                 <Field label={s.firm_type === "recruiter" ? "Active hiring clients" : "Number of clients"}><Input className={inputCls} value={s.clients_count} onChange={(e) => set("clients_count", e.target.value)} /></Field>
+                <Field label="What a new client is worth to them ($, first year)"><Input className={inputCls} placeholder={s.firm_type === "recruiter" ? "e.g. 30000 (average placement fee)" : s.firm_type === "insurance" ? "e.g. 2500 (first-year commission)" : "e.g. 8000 (first-year fees)"} value={s.client_value || ""} onChange={(e) => set("client_value", e.target.value.replace(/[^0-9.]/g, ""))} /></Field>
               </div>
             </div>
             <div className={box}>

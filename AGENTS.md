@@ -242,3 +242,7 @@
 ## RIA readiness dry run fixes (Dec 31 2026)
 - Booking pages: a generic calendar title ("Book a meeting") shows the firm's booking form title instead (bookingHeading), without repeating it above the form; "Company (optional)" shows only when the booking form asks about a firm/company (showCompany), so retail-client firms don't see it.
 - Form 4: a new team row defaults to the first non-owner role; "Owner also works leads" defaults on; do-not-call choice wording is firm-type neutral (no recruiter words for RIAs).
+
+## Firm AI Insights: no NewLight steps or numbers (Dec 31 2026)
+- RIA/Advisor/Hybrid/Insurance belts use src/lib/firmPipeline.ts (same stop ids as NewLight's PIPELINE, firm words per type; firmCellText relabels count lines). Never show NewLight packages, Calculator, Onboarding Prep or salesman pay in a firm. Recruiters keep recruiterPipeline.ts; the "agency" demo keeps PIPELINE.
+- Pipeline value: a firm with no clients.avg_deal_value uses FIRM_UNSET (-1) → $0 until set (never $51,500). Form 4 asks "What a new client is worth to them" → clients.avg_deal_value; firm owners/managers can also set it on the card.

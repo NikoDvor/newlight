@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getAccountScope } from "@/lib/accountScope";
 import { isNewLightInternal } from "@/lib/newlightInternal";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -105,7 +106,9 @@ export function useBdrPipelineRevenue(
       setRevenueTarget(
         clientRes?.data?.revenue_target != null ? Number(clientRes.data.revenue_target) : null,
       );
-      setSeedTicket(Number(clientRes?.data?.avg_deal_value) > 0 ? Number(clientRes.data.avg_deal_value) : null);
+      // Dec 31 2026: a firm account never borrows NewLight's $51,500 — unset is FIRM_UNSET (-1): 0 until the firm sets its own value.
+      const firmScope = !!clientId && !isNewLightInternal(clientId) && getAccountScope()?.firmType && getAccountScope()?.firmType !== "agency";
+      setSeedTicket(Number(clientRes?.data?.avg_deal_value) > 0 ? Number(clientRes.data.avg_deal_value) : firmScope ? -1 : null);
 
       const names: Record<string, string> = {};
       for (const s of staffRes?.data ?? []) {

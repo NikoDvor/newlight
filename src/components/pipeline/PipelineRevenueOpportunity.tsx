@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { getAccountScope } from "@/lib/accountScope";
+import { useFirmSession } from "@/lib/firmTeam";
 import { computeCloseRates, loadCloseRateData, type CloseRates } from "@/lib/closeRates";
 import { periodAt } from "@/lib/periods";
 import { isNewLightInternal } from "@/lib/newlightInternal";
@@ -148,6 +150,8 @@ export function PipelineRevenueOpportunity({
 }: PipelineRevenueOpportunityProps) {
   const show = (k: PanelSection) => !sections || sections.includes(k);
   const { isAdmin } = useWorkspace();
+  // Dec 31 2026: a firm's owner or manager sets their own average client value.
+  const canSetFirmTicket = !!getAccountScope()?.firmType && getAccountScope()?.firmType !== "agency" && !!useFirmSession().canManageTeam;
   const reduced = useReducedMotion();
   // Dec 16 2026: the starting average ticket can be set (Admin: agency average deal value; a firm: its own).
   const [editingTicket, setEditingTicket] = useState(false);
@@ -326,9 +330,9 @@ export function PipelineRevenueOpportunity({
             </div>
             {source === "bdr" ? (
               <p className="text-[11px] text-white/45 mt-1.5">
-                {(bucket("warm").count + bucket("hot").count)} leads in Warm + Hot × {fmtMoney(bdrData.ticket?.value ?? PIPELINE_SEED_TICKET)} average ticket
-                {" "}· {bdrData.ticket?.wins ? `adjusted by ${bdrData.ticket.wins} closed deal${bdrData.ticket.wins === 1 ? "" : "s"}` : "starting average — adjusts as deals close"}
-                {isAdmin && !bdrData.ticket?.wins && (editingTicket ? (
+                {(bucket("warm").count + bucket("hot").count)} leads in Warm + Hot × {bdrData.ticket && bdrData.ticket.value === 0 ? "your average client value (not set yet)" : `${fmtMoney(bdrData.ticket?.value ?? PIPELINE_SEED_TICKET)} average ticket`}
+                {" "}· {bdrData.ticket?.wins ? `adjusted by ${bdrData.ticket.wins} closed deal${bdrData.ticket.wins === 1 ? "" : "s"}` : bdrData.ticket?.value === 0 ? "set what a new client is worth to you" : "starting average — adjusts as deals close"}
+                {(isAdmin || canSetFirmTicket) && !bdrData.ticket?.wins && (editingTicket ? (
                   <span className="inline-flex items-center gap-1 ml-1.5">
                     <input autoFocus value={ticketDraft} onChange={(e) => setTicketDraft(e.target.value.replace(/[^0-9.]/g, ""))}
                       onKeyDown={(e) => { if (e.key === "Enter") saveTicket(); if (e.key === "Escape") setEditingTicket(false); }}

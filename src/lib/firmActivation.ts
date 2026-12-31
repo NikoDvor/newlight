@@ -67,6 +67,8 @@ export interface Firm4State {
   /** Dec 31 2026 (Mike activation): full mailing address (email footers, CAN-SPAM); the owner's own meeting room, calendar
    *  link and whether the owner also works leads (Dialer, My Leads). The owner isn't a team row, so these were never asked. */
   street?: string; owner_room?: string; owner_calendar?: string; owner_sells?: boolean;
+  /** Dec 31 2026: first-year value of one new client → clients.avg_deal_value (their pipeline value). */
+  client_value?: string;
   // 2 · Business & compliance
   registration: string; broker_dealer: string; license_states: string; aum_or_premium: string; clients_count: string;
   compliance_name: string; compliance_email: string; approval_process: string; approval_days: string; archiving_vendor: string;

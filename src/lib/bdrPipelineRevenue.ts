@@ -82,9 +82,12 @@ export const PIPELINE_SEED_WEIGHT = 5;
 export const PIPELINE_LEAD_VALUE = PIPELINE_SEED_TICKET;
 
 /** seed: the starting ticket. Admin Settings' average deal value replaces the $51,500 default once set (Dec 16 2026). */
+// Dec 31 2026: seed FIRM_UNSET (-1) = a firm that hasn't set its own value yet — no NewLight $51,500 starting point; only real wins count.
+export const FIRM_UNSET = -1;
 export function averageTicket(wonTickets: number[], seed?: number | null): number {
-  const start = seed && seed > 0 ? seed : PIPELINE_SEED_TICKET;
   const real = wonTickets.filter((v) => v > 0);
+  if (seed === FIRM_UNSET) return real.length ? Math.round(real.reduce((s, v) => s + v, 0) / real.length) : 0;
+  const start = seed && seed > 0 ? seed : PIPELINE_SEED_TICKET;
   const sum = real.reduce((s, v) => s + v, 0);
   return Math.round((start * PIPELINE_SEED_WEIGHT + sum) / (PIPELINE_SEED_WEIGHT + real.length));
 }

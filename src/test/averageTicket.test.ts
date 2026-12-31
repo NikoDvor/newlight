@@ -15,4 +15,8 @@ describe("average ticket", () => {
   it("ignores a zero or negative saved value", () => {
     expect(averageTicket([], 0)).toBe(PIPELINE_SEED_TICKET);
   });
+  it("a firm with no value of its own never borrows NewLight's seed", () => {
+    expect(averageTicket([], -1)).toBe(0);
+    expect(averageTicket([10000, 20000], -1)).toBe(15000);
+  });
 });

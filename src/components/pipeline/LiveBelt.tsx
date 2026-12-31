@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { firmPipeline, firmCellText } from "@/lib/firmPipeline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
 import BeltStopList from "@/components/pipeline/BeltStopList";
@@ -55,7 +56,10 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
   }, [repUserId, periodMode, range?.start.getTime(), range?.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setData(null); setFailed(false); load(); const t = setInterval(() => { if (!document.hidden) load(); }, 120_000); return () => clearInterval(t); }, [load]);
 
-  const stops = recruiter ? RECRUITER_PIPELINE : PIPELINE;
+  // Dec 31 2026: financial firm accounts get their own belt words (src/lib/firmPipeline.ts), never NewLight's own steps.
+  const firmType = getAccountScope()?.firmType;
+  const financialFirm = !!firmType && !recruiter && firmType !== "agency";
+  const stops = recruiter ? RECRUITER_PIPELINE : financialFirm ? firmPipeline(firmType) : PIPELINE;
   // Dec 9 2026 (Niko): the belt starts as four colors — Cold · Warm · Hot · Won — one circle each.
   // Tap a color to open its steps (e.g. Hot → 10 11 12 13); tap a step for its list. "Show all steps" opens every color.
   const groups = useMemo(() => {
@@ -82,7 +86,8 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
 
   const Stop = ({ id }: { id: string }) => {
     const s = stops.find((x) => x.id === id)!;
-    const c = data?.[s.id];
+    const c0 = data?.[s.id];
+    const c = c0 && financialFirm ? { ...c0, ...firmCellText(s.id, c0.sub, c0.lateLabel) } : c0;
     const late = c?.late || 0;
     return (
       <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
