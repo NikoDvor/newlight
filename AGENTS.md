@@ -233,3 +233,7 @@
 ## Form 4 owner setup (Dec 31 2026, from Mike's activation)
 - The owner isn't a team row, so Form 4 never asked his meeting room, calendar link or whether he sells (firm_team_members.sells defaults false → no Dialer). Team stage now has an Owner box (owner_room, owner_calendar, owner_sells; sells defaults on when he's the only person) saved to his row after admin_activate_firm.
 - Team rows take a mobile phone (saved only when the row has none). Confirm stage takes the full mailing address (street) → clients.primary_location, which firm email footers show (CAN-SPAM).
+
+## Starter training (Dec 31 2026)
+- Firm Training pages were empty for every firm (Form 4 never wrote training). src/lib/starterTraining.ts builds required items from the firm's own firm_templates (pipeline/meetings → "Our sales process", playbook → "Call script", objections + scripts → "Handling objections", booking_questions, contact/compliance rules per type, "Know your scripts").
+- Form 4 seeds them after activation (only missing titles). The Training page shows managers a "Load starter training" box whenever starter items are missing (existing firms like Squarely).

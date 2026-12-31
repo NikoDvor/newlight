@@ -1,4 +1,5 @@
 import { cleanCalendarLink } from "@/lib/calendarLinkHelp";
+import { buildStarterTraining, missingStarter } from "@/lib/starterTraining";
 import { CalendarLinkHelp } from "@/components/calendar/CalendarLinkHelp";
 import { positionName } from "@/lib/firmModules";
 import { OUTREACH_MODULES } from "@/lib/outreachModules";
@@ -352,6 +353,15 @@ export default function FirmActivation() {
         if (cal && em) await db.from("firm_team_members").update({ calendar_ics_url: cal }).eq("client_id", id).ilike("email", em);
         const ph = (r.phone || "").trim();
         if (ph && em) await db.from("firm_team_members").update({ phone: ph }).eq("client_id", id).ilike("email", em).is("phone", null);
+      }
+      // Dec 31 2026 (Mike activation): Training was empty for every firm. Seed it from their templates once.
+      {
+        const [{ data: tpl }, { data: have }] = await Promise.all([
+          db.from("firm_templates").select("kind, content").eq("client_id", id),
+          db.from("firm_training_items").select("title").eq("client_id", id),
+        ]);
+        const add = missingStarter(buildStarterTraining(s.firm_type, tpl || []), (have || []).map((x: any) => x.title));
+        if (add.length) await db.from("firm_training_items").insert(add.map((m, i) => ({ client_id: id, title: m.title, kind: m.kind, content: m.content, required: m.required, sort: (have || []).length + i })));
       }
       // Dec 31 2026 (Mike activation): the owner's own row — room, calendar, phone, and whether he works leads.
       if (/\S+@\S+\.\S+/.test(ownerEmail)) {

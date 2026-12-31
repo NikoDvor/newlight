@@ -1,6 +1,7 @@
 // Firm growth modules (Dec 16 2026): Google Business Profile, LinkedIn, Results, Referrals and Training.
 // Posts and replies never go out from here: they are sent to the Compliance approval queue.
 import { DoneForYou } from "@/components/firm/DoneForYou";
+import { buildStarterTraining, missingStarter } from "@/lib/starterTraining";
 import { annualSignOffs } from "@/lib/endorsementRules";
 import { monthReport, monthReportHtml } from "@/lib/firmMonthReport";
 import { currentBrand } from "@/lib/firmBrand";
@@ -296,6 +297,28 @@ export function Referrals() {
   );
 }
 
+/** Dec 31 2026: one click turns the firm's own playbook into required training (src/lib/starterTraining.ts). */
+function StarterTrainingLoader({ existing, firmType, onDone }: { existing: string[]; firmType: string | null | undefined; onDone: () => void }) {
+  const [tpl, setTpl] = useState<{ kind: string; content: unknown }[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { db.from("firm_templates").select("kind, content").then(({ data }: any) => setTpl(data || [])); }, []);
+  if (!tpl) return null;
+  const missing = missingStarter(buildStarterTraining(firmType, tpl), existing);
+  if (!missing.length) return null;
+  return (
+    <Box>
+      <p className="text-sm text-white/80">{missing.length} starter training item{missing.length === 1 ? "" : "s"} from your playbook aren't on this page yet: {missing.map((m) => m.title).join(", ")}.</p>
+      <div className="mt-2"><Btn onClick={async () => {
+        setBusy(true);
+        const base = existing.length;
+        const { error } = await db.from("firm_training_items").insert(missing.map((m, i) => ({ title: m.title, kind: m.kind, content: m.content, required: m.required, sort: base + i })));
+        setBusy(false);
+        if (error) toast.error(error.message); else { toast.success("Starter training added"); onDone(); }
+      }}><Plus className="h-3.5 w-3.5" /> {busy ? "Adding…" : "Load starter training"}</Btn></div>
+    </Box>
+  );
+}
+
 export function Training() {
   const scope = getAccountScope()!;
   const session = useFirmSession();
@@ -317,6 +340,7 @@ export function Training() {
       <NewLightHero title="Training" subtitle="Your process, scripts and rules, finished before the first call." />
       <DoneForYou does="we write your scripts, rules and yearly sign-offs from your Activation Meeting." you="your team finishes them." />
       {position && <Box><p className="text-sm text-white/80">{prog.ready ? "All required training done." : `${prog.done} of ${prog.total} required items done.`}</p></Box>}
+      {manage && <StarterTrainingLoader existing={items.rows.map((i: any) => i.title)} firmType={scope.firmType} onDone={items.load} />}
       {manage && (() => {
         // Dec 23 2026 (Phase 5): yearly attestations, one set per calendar year (annualSignOffs in endorsementRules.ts).
         const year = new Date().getFullYear();
