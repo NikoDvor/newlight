@@ -170,6 +170,9 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => copy(form1Url, firm ? "Booking" : "Discovery Meeting (1)")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> {firm ? "Copy booking link" : "Copy Discovery Meeting (1) link"}</DropdownMenuItem>
           {!firm && <DropdownMenuItem onClick={() => copy(meetUrl, "Meeting")} disabled={!meetUrl}><Copy className="mr-2 h-4 w-4" /> Copy meeting link</DropdownMenuItem>}
+          {firm && <DropdownMenuItem onClick={() => copy(`${meetUrl}?kind=meeting`, "Meeting (not a lead)")} disabled={!meetUrl} className="items-start">
+            <Copy className="mr-2 mt-0.5 h-4 w-4 shrink-0" /><span className="min-w-0"><span className="block text-[13px] font-medium">Copy meeting link (not a lead)</span><span className="block text-[11px] text-muted-foreground">Name, phone, email, notes, then a time. Reserves your calendar; adds no lead.</span></span>
+          </DropdownMenuItem>}
           {onManage && <DropdownMenuItem onClick={onManage}><Settings2 className="mr-2 h-4 w-4" /> Manage booking links</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>

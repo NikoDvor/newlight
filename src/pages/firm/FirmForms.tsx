@@ -104,6 +104,14 @@ export default function FirmForms() {
           <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => window.open(`/meet/${meetSlug}`, "_blank", "noopener")}><ExternalLink className="h-3.5 w-3.5 mr-1" /> Open</Button>
         </div>
       )}
+      {meetSlug && (
+        <div className={`${card} p-3 mb-2 flex flex-wrap items-center gap-2`}>
+          <span className="text-[11px] text-white/55 w-full">Meeting link for anyone who isn't a lead (first and last name, phone, email, notes, then a time — reserves your calendar, adds nothing to your leads)</span>
+          <Input readOnly value={`${window.location.origin}/meet/${meetSlug}?kind=meeting`} className={`flex-1 text-xs ${inputCls}`} />
+          <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => { navigator.clipboard.writeText(`${window.location.origin}/meet/${meetSlug}?kind=meeting`); toast.success("Link copied"); }}><Copy className="h-3.5 w-3.5 mr-1" /> Copy</Button>
+          <Button size="sm" variant="outline" className="border-white/15 bg-transparent text-white" onClick={() => window.open(`/meet/${meetSlug}?kind=meeting`, "_blank", "noopener")}><ExternalLink className="h-3.5 w-3.5 mr-1" /> Open</Button>
+        </div>
+      )}
       {row && kind === "booking" && (
         <div className={`${card} p-3 mb-4 flex flex-wrap items-center gap-2`}>
           <span className="text-[11px] text-white/55 w-full">Request link (no time picking: they ask for a call and it lands in your Dialer)</span>

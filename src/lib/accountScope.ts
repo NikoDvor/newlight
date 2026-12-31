@@ -115,7 +115,7 @@ export const FIRM_RPCS: ReadonlySet<string> = new Set<string>(["firm_claim_leads
   "firm_log_data_export"]);
 /** Firm-safe functions that take their own arguments (no p_client_id): passed through unchanged. Each checks access itself. */
 export const FIRM_RPCS_AS_IS: ReadonlySet<string> = new Set<string>(["my_calendar_link", "svc_client_edit_post", "firm_my_todos", "firm_todo_done", "calendar_new_feed", "calendar_set_busy_url", "my_calendar_connections", "calendar_disconnect", "firm_member_handoff", "firm_intake_new_token", "firm_set_my_phone",
-  "firm_form_public", "firm_form_submit", "firm_public_book", "get_public_firm_login", "get_public_firm_branding", "get_public_firm_calendar",
+  "firm_form_public", "firm_form_submit", "firm_public_book", "firm_public_book_general", "get_public_firm_login", "get_public_firm_branding", "get_public_firm_calendar",
   "get_public_firm_booked_slots", "published_site_client", "growth_lead_funnel", "growth_site_daily", "growth_site_pages", "growth_site_traffic",
   "get_client_oauth_connection_status"]);
 /** NewLight functions the admin pages call → the firm versions on the firm's own tables (each takes p_client_id). */

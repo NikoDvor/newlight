@@ -10,6 +10,7 @@ import { toast } from "@/hooks/use-toast";
 import { Calendar, Clock, Mail, Phone, Building2, User, CheckCircle2, XCircle, RotateCcw, Loader2, Plus, Copy } from "lucide-react";
 import { getLeadPhones } from "@/lib/leadFlags";
 import LeadMeetingJourney from "@/components/employee/LeadMeetingJourney";
+import LeadDossier from "@/components/leadorg/LeadDossier";
 import MeetingSetupPanel from "@/components/employee/MeetingSetupPanel";
 import MeetingMessagesList from "@/components/employee/MeetingMessagesList";
 import MetBeforeLine from "@/components/employee/MetBeforeLine";
@@ -316,6 +317,9 @@ export default function CustomerProfilePanel({ open, onOpenChange, leadId, onUpd
                 </div>
               )}
             </section>
+
+            {/* Lead file: research data, form answers (Dec 30 2026) */}
+            {leadId && <section className="space-y-2"><LeadDossier leadId={leadId} showNotes={false} /></section>}
 
             {/* Meeting history */}
             <section className="space-y-2">

@@ -10,6 +10,7 @@ import FormsMenu from "@/components/employee/FormsMenu";
 import LeadFormProgress from "@/components/employee/LeadFormProgress";
 import { CHANNEL_LABEL, ago, type Touch, type TouchSummary } from "./touches";
 import { NotesTimeline } from "./NotesTimeline";
+import LeadDossier from "./LeadDossier";
 
 export interface ProfileLead {
   id: string; client_id: string | null; business_name: string | null; owner_name: string | null; email: string | null;
@@ -214,6 +215,9 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
               <button disabled={busy || !note.trim()} className={action} onClick={() => { log("note", note.trim()); setNote(""); }}><StickyNote className="h-3.5 w-3.5" /> Save</button>
             </div>
           </section>
+
+          {/* Dec 30 2026: lead file — research data and every form filled for this lead */}
+          <LeadDossier leadId={lead.id} showNotes={false} />
 
           {/* Dec 23 2026: AI and manual notes, dated, with source badge and category */}
           <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">

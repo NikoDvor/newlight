@@ -20,6 +20,10 @@ interface Cal { id: string; name: string; timezone: string; availability: any; m
 
 export default function FirmBookingPublic() {
   const { slug } = useParams();
+  // Dec 30 2026 (Niko): ?kind=meeting = a plain meeting link for people who aren't leads (first/last name, phone,
+  // email, notes, then the calendar). It reserves the time with firm_public_book_general and creates no lead.
+  const general = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("kind") === "meeting";
+  const [g, setG] = useState({ first: "", last: "", phone: "", email: "", notes: "" });
   const [cal, setCal] = useState<Cal | null | undefined>(undefined);
   const [booked, setBooked] = useState<{ start: Date; end: Date }[]>([]);
   const [slot, setSlot] = useState("");
@@ -41,7 +45,7 @@ export default function FirmBookingPublic() {
       const { data: b } = await db.rpc("get_public_firm_branding", { _slug_or_id: decodeURIComponent(slug || "") });
       if (b) setBrand(b as BookingBrand);
       if (!c) return;
-      db.rpc("get_public_firm_booking_form", { _slug_or_id: decodeURIComponent(slug || "") }).then(({ data: q }: any) => { if (q && Array.isArray(q.fields) && q.fields.length) setForm(q); }, () => {});
+      if (!general) db.rpc("get_public_firm_booking_form", { _slug_or_id: decodeURIComponent(slug || "") }).then(({ data: q }: any) => { if (q && Array.isArray(q.fields) && q.fields.length) setForm(q); }, () => {});
       const now = new Date();
       const { data: rows } = await db.rpc("get_public_firm_booked_slots", { _calendar_id: c.id, _from: now.toISOString(), _to: new Date(now.getTime() + 46 * 86400000).toISOString() });
       setBooked((rows || []).map((r: any) => ({ start: new Date(r._starts_at), end: new Date(r._ends_at) })));
@@ -73,6 +77,14 @@ export default function FirmBookingPublic() {
       daysAhead: 45, timeZone: cal.timezone || "America/Los_Angeles", skipUsHolidays: true, booked, daysOff: daysOffOf(a),
     }).map((d) => ({ date: d, label: d.toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) }));
   }, [cal, booked]);
+
+  const bookGeneral = async () => {
+    setErr(""); setBusy(true);
+    const { error } = await db.rpc("firm_public_book_general", { _slug_or_id: decodeURIComponent(slug || ""), _starts_at: slot, _first: g.first, _last: g.last, _email: g.email, _phone: g.phone, _notes: g.notes });
+    setBusy(false);
+    if (error) { setErr(error.message.replace(/^.*?:\s*/, "")); return; }
+    setDone(new Date(slot).toLocaleString([], { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }));
+  };
 
   const book = async () => {
     setErr("");
@@ -109,6 +121,33 @@ export default function FirmBookingPublic() {
       <p className="mt-1 text-sm text-white/70">{done} with {brand?.owner_name || cal.name} at {brand?.firm_name || cal.firm_name}.</p>
       {brand?.confirmation && <p className="mt-3 text-sm text-white/60">{brand.confirmation}</p>}
     </div>,
+  );
+
+  const header = (
+    <div className="flex items-center gap-3">
+      {brand?.logo && <img src={brand.logo} alt={brand.firm_name || cal.firm_name} className="h-10 max-w-[160px] object-contain" />}
+      <p className="text-xs font-semibold uppercase tracking-widest" style={{ color }}>{bookingPageTitle(brand?.firm_name || cal.firm_name, brand?.owner_name || null)}</p>
+    </div>
+  );
+  if (general) return shell(
+    <>
+      {header}
+      <h1 className="mt-4 flex items-center gap-2 text-2xl font-bold"><CalIcon className="h-5 w-5" style={{ color }} />Book a meeting with {brand?.owner_name || cal.name}</h1>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        <div><Label className="text-white/70">First name</Label><Input value={g.first} onChange={(e) => setG({ ...g, first: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
+        <div><Label className="text-white/70">Last name</Label><Input value={g.last} onChange={(e) => setG({ ...g, last: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
+        <div><Label className="text-white/70">Phone number</Label><Input type="tel" value={g.phone} onChange={(e) => setG({ ...g, phone: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
+        <div><Label className="text-white/70">Email</Label><Input type="email" value={g.email} onChange={(e) => setG({ ...g, email: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
+        <div className="sm:col-span-2"><Label className="text-white/70">Additional notes (optional)</Label><textarea rows={3} value={g.notes} onChange={(e) => setG({ ...g, notes: e.target.value })} className="w-full rounded-md border px-3 py-2 text-sm mt-1 border-white/15 bg-transparent text-white" /></div>
+      </div>
+      <div className="mt-6">
+        {slots.length ? <BookingSlotPicker layout="calendar" slots={slots} selectedSlot={slot} onSelectSlot={setSlot} /> : <p className="text-sm text-white/60">No open times in the next six weeks. Please contact us directly.</p>}
+      </div>
+      {err && <p className="mt-3 text-sm text-red-300">{err}</p>}
+      <Button onClick={bookGeneral} disabled={busy || !slot || !g.first.trim() || !g.last.trim() || !g.email.trim() || !g.phone.trim()} className="mt-5 w-full text-white hover:opacity-90" style={{ background: color }}>
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Book this time"}
+      </Button>
+    </>,
   );
 
   return shell(

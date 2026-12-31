@@ -1,3 +1,4 @@
+import LeadDossier from "@/components/leadorg/LeadDossier";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Copy, ExternalLink, Facebook, Phone } from "lucide-react";
@@ -120,6 +121,7 @@ export function LeadQuickSheet({ lead, onClose }: { lead: QuickLead | null; onCl
             <h3 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Notes</h3>
             <NotesTimeline leadId={lead.id} compact />
           </section>
+          <LeadDossier leadId={lead.id} sections="forms" />
           <button onClick={full} className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[hsl(211,96%,56%)] px-3 py-2 text-sm font-semibold text-white"><ExternalLink className="h-4 w-4" />Open full history</button>
         </div>}
       </SheetContent>
