@@ -526,12 +526,12 @@ const App = () => {
               {/* Client Workspace */}
               {/* Firm accounts (Dec 15 2026 restart): NewLight's admin pages, scoped to one firm and trimmed to its package. */}
               <Route path="/firm" element={<FirmAdminLayout />}>
-                <Route index element={<><FirmMyOnboarding /><FirmHomeStrip /><FirmOwnerWork /><FirmTeamToday /><FirmStepsStrip /><AdminPipeline /></>} />
+                <Route index element={<><FirmMyOnboarding /><FirmOwnerWork /><AdminPipeline /></>} />
                 <Route path="pipeline/:tab" element={<AdminPipeline />} />
                 {/* Dec 18 2026: Growth Systems → AI Growth Advisor (the service view, for this firm only). */}
                 <Route path="growth" element={<FirmGrowthAdvisor />} />
                 <Route path="growth/:view" element={<FirmGrowthAdvisor />} />
-                <Route path="statistics" element={<><FirmStepsStrip /><FirmStepsReport /><AdminStatistics /></>} />
+                <Route path="statistics" element={<><FirmHomeStrip /><FirmOwnerWork part="scorecard" /><FirmTeamToday /><FirmStepsStrip /><FirmStepsReport /><AdminStatistics /></>} />
                 <Route path="statistics/:tab" element={<AdminStatistics />} />
                 <Route path="sales-pipeline" element={<FirmProspectsPage><AdminDeals /></FirmProspectsPage>} />
                 <Route path="deals/:dealId" element={<AdminDealDetail />} />

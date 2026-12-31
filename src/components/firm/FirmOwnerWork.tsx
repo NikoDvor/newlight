@@ -7,14 +7,16 @@ import { RepScorecard } from "@/components/employee/RepScorecard";
 import { MeetingsNeedingOutcomeCard } from "@/components/employee/MeetingOutcomeSheet";
 import { FirmTodos } from "@/components/firm/FirmTodos";
 
-export function FirmOwnerWork() {
+// Dec 30 2026 (Niko): the scorecard moved to Statistics (part="scorecard"); AI Insights keeps the to-dos and the
+// meetings waiting for an outcome (part="work").
+export function FirmOwnerWork({ part = "work" }: { part?: "work" | "scorecard" } = {}) {
   const s = useFirmSession();
   if (s?.position && isSalesperson(s.position)) return null;
+  if (part === "scorecard") return s?.sells ? <div className="mx-auto mb-4 max-w-7xl"><RepScorecard /></div> : null;
   if (!s?.sells) return <div className="mx-auto mb-4 max-w-7xl"><FirmTodos /></div>;
   return (
     <div className="mx-auto mb-4 max-w-7xl space-y-4">
       <FirmTodos />
-      <RepScorecard />
       <MeetingsNeedingOutcomeCard />
     </div>
   );

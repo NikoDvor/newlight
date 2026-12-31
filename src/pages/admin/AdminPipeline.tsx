@@ -148,7 +148,8 @@ export default function AdminPipeline() {
             </section>
           )}
           {/* Dec 18 2026 (Niko): what NewLight's work brought (a firm's own, or every client's on NewLight's side) + tracking set-up. */}
-          <ContributionSection />
+          {/* Dec 30 2026 (Niko): firm accounts don't show the "from us" numbers on AI Insights. */}
+          {!getAccountScope() && <ContributionSection />}
           <section id="dash-meetings" className="scroll-mt-4 space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-white/55">Meetings & tasks</p>
             <div className="grid items-start gap-4 lg:grid-cols-2">
