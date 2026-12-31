@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ExternalLink, Mail, MessageSquare, CalendarPlus, ChevronDown, ClipboardCheck, ClipboardList, Copy, FileText, ScrollText, Settings2, Users } from "lucide-react";
+import { ExternalLink, Mail, MessageSquare, CalendarPlus, ChevronDown, ClipboardCheck, ClipboardList, Copy, FileText, ScrollText, Settings2, Users, XCircle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
@@ -10,6 +10,7 @@ import { fetchEligible, type Kind, type LeadRow } from "@/components/employee/Fo
 import { getAccountScope } from "@/lib/accountScope";
 import { runFirmStep } from "@/components/employee/FirmLeadSteps";
 import FirmFillForm from "@/components/employee/FirmFillForm";
+import LostLeadDialog from "@/components/firm/LostLeadDialog";
 import { formKindsFor } from "@/lib/firmForms";
 import { firmBookingLink } from "@/lib/bookingLinks";
 
@@ -93,6 +94,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
     return () => { window.removeEventListener("scroll", f, true); window.removeEventListener("resize", f); };
   }, [menuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const [fillKind, setFillKind] = useState<string | undefined>(undefined);
+  const [lostOpen, setLostOpen] = useState(false);
   const kinds = firm ? formKindsFor(getAccountScope()?.firmType) : [];
   const infoOf = (k: string) => kinds.find((x) => x.k === k);
   // Dec 30 2026 (Niko): on the calendar itself (no lead picked) his forms are listed as links: Open fills it in a new tab
@@ -128,7 +130,8 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
   if (firm) return (
     <>
       <FirmFormsPanel lead={lead} slug={slug} forms={firmForms} infoOf={infoOf} className={className} align={align}
-        onFill={(k) => { setFillKind(k); setFillOpen(true); }} onStep={(st) => firmStep(st)()} />
+        onFill={(k) => { setFillKind(k); setFillOpen(true); }} onStep={(st) => firmStep(st)()} onLost={() => setLostOpen(true)} />
+      {lead && lostOpen && <LostLeadDialog leadId={lead.id} open={lostOpen} onOpenChange={setLostOpen} />}
       {lead && fillOpen && <FirmFillForm leadId={lead.id} name={lead.owner_name || lead.business_name} email={lead.email} phone={lead.phone} hideTrigger open={fillOpen} onOpenChange={setFillOpen} startKind={fillKind} />}
     </>
   );
@@ -403,10 +406,10 @@ export function BookingLinkButton({ withMeeting = false }: { withMeeting?: boole
  * "?" says what it is and where it moves the lead. Closes on Escape or a click outside.
  */
 type PanelForm = { id: string; title: string; slug: string; kind: string };
-function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, onStep }: {
+function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, onStep, onLost }: {
   lead?: FormsLead | null; slug: string | null; forms: PanelForm[]; className: string; align: "start" | "end";
   infoOf: (k: string) => { l: string; hint: string; moves: string; side?: "firm" | "candidate" } | undefined;
-  onFill: (kind: string) => void; onStep: (s: "forward" | "won") => void;
+  onFill: (kind: string) => void; onStep: (s: "forward" | "won") => void; onLost: () => void;
 }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const scope = getAccountScope();
@@ -438,27 +441,36 @@ function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, o
     return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
   }, [open]);
 
-  type Row = { key: string; num?: string; name: string; what: string; moves?: string; url: string; send: string; fill?: () => void; icon: "meet" | "book" | "form" };
+  type Row = { key: string; num?: string; name: string; what: string; moves?: string; url: string; send: string; fill?: () => void; icon: "meet" | "book" | "form" | "lost" };
   const bookMoves = infoOf("booking")?.moves;
   const formRow = (f: PanelForm): Row => {
     const i = infoOf(f.kind);
     return { key: f.id, num: i ? i.l.split(" · ")[0] : undefined, name: f.title, what: i?.hint || "", moves: i?.moves, url: `${origin}/f/${f.slug}`, send: f.title, icon: "form", fill: lead ? () => onFill(f.kind) : undefined };
   };
+  // Dec 31 2026 (Niko): the last form of every path — close the lead out with where (which meeting), why and what
+  // objections. Filled by the salesperson on the lead only (no link to send).
+  const lostRow = (n: number, who: string): Row => ({ key: `lost-${who}`, num: String(n), name: "Lost lead", icon: "lost", url: "", send: "",
+    what: `Close ${who} out: pick the meeting it was lost at (shows how many meetings they had), the main reason, any objections and notes.`,
+    moves: "Marks the lead lost at that stage. Counts in your close rate for that meeting, the overall close rate, Statistics → Losses and your own stats.",
+    fill: lead ? onLost : undefined });
   const meeting: Row = { key: "meeting", name: "Regular meeting link", what: "For anyone who isn't a lead: first and last name, phone, email and notes, then a time on your calendar.", moves: "Doesn't add a lead or move anyone.", url: firmBookingLink(origin, slug, "meeting"), send: "Pick a time to meet", icon: "meet" };
   const groups: { label: string; dot: string; rows: Row[] }[] = recruiter ? [
     { label: "Hiring firm path", dot: "bg-sky-400", rows: [
       { key: "book-firm", num: "1", name: "Booking page · hiring firms", what: "The booking page with the hiring-firm questions only (the seat, why it's open, notes), then a time.", moves: bookMoves, url: firmBookingLink(origin, slug, "firm"), send: "Book a time", icon: "book", fill: lead ? () => onFill("booking") : undefined },
       ...forms.filter((f) => infoOf(f.kind)?.side === "firm").map(formRow),
+      lostRow(forms.filter((f) => infoOf(f.kind)?.side === "firm").length + 2, "a hiring firm"),
     ] },
     { label: "Advisor path", dot: "bg-violet-400", rows: [
       { key: "book-cand", num: "1", name: "Booking page · advisors", what: "The booking page with the advisor questions only (current firm, role, book, timing), then a time. Booked advisors land on your Candidates list.", moves: bookMoves ? bookMoves.replace("the lead", "the advisor") : undefined, url: firmBookingLink(origin, slug, "candidate"), send: "Book a time", icon: "book", fill: lead ? () => onFill("booking") : undefined },
       ...forms.filter((f) => infoOf(f.kind)?.side === "candidate").map(formRow),
+      lostRow(forms.filter((f) => infoOf(f.kind)?.side === "candidate").length + 2, "an advisor"),
     ] },
     ...(forms.some((f) => !infoOf(f.kind)?.side) ? [{ label: "Other forms", dot: "bg-white/50", rows: forms.filter((f) => !infoOf(f.kind)?.side).map(formRow) }] : []),
   ] : [
     { label: "Your forms", dot: "bg-sky-400", rows: [
       { key: "book", num: "1", name: "Booking page", what: "Your booking page: their questions, then a time.", moves: bookMoves, url: firmBookingLink(origin, slug), send: "Book a time", icon: "book", fill: lead ? () => onFill("booking") : undefined },
       ...forms.map(formRow),
+      lostRow(forms.length + 2, "a lead"),
     ] },
   ];
 
@@ -467,7 +479,7 @@ function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, o
   const mail = (r: Row) => { window.location.href = `mailto:${encodeURIComponent(lead?.email || "")}?subject=${encodeURIComponent(r.send)}&body=${encodeURIComponent(`Here's the link for "${r.send}":\n${r.url}`)}`; };
   const sms = (r: Row) => { const ph = String(lead?.phone || "").replace(/[^\d+]/g, ""); window.location.href = `sms:${ph}?&body=${encodeURIComponent(`Here's the link for "${r.send}": ${r.url}`)}`; };
   const RowView = ({ r }: { r: Row }) => {
-    const Icon = r.icon === "meet" ? CalendarPlus : r.icon === "book" ? Users : FileText;
+    const Icon = r.icon === "meet" ? CalendarPlus : r.icon === "book" ? Users : r.icon === "lost" ? XCircle : FileText;
     const isOpen = openRow === r.key;
     return (
       <div className={`rounded-lg ${isOpen ? "bg-white/[0.06]" : "hover:bg-white/[0.04]"}`}>
@@ -486,7 +498,13 @@ function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, o
             {r.moves && <p className="mt-1 font-semibold text-sky-100">Where it takes the lead: <span className="font-normal">{r.moves}</span></p>}
           </div>
         )}
-        {isOpen && (
+        {isOpen && r.icon === "lost" && (
+          <div className="flex flex-wrap gap-1.5 px-2 pb-2 pl-8">
+            {r.fill ? <button type="button" className={`${act} border-red-400/50 bg-red-400/15 font-semibold`} onClick={() => { setOpen(false); r.fill!(); }}><XCircle className="h-3 w-3" /> Mark {lead?.business_name || "this lead"} lost</button>
+              : <p className="text-[11.5px] text-white/55">Open it from a lead: a meeting on your calendar, the Dialer or the lead's profile.</p>}
+          </div>
+        )}
+        {isOpen && r.icon !== "lost" && (
           <div className="flex flex-wrap gap-1.5 px-2 pb-2 pl-8">
             {r.fill && <button type="button" className={`${act} border-sky-400/50 bg-sky-400/15 font-semibold`} onClick={() => { setOpen(false); r.fill!(); }}><ClipboardCheck className="h-3 w-3" /> Fill it for {lead?.business_name || "this person"}</button>}
             <button type="button" className={act} disabled={!r.url} onClick={() => window.open(r.url, "_blank", "noopener")}><ExternalLink className="h-3 w-3" /> Open</button>

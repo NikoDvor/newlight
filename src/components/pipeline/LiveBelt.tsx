@@ -6,7 +6,7 @@ import BeltStopList from "@/components/pipeline/BeltStopList";
 import { GZONES, PIPELINE } from "@/lib/salesPipeline";
 import { loadBelt, loadBeltRange, type BeltData } from "@/lib/liveBelt";
 import { getAccountScope } from "@/lib/accountScope";
-import { RECRUITER_PIPELINE } from "@/lib/recruiterPipeline";
+import { RECRUITER_GROUP_HELP, RECRUITER_PIPELINE, RECRUITER_STOP_LINES } from "@/lib/recruiterPipeline";
 import { loadRecruiterBelt, loadRecruiterStopList } from "@/lib/recruiterBelt";
 import { isCurrent, type Period } from "@/lib/periods";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
@@ -26,6 +26,15 @@ const RED = "hsl(0,85%,66%)";
 const GROUP_LABEL: Record<string, string> = { cold: "Cold", warm: "Warm", hot: "Hot", won: "Won" };
 /** The one number each color shows while closed: calls (Cold), first meetings booked (Warm), waiting to Pay & Sign (Hot), won (Won). */
 const HEADLINE: Record<string, string> = { cold: "dial", warm: "form1", hot: "form3", won: "won" };
+
+/** Dec 31 2026 (Niko: "much more detailed, make everything make sense"): what each color means and what moves a lead in. */
+const GROUP_HELP: Record<string, { what: string; enters: string }> = {
+  cold: { what: "Leads you're calling. No meeting yet.", enters: "New leads land here from your lead sources and lists." },
+  warm: { what: "A first meeting is booked or held.", enters: "Moves here when the first meeting is booked." },
+  hot: { what: "Past the first meeting and working toward a yes.", enters: "Moves here when the form after the first meeting is saved." },
+  won: { what: "They said yes and it's done.", enters: "Moves here when every record the win needs is in." },
+};
+const firstSentence = (t: string) => { const m = t.match(/^[^.]*\./); return (m ? m[0] : t).trim(); };
 
 /** The Dashboard widget that covers each stop in more depth (ids set in AdminPipeline). */
 export const TARGET: Record<string, string> = {
@@ -89,10 +98,11 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
     const c0 = data?.[s.id];
     const c = c0 && financialFirm ? { ...c0, ...firmCellText(s.id, c0.sub, c0.lateLabel) } : c0;
     const late = c?.late || 0;
+    const line = recruiter ? RECRUITER_STOP_LINES[s.id] : financialFirm ? firstSentence(s.d) : s.kid || firstSentence(s.d);
     return (
       <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
         title={late ? (c?.lateText ?? `${late} ${c?.lateLabel}`) : s.t}
-        className={`group relative grid min-w-[128px] flex-1 grid-rows-[56px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
+        className={`group relative grid min-w-[150px] flex-1 grid-rows-[56px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
         <span className="absolute left-0 right-0 top-[68px] h-1" style={{ background: zc(s.z) }} />
         <span className="self-end pb-1.5 text-[11.5px] font-semibold leading-tight text-white/90">
           <small className="block font-mono text-[10px] font-medium text-white/55">{s.small}</small>{s.t}
@@ -110,6 +120,8 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
               )}
             </>
           )}
+          {line && <span className="mt-1 px-1 text-[10.5px] leading-snug text-white/55">{line}</span>}
+          <span className="mt-0.5 text-[10px] font-semibold text-[hsl(197,100%,68%)] opacity-70 group-hover:opacity-100">{open === s.id ? "Close" : "See who + how it works"}</span>
         </span>
       </button>
     );
@@ -118,9 +130,10 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
   const Group = ({ g }: { g: (typeof groups)[number] }) => {
     const late = data ? g.ids.reduce((t, id) => t + (data[id]?.late || 0), 0) : 0;
     const head = data?.[HEADLINE[g.key] || g.ids[0]];
+    const help = (recruiter ? RECRUITER_GROUP_HELP : GROUP_HELP)[g.key];
     return (
       <button type="button" onClick={() => toggleGroup(g.key)} aria-expanded={false} title={`Show ${g.label} steps ${numOf(g.ids[0])}${g.ids.length > 1 ? `–${numOf(g.ids[g.ids.length - 1])}` : ""}`}
-        className="group relative grid min-w-[140px] flex-1 grid-rows-[56px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors hover:bg-white/[0.04]">
+        className="group relative grid min-w-[190px] flex-1 grid-rows-[56px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors hover:bg-white/[0.04]">
         <span className="absolute left-0 right-0 top-[68px] h-1" style={{ background: g.color }} />
         <span className="self-end pb-1.5 text-[12.5px] font-bold leading-tight" style={{ color: g.color }}>
           {g.label}
@@ -139,6 +152,14 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
                 <span className="mt-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-tight" style={{ color: RED, background: "hsla(0,85%,60%,.14)" }}>{late} late</span>
               )}
             </>
+          )}
+          {help && (
+            <span className="mt-1.5 grid gap-1 px-2 text-left">
+              <span className="text-[11px] leading-snug text-white/80">{help.what}</span>
+              <span className="text-[10.5px] leading-snug text-white/50">{help.enters}</span>
+              <span className="mt-0.5 text-[10px] leading-snug text-white/45">{g.ids.map((id) => `${numOf(id)} ${stops.find((x) => x.id === id)?.t}`).join(" · ")}</span>
+              <span className="text-[10px] font-semibold" style={{ color: g.color }}>Tap to open these steps ›</span>
+            </span>
           )}
         </span>
       </button>
@@ -177,6 +198,10 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
         </div>
       )}
       </div>
+      <p className="mx-4 mb-3 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[11px] leading-relaxed text-white/60">
+        <span className="font-semibold text-white/80">How to read it:</span> each color is a stage (Cold → Warm → Hot → Won). The big number is today's count; red means something is late. A lead moves right when its form is saved.
+        <span className="font-semibold" style={{ color: RED }}> Lost</span> can happen at any step: {getAccountScope() ? <>open the lead → <span className="font-semibold text-white/80">Forms → Lost lead</span>, pick the meeting it was lost at and why.</> : <>log the meeting outcome as Lost with the reason.</>} That feeds your close rate per meeting and Statistics → Losses.
+      </p>
       {open && (() => {
         const st = stops.find((x) => x.id === open);
         if (!st) return null;

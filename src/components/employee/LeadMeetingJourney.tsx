@@ -1,3 +1,4 @@
+import { lostReasonLabel } from "@/lib/lostReasons";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { ANOTHER_MEETING_REASONS, LOST_REASONS, RESCHEDULE_REASONS, type LostReason } from "@/lib/meetingOutcomes";
@@ -9,7 +10,7 @@ import {
 export const JOURNEY_EVENT_SELECT = "id, lead_id, meeting_kind, attempt_number, meeting_sequence, followup_number, attendance, starts_at, created_at, user_id";
 export const JOURNEY_OUTCOME_SELECT = "id, event_id, lead_id, rep_user_id, meeting_kind, attempt_number, meeting_sequence, followup_number, attendance, result, next_step, reschedule_reason, primary_lost_reason, lost_reasons, logged_at";
 
-const reasonLabel = (k: string) => LOST_REASONS[k as LostReason] || k;
+const reasonLabel = (k: string) => lostReasonLabel(k);
 const NEXT: Record<string, string> = { form_2: "Onboarding Prep (2)", form_3: "Pay & Sign", activated: "Activated" };
 const pctText = (v: number | null) => (v == null ? "—" : `${Math.round(v * 100)}%`);
 const fmtDate = (iso: string) => new Date(iso).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

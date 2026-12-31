@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { MEETING_OBJECTIONS, shortObjection } from "@/lib/objections";
 import { getAccountScope } from "@/lib/accountScope";
+import { lostReasonLabel, lostReasonsFor, objectionsFor, sideOfLane, type LeadSide } from "@/lib/lostReasons";
 import { firmMovedForward, firmWon } from "@/lib/firmClose";
 import { useNavigate } from "react-router-dom";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -85,7 +86,7 @@ export function formatOutcomeSummary(o: OutcomeRow) {
     return `${head} · Wanted another meeting${why ? ` (${why})` : ""}`;
   }
   if (o.result === "lost") {
-    const r = o.primary_lost_reason ? LOST_REASONS[o.primary_lost_reason as LostReason] || o.primary_lost_reason : "";
+    const r = o.primary_lost_reason ? lostReasonLabel(o.primary_lost_reason) : "";
     return `${head} · Lost${r ? ` — ${r}` : ""}`;
   }
   if (o.result === "rescheduled") {
@@ -138,14 +139,23 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
   const [attendance, setAttendance] = useState<Attendance | null>(null);
   // Objections they raised even though the meeting moved forward (logged for stats, optional).
   const [objections, setObjections] = useState<string[]>([]);
+  // Dec 31 2026: lost reasons and objections in the firm's words (a recruiter's hiring firms vs advisors).
+  const [side, setSide] = useState<LeadSide>("firm");
+  useEffect(() => {
+    if (!open || !lead?.id || getAccountScope()?.firmType !== "recruiter") return;
+    (supabase as any).from("nl_bdr_leads").select("signal_lane").eq("id", lead.id).maybeSingle()
+      .then(({ data }: any) => setSide(sideOfLane(data?.signal_lane)), () => {});
+  }, [open, lead?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const REASONS: Record<string, string> = isPaySign ? (LOST_REASONS as any) : lostReasonsFor(getAccountScope()?.firmType, side);
+  const OBJECTIONS = objectionsFor(getAccountScope()?.firmType, side);
   const [result, setResult] = useState<Result | null>(null);
   const [saving, setSaving] = useState(false);
   const [availability, setAvailability] = useState<any>(null);
   const [calTimezone, setCalTimezone] = useState("America/Los_Angeles");
   const [slot, setSlot] = useState("");
   const [reason, setReason] = useState<RescheduleReason | "">("");
-  const [primary, setPrimary] = useState<LostReason | "">("");
-  const [others, setOthers] = useState<Set<LostReason>>(new Set());
+  const [primary, setPrimary] = useState<string>("");
+  const [others, setOthers] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState("");
 
   useEffect(() => {
@@ -213,12 +223,12 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
   };
 
   const saveObjections = async () => {
-    if (!objections.length || attendance !== "attended" || result === "lost" || !result) return;
+    if (!objections.length || attendance !== "attended" || !result) return;
     const { data: { user } } = await supabase.auth.getUser();
-    const label = result === "won" ? "Attended — moved forward" : result === "another_meeting" ? "Attended — wants another meeting" : "Attended — rescheduled";
+    const label = result === "won" ? "Attended — moved forward" : result === "another_meeting" ? "Attended — wants another meeting" : result === "lost" ? "Lost" : "Attended — rescheduled";
     await (supabase as any).from("nl_bdr_objections").insert(objections.map((c) => ({
       user_id: user?.id, lead_id: lead.id, objection_category: c, outcome_logged: label,
-      business_name: lead.business_name ?? null, meeting_kind: kind,
+      business_name: lead.business_name ?? null, meeting_kind: kind, client_id: getAccountScope()?.clientId ?? null,
     })));
   };
   const run = async (fn: () => Promise<void>) => {
@@ -360,10 +370,10 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
     const { data: fresh } = await (supabase as any).from("nl_bdr_leads")
       .select("outcome_history, crm_deal_id").eq("id", lead.id).maybeSingle();
     const history = Array.isArray(fresh?.outcome_history) ? fresh.outcome_history : [];
-    const label = `Lost at ${isPaySign ? "Pay & Sign" : `${KIND_SHORT[kind]} #${attempt}${seq ? ` (meeting ${seq})` : ""}`} — ${LOST_REASONS[primary]}`;
-    const entry = { label, timestamp: new Date().toISOString(), meeting_kind: isPaySign ? "pay_sign" : kind };
+    const label = `Lost at ${isPaySign ? "Pay & Sign" : `${KIND_SHORT[kind]} #${attempt}${seq ? ` (meeting ${seq})` : ""}`} — ${REASONS[primary] || lostReasonLabel(primary)}`;
+    const entry = { label, timestamp: new Date().toISOString(), meeting_kind: isPaySign ? "pay_sign" : kind, reasons: all, objections };
     const { error: leadErr } = await (supabase as any).from("nl_bdr_leads")
-      .update({ status: "closed_lost", pipeline_stage: "cold", outcome_history: [...history, entry] })
+      .update({ status: "closed_lost", pipeline_stage: "cold", closed_out_reason: label, outcome_history: [...history, entry] })
       .eq("id", lead.id);
     if (leadErr) throw new Error(leadErr.message);
 
@@ -427,14 +437,14 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
             </div>
           )}
 
-          {attendance === "attended" && !isPaySign && !isCancel && (kind === "discovery" || kind === "closing") && result && result !== "lost" && (
+          {attendance === "attended" && !isPaySign && !isCancel && (kind === "discovery" || kind === "closing") && result && (
             <div className="space-y-2">
               <Label className="text-xs">Objections they raised <span className="text-muted-foreground font-normal">(optional — pick any)</span></Label>
               <div className="flex flex-wrap gap-1.5">
-                {MEETING_OBJECTIONS.map((c) => (
-                  <button key={c.key} type="button" className={chip(objections.includes(c.key))}
-                    onClick={() => setObjections((o) => o.includes(c.key) ? o.filter((x) => x !== c.key) : [...o, c.key])}>
-                    {shortObjection(c.label)}
+                {Object.entries(OBJECTIONS).map(([k, l]) => (
+                  <button key={k} type="button" className={chip(objections.includes(k))}
+                    onClick={() => setObjections((o) => o.includes(k) ? o.filter((x) => x !== k) : [...o, k])}>
+                    {l}
                   </button>
                 ))}
               </div>
@@ -546,19 +556,19 @@ export default function MeetingOutcomeSheet({ event, lead, mode = "meeting", onD
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label className="text-xs">Main reason (required)</Label>
-                <select value={primary} onChange={(e) => setPrimary(e.target.value as LostReason)}
+                <select value={primary} onChange={(e) => setPrimary(e.target.value)}
                   className="w-full bg-muted/30 border border-border rounded-md px-3 py-2 text-sm text-foreground">
                   <option value="">— Select —</option>
-                  {(Object.keys(LOST_REASONS) as LostReason[]).map((k) => <option key={k} value={k}>{LOST_REASONS[k]}</option>)}
+                  {Object.keys(REASONS).map((k) => <option key={k} value={k}>{REASONS[k]}</option>)}
                 </select>
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs">Other reasons (optional)</Label>
                 <div className="flex flex-wrap gap-1.5">
-                  {(Object.keys(LOST_REASONS) as LostReason[]).filter((k) => k !== primary).map((k) => (
+                  {Object.keys(REASONS).filter((k) => k !== primary).map((k) => (
                     <button key={k} className={chip(others.has(k))}
                       onClick={() => setOthers((prev) => { const n = new Set(prev); n.has(k) ? n.delete(k) : n.add(k); return n; })}>
-                      {LOST_REASONS[k]}
+                      {REASONS[k]}
                     </button>
                   ))}
                 </div>

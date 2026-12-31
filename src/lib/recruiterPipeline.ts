@@ -34,10 +34,10 @@ export const RECRUITER_PIPELINE: GStop[] = [
   S("disc", "meet", "Meeting 1", "Intro call held",
     "Today's intro calls. After each one, log how it went so the lead moves on: held, no-show or rescheduled.",
     [box("You do", [["rep", "Hold the intro call"], ["rep", "Log the outcome right after"], ["rep", "Hiring firm ready? Book the Job intake. Advisor ready? Fill the Advisor intake"]])]),
-  S("extra1", "meet", "Optional", "Extra meeting",
+  S("extra1", "meet", "If needed", "Extra meeting",
     "Another meeting with the same person before the intake, for example when a partner needs to join. It doesn't change the stage.",
     [box("You do", [["rep", "Book it from the lead's Forms → Meeting link"], ["rep", "Log the outcome after"]])]),
-  S("missed", "meet", "Detour", "No-shows to rebook",
+  S("missed", "meet", "If they miss it", "No-shows to rebook",
     "People who missed a meeting in the last 72 hours and haven't been rebooked. Red means less than 24 hours are left to rebook them.",
     [box("You do", [["rep", "Call or text to rebook"], ["rep", "Mark lost if they're no longer interested"]])]),
   S("form2", "close", "Hot", "Intake done",
@@ -55,3 +55,27 @@ export const RECRUITER_PIPELINE: GStop[] = [
     "Hiring firms won today (signed fee agreement and first payment both attached) and advisors placed today.",
     [box("Next", [["rep", "Hiring firm: start the search and add the placement when it happens"], ["rep", "Advisor: add the placement, fee and guarantee end in Placements"]])]),
 ];
+
+/** Dec 31 2026 (Niko: "much more detailed, make everything make sense"): one plain line under each step on the belt. */
+export const RECRUITER_STOP_LINES: Record<string, string> = {
+  leads: "Fresh hiring firms and advisors, ready to call at 8 AM.",
+  dial: "Calls you made today, each with what happened.",
+  callback: "People you promised to call back today.",
+  form1: "Intro calls booked today. The lead turns Warm.",
+  remind: "Reminders going out before today's and tomorrow's calls.",
+  disc: "Intro calls happening today. Log how each one went.",
+  extra1: "A second talk before the intake, e.g. a partner joins.",
+  missed: "Missed calls in the last 3 days to rebook.",
+  form2: "Job or Advisor intakes filled. The lead turns Hot.",
+  setup: "Client setups and OK-to-share forms filled today.",
+  form3: "Hiring firms waiting on the signed agreement or payment.",
+  won: "Firms signed + paid and advisors placed today.",
+};
+
+/** What each color means for a recruiter, how a lead gets there, and the form that moves it. */
+export const RECRUITER_GROUP_HELP: Record<string, { what: string; enters: string }> = {
+  cold: { what: "New hiring firms and advisors you're calling. No meeting yet.", enters: "Lands here from your morning leads, a pasted list or Add lead." },
+  warm: { what: "An intro call is booked or held.", enters: "Moves here when an intro call is booked (Dialer, text or your booking page = form 1)." },
+  hot: { what: "They're working with you: the intake is done.", enters: "Moves here when you save the Job intake (firms) or Advisor intake (advisors) = form 2." },
+  won: { what: "Hiring firm signed + paid, or advisor placed.", enters: "Hiring firm: signed fee agreement + first payment in Step & records. Advisor: marked Placed." },
+};

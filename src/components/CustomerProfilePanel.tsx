@@ -11,6 +11,8 @@ import { Calendar, Clock, Mail, Phone, Building2, User, CheckCircle2, XCircle, R
 import { getLeadPhones } from "@/lib/leadFlags";
 import LeadMeetingJourney from "@/components/employee/LeadMeetingJourney";
 import LeadDossier from "@/components/leadorg/LeadDossier";
+import LostLeadDialog from "@/components/firm/LostLeadDialog";
+import { getAccountScope } from "@/lib/accountScope";
 import MeetingSetupPanel from "@/components/employee/MeetingSetupPanel";
 import MeetingMessagesList from "@/components/employee/MeetingMessagesList";
 import MetBeforeLine from "@/components/employee/MetBeforeLine";
@@ -113,6 +115,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, leadId, onUpd
   const [copiedId, setCopiedId] = useState(false);
   const [outcomes, setOutcomes] = useState<Record<string, OutcomeRow>>({});
   const [outcomeEvent, setOutcomeEvent] = useState<EventRow | null>(null);
+  const [lostOpen, setLostOpen] = useState(false);
   const [otherPeople, setOtherPeople] = useState<AttendeeDraft[]>([]);
   const [numbersOpen, setNumbersOpen] = useState(false);
 
@@ -323,7 +326,10 @@ export default function CustomerProfilePanel({ open, onOpenChange, leadId, onUpd
 
             {/* Meeting history */}
             <section className="space-y-2">
-              <Label className="text-xs uppercase tracking-wider text-white/50">Meeting history</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-xs uppercase tracking-wider text-white/50">Meeting history</Label>
+                {leadId && getAccountScope() && <Button size="sm" variant="outline" className="h-6 border-red-400/40 px-2 text-[11px] text-red-200 hover:bg-red-400/10" onClick={() => setLostOpen(true)}><XCircle className="mr-1 h-3 w-3" />Lost lead</Button>}
+              </div>
               {leadId && (
                 <div className="rounded-lg border border-white/10 bg-white/[0.03] p-3">
                   <LeadMeetingJourney leadId={leadId} reloadKey={events.length * 1000 + Object.keys(outcomes).length} />
@@ -396,6 +402,7 @@ export default function CustomerProfilePanel({ open, onOpenChange, leadId, onUpd
           </div>
         )}
       </SheetContent>
+      {leadId && lostOpen && <LostLeadDialog leadId={leadId} open={lostOpen} onOpenChange={setLostOpen} onDone={() => { load(); onUpdated?.(); }} />}
       <MeetingOutcomeSheet
         event={outcomeEvent ? { ...outcomeEvent, lead_id: lead?.id ?? null } : null}
         lead={outcomeEvent && lead ? { id: lead.id, business_name: lead.business_name, client_id: (lead as any).client_id ?? null, crm_deal_id: (lead as any).crm_deal_id ?? null } : null}

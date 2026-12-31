@@ -5,6 +5,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { rangeStart, type RangeKey } from "@/components/insights/PipelineInsightsView";
 import CustomerProfilePanel from "@/components/CustomerProfilePanel";
 import { buildLeadJourney, furthestStageLabel, journeyStatusText, type LeadJourney } from "@/lib/leadJourney";
+import { getAccountScope } from "@/lib/accountScope";
+import { lostReasonLabel, lostReasonsFor, objectionLabel } from "@/lib/lostReasons";
 import { ANOTHER_MEETING_REASONS, LOST_REASONS, MEETING_KINDS, RESCHEDULE_REASONS, type LostReason } from "@/lib/meetingOutcomes";
 
 const NEON = "hsl(211,96%,60%)";
@@ -37,7 +39,12 @@ export interface MeetingOutcomeAnalyticsProps {
 const SHORT: Record<string, string> = { discovery: "Discovery", closing: "Closing", onboarding: "Onboarding", pay_sign: "Pay & Sign" };
 const kindLabel = (k: string, a?: number | null) => (k === "pay_sign" ? "Pay & Sign" : `${SHORT[k] || k} #${a ?? 1}`);
 const pct = (r: { num: number; den: number }) => (r.den ? Math.round((r.num / r.den) * 1000) / 10 : null);
-const reasonLabel = (k: string) => LOST_REASONS[k as LostReason] || k;
+const reasonLabel = (k: string) => lostReasonLabel(k);
+// Dec 31 2026: the reasons this account offers (a recruiter's hiring-firm and advisor lists, else NewLight's), in order.
+const reasonKeys = (): string[] => {
+  const ft = getAccountScope()?.firmType;
+  return ft === "recruiter" ? Array.from(new Set([...Object.keys(lostReasonsFor(ft, "firm")), ...Object.keys(lostReasonsFor(ft, "candidate"))])) : Object.keys(LOST_REASONS);
+};
 
 async function pageAll<T>(build: (from: number, to: number) => any): Promise<T[]> {
   const out: T[] = [];
@@ -160,6 +167,8 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
   const [jSortKey, setJSortKey] = useState("meetings");
   const [jSortAsc, setJSortAsc] = useState(false);
   const [profileLeadId, setProfileLeadId] = useState<string | null>(null);
+  // Dec 31 2026: objections logged on meetings and lost leads (nl_bdr_objections; firm copy inside a firm).
+  const [objs, setObjs] = useState<{ user_id: string; objection_category: string; meeting_kind: string | null; outcome_logged: string | null; lead_id: string | null }[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -189,7 +198,14 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
         const { data } = await db.from("crm_deals").select("id, pay_sign_status, paid_signed_at, fully_activated_at").in("id", c);
         return data || [];
       });
+      const ob = await pageAll<any>((f, t) => {
+        let q = db.from("nl_bdr_objections").select("user_id, objection_category, meeting_kind, outcome_logged, lead_id").order("created_at", { ascending: false });
+        if (since) q = q.gte("created_at", since);
+        if (repUserId) q = q.eq("user_id", repUserId);
+        return q.range(f, t);
+      }).catch(() => []);
       if (cancelled) return;
+      setObjs(ob);
       setEvents(evs); setOuts(os);
       setLeads(new Map(ls.map((l) => [l.id, l])));
       setDeals(new Map(ds.map((d) => [d.id, d])));
@@ -806,7 +822,7 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
                     <th className="p-2 font-medium text-right">Total</th>
                   </tr></thead>
                   <tbody>
-                    {(Object.keys(LOST_REASONS) as LostReason[]).map((rk) => {
+                    {Array.from(new Set([...reasonKeys(), ...lostAt(null).flatMap((o) => reasonsOf(o))])).map((rk) => {
                       const cells = [...RCOLS.map((c) => c.key), null].map((k) => {
                         const base = lostAt(k);
                         const hits = base.filter((o) => reasonsOf(o).includes(rk));
@@ -815,12 +831,12 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
                       const zero = cells[cells.length - 1].hits.length === 0;
                       return (
                         <tr key={rk} className={`border-t border-white/[0.04] ${zero ? "opacity-35" : ""}`}>
-                          <td className="p-2 text-white/80">{LOST_REASONS[rk]}</td>
+                          <td className="p-2 text-white/80">{reasonLabel(rk)}</td>
                           {cells.map(({ k, base, hits }) => (
                             <td key={k ?? "total"} className="p-2 text-right">
                               {hits.length ? (
                                 <button className="text-white/80 hover:underline"
-                                  onClick={() => open(`${LOST_REASONS[rk]} — ${k ? SHORT[k] : "All stages"}`, m.lostItems(hits))}>
+                                  onClick={() => open(`${reasonLabel(rk)} — ${k ? SHORT[k] : "All stages"}`, m.lostItems(hits))}>
                                   {hits.length} <span className="text-white/40">({Math.round((hits.length / base.length) * 100)}%)</span>
                                 </button>
                               ) : <span className="text-white/30">0</span>}
@@ -833,6 +849,44 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
                 </table>
               </div>
             </div>
+            {/* 4. Objections (Dec 31 2026) */}
+            {(() => {
+              const fo = repFilter && repFilter !== "all" ? objs.filter((o) => o.user_id === repFilter) : objs;
+              const OCOLS = [{ key: "call", label: "Calls" }, { key: "discovery", label: "Discovery" }, { key: "closing", label: "Closing" }];
+              const colOf = (o: typeof fo[number]) => (o.meeting_kind === "discovery" || o.meeting_kind === "closing" ? o.meeting_kind : "call");
+              const cats = Array.from(new Set(fo.map((o) => o.objection_category))).map((c) => {
+                const rows = fo.filter((o) => o.objection_category === c);
+                return { c, rows, lost: rows.filter((o) => /lost/i.test(o.outcome_logged || "")).length };
+              }).sort((a, b) => b.rows.length - a.rows.length);
+              return (
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-white/40 font-semibold mb-1">Objections they raised</p>
+                  <p className="mb-2 text-[11px] text-white/45">Every objection logged on a call, a meeting outcome or the Lost lead form, where it came up, and how many of those leads were lost.</p>
+                  {cats.length === 0 ? <p className="text-xs text-white/40">No objections logged in this period.</p> : (
+                    <div className="overflow-x-auto rounded-lg border border-white/[0.06]">
+                      <table className="w-full text-xs min-w-[520px]">
+                        <thead><tr className="text-white/40 text-left">
+                          <th className="p-2 font-medium">Objection</th>
+                          {OCOLS.map((c) => <th key={c.key} className="p-2 font-medium text-right">{c.label}</th>)}
+                          <th className="p-2 font-medium text-right">Total</th>
+                          <th className="p-2 font-medium text-right">Lost after it</th>
+                        </tr></thead>
+                        <tbody>
+                          {cats.map(({ c, rows, lost }) => (
+                            <tr key={c} className="border-t border-white/[0.04]">
+                              <td className="p-2 text-white/80">{objectionLabel(c)}</td>
+                              {OCOLS.map((k) => { const n = rows.filter((o) => colOf(o) === k.key).length; return <td key={k.key} className="p-2 text-right text-white/70">{n || <span className="text-white/30">0</span>}</td>; })}
+                              <td className="p-2 text-right font-semibold text-white">{rows.length}</td>
+                              <td className="p-2 text-right text-white/70">{lost ? `${lost} (${Math.round((lost / rows.length) * 100)}%)` : <span className="text-white/30">0</span>}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             </>)}
 
             {show("reps") && (<>
