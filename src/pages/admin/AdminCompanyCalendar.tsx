@@ -1,3 +1,5 @@
+import { getAccountScope } from "@/lib/accountScope";
+import FormsMenu, { BookingLinkButton } from "@/components/employee/FormsMenu";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Check, ChevronsUpDown } from "lucide-react";
@@ -172,7 +174,10 @@ export default function AdminCompanyCalendar({ embedded = false }: { embedded?: 
       )}
 
       <div className="rounded-2xl p-4 flex flex-col sm:flex-row gap-3 sm:items-center" style={cardStyle}>
-        <SearchSelect value={clientFilter} onChange={setClientFilter} options={clientOpts} allLabel="All Clients" />
+        {/* Dec 30 2026 (Niko): inside a firm's account there is only that firm — no client picker. */}
+        {getAccountScope()
+          ? <span className="rounded-lg border border-white/10 px-3 py-2 text-sm font-semibold text-white">{(getAccountScope()?.name || "").replace(/\s*·.*$/, "")}</span>
+          : <SearchSelect value={clientFilter} onChange={setClientFilter} options={clientOpts} allLabel="All Clients" />}
         <SearchSelect value={staffFilter} onChange={setStaffFilter} options={staffOpts} allLabel="All Staff" />
         <span className="text-xs text-muted-foreground sm:ml-auto">{visible.length} events in range</span>
       </div>
@@ -185,7 +190,11 @@ export default function AdminCompanyCalendar({ embedded = false }: { embedded?: 
             <Button variant="ghost" size="icon" onClick={() => shift(1)} aria-label="Next"><ChevronRight className="h-4 w-4" /></Button>
             <Button variant="outline" size="sm" onClick={() => { const n = new Date(); setCursor(n); setSelectedDay(n); }}>Today</Button>
           </div>
-          <ViewSwitcher<View> value={view} onChange={setView} views={VIEWS} />
+          <div className="flex flex-wrap items-center gap-2">
+            {getAccountScope() && <FormsMenu className="h-8 px-3 text-[12px] border-sky-400/40 bg-sky-400/10 text-white" />}
+            {getAccountScope() && <BookingLinkButton withMeeting />}
+            <ViewSwitcher<View> value={view} onChange={setView} views={VIEWS} />
+          </div>
         </div>
 
         {loading ? (
