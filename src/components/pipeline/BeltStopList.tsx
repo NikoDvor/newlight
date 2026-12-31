@@ -13,8 +13,9 @@ const TONE: Record<string, string> = {
   late: "text-red-300 bg-red-500/10", ok: "text-emerald-300 bg-emerald-500/10", info: "text-white/60 bg-white/[0.06]",
 };
 
-export default function BeltStopList({ stop, title, color, repUserId, jumpTo, onClose, onChanged }: {
+export default function BeltStopList({ stop, title, color, repUserId, jumpTo, onClose, onChanged, loader }: {
   stop: string; title: string; color: string; repUserId?: string; jumpTo?: string; onClose: () => void; onChanged: () => void;
+  loader?: (stop: string, repUserId?: string) => Promise<StopRow[]>;
 }) {
   const navigate = useNavigate();
   const [rows, setRows] = useState<StopRow[] | null>(null);
@@ -24,10 +25,10 @@ export default function BeltStopList({ stop, title, color, repUserId, jumpTo, on
   const load = useCallback(() => {
     const n = ++seq.current;
     setFailed(false);
-    loadStopList(stop, repUserId)
+    (loader || loadStopList)(stop, repUserId)
       .then((r) => { if (n === seq.current) setRows(r); })
       .catch(() => { if (n === seq.current) { setRows([]); setFailed(true); } });
-  }, [stop, repUserId]);
+  }, [stop, repUserId, loader]);
   // Live: re-read within seconds of a change to the sales data (realtime).
   useLiveRefresh(load, ["nl_bdr_leads", "bdr_calendar_events", "bdr_meeting_outcomes", "crm_deals", "nl_billing_schedule", "nl_bdr_dial_log"], { fallbackMs: 600_000 });
   useEffect(() => { setRows(null); load(); const t = setInterval(() => { if (!document.hidden) load(); }, 120_000); return () => clearInterval(t); }, [load]);

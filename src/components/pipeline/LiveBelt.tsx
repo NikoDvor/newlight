@@ -4,6 +4,9 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import BeltStopList from "@/components/pipeline/BeltStopList";
 import { GZONES, PIPELINE } from "@/lib/salesPipeline";
 import { loadBelt, loadBeltRange, type BeltData } from "@/lib/liveBelt";
+import { getAccountScope } from "@/lib/accountScope";
+import { RECRUITER_PIPELINE } from "@/lib/recruiterPipeline";
+import { loadRecruiterBelt, loadRecruiterStopList } from "@/lib/recruiterBelt";
 import { isCurrent, type Period } from "@/lib/periods";
 import { useLiveRefresh } from "@/hooks/useLiveRefresh";
 
@@ -34,7 +37,10 @@ export const TARGET: Record<string, string> = {
 export default function LiveBelt({ repUserId, mine = false, range, control }: { repUserId?: string; mine?: boolean; range?: Period; control?: ReactNode }) {
   // A picked period other than today: counts for that period, no "late" badges, no stop lists (those are today's work).
   const periodMode = !!range && !(range.grain === "day" && isCurrent(range));
+  // Dec 30 2026 (Niko): recruiter accounts get their own steps, words and numbers (src/lib/recruiterPipeline.ts).
+  const recruiter = getAccountScope()?.firmType === "recruiter";
   const [data, setData] = useState<BeltData | null>(null);
+  const [details, setDetails] = useState(true);
   const [failed, setFailed] = useState(false);
   const [more, setMore] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -43,13 +49,13 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
   const seq = useRef(0);
   const load = useCallback(() => {
     const n = ++seq.current;
-    (periodMode ? loadBeltRange(repUserId, range!.start, range!.end) : loadBelt(repUserId))
+    (periodMode ? loadBeltRange(repUserId, range!.start, range!.end) : recruiter ? loadRecruiterBelt(repUserId) : loadBelt(repUserId))
       .then((d) => { if (n === seq.current) { setData(d); setFailed(false); } })
       .catch(() => { if (n === seq.current) setFailed(true); });
   }, [repUserId, periodMode, range?.start.getTime(), range?.end.getTime()]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setData(null); setFailed(false); load(); const t = setInterval(() => { if (!document.hidden) load(); }, 120_000); return () => clearInterval(t); }, [load]);
 
-  const stops = PIPELINE;
+  const stops = recruiter ? RECRUITER_PIPELINE : PIPELINE;
   // Dec 9 2026 (Niko): the belt starts as four colors — Cold · Warm · Hot · Won — one circle each.
   // Tap a color to open its steps (e.g. Hot → 10 11 12 13); tap a step for its list. "Show all steps" opens every color.
   const groups = useMemo(() => {
@@ -79,10 +85,10 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
     const c = data?.[s.id];
     const late = c?.late || 0;
     return (
-      <button type="button" onClick={() => !periodMode && setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
+      <button type="button" onClick={() => setOpen(open === s.id ? null : s.id)} aria-pressed={open === s.id}
         title={late ? (c?.lateText ?? `${late} ${c?.lateLabel}`) : s.t}
-        className={`group relative grid min-w-[118px] flex-1 grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
-        <span className="absolute left-0 right-0 top-[54px] h-1" style={{ background: zc(s.z) }} />
+        className={`group relative grid min-w-[128px] flex-1 grid-rows-[56px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors ${open === s.id ? "bg-white/[0.07] ring-1 ring-white/20" : "hover:bg-white/[0.03]"}`}>
+        <span className="absolute left-0 right-0 top-[68px] h-1" style={{ background: zc(s.z) }} />
         <span className="self-end pb-1.5 text-[11.5px] font-semibold leading-tight text-white/90">
           <small className="block font-mono text-[10px] font-medium text-white/55">{s.small}</small>{s.t}
         </span>
@@ -109,8 +115,8 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
     const head = data?.[HEADLINE[g.key] || g.ids[0]];
     return (
       <button type="button" onClick={() => toggleGroup(g.key)} aria-expanded={false} title={`Show ${g.label} steps ${numOf(g.ids[0])}${g.ids.length > 1 ? `–${numOf(g.ids[g.ids.length - 1])}` : ""}`}
-        className="group relative grid min-w-[140px] flex-1 grid-rows-[42px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors hover:bg-white/[0.04]">
-        <span className="absolute left-0 right-0 top-[54px] h-1" style={{ background: g.color }} />
+        className="group relative grid min-w-[140px] flex-1 grid-rows-[56px_26px_auto] justify-items-center rounded-xl px-1 pb-1 text-center transition-colors hover:bg-white/[0.04]">
+        <span className="absolute left-0 right-0 top-[68px] h-1" style={{ background: g.color }} />
         <span className="self-end pb-1.5 text-[12.5px] font-bold leading-tight" style={{ color: g.color }}>
           {g.label}
           <small className="block font-mono text-[10px] font-medium text-white/45">steps {numOf(g.ids[0])}{g.ids.length > 1 ? `–${numOf(g.ids[g.ids.length - 1])}` : ""}</small>
@@ -166,9 +172,33 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
         </div>
       )}
       </div>
+      {open && (() => {
+        const st = stops.find((x) => x.id === open);
+        if (!st) return null;
+        return (
+          <div className="border-t border-white/10 px-4 pt-3" style={{ borderTopColor: zc(st.z) }}>
+            <div className="flex flex-wrap items-start gap-2">
+              <p className="text-sm font-semibold text-white">{numOf(st.id)} · {st.t}</p>
+              <span className="text-[11px] text-white/45">{GROUP_LABEL[GZONES[st.z]?.c] || ""}{st.small ? ` · ${st.small}` : ""}</span>
+              <button type="button" onClick={() => setDetails((d) => !d)} className="ml-auto text-[11px] text-[hsl(197,100%,68%)] hover:underline">{details ? "Hide details" : "What happens at this step"}</button>
+            </div>
+            <p className="mt-1 text-[12.5px] leading-relaxed text-white/75">{st.d}</p>
+            {details && st.boxes?.length > 0 && (
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                {st.boxes.map((b, i) => (
+                  <div key={i} className="rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">{b.h}</p>
+                    <ul className="mt-1 space-y-0.5">{b.items.map(([, t], j) => <li key={j} className="text-[12px] text-white/80">• {t}</li>)}</ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
       {open && !periodMode && (
-        <BeltStopList stop={open} title={stops.find((x) => x.id === open)?.t || ""} color={zc(stops.find((x) => x.id === open)?.z || "")}
-          repUserId={repUserId} jumpTo={mine ? undefined : TARGET[open]} onClose={() => setOpen(null)} onChanged={load} />
+        <BeltStopList loader={recruiter ? loadRecruiterStopList : undefined} stop={open} title={stops.find((x) => x.id === open)?.t || ""} color={zc(stops.find((x) => x.id === open)?.z || "")}
+          repUserId={repUserId} jumpTo={mine || recruiter ? undefined : TARGET[open]} onClose={() => setOpen(null)} onChanged={load} />
       )}
     </div>
   );
