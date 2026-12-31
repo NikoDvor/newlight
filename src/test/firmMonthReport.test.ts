@@ -19,3 +19,20 @@ describe("monthly firm report", () => {
     expect(monthReportHtml("X", r, "Wins")).toContain("—");
   });
 });
+
+import { monthReport as mr2 } from "@/lib/firmMonthReport";
+import { recruiterWins } from "@/lib/weeklyReview";
+describe("recruiter wins split (Dec 30 2026)", () => {
+  it("counts placed candidates apart from hiring firms won", () => {
+    const leads = [
+      { created_at: "2026-12-01", updated_at: "2026-12-10", pipeline_stage: "won", signal_lane: "salary" },
+      { created_at: "2026-12-01", updated_at: "2026-12-11", pipeline_stage: "won", signal_lane: "candidate" },
+      { created_at: "2026-12-01", updated_at: "2026-12-12", pipeline_stage: "warm", signal_lane: "candidate" },
+    ];
+    const r = mr2("2026-12", [], leads, []);
+    expect(r.wins).toBe(1); expect(r.placed).toBe(1);
+    const w = recruiterWins(leads, () => true);
+    expect(w.firms).toBe(1); expect(w.placed).toBe(1); expect(w.byStage.candidate.warm).toBe(1);
+  });
+});
+

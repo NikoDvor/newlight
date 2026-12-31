@@ -137,17 +137,18 @@ export function Results() {
   const [days, setDays] = useState(90);
   const [leads, setLeads] = useState<any[]>([]);
   const spend = useRows<{ id: string; month: string; channel: string; amount: number }>("firm_channel_spend", "month");
-  useEffect(() => { db.from("firm_nl_bdr_leads").select("lead_source, source_type, outreach_channel, meeting_booked, pipeline_stage, created_at, updated_at").limit(10000).then(({ data }: any) => setLeads(data || [])); }, []);
+  useEffect(() => { db.from("firm_nl_bdr_leads").select("lead_source, source_type, outreach_channel, meeting_booked, pipeline_stage, created_at, updated_at, signal_lane").limit(10000).then(({ data }: any) => setLeads(data || [])); }, []);
   // Dec 23 2026 (Phase 6): one month as a downloadable report, measured per win (funded account / issued policy).
   const [repMonth, setRepMonth] = useState(today().slice(0, 7));
   const scopeR = getAccountScope()!;
-  const winWord = scopeR.firmType === "insurance" ? "Policies issued" : scopeR.firmType === "recruiter" ? "Placements" : "Accounts funded";
-  const costLabel = scopeR.firmType === "insurance" ? "Cost per issued policy" : scopeR.firmType === "recruiter" ? "Cost per placement" : "Cost per funded account";
+  const winWord = scopeR.firmType === "insurance" ? "Policies issued" : scopeR.firmType === "recruiter" ? "Hiring firms won" : "Accounts funded";
+  const costLabel = scopeR.firmType === "insurance" ? "Cost per issued policy" : scopeR.firmType === "recruiter" ? "Cost per hiring firm won" : "Cost per funded account";
   const downloadMonth = async () => {
     const [y, m] = repMonth.split("-").map(Number);
     const end = new Date(Date.UTC(y, m, 1)).toISOString();
     const { data: ev } = await db.from("firm_bdr_calendar_events").select("starts_at, attendance, lead_id").gte("starts_at", `${repMonth}-01`).lt("starts_at", end).not("lead_id", "is", null).limit(20000);
-    const r = monthReport(repMonth, ev || [], leads, spend.rows);
+    const r0 = monthReport(repMonth, ev || [], leads, spend.rows);
+    const r = scopeR.firmType === "recruiter" ? { ...r0, placed: r0.placed ?? 0 } : r0;
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([monthReportHtml(scopeR.name, r, winWord, costLabel, currentBrand()?.firm_id === scopeR.clientId ? currentBrand()!.logo : null)], { type: "text/html" }));
     a.download = `${scopeR.name.replace(/[^\w]+/g, "-")}-results-${repMonth}.html`;

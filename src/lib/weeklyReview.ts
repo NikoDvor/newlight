@@ -45,11 +45,24 @@ export function reviewPeriod(checkins: { starts_at: string; attendance?: string 
 }
 
 /* ---------------- input ---------------- */
+/** Recruiter wins this period, split into hiring firms won and candidates placed, plus open stages per list. */
+export function recruiterWins(leads: { pipeline_stage: string | null; signal_lane?: string | null; updated_at?: string | null; created_at: string; dead_at?: string | null }[], inP: (iso: string | null | undefined) => boolean) {
+  const byStage = { firm: { cold: 0, warm: 0, hot: 0 }, candidate: { cold: 0, warm: 0, hot: 0 } };
+  let firms = 0, placed = 0;
+  for (const l of leads) {
+    const side = l.signal_lane === "candidate" ? "candidate" : "firm";
+    const st = l.pipeline_stage || "cold";
+    if (st === "won") { if (inP(l.updated_at || l.created_at)) { if (side === "candidate") placed++; else firms++; } continue; }
+    if (!l.dead_at && (st === "cold" || st === "warm" || st === "hot")) byStage[side][st]++;
+  }
+  return { firms, placed, byStage };
+}
+
 export interface ReviewInput {
   clientName: string; firmType: string | null; period: ReviewPeriod; now?: Date;
   work: { module: string; title: string; done_at: string | null; status: string; due_on?: string | null }[];
   brought: Contribution | null; broughtPrev?: Contribution | null;
-  leads: { created_at: string; lead_source: string | null; source_type: string | null; pipeline_stage: string | null; status: string | null; dead_at?: string | null; dead_stage?: string | null; dead_reason?: string | null; callback_at?: string | null }[];
+  leads: { created_at: string; lead_source: string | null; source_type: string | null; pipeline_stage: string | null; status: string | null; signal_lane?: string | null; updated_at?: string | null; dead_at?: string | null; dead_stage?: string | null; dead_reason?: string | null; callback_at?: string | null }[];
   dials: { dialed_at: string }[];
   outcomes: { outcome: string; logged_at: string }[];
   meetings: { starts_at: string; meeting_kind: string | null; attendance: string | null; source?: string | null }[];
@@ -124,9 +137,16 @@ export function buildReview(i: ReviewInput): Review {
   const winValue = wins.reduce((n, d) => n + (Number(d.initial_fee) || 0), 0);
   const died = i.leads.filter((l) => inP(l.dead_at));
   const diedBy = { cold: 0, warm: 0, hot: 0 }; died.forEach((l) => diedBy[diedAtStage(l)]++);
+  // Dec 30 2026 (Niko): recruiters count hiring firms won and candidates placed separately (recruiterLists.ts).
+  const rec = recruiterWins(i.leads, inP);
   const s6: ReviewSection = { n: 6, key: "pipeline", title: "Pipeline & wins",
-    stats: [{ label: "Cold", value: stage("cold") }, { label: "Warm", value: stage("warm") }, { label: "Hot", value: stage("hot") }, { label: `New ${won} won`, value: wins.length }, { label: "Won value (first payment)", value: money(winValue) }, { label: "Went dead", value: died.length }],
-    lines: died.length ? [`Dead this week by stage: ${diedBy.cold} at Cold, ${diedBy.warm} at Warm, ${diedBy.hot} at Hot.`, ...topReasons(died)] : [] };
+    stats: recruiter
+      ? [{ label: "Cold", value: stage("cold") }, { label: "Warm", value: stage("warm") }, { label: "Hot", value: stage("hot") }, { label: "Hiring firms won", value: rec.firms }, { label: "Candidates placed", value: rec.placed }, { label: "Went dead", value: died.length }]
+      : [{ label: "Cold", value: stage("cold") }, { label: "Warm", value: stage("warm") }, { label: "Hot", value: stage("hot") }, { label: `New ${won} won`, value: wins.length }, { label: "Won value (first payment)", value: money(winValue) }, { label: "Went dead", value: died.length }],
+    lines: [
+      ...(died.length ? [`Dead this week by stage: ${diedBy.cold} at Cold, ${diedBy.warm} at Warm, ${diedBy.hot} at Hot.`, ...topReasons(died)] : []),
+      ...(recruiter ? [`Hiring firms: ${rec.byStage.firm.cold} Cold, ${rec.byStage.firm.warm} Warm, ${rec.byStage.firm.hot} Hot. Candidates: ${rec.byStage.candidate.cold} Cold, ${rec.byStage.candidate.warm} Warm, ${rec.byStage.candidate.hot} Hot.`] : []),
+    ] };
 
   // 7 · Clients & service
   const newPeople = i.households.filter((h) => inP(h.created_at));
@@ -177,11 +197,12 @@ export function buildReview(i: ReviewInput): Review {
   if (done.length) glance.push(`NewLight finished ${plural(done.length, "piece")} of work.`);
   if (b?.leads.ours) glance.push(`${plural(b.leads.ours, "lead")} came from NewLight channels.`);
   if (dials) glance.push(`${plural(dials, "dial")}, ${plural(connects, "conversation")}${signal ? `, ${signal} signal leads loaded` : ""}.`);
-  if (wins.length) glance.push(`${wins.length} new ${won} won.`);
+  if (recruiter) { if (rec.firms) glance.push(`${rec.firms} hiring firm${rec.firms === 1 ? "" : "s"} won.`); if (rec.placed) glance.push(`${rec.placed} candidate${rec.placed === 1 ? "" : "s"} placed.`); }
+  else if (wins.length) glance.push(`${wins.length} new ${won} won.`);
   if (started.length) glance.push(`${plural(started.length, "placement")} started.`);
   if (waiting.length) glance.push(`${plural(waiting.length, "item")} waiting on approval.`);
   const s1: ReviewSection = { n: 1, key: "glance", title: "Week at a glance",
-    stats: [{ label: "Work finished", value: done.length, prev: donePrev }, { label: "Leads from NewLight", value: b?.leads.ours ?? "—" }, { label: "Dials", value: dials, prev: dialsPrev }, { label: "Meetings", value: s5.stats[0].value }, { label: `New ${won} won`, value: wins.length }],
+    stats: [{ label: "Work finished", value: done.length, prev: donePrev }, { label: "Leads from NewLight", value: b?.leads.ours ?? "—" }, { label: "Dials", value: dials, prev: dialsPrev }, { label: "Meetings", value: s5.stats[0].value }, ...(recruiter ? [{ label: "Hiring firms won", value: rec.firms }, { label: "Candidates placed", value: rec.placed }] : [{ label: `New ${won} won`, value: wins.length }])],
     lines: glance.length ? glance : ["A quiet week — nothing logged in the app yet."] };
 
   const sections = [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10];
@@ -211,7 +232,7 @@ export async function loadReview(o: { clientId: string; clientName: string; now?
   const q = (p: Promise<any>) => p.then((r: any) => r.data || []).catch(() => []);
   const [work, leads, dials, outcomes, meetings, deals, households, holdings, scans, approvals, team, daysOff, tasks, contrib] = await Promise.all([
     q(db.from("svc_work_items").select("module, title, done_at, status, due_on").eq("client_id", id).or(`done_at.gte.${from},status.neq.done`).limit(2000)),
-    q(db.from("firm_nl_bdr_leads").select("created_at, lead_source, source_type, pipeline_stage, status, dead_at, dead_stage, dead_reason, callback_at").eq("client_id", id).is("released_at", null).limit(20000)),
+    q(db.from("firm_nl_bdr_leads").select("created_at, lead_source, source_type, pipeline_stage, status, signal_lane, updated_at, dead_at, dead_stage, dead_reason, callback_at").eq("client_id", id).is("released_at", null).limit(20000)),
     q(db.from("firm_nl_bdr_dial_log").select("dialed_at").eq("client_id", id).gte("dialed_at", from).lt("dialed_at", period.end).limit(20000)),
     q(db.from("firm_bdr_call_outcomes").select("outcome, logged_at").eq("client_id", id).gte("logged_at", from).lt("logged_at", period.end).limit(20000)),
     q(db.from("firm_bdr_calendar_events").select("starts_at, meeting_kind, attendance, source").eq("client_id", id).gte("starts_at", from).lt("starts_at", to).limit(5000)),

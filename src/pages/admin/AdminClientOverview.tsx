@@ -13,6 +13,7 @@ import { firmSteps } from "@/lib/firmAdminNav";
 import { CAT_LABEL, timeline, timelineCsv, type ActivityItem, type Cat } from "@/lib/clientActivity";
 import { bestRows, usd0 } from "@/lib/adSpend";
 import { loadNlStaff, type NlStaff } from "@/lib/nlStaff";
+import { recruiterWins } from "@/lib/weeklyReview";
 import { toast } from "sonner";
 
 const db = supabase as any;
@@ -43,6 +44,14 @@ export default function AdminClientOverview() {
   const [fresh, setFresh] = useState<string | null>(null);
   const [staff, setStaff] = useState<NlStaff[]>([]);
   const [owner, setOwner] = useState<{ set: string | null; checkin: string | null }>({ set: null, checkin: null });
+  // Dec 30 2026 (Niko): a recruiter's wins this month, hiring firms and candidates placed apart (recruiterWins).
+  const [recWins, setRecWins] = useState<{ firms: number; placed: number } | null>(null);
+  useEffect(() => {
+    if (firm?.firm_type !== "recruiter") return;
+    const start = new Date(); start.setDate(1); start.setHours(0, 0, 0, 0);
+    db.from("firm_nl_bdr_leads").select("pipeline_stage, signal_lane, updated_at, created_at").eq("client_id", clientId).eq("pipeline_stage", "won").gte("updated_at", start.toISOString()).limit(5000)
+      .then(({ data }: any) => { const r = recruiterWins(data || [], () => true); setRecWins({ firms: r.firms, placed: r.placed }); });
+  }, [firm?.firm_type, clientId]);
 
   // NewLight's owner for this account: picked here, else whoever runs their weekly check-in.
   useEffect(() => {
@@ -141,7 +150,9 @@ export default function AdminClientOverview() {
         <Tile label="Leads" value={stats.leads.toLocaleString()} sub={`${stats.leads30} in 30 days`} />
         <Tile label="Calls" value={firm ? firm.sales.dials.toLocaleString() : "—"} sub="this month" />
         <Tile label="Meetings" value={firm ? firm.sales.booked : "—"} sub={firm ? `${firm.sales.held} held` : undefined} />
-        <Tile label="Won" value={firm ? firm.sales.won : "—"} sub={firm ? `${usd0(firm.sales.won_value)} this month` : undefined} />
+        {firm?.firm_type === "recruiter" && recWins
+          ? <Tile label="Hiring firms won" value={recWins.firms} sub={`${recWins.placed} candidate${recWins.placed === 1 ? "" : "s"} placed · this month`} />
+          : <Tile label="Won" value={firm ? firm.sales.won : "—"} sub={firm ? `${usd0(firm.sales.won_value)} this month` : undefined} />}
         <Tile label="Revenue confirmed" value={usd0(stats.revenue)} sub={stats.revPending ? `${usd0(stats.revPending)} waiting` : "from NewLight's work"} />
         <Tile label="Ad spend" value={usd0(stats.spend)} sub={stats.spend && stats.revenue ? `${(stats.revenue / stats.spend).toFixed(1)}× back` : "all time"} />
         <Tile label="Paid NewLight" value={firm ? usd0(firm.money.paid_total) : "—"} sub={firm?.money.next ? `next ${usd0(firm.money.next.amount || 0)} ${firm.money.next.due_date.slice(5, 10).replace("-", "/")}` : undefined} />
