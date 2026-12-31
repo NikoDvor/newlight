@@ -13,7 +13,9 @@ export interface TeamRow { name: string; email: string; role: string; license: s
   /** Dec 26 2026 (done-for-you): their own Zoom / Teams room, set here by NewLight so the rep never has to. */
   room?: string;
   /** Dec 28 2026: their calendar's private iCal link — busy times block their booking links once they log in. */
-  calendar?: string }
+  calendar?: string;
+  /** Dec 31 2026 (Mike activation): their mobile, for reminders and two-step sign-in. */
+  phone?: string }
 
 export const STEP1_ACCESS = ["Google Search Console", "Google Analytics (GA4)", "Google Business Profile", "LinkedIn company page", "Facebook / Instagram", "Domain registrar", "Website hosting / builder"];
 export const STEP2_ACCESS = ["Google Ads", "Meta Business (ads)", "LinkedIn Campaign Manager", "Call tracking"];
@@ -62,6 +64,9 @@ export interface Firm4State {
   // 1 · Confirm
   business_name: string; legal_name: string; owner_name: string; owner_email: string; owner_phone: string; website: string;
   city: string; state: string; crd: string; firm_type: FirmTypeKey | ""; package: PackageKey | ""; is_demo: boolean;
+  /** Dec 31 2026 (Mike activation): full mailing address (email footers, CAN-SPAM); the owner's own meeting room, calendar
+   *  link and whether the owner also works leads (Dialer, My Leads). The owner isn't a team row, so these were never asked. */
+  street?: string; owner_room?: string; owner_calendar?: string; owner_sells?: boolean;
   // 2 · Business & compliance
   registration: string; broker_dealer: string; license_states: string; aum_or_premium: string; clients_count: string;
   compliance_name: string; compliance_email: string; approval_process: string; approval_days: string; archiving_vendor: string;
