@@ -19,7 +19,7 @@ import { tickStep } from "@/lib/firmCloseSteps";
 const db = supabase as any;
 interface F { id: string; kind: string; title: string; fields: FormField[] }
 
-export default function FirmFillForm({ leadId, name, email, phone, hideTrigger, open: openProp, onOpenChange }: { leadId: string; name?: string | null; email?: string | null; phone?: string | null; hideTrigger?: boolean; open?: boolean; onOpenChange?: (o: boolean) => void }) {
+export default function FirmFillForm({ leadId, name, email, phone, hideTrigger, open: openProp, onOpenChange, startKind }: { leadId: string; name?: string | null; email?: string | null; phone?: string | null; hideTrigger?: boolean; open?: boolean; onOpenChange?: (o: boolean) => void; startKind?: string }) {
   const scope = getAccountScope();
   // Dec 30 2026 (Niko): the calendar's and Dialer's Forms menu opens this same dialog (controlled, no button).
   const [openState, setOpenState] = useState(false);
@@ -62,6 +62,13 @@ export default function FirmFillForm({ leadId, name, email, phone, hideTrigger, 
     setA(carried);
     if (n) toast({ title: `${n} answers filled in from the lead and earlier forms`, description: "Check them and change anything that's different." });
   };
+  // Opened for one form (the Forms menu or the step-by-step wizard): go straight to it.
+  useEffect(() => {
+    if (!open || !startKind || form) return;
+    const f = forms.find((x) => x.kind === startKind);
+    if (f) pick(f);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, startKind, forms]);
   const set = (id: string, v: unknown) => setA((x) => ({ ...x, [id]: v }));
 
   const save = async () => {

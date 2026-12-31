@@ -10,6 +10,7 @@ import { fetchEligible, type Kind, type LeadRow } from "@/components/employee/Fo
 import { getAccountScope } from "@/lib/accountScope";
 import { runFirmStep } from "@/components/employee/FirmLeadSteps";
 import FirmFillForm from "@/components/employee/FirmFillForm";
+import { formKindsFor } from "@/lib/firmForms";
 
 export interface FormsLead { id: string; business_name?: string | null; owner_name?: string | null; phone?: string | null; email?: string | null; crm_deal_id?: string | null }
 
@@ -75,6 +76,9 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
   // Dec 30 2026 (Niko): the firm's own forms are filled by the recruiter / salesperson, never sent to the prospect:
   // "Fill a form" opens the same dialog as the lead's Fill a form button (answers carry over from earlier forms).
   const [fillOpen, setFillOpen] = useState(false);
+  const [fillKind, setFillKind] = useState<string | undefined>(undefined);
+  const kinds = firm ? formKindsFor(getAccountScope()?.firmType) : [];
+  const infoOf = (k: string) => kinds.find((x) => x.k === k);
   // Dec 30 2026 (Niko): on the calendar itself (no lead picked) his forms are listed as links: Open fills it in a new tab
   // (answers land in Forms & Booking → Responses); Copy copies the link. On a meeting or lead, "Fill a form" saves to that lead.
   const [firmForms, setFirmForms] = useState<{ id: string; title: string; slug: string; kind: string }[]>([]);
@@ -114,7 +118,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
             <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className="h-3 w-3 opacity-70" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align={align} className="min-w-[240px]" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuContent align={align} className="min-w-[240px] max-w-[340px]" onClick={(e) => e.stopPropagation()}>
           {lead?.business_name && <DropdownMenuLabel className="truncate text-[11px] text-muted-foreground">{lead.business_name}</DropdownMenuLabel>}
           {!firm && (
             <>
@@ -126,7 +130,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
             </>
           )}
           <DropdownMenuItem onClick={() => openForm1(form1Url, lead)} disabled={!form1Url}>
-            <Users className="mr-2 h-4 w-4" /> {firm ? "Booking page" : "Discovery Meeting (1)"}
+            <Users className="mr-2 h-4 w-4 shrink-0" /> {firm ? <span className="min-w-0"><span className="block text-[13px] font-medium">1 · Booking page (booking questions)</span>{infoOf("booking")?.moves && <span className="block text-[11px] text-muted-foreground">{infoOf("booking")!.moves}</span>}</span> : "Discovery Meeting (1)"}
           </DropdownMenuItem>
           {firm ? (lead && <>
             <DropdownMenuItem onClick={firmStep("forward")}><ClipboardCheck className="mr-2 h-4 w-4" /> Moved forward</DropdownMenuItem>
@@ -142,16 +146,23 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
             <CalendarPlus className="mr-2 h-4 w-4" /> Meeting link (extra meeting)
           </DropdownMenuItem>
           </>}
-          {firm && lead && <>
+          {firm && lead && firmForms.length > 0 && <>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => setFillOpen(true)} className="font-semibold"><FileText className="mr-2 h-4 w-4" /> Fill a form (intake, setup…)</DropdownMenuItem>
+            <DropdownMenuLabel className="text-[11px] text-muted-foreground">Fill a form for this person</DropdownMenuLabel>
+            {firmForms.map((f) => { const i = infoOf(f.kind); return (
+              <DropdownMenuItem key={f.id} onClick={() => { setFillKind(f.kind); setFillOpen(true); }} className="items-start">
+                <FileText className="mr-2 mt-0.5 h-4 w-4 shrink-0" />
+                <span className="min-w-0"><span className="block text-[13px] font-medium">{i ? `${i.l.split(" · ")[0]} · ` : ""}{f.title}</span>{i?.moves && <span className="block text-[11px] text-muted-foreground">{i.moves}</span>}</span>
+              </DropdownMenuItem>
+            ); })}
           </>}
           {firm && !lead && firmForms.length > 0 && <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-[11px] text-muted-foreground">Your forms</DropdownMenuLabel>
             {firmForms.map((f) => (
-              <DropdownMenuItem key={f.id} onClick={() => window.open(`${origin}/f/${f.slug}`, "_blank", "noopener")}>
-                <FileText className="mr-2 h-4 w-4" /><span className="flex-1 truncate">{f.title}</span>
+              <DropdownMenuItem key={f.id} onClick={() => window.open(`${origin}/f/${f.slug}`, "_blank", "noopener")} className="items-start">
+                <FileText className="mr-2 mt-0.5 h-4 w-4 shrink-0" />
+                <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{infoOf(f.kind) ? `${infoOf(f.kind)!.l.split(" · ")[0]} · ` : ""}{f.title}</span>{infoOf(f.kind)?.moves && <span className="block text-[11px] text-muted-foreground">{infoOf(f.kind)!.moves}</span>}</span>
                 <button type="button" title="Copy link" onClick={(e) => { e.stopPropagation(); e.preventDefault(); copy(`${origin}/f/${f.slug}`, f.title); }} className="ml-2 rounded p-1 hover:bg-white/10"><Copy className="h-3.5 w-3.5" /></button>
               </DropdownMenuItem>
             ))}
@@ -163,7 +174,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
         </DropdownMenuContent>
       </DropdownMenu>
 
-      {firm && lead && fillOpen && <FirmFillForm leadId={lead.id} name={lead.owner_name || lead.business_name} email={lead.email} phone={lead.phone} hideTrigger open={fillOpen} onOpenChange={setFillOpen} />}
+      {firm && lead && fillOpen && <FirmFillForm leadId={lead.id} name={lead.owner_name || lead.business_name} email={lead.email} phone={lead.phone} hideTrigger open={fillOpen} onOpenChange={setFillOpen} startKind={fillKind} />}
       <Dialog open={!!picker} onOpenChange={(v) => !v && setPicker(null)}>
         <DialogContent className="max-w-md">
           <DialogHeader><DialogTitle>{picker?.kind === "close-prep" ? "Pick a lead for Onboarding Prep (2)" : "Pick a deal for Pay & Sign (3)"}</DialogTitle></DialogHeader>

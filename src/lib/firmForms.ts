@@ -16,15 +16,16 @@ export const FORM_KINDS: { k: FormKind; l: string; hint: string }[] = [
   { k: "onboarding", l: "New-client onboarding", hint: "After they sign: household details, beneficiaries, trusted contact, documents." },
 ];
 /** Dec 30 2026 (Niko): the form cards in the firm's own words, in the order they're used, with where each one shows. */
-export function formKindsFor(firmType: string | null | undefined): { k: FormKind | CandidateFormKind; l: string; hint: string; when: string; side?: "firm" | "candidate" }[] {
+/** moves = what saving the form does to the lead (src/lib/recruiterLists.ts formMove, firm_close_guard); keep in step. */
+export function formKindsFor(firmType: string | null | undefined): { k: FormKind | CandidateFormKind; l: string; hint: string; when: string; side?: "firm" | "candidate"; moves: string }[] {
   if (firmType === "recruiter") return [
-    { k: "booking", side: undefined, l: "1 · Booking questions", hint: "One booking link: they pick \"I'm hiring\" or \"I'm an advisor\" and get that path's questions.", when: "Shows on your booking page and its own request link. Answers land in your Dialer and pipeline." },
-    { k: "discovery", side: "firm", l: "2 · Job intake", hint: "You fill it with the hiring firm on the job intake call: the seat, pay, book and process.", when: "Fill it from the prospect (Fill a form). Saving it moves them to Job intake done." },
-    { k: "onboarding", side: "firm", l: "3 · New client setup", hint: "After they sign your fee agreement: billing, contacts, search type, fee and guarantee.", when: "Fill it from the prospect once they're engaged. Won needs the signed agreement and the first payment (Step & records)." },
-    { k: "candidate_intake", side: "candidate", l: "2 · Advisor intake", hint: "You fill it with the advisor on your first real call: book, licenses, what they want next.", when: "Fill it from the candidate (Fill a form). Answers from their booking carry over." },
-    { k: "candidate_onboarding", side: "candidate", l: "3 · OK to share profile", hint: "The advisor's OK, firm by name, before you send their profile anywhere.", when: "Fill it with the candidate, or Email it to them from the calendar's Forms button." },
+    { k: "booking", side: undefined, l: "1 · Booking questions", hint: "One booking link: they pick \"I'm hiring\" or \"I'm an advisor\" and get that path's questions.", when: "On your booking page, or fill it on the call when you book them from the Dialer.", moves: "Booking a time moves the lead Cold → Warm (Intro booked)." },
+    { k: "discovery", side: "firm", l: "2 · Job intake", hint: "You fill it with the hiring firm on the job intake call: the seat, why it's open, pay, book and process.", when: "Fill it on the lead (Fill a form). Answers from their booking and the outreach data fill in.", moves: "Saving moves the hiring firm Warm → Hot (Job intake done)." },
+    { k: "onboarding", side: "firm", l: "3 · New client setup", hint: "After they agree to work with you: billing, contacts, search type, fee and guarantee.", when: "Fill it on the lead, then attach the signed fee agreement and the first payment in Step & records.", moves: "No step change by itself. The firm turns Won once the signed agreement and first payment are attached." },
+    { k: "candidate_intake", side: "candidate", l: "2 · Advisor intake", hint: "You fill it with the advisor on your first real call: book, licenses, what they want next.", when: "Fill it on the candidate (Fill a form). Answers from their booking and the outreach data fill in.", moves: "Saving moves the advisor to Hot (Advisor intake done)." },
+    { k: "candidate_onboarding", side: "candidate", l: "3 · OK to share profile", hint: "The advisor's OK, firm by name, before you send their profile anywhere.", when: "Fill it with the advisor on a call.", moves: "Saving marks OK to share signed (stays Hot). Only then can you submit them to a firm." },
   ];
-  return FORM_KINDS.map((k, i) => ({ ...k, l: `${i + 1} · ${k.l}`, when: k.k === "booking" ? "Shows on your booking page and its own request link. Answers land in your Dialer and pipeline." : "Fill it from the prospect (Fill a form)." }));
+  return FORM_KINDS.map((k, i) => ({ ...k, l: `${i + 1} · ${k.l}`, when: k.k === "booking" ? "Shows on your booking page and its own request link. Answers land in your Dialer and pipeline." : "Fill it from the prospect (Fill a form).", moves: k.k === "booking" ? "Booking a time moves the lead to Warm." : "" }));
 }
 export const FIELD_TYPES: { k: FieldType; l: string }[] = [
   { k: "heading", l: "Section heading" }, { k: "text", l: "Short answer" }, { k: "textarea", l: "Long answer" }, { k: "email", l: "Email" },

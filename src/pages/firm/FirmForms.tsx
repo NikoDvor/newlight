@@ -8,6 +8,7 @@ import { useFirm } from "./firmCtx";
 import { PageHeader, card, db, inputCls, NotReady } from "./firmUi";
 import { FormFieldsEditor, FormRenderer } from "@/components/firm/FormFieldsEditor";
 import { RecruiterPaperwork } from "@/components/firm/RecruiterPaperwork";
+import { FormsWizard } from "@/components/firm/FormsWizard";
 import { anyFormTemplate, formKindsFor, formSlug, SOA_KIND, type AnyFormKind, type FormField } from "@/lib/firmForms";
 
 interface FormRow { id: string; kind: AnyFormKind; title: string; intro: string | null; slug: string; fields: FormField[]; active: boolean }
@@ -66,6 +67,7 @@ export default function FirmForms() {
   return (
     <div className="mx-auto max-w-7xl">
       <PageHeader title="Forms & Booking" sub="The forms you and your team fill out with each person. They're also in the Forms menu on your calendar and Dialer. Forms people fill out on your landing pages and funnels live in Growth." />
+      <FormsWizard firmType={firm.firm_type} />
       {firm.firm_type === "recruiter" && (
         <p className="mb-3 text-xs text-white/55">One booking link for everyone. <b className="text-white/80">Hiring firms:</b> intro call → Job intake → fee agreement + first payment → New client setup. <b className="text-white/80">Advisors:</b> intro call → Advisor intake → OK to share profile. Answers carry forward from one form to the next.</p>
       )}
@@ -85,6 +87,7 @@ export default function FirmForms() {
               <div className="flex items-center justify-between"><p className="text-sm font-semibold text-white">{k.l}</p>
                 <span className={`text-[10px] rounded-full px-2 py-0.5 ${live ? "bg-emerald-500/15 text-emerald-300" : "bg-white/10 text-white/45"}`}>{live ? "Live" : "Not published"}</span></div>
               <p className="text-[11px] text-white/45 mt-1">{k.hint}</p>
+              {(k as { moves?: string }).moves && <p className="text-[11px] text-sky-200/80 mt-1">{(k as { moves?: string }).moves}</p>}
             </button>
           );
         })}
