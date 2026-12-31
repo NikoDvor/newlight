@@ -284,7 +284,7 @@ export default function FirmActivation() {
     const { data, error } = await db.from("clients").insert({
       business_name: s.business_name, workspace_slug: slug, timezone: firmTimezone(s.state, null), service_package: s.package, active_steps: steps,
       firm_type: s.firm_type, is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null,
-      website_url: s.website || null, industry: "Financial services", primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, status: "provisioning",
+      website_url: s.website || null, industry: "Financial services", primary_location: (s.street || "").trim() || [s.city, s.state].filter(Boolean).join(", ") || null, status: "provisioning",
     }).select("id").single();
     if (error) { toast.error(error.message); return null; }
     setClientId(data.id);
@@ -329,7 +329,7 @@ export default function FirmActivation() {
         client: {
           business_name: s.business_name, legal_business_name: s.legal_name || null, firm_type: s.firm_type, service_package: s.package, active_steps: steps,
           is_demo: s.is_demo, owner_name: s.owner_name || null, owner_email: s.owner_email || null, owner_phone: s.owner_phone || null, website_url: s.website || null,
-          primary_location: [s.city, s.state].filter(Boolean).join(", ") || null, has_sales_team: s.team.length > 1,
+          primary_location: (s.street || "").trim() || [s.city, s.state].filter(Boolean).join(", ") || null, has_sales_team: s.team.length > 1,
         },
         sales,
         templates: TEMPLATE_KINDS.map((k) => ({ kind: k.k, content: s.templates[k.k].filter((x) => x.trim()) })),
@@ -350,6 +350,17 @@ export default function FirmActivation() {
         // Dec 28 2026: their calendar link — becomes their busy-times link when they log in (migration 0112).
         const cal = cleanCalendarLink(r.calendar);
         if (cal && em) await db.from("firm_team_members").update({ calendar_ics_url: cal }).eq("client_id", id).ilike("email", em);
+        const ph = (r.phone || "").trim();
+        if (ph && em) await db.from("firm_team_members").update({ phone: ph }).eq("client_id", id).ilike("email", em).is("phone", null);
+      }
+      // Dec 31 2026 (Mike activation): the owner's own row — room, calendar, phone, and whether he works leads.
+      if (/\S+@\S+\.\S+/.test(ownerEmail)) {
+        const oRoom = (s.owner_room || "").trim(), oCal = cleanCalendarLink(s.owner_calendar || "");
+        const patch: Record<string, unknown> = { sells: s.owner_sells ?? s.team.length === 0 };
+        if (oRoom && /^https:\/\//i.test(oRoom)) patch.meeting_room_url = oRoom;
+        if (oCal) patch.calendar_ics_url = oCal;
+        if (s.owner_phone?.trim()) patch.phone = s.owner_phone.trim();
+        await db.from("firm_team_members").update(patch).eq("client_id", id).ilike("email", ownerEmail);
       }
       // Dec 18 2026 (Niko): finishing Activation Meeting (4) always makes the firm a Won, live client — a no-charge win if
       // they never paid (src/lib/dealWon.ts). Paid deals are left as they are.
@@ -561,6 +572,7 @@ export default function FirmActivation() {
                 <Field label="City"><Input className={inputCls} value={s.city} onChange={(e) => set("city", e.target.value)} /></Field>
                 <Field label="State"><Input className={inputCls} value={s.state} onChange={(e) => set("state", e.target.value)} /></Field>
                 <Field label="CRD / NPN"><Input className={inputCls} value={s.crd} onChange={(e) => set("crd", e.target.value)} /></Field>
+                <Field label="Mailing address (shown in their email footers)" wide><Input className={inputCls} placeholder="Street, city, state ZIP" value={s.street || ""} onChange={(e) => set("street", e.target.value)} /></Field>
               </div>
             </div>
             <div className={box}>
@@ -701,6 +713,18 @@ export default function FirmActivation() {
           <div className={box}>
             <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/60">Team & pay</p>
             <p className="mb-3 text-[11px] text-white/45">Pay is entered by hand and never calculated. Their logins come later.</p>
+            {/* Dec 31 2026 (Mike activation): the owner gets the same setup as everyone else — meeting room, calendar, and whether
+                he works leads himself (owner + salesman layout with the Dialer). */}
+            <div className="mb-3 rounded-xl border border-[hsla(211,96%,60%,.35)] bg-[hsla(211,96%,60%,.06)] p-3">
+              <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/60">Owner · {s.owner_name || "main contact"}</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <Input className={inputCls} placeholder="Owner's meeting room link (Zoom / Teams)" value={s.owner_room || ""} onChange={(e) => set("owner_room", e.target.value)} />
+                <Input className={inputCls} placeholder="Owner's calendar link (Google / Outlook / iCloud .ics)" value={s.owner_calendar || ""} onChange={(e) => set("owner_calendar", e.target.value)} />
+                <label className="flex items-center gap-2 text-xs text-white/80"><input type="checkbox" checked={s.owner_sells ?? s.team.length === 0} onChange={(e) => set("owner_sells", e.target.checked)} /> Owner also works leads (Dialer, My Leads)</label>
+              </div>
+              {s.owner_room && !/^https:\/\//i.test(s.owner_room.trim()) && <p className="mt-2 text-[11px] text-amber-300">The meeting room link must start with https://</p>}
+              {s.owner_calendar && !cleanCalendarLink(s.owner_calendar) && <p className="mt-2 text-[11px] text-amber-300">That calendar link isn't an https:// or webcal:// address.</p>}
+            </div>
             <div className="space-y-3">
               {s.team.map((r, i) => {
                 const up = (p: Partial<TeamRow>) => set("team", s.team.map((x, j) => (j === i ? { ...x, ...p } : x)));
@@ -715,6 +739,7 @@ export default function FirmActivation() {
                       <Input className={inputCls} placeholder="Licensed states" value={r.states} onChange={(e) => up({ states: e.target.value })} />
                       <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.pay_type} onChange={(e) => up({ pay_type: e.target.value })}>{PAY_TYPES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
                       <Input className={inputCls} placeholder="Amount (e.g. 40% split, $75/meeting)" value={r.pay_amount} onChange={(e) => up({ pay_amount: e.target.value })} />
+                      <Input className={inputCls} placeholder="Mobile phone" value={r.phone || ""} onChange={(e) => up({ phone: e.target.value })} />
                       <Input className={inputCls} placeholder="Meeting room link (Zoom / Teams)" value={r.room || ""} onChange={(e) => up({ room: e.target.value })} />
                       <Input className={inputCls} placeholder="Calendar link (Google / Outlook / iCloud .ics)" value={r.calendar || ""} onChange={(e) => up({ calendar: e.target.value })} />
                       <div className="flex gap-2"><Input className={inputCls} placeholder="Notes" value={r.notes} onChange={(e) => up({ notes: e.target.value })} />
