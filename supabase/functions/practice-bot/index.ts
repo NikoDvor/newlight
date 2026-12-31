@@ -4,7 +4,7 @@
 //   { action: "score", client_id, scenario, turns, audio?, duration_sec? } → score + tip, saved to firm_practice_sessions
 //                                                                (audio = base64 webm, kept in the private "practice" bucket)
 //   { action: "audio", client_id, session_id }                 → the round's audio, for the rep or the firm's managers
-// Daily cap per rep (dialer_settings.practice_daily_cap, default 20). Rules: _shared/practiceRules.ts. Fictional people only.
+// Daily cap per rep (dialer_settings.practice_daily_cap, default 5). Rules: _shared/practiceRules.ts. Fictional people only.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { getCaller, hasClientAccess } from "../_shared/auth.ts";
 import { aiUrl, aiKey, aiModel } from "../_shared/aiGateway.ts";
@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
 
   const start = new Date(); start.setUTCHours(0, 0, 0, 0);
   const { count } = await sb.from("firm_practice_sessions").select("id", { count: "exact", head: true }).eq("client_id", clientId).eq("user_id", me.userId).gte("created_at", start.toISOString());
-  const left = capLeft(count || 0, Number(ds.practice_daily_cap) || 20);
+  const left = capLeft(count || 0, Number(ds.practice_daily_cap) || 5);
   if (left <= 0) return json({ error: "That's today's practice limit. More tomorrow!" }, 429);
 
   try {

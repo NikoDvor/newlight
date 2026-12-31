@@ -71,8 +71,9 @@ export async function ensureFirmCalendar(a: { clientId: string; userId: string; 
 }
 
 /** After a team invite inside a firm account: salespeople and the owner get a calendar. Never blocks the invite. */
-export async function calendarForInvitee(position: string | null | undefined, userId: string | null | undefined, name: string, sells = false): Promise<void> {
-  const clientId = getAccountScope()?.clientId;
+export async function calendarForInvitee(position: string | null | undefined, userId: string | null | undefined, name: string, sells = false, forClient?: string): Promise<void> {
+  // Dec 31 2026: go-live runs from NewLight admin (no firm scope), so it passes the firm id.
+  const clientId = forClient || getAccountScope()?.clientId;
   if (!clientId || !userId || !(sells || isSalesperson(position) || /owner/i.test(position || ""))) return;
   try {
     const { data: c } = await db.from("clients").select("timezone").eq("id", clientId).maybeSingle();
@@ -155,7 +156,7 @@ export async function goLive(a: { clientId: string; ownerName: string; ownerEmai
       else t.sent++;
       const uid = data?.user_id || m.user_id || null;
       await db.from("firm_team_members").update({ status: m.status === "active" ? "active" : "invited", invited_at: new Date().toISOString(), user_id: uid, updated_at: new Date().toISOString() }).eq("id", m.id);
-      await calendarForInvitee(m.position, uid, m.full_name || m.email, !!m.sells);
+      await calendarForInvitee(m.position, uid, m.full_name || m.email, !!m.sells, a.clientId);
     }
     r.team = t;
   }
