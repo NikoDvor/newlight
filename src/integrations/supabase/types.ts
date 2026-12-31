@@ -4386,6 +4386,7 @@ export type Database = {
           last_handoff_sent_at: string | null
           legal_business_name: string | null
           nl_owner_id: string | null
+          nl_poc_id: string | null
           notes: string | null
           notification_channel: string
           notification_fallback_channel: string
@@ -4450,6 +4451,7 @@ export type Database = {
           last_handoff_sent_at?: string | null
           legal_business_name?: string | null
           nl_owner_id?: string | null
+          nl_poc_id?: string | null
           notes?: string | null
           notification_channel?: string
           notification_fallback_channel?: string
@@ -4513,6 +4515,7 @@ export type Database = {
           last_handoff_sent_at?: string | null
           legal_business_name?: string | null
           nl_owner_id?: string | null
+          nl_poc_id?: string | null
           notes?: string | null
           notification_channel?: string
           notification_fallback_channel?: string
