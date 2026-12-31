@@ -118,7 +118,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
             <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className="h-3 w-3 opacity-70" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align={align} className="max-h-[75vh] min-w-[240px] max-w-[340px] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuContent align={align} side="bottom" avoidCollisions={false} className="max-h-[var(--radix-dropdown-menu-content-available-height,80vh)] min-w-[240px] max-w-[340px] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
           {lead?.business_name && <DropdownMenuLabel className="truncate text-[11px] text-muted-foreground">{lead.business_name}</DropdownMenuLabel>}
           {!firm && (
             <>
