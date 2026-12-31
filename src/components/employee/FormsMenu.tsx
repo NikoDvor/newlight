@@ -239,3 +239,98 @@ export function ShareLinks({ ownerName }: { ownerName?: string | null }) {
     </div>
   );
 }
+
+/**
+ * Dec 30 2026 (Niko): the firm's forms laid out on the calendar page itself, in order — 1 · Booking page, then the two
+ * paths side by side (hiring firm / advisor) with what saving each one does. Open fills it in a new tab; Copy copies the
+ * link. To fill a form FOR a lead, use Forms on the meeting or the lead (answers carry over and the lead moves).
+ */
+export function FormsBoard() {
+  const slug = useBookingSlug();
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const scope = getAccountScope();
+  const kinds = scope ? formKindsFor(scope.firmType) : [];
+  const [forms, setForms] = useState<{ id: string; title: string; slug: string; kind: string }[]>([]);
+  const [hide, setHide] = useState(() => { try { return localStorage.getItem("nl-forms-board-hidden") === "1"; } catch { return false; } });
+  useEffect(() => {
+    if (!scope) return;
+    (supabase as any).from("firm_forms").select("id, title, slug, kind").eq("active", true)
+      .then(({ data }: any) => setForms(((data || []) as any[]).filter((f) => f.slug)), () => {});
+  }, [scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!scope || !forms.length) return null;
+  const toggle = () => { const v = !hide; setHide(v); try { localStorage.setItem("nl-forms-board-hidden", v ? "1" : "0"); } catch { /* ignore */ } };
+  const info = (k: string) => kinds.find((x) => x.k === k);
+  const order = (k: string) => { const i = kinds.findIndex((x) => x.k === k); return i < 0 ? 99 : i; };
+  const bookingForm = forms.find((f) => f.kind === "booking");
+  const bookingUrl = slug ? `${origin}/meet/${slug}` : "";
+  const sided = (side?: "firm" | "candidate") => forms.filter((f) => f.kind !== "booking" && (info(f.kind)?.side || undefined) === side).sort((a, b) => order(a.kind) - order(b.kind));
+  const paths = [
+    { side: "firm" as const, label: "Hiring firm path", dot: "bg-sky-400", end: "Won once the signed fee agreement and first payment are attached (Step & records)." },
+    { side: "candidate" as const, label: "Advisor path", dot: "bg-violet-400", end: "Then submit to a firm → interviewing → offer → placed (Step & records)." },
+    { side: undefined, label: kinds.some((k) => k.side) ? "Other forms" : "Your forms", dot: "bg-white/50", end: "" },
+  ].map((p) => ({ ...p, items: sided(p.side) })).filter((p) => p.items.length);
+  const btn = "inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-0.5 text-[11px] text-white/80 hover:bg-white/10 hover:text-white";
+  const Row = ({ f, url }: { f: { title: string; kind: string }; url: string }) => {
+    const i = info(f.kind);
+    return (
+      <div className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <FileText className="h-3.5 w-3.5 shrink-0 text-white/50" />
+          <span className="min-w-0 flex-1 text-[13px] font-semibold text-white">{i ? `${i.l.split(" · ")[0]} · ` : ""}{f.title}</span>
+          <button type="button" className={btn} disabled={!url} onClick={() => window.open(url, "_blank", "noopener")}>Open</button>
+          <button type="button" className={btn} disabled={!url} onClick={() => copy(url, f.title)}><Copy className="h-3 w-3" /> Copy</button>
+        </div>
+        {i?.moves && <p className="mt-0.5 pl-5 text-[11px] text-white/50">{i.moves}</p>}
+      </div>
+    );
+  };
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <ClipboardList className="h-4 w-4 text-white/60" />
+        <p className="flex-1 text-[12px] font-bold uppercase tracking-wider text-white/60">Your forms, in order</p>
+        <span className="hidden text-[11px] text-white/40 sm:inline">To fill one for a lead, use Forms on the meeting or the lead.</span>
+        <button type="button" onClick={toggle} className="text-[11px] text-white/55 hover:text-white">{hide ? "Show" : "Hide"}</button>
+      </div>
+      {!hide && <>
+        {bookingForm && <Row f={bookingForm} url={bookingUrl} />}
+        <div className={`mt-2 grid gap-3 ${paths.length > 1 ? "md:grid-cols-2" : ""}`}>
+          {paths.map((p) => (
+            <div key={p.label}>
+              <p className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold text-white/65"><span className={`h-2 w-2 rounded-full ${p.dot}`} />{p.label}{p.side && <span className="font-normal text-white/40">· after the booking page</span>}</p>
+              <div className={`space-y-1.5 ${p.side ? "border-l border-white/10 pl-2" : ""}`}>
+                {p.items.map((f) => <Row key={f.id} f={f} url={`${origin}/f/${f.slug}`} />)}
+                {p.end && <p className="pl-1 text-[11px] text-white/40">{p.end}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+      </>}
+    </div>
+  );
+}
+
+/** Dec 30 2026 (Niko): the Dialer's "Booking link" button — the booking page (form 1): open it, copy it, email or text it. */
+export function BookingLinkButton() {
+  const slug = useBookingSlug();
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const firm = !!getAccountScope();
+  const url = slug ? (firm ? `${origin}/meet/${slug}` : `${origin}/sales/book/${slug}`) : "";
+  const msg = "Here's a link to book a time with me:";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button type="button" disabled={!url} className="inline-flex h-8 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-3 text-[12px] font-semibold text-white/80 hover:bg-white/[0.09] hover:text-white disabled:opacity-50">
+          <CalendarPlus className="h-3.5 w-3.5" /> Booking link <ChevronDown className="h-3 w-3 opacity-70" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-[220px]">
+        <DropdownMenuLabel className="text-[11px] text-muted-foreground">1 · Booking page (booking questions)</DropdownMenuLabel>
+        <DropdownMenuItem onClick={() => window.open(url, "_blank", "noopener")}><Users className="mr-2 h-4 w-4" /> Open it</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => copy(url, "Booking")}><Copy className="mr-2 h-4 w-4" /> Copy link</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => { window.location.href = `mailto:?subject=${encodeURIComponent("Book a time")}&body=${encodeURIComponent(`${msg}\n${url}`)}`; }}><Mail className="mr-2 h-4 w-4" /> Email it</DropdownMenuItem>
+        <DropdownMenuItem onClick={() => { window.location.href = `sms:?&body=${encodeURIComponent(`${msg} ${url}`)}`; }}><MessageSquare className="mr-2 h-4 w-4" /> Text it</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
