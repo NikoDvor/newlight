@@ -11,6 +11,8 @@ export interface GBox { h: string; items: [GWho, string][] }
 export interface GStop {
   id: string; z: string; t: string; small: string; d: string; kid: string; feat: string[];
   hang: [GWho, string][]; boxes: GBox[]; tag?: [string, string]; results?: boolean; end?: boolean; who: ("bdr" | "sdr")[];
+  /** Dec 31 2026: the numbered walk-through shown when the step is opened (src/lib/beltWalks.ts); derived from boxes when absent. */
+  walk?: import("@/lib/beltWalks").Walk;
 }
 
 export const ROLES: { k: SalesRole; l: string; d: string }[] = [

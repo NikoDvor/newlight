@@ -3,6 +3,8 @@ import { firmPipeline, firmCellText } from "@/lib/firmPipeline";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Loader2 } from "lucide-react";
 import BeltStopList from "@/components/pipeline/BeltStopList";
+import { useNavigate } from "react-router-dom";
+import { walkFor, goPath, goLabel, WHO_LABEL, type Walk } from "@/lib/beltWalks";
 import { GZONES, PIPELINE } from "@/lib/salesPipeline";
 import { loadBelt, loadBeltRange, type BeltData } from "@/lib/liveBelt";
 import { getAccountScope } from "@/lib/accountScope";
@@ -41,7 +43,8 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
   // Dec 30 2026 (Niko): recruiter accounts get their own steps, words and numbers (src/lib/recruiterPipeline.ts).
   const recruiter = getAccountScope()?.firmType === "recruiter";
   const [data, setData] = useState<BeltData | null>(null);
-  const [details, setDetails] = useState(true);
+  const [details, setDetails] = useState(false);
+  const navigate = useNavigate();
   const [failed, setFailed] = useState(false);
   const [more, setMore] = useState(false);
   const scroller = useRef<HTMLDivElement | null>(null);
@@ -185,9 +188,38 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
             <div className="flex flex-wrap items-start gap-2">
               <p className="text-sm font-semibold text-white">{numOf(st.id)} · {st.t}</p>
               <span className="text-[11px] text-white/45">{GROUP_LABEL[GZONES[st.z]?.c] || ""}{st.small ? ` · ${st.small}` : ""}</span>
-              <button type="button" onClick={() => setDetails((d) => !d)} className="ml-auto text-[11px] text-[hsl(197,100%,68%)] hover:underline">{details ? "Hide details" : "What happens at this step"}</button>
+              <button type="button" onClick={() => setDetails((d) => !d)} className="ml-auto text-[11px] text-[hsl(197,100%,68%)] hover:underline">{details ? "Hide the extra detail" : "More detail"}</button>
             </div>
             <p className="mt-1 text-[12.5px] leading-relaxed text-white/75">{st.d}</p>
+            {(() => {
+              // Dec 31 2026 (Niko): every step opens a numbered walk-through: who does what, in order, with a button to the page.
+              const wk: Walk = walkFor(st as typeof st & { walk?: Walk });
+              const ctx = getAccountScope() ? "firm" : window.location.pathname.startsWith("/employee") ? "rep" : "admin";
+              if (!wk.steps.length) return null;
+              return (
+                <div className="mt-2 rounded-lg border border-white/10 bg-white/[0.03] p-3">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">Step by step</p>
+                  <ol className="mt-1.5 space-y-2">
+                    {wk.steps.map((x, i) => (
+                      <li key={i} className="flex gap-2.5">
+                        <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-[hsl(222,44%,8%)]" style={{ background: zc(st.z) }}>{i + 1}</span>
+                        <div className="min-w-0 flex-1">
+                          <span className="text-[10px] font-semibold uppercase tracking-wider text-white/45">{WHO_LABEL[x.who]}</span>
+                          <p className="text-[12.5px] leading-snug text-white/85">{x.text}</p>
+                          {x.go && (
+                            <button type="button" onClick={() => navigate(goPath(x.go!, ctx))} className="mt-1 inline-flex min-h-[32px] items-center gap-1 rounded-md border border-white/15 px-2.5 text-[11.5px] font-semibold text-[hsl(197,100%,68%)] hover:bg-white/5">
+                              {goLabel(x.go)} <ChevronRight className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  {wk.done && <p className="mt-2.5 text-[12px] text-emerald-300/90"><span className="font-semibold">Done when:</span> {wk.done}</p>}
+                  {wk.watch && <p className="mt-1 text-[12px] text-amber-200/90"><span className="font-semibold">Watch out:</span> {wk.watch}</p>}
+                </div>
+              );
+            })()}
             {details && st.boxes?.length > 0 && (
               <div className="mt-2 grid gap-2 sm:grid-cols-2">
                 {st.boxes.map((b, i) => (
