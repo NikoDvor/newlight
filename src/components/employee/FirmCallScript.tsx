@@ -30,6 +30,13 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // Dec 31 2026: the to-do "Put in your call script" opens the Dialer with ?script=edit → the editor opens by itself.
+  const [pendingEdit, setPendingEdit] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("script");
+    if (q === "edit" || q === "open") { setOpen(true); setPendingEdit(q === "edit"); }
+  }, []);
   // Dec 31 2026 (Niko): the rep's own booking link, name and firm fill [Booking link], [Your name], [Firm name].
   const [fill, setFill] = useState<{ booking: string | null; me: string | null; firm: string | null }>({ booking: null, me: null, firm: null });
   useEffect(() => {
@@ -54,7 +61,7 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
           if (r.kind === "call_script" && r.content && typeof r.content === "object") o = r.content as OwnScript;
           else if (Array.isArray(r.content) && r.content.length) t[r.kind] = r.content;
         }
-        setTpl(t); setOwn(o);
+        setTpl(t); setOwn(o); setLoaded(true);
       });
   }, [open, scope?.clientId]);
   const tabs = useMemo(() => withOwnScript(firmScriptTabs(ft, {
@@ -72,6 +79,7 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
     }
     setDraft(d); setEditing(true);
   };
+  useEffect(() => { if (pendingEdit && open && canEdit && loaded && tabs.length) { setPendingEdit(false); startEdit(); } }, [pendingEdit, open, canEdit, loaded, tabs.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
     if (!scope?.clientId) return;
     const content: OwnScript = {};

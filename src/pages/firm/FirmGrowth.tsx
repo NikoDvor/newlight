@@ -10,6 +10,8 @@ import { ModuleCompliancePanel } from "@/components/compliance/ModuleComplianceP
 import { LinkedInPostVault } from "@/components/firm/LinkedInPostVault";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FirmPractice } from "@/components/employee/FirmPractice";
+import { ObjectionBank, TrainingGuideSetup } from "@/components/firm/TrainingGuide";
+import { trainingOnly } from "@/lib/trainingGuide";
 import { CheckCircle2, Circle, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { NewLightHero } from "@/components/admin/NewLightHero";
@@ -300,19 +302,21 @@ export function Referrals() {
 
 /** Dec 31 2026: one click turns the firm's own playbook into required training (src/lib/starterTraining.ts). */
 // Dec 31 2026 (Niko): the AI practice prospect on the Training page too (recruiters have no Dialer board, where it also lives).
-function TrainingPractice({ canManage }: { canManage: boolean }) {
+function TrainingPractice({ canManage, scenario }: { canManage: boolean; scenario?: { key: string; n: number } | null }) {
   const [cfg, setCfg] = useState<{ on: boolean; cap: number } | null>(null);
   const [open, setOpen] = useState(false);
+  // Dec 31 2026: "Practice this" on an objection opens the practice prospect on its matching scenario.
+  useEffect(() => { if (scenario?.key) { setOpen(true); setTimeout(() => document.getElementById("training-practice")?.scrollIntoView({ behavior: "smooth" }), 150); } }, [scenario?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { db.from("firm_compliance_settings").select("dialer_settings").maybeSingle().then(({ data }: any) => setCfg({ on: data?.dialer_settings?.practice_bot === true, cap: Number(data?.dialer_settings?.practice_daily_cap) || 5 })); }, []);
   if (!cfg?.on) return null;
   return (
-    <Box>
+    <div id="training-practice" className="scroll-mt-24"><Box>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><p className="text-sm font-semibold text-white">Practice calls with an AI prospect</p><p className="text-xs text-white/50">Pick a situation, talk it through, and get a score and one tip. Up to {cfg.cap} rounds a day.</p></div>
         <button type="button" onClick={() => setOpen(!open)} className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/5">{open ? "Close" : "Start practicing"}</button>
       </div>
-      {open && <div className="mt-3"><FirmPractice cap={cfg.cap} canManage={canManage} /></div>}
-    </Box>
+      {open && <div className="mt-3"><FirmPractice key={scenario?.n || 0} cap={cfg.cap} canManage={canManage} initial={scenario?.key} /></div>}
+    </Box></div>
   );
 }
 
@@ -342,6 +346,10 @@ export function Training() {
   const session = useFirmSession();
   const { user } = useWorkspace();
   const items = useRows<any>("firm_training_items", "sort");
+  // Dec 31 2026: objections live in the bank, not in the training list or its progress.
+  const training = useMemo(() => trainingOnly(items.rows), [items.rows]);
+  const [practice, setPractice] = useState<{ key: string; n: number } | null>(null);
+  const startSetup = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("setup") === "1";
   const [done, setDone] = useState<{ item_id: string; user_id: string }[]>([]);
   const [team, setTeam] = useState<{ user_id: string | null; full_name: string; position: string }[]>([]);
   const loadDone = useCallback(async () => { const { data } = await db.from("firm_training_done").select("item_id, user_id"); setDone(data || []); }, []);
@@ -349,16 +357,18 @@ export function Training() {
   const manage = session.canManageTeam;
   const position = session.position;
   const mine = new Set(done.filter((d) => d.user_id === user?.id).map((d) => d.item_id));
-  const list = itemsFor(items.rows, manage && !session.previewing ? null : position);
-  const prog = trainingProgress(items.rows, position, mine);
+  const list = itemsFor(training, manage && !session.previewing ? null : position);
+  const prog = trainingProgress(training, position, mine);
   const [d, setD] = useState({ title: "", kind: "process", content: "", url: "", positions: [] as string[] });
   const positions = firmPositions(scope.firmType);
   return (
     <div className="space-y-6">
       <NewLightHero title="Training" subtitle="Your process, scripts and rules, plus calls with an AI practice prospect." />
       <DoneForYou does="we write your scripts, rules and yearly sign-offs from your Activation Meeting." you="your team finishes them." />
-      {position && <Box><p className="text-sm text-white/80">{prog.ready ? "All required training done." : `${prog.done} of ${prog.total} required items done.`}</p></Box>}
-      <TrainingPractice canManage={manage} />
+      {position && <Box><p className="text-sm text-white/80">{prog.ready ? "All required training done." : `${prog.done} of ${prog.total} required items done.`} <span className="text-white/45">Training never blocks anything: you can call and use every page before it's done.</span></p></Box>}
+      {manage && <TrainingGuideSetup items={items.rows} reload={items.load} positions={positions} firmType={scope.firmType} startOpen={startSetup} />}
+      <ObjectionBank items={items.rows} reload={items.load} canManage={manage} recruiter={scope.firmType === "recruiter"} firmType={scope.firmType} onPractice={(key) => setPractice({ key, n: Date.now() })} />
+      <TrainingPractice canManage={manage} scenario={practice} />
       {manage && <StarterTrainingLoader existing={items.rows.map((i: any) => i.title)} firmType={scope.firmType} onDone={items.load} />}
       {manage && (() => {
         // Dec 23 2026 (Phase 5): yearly attestations, one set per calendar year (annualSignOffs in endorsementRules.ts).

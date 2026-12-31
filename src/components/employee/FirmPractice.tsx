@@ -17,10 +17,10 @@ const SR: any = typeof window !== "undefined" ? (window as any).SpeechRecognitio
 
 const blobToB64 = (b: Blob) => new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1] || ""); r.readAsDataURL(b); });
 
-export function FirmPractice({ cap, canManage }: { cap: number; canManage: boolean }) {
+export function FirmPractice({ cap, canManage, initial }: { cap: number; canManage: boolean; initial?: string }) {
   const scope = getAccountScope();
   const scenarios = scenariosFor(scope?.firmType);
-  const [pick, setPick] = useState(scenarios[0]?.key || "");
+  const [pick, setPick] = useState((initial && scenarios.some((s) => s.key === initial) ? initial : "") || scenarios[0]?.key || "");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);

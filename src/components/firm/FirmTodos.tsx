@@ -3,7 +3,8 @@
 // viewed person's list); ticking calls firm_todo_done. Shows nothing when the list is empty.
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Circle, ListTodo } from "lucide-react";
+import { ChevronDown, Circle, ListTodo } from "lucide-react";
+import { guideFor } from "@/lib/todoGuides";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
@@ -11,11 +12,12 @@ import { aiWords } from "@/lib/aiName";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 interface Todo { id: string; title: string; notes: string | null; due_on: string; urgent: boolean }
-const linkFor = (t: Todo) => (String(t.notes || "").startsWith("linkedin-review:") ? "/firm/get-found/linkedin" : null);
+const linkFor = (t: Todo) => (String(t.notes || "").startsWith("linkedin-review:") ? "/firm/get-found/linkedin" : guideFor(t.notes)?.to || null);
 
 export function FirmTodos() {
   const scope = getAccountScope();
   const [rows, setRows] = useState<Todo[]>([]);
+  const [howOpen, setHowOpen] = useState<string | null>(null);
   const { isAdmin } = useWorkspace();
   const load = useCallback(async () => {
     // Dec 31 2026: NewLight staff viewing a firm without picking a person would get their own NewLight to-dos
@@ -37,15 +39,32 @@ export function FirmTodos() {
       <ul className="mt-2 space-y-1.5">
         {rows.map((t) => {
           const to = linkFor(t);
+          const g = guideFor(t.notes);
+          const how = howOpen === t.id;
           return (
-            <li key={t.id} className="flex items-start gap-2 text-[13px] text-white/85">
-              <button onClick={() => done(t.id)} title="Mark done" className="mt-0.5 text-white/60 hover:text-emerald-300"><Circle className="h-4 w-4" /></button>
-              <span className={t.urgent ? "font-semibold" : ""}>{aiWords(t.title)}</span>
-              {to && <Link to={to} className="ml-auto shrink-0 text-[12px] text-sky-300 hover:underline">Open</Link>}
+            <li key={t.id} className="text-[13px] text-white/85">
+              <div className="flex items-start gap-2">
+                <button onClick={() => done(t.id)} title="Mark done" className="mt-0.5 text-white/60 hover:text-emerald-300"><Circle className="h-4 w-4" /></button>
+                <span className={t.urgent ? "font-semibold" : ""}>{aiWords(t.title)}</span>
+                <span className="ml-auto flex shrink-0 items-center gap-3">
+                  {g && <button type="button" onClick={() => setHowOpen(how ? null : t.id)} className="inline-flex items-center gap-1 text-[12px] text-white/60 hover:text-white">Show me how <ChevronDown className={`h-3 w-3 transition-transform ${how ? "rotate-180" : ""}`} /></button>}
+                  {to && <Link to={to} className="text-[12px] font-semibold text-sky-300 hover:underline">{g?.button || "Open"}</Link>}
+                </span>
+              </div>
+              {g && how && (
+                <div className="ml-6 mt-1.5 rounded-lg border border-white/10 bg-white/[0.03] p-2.5">
+                  <ol className="list-decimal space-y-1 pl-4 text-[12px] text-white/75">{g.steps.map((x, i) => <li key={i}>{x}</li>)}</ol>
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <Link to={g.to} className="rounded-md px-2.5 py-1 text-[12px] font-semibold text-white" style={{ background: "linear-gradient(135deg, hsl(211 96% 55%), hsl(197 92% 50%))" }}>{g.button}</Link>
+                    {g.clears && <span className="text-[11px] text-white/45">{g.clears}</span>}
+                  </div>
+                </div>
+              )}
             </li>
           );
         })}
       </ul>
+      <p className="mt-2 text-[11px] text-white/40">Everything else (weekly check-ins, texting registration, Loxo, your lead lists) is handled by your marketing team.</p>
     </div>
   );
 }
