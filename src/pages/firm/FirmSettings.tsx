@@ -19,6 +19,7 @@ import { ClientPlan } from "@/components/packages/PlanAccount";
 import { useFirmPlan, useNow } from "@/components/firm/FirmPayment";
 import { calendarForInvitee } from "@/lib/firmGoLive";
 import { FirmDataExport } from "@/components/firm/FirmDataExport";
+import FirmMyProfileCard from "@/components/firm/FirmMyProfileCard";
 
 const db = supabase as any;
 const TYPE: Record<string, string> = { ria: "RIA", advisor: "Advisor (broker-dealer)", hybrid: "Hybrid", insurance: "Insurance", recruiter: "Recruiter", agency: "Marketing agency" };
@@ -210,6 +211,7 @@ export default function FirmSettings() {
         <h1 className="text-2xl font-bold text-white">System Settings</h1>
         <p className="mt-1 text-sm text-white/50">{scope.name}: billing, plan, team logins and account settings</p>
       </div>
+      <FirmMyProfileCard />
       <div className="grid gap-4 sm:grid-cols-2">
         {tiles.map((s, i) => (
           <motion.div key={s.title} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}>

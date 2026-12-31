@@ -148,6 +148,39 @@ export function buildReview(i: ReviewInput): Review {
       ...(recruiter ? [`Hiring firms: ${rec.byStage.firm.cold} Cold, ${rec.byStage.firm.warm} Warm, ${rec.byStage.firm.hot} Hot. Candidates: ${rec.byStage.candidate.cold} Cold, ${rec.byStage.candidate.warm} Warm, ${rec.byStage.candidate.hot} Hot.`] : []),
     ] };
 
+  // Statistics (Dec 31 2026, Niko: "statistics should be in the weekly report") — this week vs the week before.
+  const inPrev = (iso: string | null | undefined) => inP(iso, ps, s);
+  const mtgIn = (f: (iso: string) => boolean) => i.meetings.filter((m) => m.meeting_kind && m.meeting_kind !== "service" && (m.source || "") !== "dialer" && f(m.starts_at) && m.starts_at < nowIsoStat);
+  const nowIsoStat = now.toISOString();
+  const statOf = (f: (iso: string | null | undefined) => boolean) => {
+    const ms = mtgIn((x) => f(x));
+    const held = ms.filter((m) => m.attendance === "attended").length, ns = ms.filter((m) => m.attendance === "no_show").length;
+    const resched = ms.filter((m) => m.attendance === "rescheduled").length;
+    const wonN = recruiter ? (() => { const r = recruiterWins(i.leads, f); return r.firms + r.placed; })() : i.deals.filter((d) => f(d.paid_signed_at) || (d.pay_sign_status === "no_charge" && f(d.close_date))).length;
+    const dead = i.leads.filter((l) => f(l.dead_at)).length;
+    return {
+      dials: i.dials.filter((d) => f(d.dialed_at)).length, outcomes: i.outcomes.filter((o) => f(o.logged_at)).length,
+      held, ns, resched, show: held + ns ? Math.round((held / (held + ns)) * 100) : null,
+      reschedRate: ms.length ? Math.round((resched / ms.length) * 100) : null,
+      won: wonN, dead, winRate: wonN + dead ? Math.round((wonN / (wonN + dead)) * 100) : null,
+    };
+  };
+  const cur = statOf((x) => inP(x)), was = statOf(inPrev);
+  const pctTxt = (v: number | null) => (v == null ? "—" : `${v}%`);
+  const sStats: ReviewSection = { n: 0, key: "stats", title: "Statistics",
+    stats: [
+      { label: "Dials", value: cur.dials, prev: was.dials },
+      { label: "Call outcomes logged", value: cur.outcomes, prev: was.outcomes },
+      { label: "Meetings held", value: cur.held, prev: was.held },
+      { label: "No-shows", value: cur.ns, prev: was.ns },
+      { label: "Show-up rate", value: pctTxt(cur.show), prev: was.show },
+      { label: "Reschedule rate", value: pctTxt(cur.reschedRate), prev: was.reschedRate },
+      { label: recruiter ? "Won (firms + placements)" : "Won", value: cur.won, prev: was.won },
+      { label: "Lost", value: cur.dead, prev: was.dead },
+      { label: "Win rate (won ÷ won + lost)", value: pctTxt(cur.winRate), prev: was.winRate },
+    ],
+    lines: ["\"Before\" is the week before. Trends by day, week, month, quarter, year or any dates are in Statistics."] };
+
   // 7 · Clients & service
   const newPeople = i.households.filter((h) => inP(h.created_at));
   const placements = i.holdings.filter((h) => h.kind === "placement");
@@ -205,7 +238,7 @@ export function buildReview(i: ReviewInput): Review {
     stats: [{ label: "Work finished", value: done.length, prev: donePrev }, { label: "Leads from NewLight", value: b?.leads.ours ?? "—" }, { label: "Dials", value: dials, prev: dialsPrev }, { label: "Meetings", value: s5.stats[0].value }, ...(recruiter ? [{ label: "Hiring firms won", value: rec.firms }, { label: "Candidates placed", value: rec.placed }] : [{ label: `New ${won} won`, value: wins.length }])],
     lines: glance.length ? glance : ["A quiet week — nothing logged in the app yet."] };
 
-  const sections = [s1, s2, s3, s4, s5, s6, s7, s8, s9, s10];
+  const sections = [s1, s2, s3, s4, s5, s6, sStats, s7, s8, s9, s10].map((x, k) => ({ ...x, n: k + 1 }));
   const empty = !done.length && !dials && !mtg.length && !newLeads.length && !(b && (b.visitors || b.leads.all));
   return { title: `${i.clientName} · Weekly review`, period: i.period, sections, empty };
 }

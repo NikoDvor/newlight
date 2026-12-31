@@ -29,7 +29,7 @@ const STEP_WORDS: Record<Step, RegExp> = { confirm: /confirm/i, moved: /moved|re
 export function pickTemplate(lib: TemplateLike[], step: Step, channel: "text" | "email", today = new Date()): TemplateLike | null {
   const ok = lib.filter((t) => t.status === "approved" && t.in_library && t.kind === channel && t.content
     && !(t.expires_at && new Date(t.expires_at + "T23:59:59") < today) && STEP_WORDS[step].test(t.title));
-  const dayBefore = (t: TemplateLike) => /24|day|tomorrow/i.test(t.title);
+  const dayBefore = (t: TemplateLike) => /24|\bday\b|tomorrow/i.test(t.title); // "today" is not the day before
   if (step === "2h") return ok.find((t) => !dayBefore(t) && /(\b2\s*h|two|hour|today)/i.test(t.title)) || ok.find((t) => !dayBefore(t)) || ok[0] || null;
   if (step === "24h") return ok.find(dayBefore) || ok[0] || null;
   // A moved meeting with no "moved" wording falls back to the approved confirmation.

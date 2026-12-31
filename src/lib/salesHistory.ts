@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { inPeriod, type Period } from "@/lib/periods";
+import { getAccountScope } from "@/lib/accountScope";
 
 /**
  * NewLight sales history (admin-owned rows only). The app doesn't store "became warm/hot" moments,
@@ -30,19 +31,25 @@ async function pageAll<T>(q: (from: number, to: number) => any): Promise<T[]> {
 }
 const minIso = (a: string | null, b: string | null) => (!a ? b : !b ? a : a < b ? a : b);
 
-let cache: { at: number; data: HistData } | null = null;
+// Keyed by the open account (and recruiter list), so a firm never sees NewLight's numbers or another firm's.
+let cache: { at: number; key: string; data: HistData } | null = null;
+const scopeKey = () => { const sc = getAccountScope(); let side = ""; try { side = sessionStorage.getItem("nl-recruiter-side") || ""; } catch { /* ignore */ } return sc ? `${sc.clientId}:${side}` : "nl"; };
 
 /** Loads once per 5 minutes (the database is small — keep load light). */
 export async function loadSalesHistory(force = false): Promise<HistData> {
-  if (!force && cache && Date.now() - cache.at < 5 * 60_000) return cache.data;
+  const key = scopeKey();
+  if (!force && cache && cache.key === key && Date.now() - cache.at < 5 * 60_000) return cache.data;
   const db = supabase as any;
+  // Inside a firm account the scoped client already limits rows to that firm (firm_* tables); NewLight's own are client_id null.
+  const firm = !!getAccountScope();
+  const own = (q: any) => (firm ? q : q.is("client_id", null));
   const [leadRows, eventRows, objRows] = await Promise.all([
-    pageAll<any>((f, t) => db.from("nl_bdr_leads")
-      .select("id,user_id,business_name,owner_name,created_at,updated_at,pipeline_stage,closed_out_at,closed_out_reason,crm_deal_id,estimated_annual_value")
-      .is("client_id", null).order("id").range(f, t)),
-    pageAll<any>((f, t) => db.from("bdr_calendar_events")
-      .select("id,lead_id,user_id,meeting_kind,attendance,starts_at,created_at,reschedule_count,is_extra")
-      .is("client_id", null).in("meeting_kind", ["discovery", "closing", "onboarding"]).not("lead_id", "is", null).order("id").range(f, t)),
+    pageAll<any>((f, t) => own(db.from("nl_bdr_leads")
+      .select("id,user_id,business_name,owner_name,created_at,updated_at,pipeline_stage,status,closed_out_at,closed_out_reason,crm_deal_id,estimated_annual_value,dead_at,dead_reason"))
+      .order("id").range(f, t)),
+    pageAll<any>((f, t) => own(db.from("bdr_calendar_events")
+      .select("id,lead_id,user_id,meeting_kind,attendance,starts_at,created_at,reschedule_count,is_extra"))
+      .in("meeting_kind", ["discovery", "closing", "onboarding"]).not("lead_id", "is", null).order("id").range(f, t)),
     pageAll<any>((f, t) => db.from("nl_bdr_objections")
       .select("objection_category,meeting_kind,created_at,user_id,lead_id").order("created_at").range(f, t)),
   ]);
@@ -71,7 +78,17 @@ export async function loadSalesHistory(force = false): Promise<HistData> {
   const leads: HistLead[] = leadRows.map((l) => {
     const d = l.crm_deal_id ? dealMap.get(l.crm_deal_id) : null;
     const m = byLead.get(l.id);
-    const lostAt = d?.lost_at || (l.pipeline_stage === "lost" ? (l.closed_out_at || l.updated_at) : null);
+    const lostAt = d?.lost_at || l.dead_at || (l.pipeline_stage === "lost" ? (l.closed_out_at || l.updated_at) : null);
+    // Firm accounts have no Pay & Sign: won = the lead's stage is won (its last change), hot = stage hot/won.
+    if (firm) {
+      const won = l.pipeline_stage === "won" ? (l.updated_at || l.created_at) : null;
+      const hot = m?.closing || (["hot", "won"].includes(l.pipeline_stage) ? (l.updated_at || l.created_at) : null);
+      return {
+        id: l.id, user_id: l.user_id, business_name: l.business_name, owner_name: l.owner_name, created_at: l.created_at,
+        warmAt: m?.warm || null, hotAt: hot, wonAt: won, lostAt: won ? null : (l.dead_at || null),
+        lostReason: l.dead_reason || l.closed_out_reason || null, value: Number(l.estimated_annual_value || 0),
+      };
+    }
     return {
       id: l.id, user_id: l.user_id, business_name: l.business_name, owner_name: l.owner_name, created_at: l.created_at,
       warmAt: m?.warm || null,
@@ -103,7 +120,7 @@ export async function loadSalesHistory(force = false): Promise<HistData> {
   const firstDate = [...leads.map((l) => l.warmAt), ...meetings.map((m) => m.created_at)].filter(Boolean).sort()[0] || null;
 
   const data = { leads, meetings, objections, reps, firstDate };
-  cache = { at: Date.now(), data };
+  cache = { at: Date.now(), key, data };
   return data;
 }
 

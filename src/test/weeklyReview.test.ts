@@ -28,7 +28,8 @@ describe("weekly review period follows the weekly check-in (Dec 23 2026)", () =>
 describe("10-section weekly review", () => {
   it("always has the 10 sections in order", () => {
     const r = buildReview(base());
-    expect(r.sections.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(r.sections.map((s) => s.n)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    expect(r.sections[6].key).toBe("stats");
     expect(r.sections[2].title).toBe("What NewLight brought");
   });
   it("signal leads count as their own prospecting, never NewLight-brought", () => {
@@ -47,14 +48,16 @@ describe("10-section weekly review", () => {
     const s4 = r.sections[3];
     expect(s4.stats[0]).toMatchObject({ label: "Dials", value: 2, prev: 1 });
     expect(s4.stats[1].value).toBe(1);
-    expect(r.sections[6].stats.find((x) => x.label === "Placements started")?.value).toBe(1);
-    expect(r.sections[6].stats.find((x) => x.label === "Guarantees ending in 30 days")?.value).toBe(1);
+    expect(r.sections[7].stats.find((x) => x.label === "Placements started")?.value).toBe(1);
+    expect(r.sections[7].stats.find((x) => x.label === "Guarantees ending in 30 days")?.value).toBe(1);
+    expect(r.sections[6].stats.find((x) => x.label === "Dials")).toMatchObject({ value: 2, prev: 1 });
+    expect(r.sections[6].stats.find((x) => x.label === "Lost")?.value).toBe(1);
     expect(r.sections[5].lines[0]).toMatch(/1 at Warm/);
-    expect(r.sections[9].lines.join(" ")).toMatch(/dialing days/i);
+    expect(r.sections[10].lines.join(" ")).toMatch(/dialing days/i);
   });
   it("works for a non-recruiter firm and renders a file", () => {
     const r = buildReview(base({ firmType: "ria", dialingDays: null }));
-    expect(r.sections[6].title).toBe("Households & service");
-    expect(reviewDoc(r)).toContain("10. Next week");
+    expect(r.sections[7].title).toBe("Households & service");
+    expect(reviewDoc(r)).toContain("11. Next week");
   });
 });

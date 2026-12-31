@@ -61,3 +61,15 @@ describe("firm meeting messages", () => {
     expect(meetingLink({})).toBe("");
   });
 });
+
+import { pickTemplate as pickT } from "../../supabase/functions/_shared/firmReminderRules";
+describe("reminder titles (Dec 31 2026)", () => {
+  it("a '2 hours, today' title is never taken as the day-before reminder", () => {
+    const lib = [
+      { title: "Reminder text (2 hours, today)", kind: "text", content: "Today", status: "approved", in_library: true },
+      { title: "Reminder text (24 hours, tomorrow)", kind: "text", content: "Tomorrow", status: "approved", in_library: true },
+    ] as any;
+    expect(pickT(lib, "24h", "text")?.content).toBe("Tomorrow");
+    expect(pickT(lib, "2h", "text")?.content).toBe("Today");
+  });
+});

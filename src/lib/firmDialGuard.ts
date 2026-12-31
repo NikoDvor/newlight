@@ -1,9 +1,11 @@
+import { callHref, isMobileUA, type CallApp } from "@/lib/callApp";
 // Firm dial guard (Dec 16 2026): inside a firm account, every "call" link (tel:) is checked first against the
 // firm's do-not-call list, its calling hours in the lead's local time, and the salesperson's licensed states.
 // NewLight's own dialer pages are reused as-is; this guard is what makes them follow the firm's rules.
 import { localHour, normalizePhone } from "@/lib/firmDialRules";
 
 export interface GuardData {
+  callApp?: CallApp;
   dnc: Set<string>;                    // 10-digit numbers
   leadState: Map<string, string>;      // 10-digit phone → lead's state (from my leads)
   licensed: string[] | null;           // my licensed states; null = not restricted (managers, or not set)
@@ -53,7 +55,13 @@ export function startDialGuard(load: () => Promise<GuardData>, onBlocked: (reaso
     if (!a) return;
     if (!data) { e.preventDefault(); e.stopPropagation(); onBlocked(["Still loading your firm's calling rules. Try again in a moment."]); return; }
     const reasons = dialBlockers(a.getAttribute("href")!.slice(4), data);
-    if (reasons.length) { e.preventDefault(); e.stopPropagation(); onBlocked(reasons); }
+    if (reasons.length) { e.preventDefault(); e.stopPropagation(); onBlocked(reasons); return; }
+    // Dec 31 2026: firms that call through RingCentral — the allowed call opens the RingCentral app instead of tel:.
+    // Only the navigation changes; the link's own click handlers (logging the dial) still run.
+    if (data.callApp === "ringcentral") {
+      e.preventDefault();
+      window.location.href = callHref(a.getAttribute("href")!, "ringcentral", isMobileUA(navigator.userAgent));
+    }
   };
   document.addEventListener("click", listener, true);
   return stopDialGuard;
@@ -64,3 +72,5 @@ export function stopDialGuard() {
 }
 /** Keep the guard's do-not-call list current after a number is added. */
 export function guardAddDnc(phone: string) { const d = normalizePhone(phone); if (data && d.length === 10) data.dnc.add(d); }
+/** Dec 31 2026: switch the calling app right away after it's changed in the Dialer. */
+export function guardSetCallApp(app: CallApp) { if (data) data.callApp = app; }

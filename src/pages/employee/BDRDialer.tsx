@@ -5,6 +5,7 @@ import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import { CommissionAllowedButton } from "@/components/sales/CommissionAllowedButton";
 import { FirmDialerBoard, CallWindowChip } from "@/components/employee/FirmDialerBoard";
 import { FirmDialReady } from "@/components/employee/FirmDialReady";
+import CallAppPicker from "@/components/firm/CallAppPicker";
 import { PERSON_DIALER_TYPES } from "@/lib/firmLeadColumns";
 import MetBeforeLine from "@/components/employee/MetBeforeLine";
 import { isoDay, setWorked } from "@/lib/salesBoard";
@@ -1072,6 +1073,7 @@ export default function BDRDialer() {
         </div>
         <div className="flex items-center gap-2">
           {!getAccountScope() && <CommissionAllowedButton />}
+          {getAccountScope() && <CallAppPicker />}
           {getAccountScope() && <BookingLinkButton />}
           {/* Dec 29 2026 (Niko): every firm type gets the Start dialing guide; financial firms have it in FirmDialerBoard's toolbar. */}
           {getAccountScope() && !(PERSON_DIALER_TYPES.has(String(getAccountScope()?.firmType || "")) && getAccountScope()?.firmType !== "recruiter") && <FirmDialReady leadCount={leads.length} />}

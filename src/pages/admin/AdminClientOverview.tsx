@@ -43,7 +43,7 @@ export default function AdminClientOverview() {
   const [q, setQ] = useState("");
   const [fresh, setFresh] = useState<string | null>(null);
   const [staff, setStaff] = useState<NlStaff[]>([]);
-  const [owner, setOwner] = useState<{ set: string | null; checkin: string | null }>({ set: null, checkin: null });
+  const [owner, setOwner] = useState<{ set: string | null; checkin: string | null; poc: string | null }>({ set: null, checkin: null, poc: null });
   // Dec 30 2026 (Niko): a recruiter's wins this month, hiring firms and candidates placed apart (recruiterWins).
   const [recWins, setRecWins] = useState<{ firms: number; placed: number } | null>(null);
   useEffect(() => {
@@ -57,14 +57,20 @@ export default function AdminClientOverview() {
   useEffect(() => {
     loadNlStaff().then(setStaff);
     Promise.all([
-      db.from("clients").select("nl_owner_id").eq("id", clientId).maybeSingle(),
+      db.from("clients").select("nl_owner_id, nl_poc_id").eq("id", clientId).maybeSingle(),
       db.from("bdr_calendar_events").select("user_id").eq("client_id", clientId).eq("meeting_kind", "service").order("starts_at", { ascending: false }).limit(1),
-    ]).then(([c, e]: any[]) => setOwner({ set: c.data?.nl_owner_id || null, checkin: e.data?.[0]?.user_id || null }));
+    ]).then(([c, e]: any[]) => setOwner({ set: c.data?.nl_owner_id || null, poc: c.data?.nl_poc_id || null, checkin: e.data?.[0]?.user_id || null }));
   }, [clientId]);
   const saveOwner = async (id: string) => {
     const { error } = await db.from("clients").update({ nl_owner_id: id || null }).eq("id", clientId);
     if (error) { toast.error("Couldn't save the owner", { description: error.message }); return; }
-    setOwner((o) => ({ ...o, set: id || null })); toast.success(id ? "Owner saved · their alerts go to them" : "Owner cleared");
+    setOwner((o) => ({ ...o, set: id || null })); toast.success(id ? "Assigned employee saved · the firm's alerts and to-dos go to them" : "Assigned employee cleared");
+  };
+  // Dec 31 2026 (Niko): the point of contact is who the firm sees as its contact (firm_team_contact); blank = the assigned employee.
+  const savePoc = async (id: string) => {
+    const { error } = await db.from("clients").update({ nl_poc_id: id || null }).eq("id", clientId);
+    if (error) { toast.error("Couldn't save the point of contact", { description: error.message }); return; }
+    setOwner((o) => ({ ...o, poc: id || null })); toast.success(id ? "Point of contact saved · the firm sees them as its contact" : "Point of contact cleared");
   };
 
   useEffect(() => {
@@ -135,12 +141,20 @@ export default function AdminClientOverview() {
             {firm && (firm.is_demo ? <span className="rounded border border-white/15 px-1.5 py-0.5 text-[10px] font-normal text-white/45">demo</span>
               : <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-200 shadow-[0_0_12px_rgba(52,211,153,.35)]"><Radio className="h-3 w-3" />Live</span>)}
           </h1>
-          <label className="mt-1 flex items-center gap-1.5 text-[11px] text-white/50">NewLight owner
-            <select value={owner.set || ""} onChange={(e) => saveOwner(e.target.value)} className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-white">
-              <option value="">{owner.checkin ? `Check-in host · ${staff.find((p) => p.user_id === owner.checkin)?.name || "staff"}` : "Not set"}</option>
-              {staff.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
-            </select>
-          </label>
+          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <label className="flex items-center gap-1.5 text-[11px] text-white/50" title="Gets this firm's alerts, change requests and to-dos">Assigned employee
+              <select value={owner.set || ""} onChange={(e) => saveOwner(e.target.value)} className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-white">
+                <option value="">{owner.checkin ? `Check-in host · ${staff.find((p) => p.user_id === owner.checkin)?.name || "staff"}` : "Not set"}</option>
+                {staff.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+              </select>
+            </label>
+            <label className="flex items-center gap-1.5 text-[11px] text-white/50" title="The person the firm sees as its contact">Point of contact
+              <select value={owner.poc || ""} onChange={(e) => savePoc(e.target.value)} className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-white">
+                <option value="">Same as assigned employee</option>
+                {staff.map((p) => <option key={p.user_id} value={p.user_id}>{p.name}</option>)}
+              </select>
+            </label>
+          </div>
           {health && <p className={`text-xs ${health.flag === "red" ? "text-red-300" : health.flag === "yellow" ? "text-amber-200" : "text-white/45"}`}>{health.reasons[0]?.text || "All clear"}{health.reasons.length > 1 ? ` · +${health.reasons.length - 1} more in AI Growth Advisor` : ""}</p>}
         </div>
         <div className="flex gap-2">

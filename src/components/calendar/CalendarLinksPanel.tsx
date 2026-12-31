@@ -157,7 +157,9 @@ function MeetingRoomField() {
     if (url && !/^https:\/\/[^\s]+\.[^\s]+/i.test(url)) { toast({ title: "Paste the full link", description: "It starts with https:// (for example https://zoom.us/j/1234567890).", variant: "destructive" }); return; }
     setBusy(true);
     const { data: { user } } = await supabase.auth.getUser();
-    const { error } = await (supabase as any).from("firm_team_members").update({ meeting_room_url: url || null }).eq("client_id", scope!.clientId).eq("user_id", user!.id);
+    const { error } = scope!.asUserId
+      ? await (supabase as any).from("firm_team_members").update({ meeting_room_url: url || null }).eq("client_id", scope!.clientId).eq("user_id", user!.id)
+      : await (supabase as any).rpc("firm_set_my_room", { p_client_id: scope!.clientId, p_url: url || null });
     setBusy(false);
     if (error) { toast({ title: "Couldn't save", description: error.message, variant: "destructive" }); return; }
     setSaved(url || null); toast({ title: url ? "Meeting link saved" : "Meeting link removed" });

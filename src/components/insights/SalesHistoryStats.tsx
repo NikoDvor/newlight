@@ -4,6 +4,7 @@ import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, L
 import { PeriodPicker, Delta, initialPicker, type PickerState } from "@/components/insights/PeriodPicker";
 import { comparePeriod, shortLabel, trailing } from "@/lib/periods";
 import { getAccountScope } from "@/lib/accountScope";
+import { objectionLabel } from "@/lib/lostReasons";
 import { loadSalesHistory, filterRep, statsFor, type HistData, type PeriodStats } from "@/lib/salesHistory";
 
 const pct = (r: number | null) => (r == null ? "—" : `${Math.round(r * 100)}%`);
@@ -110,7 +111,7 @@ export function SalesHistoryStats(props: { state?: PickerState; onState?: (s: Pi
               <tbody>
                 {allCats.map((c) => (
                   <tr key={c} className="border-t border-white/5">
-                    <td className="py-1.5 text-white/75">{c}</td>
+                    <td className="py-1.5 text-white/75">{objectionLabel(c)}</td>
                     <td className="py-1.5 text-right text-white font-semibold">{catCount(now, c)}</td>
                     {before && <td className="py-1.5 text-right w-20"><Delta now={catCount(now, c)} before={catCount(before, c)} invert /></td>}
                   </tr>

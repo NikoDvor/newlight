@@ -731,10 +731,12 @@ export default function FirmActivation() {
             <div className="mb-3 rounded-xl border border-[hsla(211,96%,60%,.35)] bg-[hsla(211,96%,60%,.06)] p-3">
               <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-white/60">Owner · {s.owner_name || "main contact"}</p>
               <div className="grid gap-2 sm:grid-cols-3">
-                <Input className={inputCls} placeholder="Owner's meeting room link (Zoom / Teams)" value={s.owner_room || ""} onChange={(e) => set("owner_room", e.target.value)} />
+                <Input className={inputCls} placeholder="Owner's Zoom link (Personal Room)" value={s.owner_room || ""} onChange={(e) => set("owner_room", e.target.value)} />
                 <Input className={inputCls} placeholder="Owner's calendar link (Google / Outlook / iCloud .ics)" value={s.owner_calendar || ""} onChange={(e) => set("owner_calendar", e.target.value)} />
                 <label className="flex items-center gap-2 text-xs text-white/80"><input type="checkbox" checked={s.owner_sells ?? true} onChange={(e) => set("owner_sells", e.target.checked)} /> Owner also works leads (Dialer, My Leads)</label>
               </div>
+              <p className="mt-2 text-[11px] text-white/45">Zoom link: in Zoom → Meetings → Personal Room → Copy invitation link (Teams or Meet work too). It's put on every meeting on their calendar, the booking confirmation, reminders and calendar invites. They can change it later in Settings → Your profile.</p>
+              {!s.owner_room?.trim() && <p className="mt-1 text-[11px] text-amber-300">No Zoom link yet: meetings booked with the owner will have no video link until it's added.</p>}
               {s.owner_room && !/^https:\/\//i.test(s.owner_room.trim()) && <p className="mt-2 text-[11px] text-amber-300">The meeting room link must start with https://</p>}
               {s.owner_calendar && !cleanCalendarLink(s.owner_calendar) && <p className="mt-2 text-[11px] text-amber-300">That calendar link isn't an https:// or webcal:// address.</p>}
             </div>
@@ -753,7 +755,7 @@ export default function FirmActivation() {
                       <select className={`rounded-md border px-2 text-xs ${inputCls}`} value={r.pay_type} onChange={(e) => up({ pay_type: e.target.value })}>{PAY_TYPES.map((o) => <option key={o} className="bg-[hsl(220,35%,12%)]">{o}</option>)}</select>
                       <Input className={inputCls} placeholder="Amount (e.g. 40% split, $75/meeting)" value={r.pay_amount} onChange={(e) => up({ pay_amount: e.target.value })} />
                       <Input className={inputCls} placeholder="Mobile phone" value={r.phone || ""} onChange={(e) => up({ phone: e.target.value })} />
-                      <Input className={inputCls} placeholder="Meeting room link (Zoom / Teams)" value={r.room || ""} onChange={(e) => up({ room: e.target.value })} />
+                      <Input className={inputCls} placeholder="Zoom link (Personal Room)" value={r.room || ""} onChange={(e) => up({ room: e.target.value })} />
                       <Input className={inputCls} placeholder="Calendar link (Google / Outlook / iCloud .ics)" value={r.calendar || ""} onChange={(e) => up({ calendar: e.target.value })} />
                       <div className="flex gap-2"><Input className={inputCls} placeholder="Notes" value={r.notes} onChange={(e) => up({ notes: e.target.value })} />
                         <button onClick={() => set("team", s.team.filter((_, j) => j !== i))} className="text-white/30 hover:text-red-300"><Trash2 className="h-4 w-4" /></button></div>

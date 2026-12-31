@@ -189,7 +189,7 @@ export default function FirmAdminLayout() {
         db.from("firm_dnc").select("phone_normalized").limit(50000),
         db.from("nl_bdr_leads").select("phone_normalized, owner_direct_phone_normalized, front_desk_phone_normalized, phone, state").eq("user_id", user.id).limit(10000),
         db.from("firm_team_members").select("position, states, sells").ilike("email", user.email || "").neq("status", "removed").limit(1).maybeSingle(),
-        db.from("firm_compliance_settings").select("calling_start, calling_end, dnc_registry_checked_on, calls_businesses_only").maybeSingle(),
+        db.from("firm_compliance_settings").select("calling_start, calling_end, dnc_registry_checked_on, calls_businesses_only, dialer_settings").maybeSingle(),
       ]);
       const leadState = new Map<string, string>();
       for (const l of leads || []) for (const p of [l.phone_normalized, l.owner_direct_phone_normalized, l.front_desk_phone_normalized, l.phone]) {
@@ -198,6 +198,7 @@ export default function FirmAdminLayout() {
       }
       return {
         dnc: new Set(((d || []) as any[]).map((x) => x.phone_normalized)), leadState,
+        callApp: cs?.dialer_settings?.call_app === "ringcentral" ? "ringcentral" : "phone",
         licensed: isSalesperson(mine?.position) || mine?.sells ? parseStates(mine?.states) : null,
         start: cs?.calling_start || "08:00", end: cs?.calling_end || "21:00",
         // Demo firms practice freely; real firms calling consumers need a registry check within 31 days.
