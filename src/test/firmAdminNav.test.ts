@@ -29,7 +29,7 @@ describe("firm sidebar by package", () => {
     const l = labels([1, 2]);
     expect(l).toContain("Outreach");
     const out = firmNavGroups("ria", [1, 2]).find((g) => g.label === "Outreach")!;
-    expect(out.sections!.map((x) => x.label)).toEqual(["Step One", "Step Two"]);
+    expect(out.sections!.map((x) => x.label)).toEqual(["Get found", "Fill the calendar"]);
     expect(l).not.toContain("Sales");
     expect(urls([1, 2])).not.toContain("/firm/sales-pipeline");
     expect(urls([1, 2])).not.toContain("/firm/salesmen");
@@ -44,8 +44,10 @@ describe("firm sidebar by package", () => {
     expect(urls([3])).not.toContain("/firm/compliance/reviews");
   });
 
-  it("follows the admin sidebar's group order", () => {
-    expect(labels([1, 2, 3])).toEqual(["Dashboard", "Sales", "Households", "Team", "Compliance", "System", "Outreach"]);
+  it("groups in working order (Dec 31 2026 reorg): work, clients, team, marketing, then rules and settings", () => {
+    expect(labels([1, 2, 3])).toEqual(["Dashboard", "Sales", "Households", "Team", "Outreach", "Compliance", "System"]);
+    const items = firmNavGroups("recruiter", [1, 2, 3], null, null, true).flatMap((g) => g.items.map((i) => i.title));
+    expect(items.filter((t) => /Lead Organization/.test(t))).toEqual(["Team Lead Organization"]);
   });
 
   it("Enterprise gets referrals", () => {

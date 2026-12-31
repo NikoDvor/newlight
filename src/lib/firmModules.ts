@@ -37,7 +37,7 @@ export interface FirmModule {
   live: boolean;           // true = an admin page runs it today
   plan?: string[];         // what a "soon" module will do
   salesOnly?: boolean;
-  section?: "Step One" | "Step Two"; // Outreach is split like the admin's     // a salesperson's own work: never shown to managers' "everything" access
+  section?: "Get found" | "Fill the calendar"; // Outreach is split like the admin's     // a salesperson's own work: never shown to managers' "everything" access
 }
 export interface FirmGroup { label: string; ungrouped?: boolean; steps: StepRule; modules: FirmModule[] }
 
@@ -103,25 +103,28 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
     ] },
     // A salesperson's own work: NewLight's salesman pages, run on the firm's copies and their own leads.
     { label: "My Work", steps: [3], modules: [
+      // Dec 31 2026 (Niko: sidebar reorg): the day's tools first — today, call, my leads, my calendar — then follow-ups, more leads, my numbers.
       { ...m("my-today", "my", "Dashboard", "Your day: callbacks due, meetings today and your numbers.", Sun, [3], true), salesOnly: true },
-      { ...m("my-leads", "my/leads", "My Leads", "Every lead you own, by stage.", ListChecks, [3], true), salesOnly: true },
-      { ...m("my-get-leads", "my/get-leads", "Get Leads", "Claim leads from your firm's pool into your list.", Download, [3], true), salesOnly: true },
       { ...m("my-dialer", "my/dialer", "Dialer", "Your call list, with calling hours and do-not-call checked.", Phone, [3], true), salesOnly: true },
+      { ...m("my-leads", "my/leads", "My Leads", "Every lead you own, by stage.", ListChecks, [3], true), salesOnly: true },
       { ...m("my-calendar", "my/calendar", "My Calendar", "Your meetings; log how each one went.", CalendarDays, [3], true), salesOnly: true },
-      { ...m("my-lead-org", "my/lead-organization", "Lead Organization", "Your leads by city, follow-ups and what's next.", Globe, [3], true), salesOnly: true },
+      { ...m("my-lead-org", "my/lead-organization", "My Follow-ups", "Your leads by city, follow-ups and what's next.", Globe, [3], true), salesOnly: true },
+      { ...m("my-get-leads", "my/get-leads", "Get Leads", "Claim leads from your firm's pool into your list.", Download, [3], true), salesOnly: true },
       { ...m("my-stats", "my/my-stats", "My Stats", "Your dials, conversations, meetings and closes for any period.", Target, [3], true), salesOnly: true },
     ] },
     { label: "Sales", steps: [3], modules: [
+      // Dec 31 2026: pipeline, leads, forms, then meetings and recordings together, then results.
       m("prospects", "sales-pipeline", "Prospects", ins ? "Every prospect from needs analysis to policy issued, by salesman." : "Every prospect from first call to " + w.client.toLowerCase() + " won, by salesman.", Briefcase, [3], true),
-      m("lead-org", "lead-organization", "Lead Organization", "Every lead, meeting and follow-up by salesman, plus territories, sourcing and imports.", Globe, [3], true),
-      m("meeting-vault", "meeting-vault", "Meeting Vault", "Every sales meeting ever, cancelled and no-shows too. Search, filter, export.", ShieldCheck, [3], true),
-      m("performance", "salesmen-performance", "Salesmen Performance", "Dials, meetings, closes and training for any period.", TrendingUp, [3], true),
+      m("lead-org", "lead-organization", "Team Lead Organization", "Every lead, meeting and follow-up by salesman, who owns it, plus territories and imports.", Globe, [3], true),
       m("lead-sourcing", "sales/lead-sourcing", "Lead Sourcing", "Load the lead pool from public registries or your list, and hand leads to salespeople.", Database, [3], true),
       m("forms", "sales/forms", "Forms & Booking", "Booking, discovery and onboarding forms, tied to your calendars.", ClipboardList, [3], true, [
         "Booking form with qualifying questions",
         ins ? "Needs analysis before the quote call" : "Discovery questionnaire sent before discovery",
         "Onboarding form: trusted contact, beneficiaries",
       ]),
+      m("meeting-vault", "meeting-vault", "Meeting Vault", "Every sales meeting ever, cancelled and no-shows too. Search, filter, export.", ShieldCheck, [3], true),
+      m("recordings", "recordings", "Recordings", "Recorded meetings with consent, for coaching and records.", Film, [3], true),
+      m("performance", "salesmen-performance", "Salesmen Performance", "Dials, meetings, closes and training for any period.", TrendingUp, [3], true),
     ] },
     { label: w.clients, steps: [3], modules: [
       m("households", "clients/households", w.clients, `Every ${w.client.toLowerCase()}'s file: people, ${holdings.toLowerCase()}, meetings, documents and contact history.`, Users, [3], true),
@@ -148,15 +151,39 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
       ]),
     ] },
     { label: "Team", steps: "all", modules: [
-      m("calendars", "staff-calendars", "Calendars", "Every meeting, and each person's calendar and booking link.", Calendar, [3], true),
-      m("salesmen", "salesmen", "Salesmen", "One file per salesman: licenses, states, numbers, recordings and training.", Users, [3], true),
       m("positions", "positions", "Team & Access", "Positions, access and invites for everyone at your firm.", Building2, "all", true),
-      m("recordings", "recordings", "Recordings", "Recorded meetings with consent, for coaching and records.", Film, [3], true),
-      m("training", "training", "Training", "Your process, scripts and rules, learned before the first call.", GraduationCap, [3], true, [
+      m("salesmen", "salesmen", "Salesmen", "One file per salesman: licenses, states, numbers, recordings and training.", Users, [3], true),
+      m("training", "training", "Training", "Your process, scripts and rules, plus calls with an AI practice prospect.", GraduationCap, [3], true, [
         "How the firm works and how prospects are handled",
         "Approved scripts and objection replies, practiced",
         "Compliance rules every salesman signs off on",
       ]),
+      m("calendars", "staff-calendars", "Calendars", "Every meeting, and each person's calendar and booking link.", Calendar, [3], true),
+    ] },
+    { label: "Outreach", steps: [1, 2], modules: [
+      { ...m("seo", "outreach/seo", "SEO", "Rankings, local listings and search traffic.", Search, [1], true), section: "Get found" },
+      { ...m("ai-visibility", "outreach/ai-visibility", "AI Visibility", "How often ChatGPT, Gemini and Perplexity name your firm.", Sparkles, [1], true), section: "Get found" },
+      { ...m("website", "outreach/website", "Website", "Pages, speed and conversion for your firm's site.", Globe, [1], true), section: "Get found" },
+      { ...m("social", "outreach/social-media", "Social Media", "Stay in front of your community.", Share2, [1], true), section: "Get found" },
+      { ...m("gbp", "get-found/google-business", "Google Business Profile", "Your listing, posts, photos and reviews on Google.", MapPin, [1], true, [
+        "Listing details and hours per office",
+        "Posts and photos (approved first)",
+        "Review count and rating over time, replies drafted for approval",
+      ]), section: "Get found" },
+      { ...m("linkedin", "get-found/linkedin", "LinkedIn", "Company page and advisors' profiles, kept active.", Linkedin, [1], true, [
+        "Company page and each advisor's profile",
+        "Posting calendar (approved first)",
+        "Followers, views and conversations started",
+      ]), section: "Get found" },
+      { ...m("ads", "outreach/ads", "Ads", "Ad spend turned into booked meetings.", Megaphone, [2], true), section: "Fill the calendar" },
+      { ...m("funnels", "outreach/funnels", "Funnels", "Every click has a next step, and every step is measured.", GitBranch, [2], true), section: "Fill the calendar" },
+      { ...m("landing-pages", "outreach/landing-pages", "Landing Pages", "One page, one offer, one button.", LayoutTemplate, [2], true), section: "Fill the calendar" },
+      { ...m("market-research", "outreach/market-research", "Market Research", "Who to target, where, and what they search for.", LineChart, [2], true), section: "Fill the calendar" },
+      { ...m("results", "get-found/results", "Results", "Cost per booked meeting, by channel and source.", TrendingUp, [1, 2], true, [
+        "Cost per lead and per booked meeting, by channel",
+        "Which source turns into " + w.clients.toLowerCase(),
+        "Month over month, against the plan",
+      ]), section: "Fill the calendar" },
     ] },
     { label: "Compliance", steps: "all", modules: [
       m("approvals", "compliance/approvals", "Approval Queue", `Every ad, page, post and message waits here for compliance${bd ? " and the broker-dealer" : ""} before it goes out.`, ClipboardCheck, "all", true, [
@@ -195,31 +222,6 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
     { label: "System", steps: "all", modules: [
       m("branding", "branding", "Branding", "Your firm's logo, colors and app name.", Palette, "all", true),
       m("settings", "settings", "Settings", "Account and firm settings.", Settings, "all", true),
-    ] },
-    { label: "Outreach", steps: [1, 2], modules: [
-      { ...m("seo", "outreach/seo", "SEO", "Rankings, local listings and search traffic.", Search, [1], true), section: "Step One" },
-      { ...m("ai-visibility", "outreach/ai-visibility", "AI Visibility", "How often ChatGPT, Gemini and Perplexity name your firm.", Sparkles, [1], true), section: "Step One" },
-      { ...m("website", "outreach/website", "Website", "Pages, speed and conversion for your firm's site.", Globe, [1], true), section: "Step One" },
-      { ...m("social", "outreach/social-media", "Social Media", "Stay in front of your community.", Share2, [1], true), section: "Step One" },
-      { ...m("gbp", "get-found/google-business", "Google Business Profile", "Your listing, posts, photos and reviews on Google.", MapPin, [1], true, [
-        "Listing details and hours per office",
-        "Posts and photos (approved first)",
-        "Review count and rating over time, replies drafted for approval",
-      ]), section: "Step One" },
-      { ...m("linkedin", "get-found/linkedin", "LinkedIn", "Company page and advisors' profiles, kept active.", Linkedin, [1], true, [
-        "Company page and each advisor's profile",
-        "Posting calendar (approved first)",
-        "Followers, views and conversations started",
-      ]), section: "Step One" },
-      { ...m("ads", "outreach/ads", "Ads", "Ad spend turned into booked meetings.", Megaphone, [2], true), section: "Step Two" },
-      { ...m("funnels", "outreach/funnels", "Funnels", "Every click has a next step, and every step is measured.", GitBranch, [2], true), section: "Step Two" },
-      { ...m("landing-pages", "outreach/landing-pages", "Landing Pages", "One page, one offer, one button.", LayoutTemplate, [2], true), section: "Step Two" },
-      { ...m("market-research", "outreach/market-research", "Market Research", "Who to target, where, and what they search for.", LineChart, [2], true), section: "Step Two" },
-      { ...m("results", "get-found/results", "Results", "Cost per booked meeting, by channel and source.", TrendingUp, [1, 2], true, [
-        "Cost per lead and per booked meeting, by channel",
-        "Which source turns into " + w.clients.toLowerCase(),
-        "Month over month, against the plan",
-      ]), section: "Step Two" },
     ] },
   ];
 }
