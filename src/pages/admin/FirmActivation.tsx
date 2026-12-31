@@ -276,7 +276,7 @@ export default function FirmActivation() {
   const ensureClient = async (): Promise<string | null> => {
     if (clientId) return clientId;
     // Only a demo firm gets a new record here. A real firm already has one from Discovery Meeting (1) (or was set up by hand):
-    // starting from it keeps its deal, payments and signed agreement on the same record.
+    // starting from it keeps its deal, payments and signed fee agreement on the same record.
     if (!s.is_demo) { toast.error("Open Activation Meeting (4) from the won client, or tick Demo firm."); return null; }
     const slugBase = s.business_name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "firm";
     let slug = slugBase;
@@ -640,7 +640,7 @@ export default function FirmActivation() {
             {s.firm_type === "recruiter" && clientId && (
               <div className={box}>
                 <p className="mb-1 text-xs font-bold uppercase tracking-wider text-white/60">His agreements and payment</p>
-                <p className="mb-3 text-[11px] text-white/50">A hiring firm counts as won only once his fee agreement is signed and the first payment arrives. Upload his templates and his bank's wire instruction sheet here. On each deal he attaches the signed agreement and the wire confirmation in Step & records.</p>
+                <p className="mb-3 text-[11px] text-white/50">A hiring firm counts as won only once his fee agreement is signed and the first payment arrives. Upload his templates and his bank's wire instruction sheet here. On each deal he attaches the signed fee agreement and the wire confirmation in Step & records.</p>
                 <RecruiterPaperwork clientId={clientId} editable />
               </div>
             )}

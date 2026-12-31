@@ -57,7 +57,7 @@ export function FormsWizard({ firmType }: { firmType: string | null }) {
     { key: "discovery", title: info("discovery")?.l || "2 · Discovery", moves: info("discovery")?.moves || "", done: kindsDone.has("discovery") || cur >= 2, form: "discovery" },
     { key: "onboarding", title: info("onboarding")?.l || "3 · Onboarding", moves: info("onboarding")?.moves || "", done: kindsDone.has("onboarding"), form: "onboarding" },
     ...(firmType === "recruiter" ? [
-      { key: "agreement", title: "4 · Fee agreement signed", moves: "Attach the signed agreement in Step & records.", done: !!rec.agreement_signed?.at, records: true },
+      { key: "agreement", title: "4 · Fee agreement signed", moves: "Attach the signed fee agreement in Step & records.", done: !!rec.agreement_signed?.at, records: true },
       { key: "payment", title: "5 · First payment received", moves: "Attach the wire confirmation or receipt. With both ticked, mark the firm Won.", done: !!rec.payment_received?.at, records: true },
     ] : []),
   ];

@@ -69,7 +69,7 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
     const rec = tickStep(row.close_record, k, on, uid);
     if (await save({ close_record: rec })) setRow({ ...row, close_record: rec });
   };
-  // Dec 30 2026 (Niko): attach the signed agreement / wire confirmation; it's kept in the firm's Documents (Vault)
+  // Dec 30 2026 (Niko): attach the signed fee agreement / wire confirmation; it's kept in the firm's Documents (Vault)
   // and the record is ticked with the file's name.
   const attach = async (k: string, f: File) => {
     if (!row || !scope) return;
