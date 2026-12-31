@@ -38,3 +38,10 @@ describe("recruiter script blanks", () => {
     expect(salesWords("No discovery meetings yet.", "recruiter")).toBe("No intro calls yet.");
   });
 });
+describe("recruiter waiting wording", () => {
+  it("reads waiting on fee agreement, not waiting to be engaged", () => {
+    expect(salesWords("Agreements waiting", "recruiter")).toBe("Waiting on fee agreement");
+    expect(salesWords("Hot — waiting on signed agreement", "recruiter")).toBe("Hot — waiting on fee agreement");
+    expect(salesWords("Agreements waiting", "ria")).toBe("Waiting to be signed");
+  });
+});

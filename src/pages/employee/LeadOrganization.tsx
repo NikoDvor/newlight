@@ -1147,8 +1147,14 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
       .map((l) => ({ key: `s${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: `${STAGE[stageOf(l)].label} with nothing scheduled — book the next step`, tone: "hsl(38,95%,60%)" }));
     const tasks: Item[] = data.tasks.map((t) => ({ key: `t${t.id}`, leadId: t.related_id && leadById[t.related_id] ? t.related_id : null, title: t.title, sub: t.related_id && leadById[t.related_id] ? name(t.related_id) : "Task", due: t.due_date || undefined, tone: "hsl(197,100%,65%)" }));
     const relAt = nextReleaseAt(now), rel = new Date(relAt).toISOString();
-    const releasing: Item[] = data.leads.filter((l) => releasesFriday(l, now, relAt))
-      .map((l) => ({ key: `z${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: "Never called — goes back to the pool Friday 9 PM unless you call it", due: rel, tone: "hsl(38,95%,60%)", overdueLabel: "released" }));
+    // Dec 31 2026 (Niko): inside a firm, a callback nobody made goes back to the pool a week after its day and time
+    // (public.firm_release_stale_callbacks, hourly). NewLight's own leads keep the Friday release.
+    const WEEK = 7 * 24 * 3600_000;
+    const releasing: Item[] = getAccountScope()
+      ? data.leads.filter((l) => l.callback_at && new Date(l.callback_at).getTime() < now && !["warm", "hot", "won"].includes(l.pipeline_stage || ""))
+          .map((l) => ({ key: `z${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: `Callback was ${fmtWhen(l.callback_at!)} — goes back to the pool a week later unless you call`, due: new Date(new Date(l.callback_at!).getTime() + WEEK).toISOString(), tone: "hsl(38,95%,60%)", overdueLabel: "released" }))
+      : data.leads.filter((l) => releasesFriday(l, now, relAt))
+          .map((l) => ({ key: `z${l.id}`, leadId: l.id, title: l.business_name || "Lead", sub: "Never called — goes back to the pool Friday 9 PM unless you call it", due: rel, tone: "hsl(38,95%,60%)", overdueLabel: "released" }));
     return [
       { k: "Replies waiting on you", icon: MessageCircleReply, items: replies },
       { k: "Needs an outcome", icon: CheckSquare, items: outcomes },
@@ -1158,7 +1164,7 @@ function FollowUps({ data, facts, now, openLead, leadById, compact, go }: { data
       { k: "No-shows to rebook", icon: AlarmClock, items: noshow },
       { k: "No next step", icon: CalendarClock, items: nostep },
       { k: "Tasks", icon: ListChecks, items: tasks },
-      { k: "Released Friday unless called", icon: Snowflake, items: releasing },
+      { k: getAccountScope() ? "Released a week after the callback unless called" : "Released Friday unless called", icon: Snowflake, items: releasing },
     ];
   }, [data, facts, leadById, Math.floor(now / 60_000)]); // eslint-disable-line react-hooks/exhaustive-deps
 

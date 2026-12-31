@@ -42,13 +42,13 @@ function baseWords(text: string): string {
 
 // Dec 24 2026 (Niko): each firm type's own sales words on top of the plain steps — what its second meeting is, what
 // "won" means — and no NewLight step numbers ("steps 1–3") or NewLight's funnel words (Closing, Activated).
-export interface SalesWords { first: string; second: string; won: string; wonShort: string; keepDiscovery?: boolean }
+export interface SalesWords { first: string; second: string; won: string; wonShort: string; keepDiscovery?: boolean; /** Dec 31 2026: how "waiting to be signed" reads, when the plain form reads wrong ("waiting to be engaged"). */ waiting?: string }
 export const SALES_WORDS: Record<string, SalesWords> = {
   ria: { first: "Intro call", second: "Plan meeting", won: "Agreement signed", wonShort: "Signed", keepDiscovery: true },
   advisor: { first: "Intro call", second: "Recommendation", won: "Account opened", wonShort: "Opened" },
   hybrid: { first: "Intro call", second: "Plan meeting", won: "Agreement signed", wonShort: "Signed", keepDiscovery: true },
   insurance: { first: "Needs analysis", second: "Quote review", won: "Policy issued", wonShort: "Issued" },
-  recruiter: { first: "Intro call", second: "Job intake", won: "Engaged", wonShort: "Engaged" },
+  recruiter: { first: "Intro call", second: "Job intake", won: "Engaged", wonShort: "Engaged", waiting: "Waiting on fee agreement" },
 };
 export function salesWords(text: string, firmType?: string | null): string {
   const w = firmType ? SALES_WORDS[firmType] : undefined;
@@ -66,10 +66,10 @@ export function salesWords(text: string, firmType?: string | null): string {
     .replace(/\bPAID (&|\+|AND) SIGNED\b/g, w.won.toUpperCase())
     .replace(/\b[Pp]aid (&|\+|and) [Ss]igned\b/g, (m) => (m[0] === "P" ? w.won : low(w.won)))
     // Dec 28 2026: "waiting to signed" read wrong; it is "waiting to be signed / issued / opened".
-    .replace(/\bwaiting (on|to) signed agreement\b/g, `waiting to be ${low(w.wonShort)}`)
+    .replace(/\bwaiting (on|to) signed agreement\b/g, w.waiting ? low(w.waiting) : `waiting to be ${low(w.wonShort)}`)
     .replace(/\bsigned agreement\b/g, low(w.wonShort))
-    .replace(/\bAgreements waiting\b/g, `Waiting to be ${low(w.wonShort)}`)
-    .replace(/\bAgreement waiting\b/g, `Waiting to be ${low(w.wonShort)}`)
+    .replace(/\bAgreements waiting\b/g, w.waiting || `Waiting to be ${low(w.wonShort)}`)
+    .replace(/\bAgreement waiting\b/g, w.waiting || `Waiting to be ${low(w.wonShort)}`)
     .replace(/\bCLOSING\b/g, w.second.toUpperCase()).replace(/\bClosing\b/g, cap(w.second)).replace(/\bclosing stage\b/g, `${low(w.second)} stage`)
     .replace(/\bACTIVATED\b/g, "ONBOARDED").replace(/\bActivated\b/g, "Onboarded")
     // RIAs and hybrids have a real Discovery meeting in their own steps; keep the word for them.

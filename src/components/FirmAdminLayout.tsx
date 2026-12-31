@@ -89,7 +89,10 @@ export default function FirmAdminLayout() {
   const salesmanDemo = !isAdmin && userRole === "marketing_staff" && !!firm?.is_demo;
   // Dec 30 2026 (Niko): an admin viewing as one of the firm's people (View as → a person): look-only, their own data.
   useViewAs(); // re-render when the preview changes (the person is stored with it)
-  const vp = isAdmin ? getViewPerson() : null;
+  // Dec 31 2026 (Niko): the firm's owner can also switch into one of their live salespeople's accounts to see what
+  // they see (their own leads, calendar and numbers). Database rules still limit everything to this firm.
+  const ownerViewer = !isAdmin && userRole === "client_owner";
+  const vp = isAdmin || ownerViewer ? getViewPerson() : null;
   const asUserId = vp && firm && vp.client_id === firm.id ? vp.user_id : null;
   const scope = useMemo<AccountScope | null>(() => (firm ? { clientId: firm.id, name: firm.business_name, firmType, steps, readOnly: salesmanDemo, asUserId, isDemo: !!firm.is_demo } : null), [firm, firmType, steps, salesmanDemo, asUserId]);
   if (scope && getAccountScope() !== scope) setAccountScope(scope);
@@ -115,10 +118,10 @@ export default function FirmAdminLayout() {
   // Dec 30 2026: the firm's people with a login, for View as → a person (admins only).
   const [people, setPeople] = useState<{ user_id: string; full_name: string | null; email: string; position: string; sells: boolean | null }[]>([]);
   useEffect(() => {
-    if (!isAdmin || !firm?.id) { setPeople([]); return; }
+    if ((!isAdmin && !ownerViewer) || !firm?.id) { setPeople([]); return; }
     (supabase as any).from("firm_team_members").select("user_id, full_name, email, position, sells, status").eq("client_id", firm.id).not("user_id", "is", null)
       .then(({ data }: any) => setPeople(((data || []) as any[]).filter((m) => m.status !== "removed")));
-  }, [isAdmin, firm?.id, accessVer]);
+  }, [isAdmin, ownerViewer, firm?.id, accessVer]);
   // Dec 30 2026 (Niko): an admin opening a LIVE firm (any way in: switcher, Open a firm, Switch firm) lands as its
   // owner, with the owner's own data — once per firm per tab, so "Everything" or another View as choice sticks.
   useEffect(() => {
@@ -200,15 +203,16 @@ export default function FirmAdminLayout() {
     const off = onFirmDnc(guardAddDnc);
     return () => { off(); stop(); };
   }, [scope, user, mfaOk]);
-  const position = effectivePosition({ isAdmin, preview: viewAs && positions.includes(viewAs) ? viewAs : null, myPosition, isOwnerRole: userRole === "client_owner" });
-  const session = useMemo<FirmSession>(() => ({ position, myPosition, previewing: isAdmin && !!position, canManageTeam: isAdmin || managesTeam(myPosition) || userRole === "client_owner", sells: mySells, title: me?.title || null }), [position, myPosition, isAdmin, userRole, mySells, me?.title]);
+  const ownerPreview = ownerViewer && asUserId && vp ? vp.position : null;
+  const position = ownerPreview || effectivePosition({ isAdmin, preview: viewAs && positions.includes(viewAs) ? viewAs : null, myPosition, isOwnerRole: userRole === "client_owner" });
+  const session = useMemo<FirmSession>(() => ({ position, myPosition, previewing: (isAdmin && !!position) || !!ownerPreview, canManageTeam: ownerPreview ? managesTeam(ownerPreview) : isAdmin || managesTeam(myPosition) || userRole === "client_owner", sells: ownerPreview ? !!vp?.sells || isSalesperson(ownerPreview) : mySells, title: me?.title || null }), [position, myPosition, isAdmin, userRole, mySells, me?.title, ownerPreview, vp?.sells]);
   // Dec 18 2026 (Niko): an Enterprise demo always shows the Enterprise UI; picking Growth or Command Center (here, in the
   // Demo or in the Calculator) locks what that package lacks: still visible, faded, with a lock.
   const [demoPkg, setDemoPkgState] = useState<PackageKey>(getDemoPkg);
   useEffect(() => { const on = (e: Event) => setDemoPkgState((e as CustomEvent).detail as PackageKey); window.addEventListener("nl-demo-pkg", on); return () => window.removeEventListener("nl-demo-pkg", on); }, []);
   const fullDemo = !!firm?.is_demo && [1, 2, 3].every((s) => steps.includes(s));
   const lockPkg: PackageKey | null = fullDemo && demoPkg !== "enterprise" ? demoPkg : null;
-  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg, mySells) : []), [firm, steps, firmType, position, lockPkg, mySells, accessVer]); // eslint-disable-line react-hooks/exhaustive-deps
+  const groups = useMemo(() => (firm ? firmNavGroups(firmType, steps, position, lockPkg, session.sells) : []), [firm, steps, firmType, position, lockPkg, session.sells, accessVer]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (isSessionLoading) return null;
   if (!user || !user.email_confirmed_at) return <Navigate to="/auth" replace />;
@@ -255,7 +259,7 @@ export default function FirmAdminLayout() {
     return <><NeuralBackground /><div className="relative z-[1]"><TwoStepScreen clientId={firm!.id} method={twoStep.info.method} onDone={() => void twoStep.recheck()} onSignOut={() => void signOut()} /></div></>;
   }
 
-  const allowed = moduleAllowed(location.pathname, steps, firmType, position, mySells);
+  const allowed = moduleAllowed(location.pathname, steps, firmType, position, session.sells);
   const pageModule = lockPkg ? moduleForPath(location.pathname, firmType) : null;
   const pageLocked = !!pageModule && !!lockPkg && demoLocked(pageModule.steps, lockPkg);
   // Salespeople start on their own pipeline, not the firm's dashboard.
@@ -309,6 +313,25 @@ export default function FirmAdminLayout() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               )}
+              {ownerViewer && people.some((m) => m.user_id !== user?.id && !/owner|principal/i.test(String(m.position))) && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" className={`flex max-w-[9rem] sm:max-w-[14rem] items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs ${asUserId ? "border-amber-400/40 text-amber-200" : "border-white/10 text-white/70 hover:text-white"}`}>
+                      <Eye className="h-3.5 w-3.5 shrink-0" /><span className="hidden sm:inline truncate">{asUserId && vp ? `As ${vp.name}` : "My view"}</span><ChevronDown className="hidden sm:block h-3 w-3 shrink-0" />
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-[min(18rem,calc(100vw-1rem))]">
+                    <DropdownMenuItem onClick={() => { setViewPerson(null); setViewAs(null); navigate("/firm"); }}>My view (owner)</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuLabel>See what a team member sees</DropdownMenuLabel>
+                    {people.filter((m) => m.user_id !== user?.id && !/owner|principal/i.test(String(m.position))).map((m) => (
+                      <DropdownMenuItem key={m.user_id} onClick={() => { setViewPerson({ user_id: m.user_id, name: m.full_name || m.email, position: m.position, sells: !!m.sells, client_id: firm!.id }); setViewAs(m.position + (m.sells ? SELLS_SUFFIX : "")); navigate(positionHome(m.position)); }}>
+                        {m.full_name || m.email}<span className="ml-1 text-white/45">· {positionName(m.position, firmType)}</span>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
               {scope && <FirmBell clientId={scope.clientId} userId={user?.id || null} managers={session.canManageTeam || isAdmin} />}
               {scope && <SupportButton />}
               {(isAdmin || (firms?.length || 0) > 1) && (
@@ -350,8 +373,8 @@ export default function FirmAdminLayout() {
           {asUserId && vp && (
             <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs sm:px-6" style={{ background: "hsla(197,100%,50%,.10)", borderColor: "hsla(197,100%,60%,.35)" }}>
               <Eye className="h-3.5 w-3.5 text-sky-300" />
-              <span className="flex-1 min-w-[200px] text-white/85"><b>Managing as {vp.name}</b>: exactly what they see, with their own leads and calendar. Changes you make save to their account. Your visit and changes don't show in their History.</span>
-              <button type="button" onClick={() => { setViewAs(null); navigate("/firm"); }} className="rounded-md border border-white/20 px-2 py-0.5 font-semibold text-white/80 hover:text-white">Stop viewing</button>
+              <span className="flex-1 min-w-[200px] text-white/85"><b>{ownerViewer ? "Viewing" : "Managing"} as {vp.name}</b>: exactly what they see, with their own leads and calendar. Changes you make save to their account. Your visit and changes don't show in their History.</span>
+              <button type="button" onClick={() => { setViewPerson(null); setViewAs(null); navigate("/firm"); }} className="rounded-md border border-white/20 px-2 py-0.5 font-semibold text-white/80 hover:text-white">Stop viewing</button>
             </div>
           )}
           {firm.is_demo && (
