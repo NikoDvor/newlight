@@ -28,3 +28,13 @@ describe("script blanks", () => {
     expect(fillScriptBlanks("pick here: [Booking link]", {})).toBe("pick here: [Booking link]");
   });
 });
+describe("recruiter script blanks", () => {
+  it("fills his own firm and number, not the prospect's", () => {
+    expect(fillScriptBlanks("Hi [first name], Michael with [firm] about your open [role]. Call me at [number].", { firm: "Squarely Financial", phone: "(555) 010-0100" }))
+      .toBe("Hi [first name], Michael with Squarely Financial about your open [role]. Call me at (555) 010-0100.");
+    expect(fillScriptBlanks("We place people at firms like [firm].", { firm: "Squarely Financial" })).toBe("We place people at firms like [firm].");
+  });
+  it("no discovery wording for recruiters", () => {
+    expect(salesWords("No discovery meetings yet.", "recruiter")).toBe("No intro calls yet.");
+  });
+});

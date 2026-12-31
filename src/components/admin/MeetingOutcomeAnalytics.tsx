@@ -488,13 +488,21 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
   ];
   const evItems = (es: Ev[]): Item[] => es.map((ev) => ({ ev }));
 
+  const isFirmView = !!getAccountScope() && getAccountScope()?.firmType !== "agency";
   const tiles: { label: string; r: Rate }[] = [
     { label: "Discovery show rate", r: m.discShow },
     { label: "Discovery → Onboarding Prep (2)", r: m.discForm2 },
     { label: "Closing show rate", r: m.closShow },
-    { label: "Closing → Pay & Sign sent", r: m.closPS },
-    { label: "Pay & Sign → Paid + signed", r: m.psPaid },
-    { label: "Paid + signed → Activated", r: m.paidAct },
+    // Dec 31 2026: firms read "Job intake → engaged sent / Engaged → engaged" before; they get plain paperwork steps,
+    // and NewLight's own "Activated" step stays NewLight-only.
+    ...(isFirmView ? [
+      { label: "Closing → paperwork sent", r: m.closPS },
+      { label: "Paperwork sent → won", r: m.psPaid },
+    ] : [
+      { label: "Closing → Pay & Sign sent", r: m.closPS },
+      { label: "Pay & Sign → Paid + signed", r: m.psPaid },
+      { label: "Paid + signed → Activated", r: m.paidAct },
+    ]),
     { label: "Close rate (first booked meeting → won)", r: m.overall },
     { label: "Reschedule recovery", r: m.recovery },
   ];

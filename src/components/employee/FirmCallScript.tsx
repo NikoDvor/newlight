@@ -38,7 +38,7 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
     if (q === "edit" || q === "open") { setOpen(true); setPendingEdit(q === "edit"); }
   }, []);
   // Dec 31 2026 (Niko): the rep's own booking link, name and firm fill [Booking link], [Your name], [Firm name].
-  const [fill, setFill] = useState<{ booking: string | null; me: string | null; firm: string | null }>({ booking: null, me: null, firm: null });
+  const [fill, setFill] = useState<{ booking: string | null; me: string | null; firm: string | null; phone?: string | null }>({ booking: null, me: null, firm: null });
   useEffect(() => {
     if (!open || !scope?.clientId) return;
     (async () => {
@@ -47,9 +47,9 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
       if (!who) return;
       const [{ data: cal }, { data: m }] = await Promise.all([
         db.from("firm_bdr_calendars").select("id, booking_slug").eq("client_id", scope.clientId).eq("user_id", who).order("created_at").limit(1).maybeSingle(),
-        db.from("firm_team_members").select("full_name").eq("client_id", scope.clientId).eq("user_id", who).neq("status", "removed").maybeSingle(),
+        db.from("firm_team_members").select("full_name, phone").eq("client_id", scope.clientId).eq("user_id", who).neq("status", "removed").maybeSingle(),
       ]);
-      setFill({ booking: bookingUrl(window.location.origin, cal), me: (m?.full_name || "").split(" ")[0] || null, firm: (scope.name || "").replace(/\s*[·(].*$/, "") || null });
+      setFill({ booking: bookingUrl(window.location.origin, cal), me: (m?.full_name || "").split(" ")[0] || null, firm: (scope.name || "").replace(/\s*[·(].*$/, "") || null, phone: m?.phone || null });
     })();
   }, [open, scope?.clientId, scope?.asUserId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
