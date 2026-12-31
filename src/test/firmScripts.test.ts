@@ -25,3 +25,16 @@ describe("firm call scripts", () => {
     }
   });
 });
+
+import { withOwnScript, cleanLines } from "@/lib/firmScripts";
+describe("the firm's own script (Dec 30 2026)", () => {
+  const base = [{ key: "outbound", label: "First call", lines: ["starter"] }, { key: "voicemail", label: "Voicemail", lines: ["vm"] }];
+  it("adds My script first and replaces only the tabs written", () => {
+    const t = withOwnScript(base, { main: ["Hi, it's Mike"], outbound: ["My opener"], voicemail: [] });
+    expect(t.map((x) => x.key)).toEqual(["main", "outbound", "voicemail"]);
+    expect(t[1].lines).toEqual(["My opener"]);
+    expect(t[2].lines).toEqual(["vm"]);
+    expect(withOwnScript(base, null)).toBe(base);
+  });
+  it("cleans lines", () => { expect(cleanLines(" a \n\n b ")).toEqual(["a", "b"]); });
+});

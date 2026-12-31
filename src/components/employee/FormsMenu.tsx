@@ -75,6 +75,15 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
   // Dec 30 2026 (Niko): the firm's own forms are filled by the recruiter / salesperson, never sent to the prospect:
   // "Fill a form" opens the same dialog as the lead's Fill a form button (answers carry over from earlier forms).
   const [fillOpen, setFillOpen] = useState(false);
+  // Dec 30 2026 (Niko): on the calendar itself (no lead picked) his forms are listed as links: Open fills it in a new tab
+  // (answers land in Forms & Booking → Responses); Copy copies the link. On a meeting or lead, "Fill a form" saves to that lead.
+  const [firmForms, setFirmForms] = useState<{ id: string; title: string; slug: string; kind: string }[]>([]);
+  useEffect(() => {
+    if (!firm) return;
+    const ORDER = ["discovery", "candidate_intake", "onboarding", "candidate_onboarding", "soa"];
+    (supabase as any).from("firm_forms").select("id, title, slug, kind").eq("active", true).neq("kind", "booking")
+      .then(({ data }: any) => setFirmForms(((data || []) as any[]).filter((f) => f.slug).sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))), () => {});
+  }, [firm]);
 
   const pick = async (kind: Kind) => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -136,6 +145,16 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
           {firm && lead && <>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => setFillOpen(true)} className="font-semibold"><FileText className="mr-2 h-4 w-4" /> Fill a form (intake, setup…)</DropdownMenuItem>
+          </>}
+          {firm && !lead && firmForms.length > 0 && <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-[11px] text-muted-foreground">Your forms</DropdownMenuLabel>
+            {firmForms.map((f) => (
+              <DropdownMenuItem key={f.id} onClick={() => window.open(`${origin}/f/${f.slug}`, "_blank", "noopener")}>
+                <FileText className="mr-2 h-4 w-4" /><span className="flex-1 truncate">{f.title}</span>
+                <button type="button" title="Copy link" onClick={(e) => { e.stopPropagation(); e.preventDefault(); copy(`${origin}/f/${f.slug}`, f.title); }} className="ml-2 rounded p-1 hover:bg-white/10"><Copy className="h-3.5 w-3.5" /></button>
+              </DropdownMenuItem>
+            ))}
           </>}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => copy(form1Url, firm ? "Booking" : "Discovery Meeting (1)")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> {firm ? "Copy booking link" : "Copy Discovery Meeting (1) link"}</DropdownMenuItem>

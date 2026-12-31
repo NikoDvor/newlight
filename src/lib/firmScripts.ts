@@ -111,3 +111,26 @@ export function pairObjections(objections: string[], scripts: string[]): string[
   scripts.forEach((s, j) => { if (!used.has(j)) out.push(s); });
   return out;
 }
+
+// ── The firm's own script (Dec 30 2026, Niko) ───────────────────────────────────────────────────────────────────
+/** firm_templates kind 'call_script': lines per tab, written in Dialer → Script → Edit script. */
+export interface OwnScript { main?: string[]; outbound?: string[]; inbound?: string[]; questions?: string[]; objections?: string[]; voicemail?: string[] }
+export const OWN_SCRIPT_FIELDS: { key: keyof OwnScript; label: string; hint: string }[] = [
+  { key: "main", label: "My script", hint: "Your whole script, one step per line. It opens first." },
+  { key: "outbound", label: "First call", hint: "What you say on a cold call, one line per step." },
+  { key: "inbound", label: "They asked", hint: "When they reached out or are calling you back." },
+  { key: "questions", label: "Questions", hint: "The questions you ask, one per line." },
+  { key: "objections", label: "Objections", hint: "One per line: the objection → your answer." },
+  { key: "voicemail", label: "Voicemail", hint: "The voicemail you leave." },
+];
+export const cleanLines = (t: string): string[] => t.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, 80).map((l) => l.slice(0, 600));
+/** The firm's own lines replace the starters tab by tab; "My script" is added first when written. Empty tabs keep the starters. */
+export function withOwnScript(tabs: ScriptTab[], own: OwnScript | null | undefined): ScriptTab[] {
+  if (!own) return tabs;
+  const out = tabs.map((t) => {
+    const lines = own[t.key as keyof OwnScript];
+    return Array.isArray(lines) && lines.length ? { ...t, lines } : t;
+  });
+  if (own.main?.length) out.unshift({ key: "main", label: "My script", lines: own.main });
+  return out;
+}
