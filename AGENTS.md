@@ -199,3 +199,7 @@
 
 ## Recruiter wording pass (Dec 30 2026, Squarely deep scan)
 - Bring your CRM opens on Loxo for recruiters. Referrals: recruiting subtitle, rules and partner types (Placed candidate / Hiring manager / Other, stored as client/agent/other). Document Vault: recruiter labels for the same keys (Fee agreements, Offer letters, Resumes, Consent to share). "Medicare-flagged" wording shows for insurance firms only.
+
+## Firm health grace week + archived firms (Dec 30 2026)
+- firmHealth(f, sells, now, startedAt): the 7-day grace before "no calls or logins" alerts counts from the later of created_at and activation (crm_deals.fully_activated_at). Growth Advisor passes c.activatedAt; Client Overview loads it.
+- FirmSetupBoard skips clients with status 'archived'.

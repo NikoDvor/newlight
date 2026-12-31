@@ -16,7 +16,8 @@ const daysSince = (iso: string | null, now: Date) => (iso ? (now.getTime() - new
 const money = (n: number) => `$${Math.round(n).toLocaleString("en-US")}`;
 
 /** Firms with a sales system (step 3) are expected to be calling; Growth-only firms only to be logging in. */
-export function firmHealth(f: FirmOverview, sells: boolean, now = new Date()): Health {
+/** startedAt: when the firm went live (Activation (4)); the week of grace counts from the later of that and created_at. */
+export function firmHealth(f: FirmOverview, sells: boolean, now = new Date(), startedAt?: string | null): Health {
   const reasons: Health["reasons"] = [];
   const red = (text: string) => reasons.push({ flag: "red", text });
   const yellow = (text: string) => reasons.push({ flag: "yellow", text });
@@ -27,7 +28,7 @@ export function firmHealth(f: FirmOverview, sells: boolean, now = new Date()): H
   else if (f.money.next && (new Date(f.money.next.due_date.slice(0, 10) + "T23:59:59").getTime() - now.getTime()) / DAY <= 7) yellow(`Payment due ${f.money.next.due_date.slice(5, 10).replace("-", "/")}`);
 
   // Activity (a firm under a week old gets time to start)
-  const settled = daysSince(f.created_at, now) > 7;
+  const settled = Math.min(daysSince(f.created_at, now), daysSince(startedAt ?? null, now)) > 7;
   const lastLogin = daysSince(f.team.last_login, now);
   const lastCall = daysSince(f.sales.last_call_at, now);
   // Demo firms (incl. NewLight Account) have made-up teams with no logins: judge them on calls only.

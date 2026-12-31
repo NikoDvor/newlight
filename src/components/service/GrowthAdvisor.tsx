@@ -139,7 +139,7 @@ export default function GrowthAdvisor({ view = "today", slug, embedded = false }
     const sh = serviceHealth({ services: c.services, started, work, resultsThisMonth: resultsIn(now), resultsLastMonth: resultsIn(prevMonth(now)), guarantee: g, activatedAt: c.activatedAt, setupOpen: 0, daysToRenewal: k.daysToRenewal });
     const reasons = [...sh.reasons];
     const fo = overview.find((o) => o.id === c.id);
-    if (fo) firmHealth(fo, c.steps.includes(3)).reasons.forEach((r) => { if (!reasons.some((x) => x.text === r.text)) reasons.push(r); });
+    if (fo) firmHealth(fo, c.steps.includes(3), new Date(), c.activatedAt).reasons.forEach((r) => { if (!reasons.some((x) => x.text === r.text)) reasons.push(r); });
     else {
       if (money.failed) reasons.unshift({ flag: "red", text: `Payment failed (${money.failed})` });
       else if (money.lateCount) reasons.unshift({ flag: "red", text: `${money.lateCount} payment${money.lateCount === 1 ? "" : "s"} late · ${usd(money.lateAmount)}` });

@@ -34,8 +34,9 @@ export function FirmSetupBoard() {
     const now = new Date();
     const since90 = new Date(now.getTime() - 90 * 86400000).toISOString();
     const since7 = new Date(now.getTime() - 7 * 86400000).toISOString();
-    const { data: firms } = await db.from("clients").select("id, business_name, firm_type, active_steps, is_demo, timezone, nl_owner_id").not("firm_type", "is", null).neq("firm_type", "agency");
-    const live = (firms || []).filter((f: any) => !f.is_demo);
+    const { data: firms } = await db.from("clients").select("id, business_name, firm_type, active_steps, is_demo, timezone, nl_owner_id, status").not("firm_type", "is", null).neq("firm_type", "agency");
+    // Dec 30 2026 (Niko): archived firms (old tests) leave the setup board.
+    const live = (firms || []).filter((f: any) => !f.is_demo && f.status !== "archived");
     const ids = live.map((f: any) => f.id);
     if (!ids.length) { setRows([]); setBusy(false); return; }
     const q = (t: string, cols: string, f?: (x: any) => any) => { let x = db.from(t).select(cols).in("client_id", ids); if (f) x = f(x); return x.limit(50000); };

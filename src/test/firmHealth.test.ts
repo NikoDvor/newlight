@@ -58,3 +58,16 @@ describe("firm health", () => {
     expect(firmHealth(base({ team: { ...base().team, last_login: null }, sales: { ...base().sales, last_call_at: ago(1) } }), true, now).reasons.map((r) => r.text)).toEqual(["No one has logged in yet"]);
   });
 });
+
+import { firmHealth as fh2 } from "@/lib/firmHealth";
+describe("grace week counts from activation", () => {
+  it("no idle red flag for a firm built 7+ days ago but activated today", () => {
+    const now = new Date("2026-12-30T20:00:00Z");
+    const f: any = { id: "x", name: "X", firm_type: "recruiter", package: null, is_demo: false, created_at: "2026-12-20T00:00:00Z",
+      sales: { dials: 0, dials_prev: 0, last_call_at: null, booked: 0, booked_prev: 0, held: 0, no_shows: 0, won: 0, won_value: 0, won_prev: 0, won_all: 0, with_meeting: 0, clients: 0 },
+      team: { total: 1, salespeople: 1, active: 1, pending: 0, pending_old: 0, quiet_7d: 0, last_login: null },
+      money: { next: null, late_count: 0, late_amount: 0, failed: 0, paid_total: 0 }, compliance: { waiting: 0, oldest_waiting_at: null, changes_requested: 0, a2p_status: null } };
+    expect(fh2(f, true, now).reasons.some((r) => /7\+ days/.test(r.text))).toBe(true);
+    expect(fh2(f, true, now, "2026-12-30T18:00:00Z").reasons.some((r) => /7\+ days/.test(r.text))).toBe(false);
+  });
+});

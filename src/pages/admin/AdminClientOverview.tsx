@@ -113,7 +113,10 @@ export default function AdminClientOverview() {
   const shown = useMemo(() => (items || []).filter((i) => (cat === "all" || i.cat === cat) && (!q.trim() || `${i.text} ${i.who || ""}`.toLowerCase().includes(q.trim().toLowerCase()))), [items, cat, q]);
   const counts = useMemo(() => { const c: Partial<Record<Cat, number>> = {}; for (const i of items || []) c[i.cat] = (c[i.cat] || 0) + 1; return c; }, [items]);
   const sells = firm ? firmSteps(null, firm.package).includes(3) : false;
-  const health = firm ? firmHealth(firm, sells) : null;
+  // Dec 30 2026: the week of grace before "no logins" alerts counts from activation, not from when the account was built.
+  const [liveAt, setLiveAt] = useState<string | null>(null);
+  useEffect(() => { if (clientId) supabase.from("crm_deals").select("fully_activated_at").eq("provisioned_client_id", clientId).not("fully_activated_at", "is", null).order("fully_activated_at", { ascending: false }).limit(1).then(({ data }: any) => setLiveAt(data?.[0]?.fully_activated_at || null)); }, [clientId]);
+  const health = firm ? firmHealth(firm, sells, new Date(), liveAt) : null;
 
   const csv = () => {
     const blob = new Blob([timelineCsv(shown)], { type: "text/csv" });
