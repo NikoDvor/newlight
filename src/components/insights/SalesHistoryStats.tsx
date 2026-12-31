@@ -3,12 +3,21 @@ import { Loader2 } from "lucide-react";
 import { ResponsiveContainer, ComposedChart, Bar, Line, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from "recharts";
 import { PeriodPicker, Delta, initialPicker, type PickerState } from "@/components/insights/PeriodPicker";
 import { comparePeriod, shortLabel, trailing } from "@/lib/periods";
+import { getAccountScope } from "@/lib/accountScope";
 import { loadSalesHistory, filterRep, statsFor, type HistData, type PeriodStats } from "@/lib/salesHistory";
 
 const pct = (r: number | null) => (r == null ? "—" : `${Math.round(r * 100)}%`);
 const money = (n: number) => `$${Math.round(n).toLocaleString()}`;
 
 type Metric = { label: string; hint: string; get: (s: PeriodStats) => number | null; fmt?: (v: number | null) => string; rate?: boolean; invert?: boolean };
+// Dec 31 2026: firm accounts never see NewLight's form names (the on-screen word swap turns "first meeting" into theirs).
+const firmHint = (label: string, hint: string) => {
+  if (!getAccountScope()) return hint;
+  if (label === "Became hot") return getAccountScope()?.firmType === "recruiter" ? "Job intake or Advisor intake saved" : "Form after the first meeting saved";
+  if (label === "Won") return getAccountScope()?.firmType === "recruiter" ? "Hiring firm signed + paid, or advisor placed" : "Marked won";
+  if (label === "Won setup value") return "Value of wins";
+  return hint;
+};
 const METRICS: Metric[] = [
   { label: "Became warm", hint: "First meeting booked", get: (s) => s.warm },
   { label: "Became hot", hint: "Onboarding Prep (2) done / closing meeting booked", get: (s) => s.hot },
@@ -61,7 +70,7 @@ export function SalesHistoryStats(props: { state?: PickerState; onState?: (s: Pi
           const v = m.get(now); const b = before ? m.get(before) : null;
           const f = m.fmt || ((x: number | null) => String(x ?? 0));
           return (
-            <div key={m.label} className="rounded-xl border border-white/10 bg-white/[0.03] p-3" title={m.hint}>
+            <div key={m.label} className="rounded-xl border border-white/10 bg-white/[0.03] p-3" title={firmHint(m.label, m.hint)}>
               <p className="text-[11px] text-white/50">{m.label}</p>
               <p className="text-xl font-bold text-white mt-0.5">{f(v)}</p>
               {before && <p className="text-[11px] text-white/35 mt-0.5"><Delta now={v} before={b} rate={m.rate} invert={m.invert} /> {b != null && <>· was {f(b)}</>}</p>}

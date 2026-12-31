@@ -221,11 +221,12 @@ export default function MeetingOutcomeAnalytics({ range, repFilter: repFilterPro
   const m = useMemo(() => computeMetrics(fEvents, fOuts, leads, deals), [fEvents, fOuts, leads, deals]);
 
   /* stage bars */
-  const STAGES = ["Discovery #1", "Discovery #2+", "Closing #1", "Closing #2+", "Pay & Sign", "Onboarding"];
+  const STAGES = getAccountScope() ? ["Discovery #1", "Discovery #2+", "Closing #1", "Closing #2+"] : ["Discovery #1", "Discovery #2+", "Closing #1", "Closing #2+", "Pay & Sign", "Onboarding"];
   const stageRows = STAGES.map((s) => { const os = m.lost.filter((o) => m.stageOf(o) === s); return { s, os }; });
 
   /* reasons table */
-  const RCOLS = [
+  // Firm accounts have no Pay & Sign or Onboarding meetings (NewLight's own steps).
+  const RCOLS = getAccountScope() ? [{ key: "discovery", label: "Discovery" }, { key: "closing", label: "Closing" }] : [
     { key: "discovery", label: "Discovery" }, { key: "closing", label: "Closing" },
     { key: "pay_sign", label: "Pay & Sign" }, { key: "onboarding", label: "Onboarding" },
   ];
