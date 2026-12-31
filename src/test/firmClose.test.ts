@@ -10,6 +10,8 @@ describe("firm close flow", () => {
   it("files people as households and companies as businesses", () => {
     expect(householdKindFor({ business_name: "The Harper Family", owner_name: null })).toBe("household");
     expect(householdKindFor({ business_name: null, owner_name: "Sam" })).toBe("household");
+    expect(householdKindFor({ business_name: "Edward Jones", owner_name: "Sam" }, "recruiter", "candidate")).toBe("individual");
+    expect(householdKindFor({ business_name: null, owner_name: "Sam" }, "recruiter", "salary")).toBe("business");
     expect(householdKindFor({ business_name: "Smile Dental Group", owner_name: "Ana" })).toBe("business");
   });
 });

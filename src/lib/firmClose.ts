@@ -13,8 +13,10 @@ export interface CloseLead { id: string; business_name: string | null; owner_nam
 
 export const dealNameFor = (l: Pick<CloseLead, "business_name" | "owner_name">) => (l.business_name || l.owner_name || "New prospect").trim();
 /** A person (no firm name, or "The … Family") is a household; a business is a business. */
-export const householdKindFor = (l: Pick<CloseLead, "business_name" | "owner_name">) =>
-  !l.business_name || /famil|household|^the\s/i.test(l.business_name) ? "household" : "business";
+export const householdKindFor = (l: Pick<CloseLead, "business_name" | "owner_name">, firmType?: string | null, lane?: string | null) =>
+  // Dec 30 2026 (Niko): a recruiter's won candidate is a candidate (kind 'individual'), a won hiring firm a business.
+  firmType === "recruiter" ? (lane === "candidate" ? "individual" : "business")
+  : !l.business_name || /famil|household|^the\s/i.test(l.business_name) ? "household" : "business";
 
 async function ensureDeal(lead: CloseLead, userId: string, stage: string): Promise<string> {
   if (lead.crm_deal_id) {
@@ -54,11 +56,12 @@ export async function firmWon(lead: CloseLead, userId: string) {
   if (de) throw new Error(de.message);
   const { error: le } = await db.from("nl_bdr_leads").update({ pipeline_stage: "won", status: "Won", updated_at: now }).eq("id", lead.id);
   if (le) throw new Error(le.message);
-  const name = dealNameFor(lead);
+  // A candidate is filed under their own name, not their current firm.
+  const name = scope?.firmType === "recruiter" && rec?.signal_lane === "candidate" ? (lead.owner_name || lead.business_name || "New candidate").trim() : dealNameFor(lead);
   const { data: have } = await db.from("firm_households").select("id").eq("name", name).limit(1);
   if (!have?.length) {
     const { error: he } = await db.from("firm_households").insert({
-      name, kind: householdKindFor(lead), status: "client", primary_phone: lead.phone || null, primary_email: lead.email || null,
+      name, kind: householdKindFor(lead, scope?.firmType, rec?.signal_lane), status: "client", primary_phone: lead.phone || null, primary_email: lead.email || null,
       city: lead.city || null, state: lead.state || null, advisor_user_id: userId, created_by: userId, source: "Dialer",
       value_amount: Number(lead.estimated_annual_value) || null,
     });
