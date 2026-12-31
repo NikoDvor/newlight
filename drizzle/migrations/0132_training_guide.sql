@@ -18,3 +18,9 @@ END $$;
 DROP TRIGGER IF EXISTS zz_firm_training_guide_ready ON public.firm_templates;
 CREATE TRIGGER zz_firm_training_guide_ready AFTER INSERT OR UPDATE OF content ON public.firm_templates
   FOR EACH ROW EXECUTE FUNCTION private.firm_training_guide_ready();
+
+-- Objections live in the same table as kind 'objection'.
+ALTER TABLE public.firm_training_items DROP CONSTRAINT IF EXISTS firm_training_items_kind_check;
+ALTER TABLE public.firm_training_items ADD CONSTRAINT firm_training_items_kind_check CHECK (kind = ANY (ARRAY['process','script','rule','video','quiz','objection']));
+ALTER TABLE public.firm_templates DROP CONSTRAINT IF EXISTS firm_templates_kind_check;
+ALTER TABLE public.firm_templates ADD CONSTRAINT firm_templates_kind_check CHECK (kind = ANY (ARRAY['pipeline_stages','booking_questions','meeting_types','meeting_agendas','objections','scripts','playbook','call_script','training_guide']));
