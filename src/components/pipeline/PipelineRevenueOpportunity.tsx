@@ -160,7 +160,10 @@ export function PipelineRevenueOpportunity({
     const v = Number(ticketDraft);
     setEditingTicket(false);
     if (!(v > 0)) return;
-    const { error } = isNewLightInternal(clientId)
+    const firmId = getAccountScope()?.firmType && getAccountScope()?.firmType !== "agency" ? getAccountScope()?.clientId : null;
+    const { error } = firmId
+      ? await (supabase as any).from("clients").update({ avg_deal_value: v }).eq("id", firmId)
+      : isNewLightInternal(clientId)
       ? await (supabase as any).from("agency_settings").update({ avg_deal_value: v }).not("id", "is", null)
       : await (supabase as any).from("clients").update({ avg_deal_value: v }).eq("id", clientId);
     if (error) toast.error(error.message);
