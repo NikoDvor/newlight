@@ -482,6 +482,7 @@ export default function FirmActivation() {
               {([
                 ["Live date on the deal", report.liveStamped === "done" || report.liveStamped === "already", report.liveStamped === "no deal" ? "No paid deal linked to this firm" : report.liveStamped === "failed" ? "Couldn't stamp it; try Activate again" : "Stamped"],
                 ["Owner's sign-in invite", report.invite === "sent" || report.invite === "already", report.invite === "sent" ? `Emailed to ${s.owner_email}` : report.invite === "already" ? "Already invited" : report.invite === "no email" ? "No owner email on Activation Meeting (4)" : report.inviteDetail || "Didn't send"],
+                ...(report.team ? [["Team sign-in invites", report.team.failed.length === 0, report.team.failed.length ? `Didn't send to ${report.team.failed.join(", ")}. Resend from Invite their team` : `${report.team.sent} sent${report.team.already ? `, ${report.team.already} already invited` : ""}`]] as [string, boolean, string][] : []),
                 ["Owner's booking link", !!report.bookingUrl, report.bookingUrl || "Made once the owner has a login"],
                 ["\"You're live\" email", report.welcome === "sent" || report.welcome === "already", report.welcome === "sent" ? "Sent" : report.welcome === "already" ? "Sent earlier" : report.welcome === "skipped" ? "Waits for the invite" : report.welcomeDetail || "Didn't send"],
               ] as [string, boolean, string][]).map(([label, ok, note]) => (

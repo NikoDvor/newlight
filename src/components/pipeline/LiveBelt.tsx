@@ -5,6 +5,7 @@ import { ChevronRight, Loader2 } from "lucide-react";
 import BeltStopList from "@/components/pipeline/BeltStopList";
 import { useNavigate } from "react-router-dom";
 import { walkFor, goPath, goLabel, WHO_LABEL, type Walk } from "@/lib/beltWalks";
+import { NEWLIGHT_WALKS, RECRUITER_WALKS } from "@/lib/beltWalksData";
 import { GZONES, PIPELINE } from "@/lib/salesPipeline";
 import { loadBelt, loadBeltRange, type BeltData } from "@/lib/liveBelt";
 import { getAccountScope } from "@/lib/accountScope";
@@ -218,7 +219,7 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
             <p className="mt-1 text-[12.5px] leading-relaxed text-white/75">{st.d}</p>
             {(() => {
               // Dec 31 2026 (Niko): every step opens a numbered walk-through: who does what, in order, with a button to the page.
-              const wk: Walk = walkFor(st as typeof st & { walk?: Walk });
+              const wk: Walk = walkFor(st as typeof st & { walk?: Walk }, recruiter ? RECRUITER_WALKS : financialFirm ? undefined : NEWLIGHT_WALKS);
               const ctx = getAccountScope() ? "firm" : window.location.pathname.startsWith("/employee") ? "rep" : "admin";
               if (!wk.steps.length) return null;
               return (

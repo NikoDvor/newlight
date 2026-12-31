@@ -19,3 +19,12 @@ describe("financial firm lost reasons and objections", () => {
     expect(salesWords("A prospect asks for a first meeting", "ria")).toBe("A prospect asks for an intro call");
   });
 });
+
+import { fillScriptBlanks } from "@/lib/firmScripts";
+describe("script blanks", () => {
+  it("fills the rep's booking link, name and firm, leaves the rest", () => {
+    expect(fillScriptBlanks("Hi [Prospect name], [Your name] with [Firm name]: [Booking link].", { booking: "https://x/meet/a", me: "Mike", firm: "Squarely Financial" }))
+      .toBe("Hi [Prospect name], Mike with Squarely Financial: https://x/meet/a.");
+    expect(fillScriptBlanks("pick here: [Booking link]", {})).toBe("pick here: [Booking link]");
+  });
+});

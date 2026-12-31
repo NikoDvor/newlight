@@ -9,6 +9,7 @@ import { ExampleRows } from "@/components/ui/ExampleRows";
 import { ModuleCompliancePanel } from "@/components/compliance/ModuleCompliancePanel";
 import { LinkedInPostVault } from "@/components/firm/LinkedInPostVault";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { FirmPractice } from "@/components/employee/FirmPractice";
 import { CheckCircle2, Circle, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { NewLightHero } from "@/components/admin/NewLightHero";
@@ -298,6 +299,23 @@ export function Referrals() {
 }
 
 /** Dec 31 2026: one click turns the firm's own playbook into required training (src/lib/starterTraining.ts). */
+// Dec 31 2026 (Niko): the AI practice prospect on the Training page too (recruiters have no Dialer board, where it also lives).
+function TrainingPractice({ canManage }: { canManage: boolean }) {
+  const [cfg, setCfg] = useState<{ on: boolean; cap: number } | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { db.from("firm_compliance_settings").select("dialer_settings").maybeSingle().then(({ data }: any) => setCfg({ on: data?.dialer_settings?.practice_bot === true, cap: Number(data?.dialer_settings?.practice_daily_cap) || 20 })); }, []);
+  if (!cfg?.on) return null;
+  return (
+    <Box>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><p className="text-sm font-semibold text-white">Practice calls with an AI prospect</p><p className="text-xs text-white/50">Pick a situation, talk it through, and get a score and one tip. Up to {cfg.cap} rounds a day.</p></div>
+        <button type="button" onClick={() => setOpen(!open)} className="rounded-md border border-white/15 px-3 py-1.5 text-xs font-semibold text-white/85 hover:bg-white/5">{open ? "Close" : "Start practicing"}</button>
+      </div>
+      {open && <div className="mt-3"><FirmPractice cap={cfg.cap} canManage={canManage} /></div>}
+    </Box>
+  );
+}
+
 function StarterTrainingLoader({ existing, firmType, onDone }: { existing: string[]; firmType: string | null | undefined; onDone: () => void }) {
   const [tpl, setTpl] = useState<{ kind: string; content: unknown }[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -337,9 +355,10 @@ export function Training() {
   const positions = firmPositions(scope.firmType);
   return (
     <div className="space-y-6">
-      <NewLightHero title="Training" subtitle="Your process, scripts and rules, finished before the first call." />
+      <NewLightHero title="Training" subtitle="Your process, scripts and rules, plus calls with an AI practice prospect." />
       <DoneForYou does="we write your scripts, rules and yearly sign-offs from your Activation Meeting." you="your team finishes them." />
       {position && <Box><p className="text-sm text-white/80">{prog.ready ? "All required training done." : `${prog.done} of ${prog.total} required items done.`}</p></Box>}
+      <TrainingPractice canManage={manage} />
       {manage && <StarterTrainingLoader existing={items.rows.map((i: any) => i.title)} firmType={scope.firmType} onDone={items.load} />}
       {manage && (() => {
         // Dec 23 2026 (Phase 5): yearly attestations, one set per calendar year (annualSignOffs in endorsementRules.ts).

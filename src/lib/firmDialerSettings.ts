@@ -25,7 +25,7 @@ export interface DialerSettings {
   call_app?: "phone" | "ringcentral";
   /** Dec 26 2026 (Niko): AI call notes (summary, gatekeeper, money mentioned, opt-outs) on recorded calls 30s+. Off until the firm turns it on. */
   ai_recordings?: boolean;
-  /** Dec 26 2026 (Niko): AI practice prospect + Practice Vault. Off until the firm turns it on; rounds per rep per day. */
+  /** Dec 26 2026 (Niko): AI practice prospect + Practice Vault. On by default for new firms (Dec 31 2026); rounds per rep per day. */
   practice_bot?: boolean;
   practice_daily_cap?: number;
   /** Monthly spend per lead source (manager entry) for cost per client: { "SmartAsset": 1200 }. */
@@ -46,6 +46,9 @@ export function defaultDialer(firmType: string | null | undefined, teamSize = 1)
   return {
     routing: teamSize >= 3 ? "round_robin" : "owner",
     lead_visibility: "own",
+    // Dec 31 2026 (Niko): the AI practice prospect is on for new firms (20 rounds per rep per day).
+    practice_bot: true,
+    practice_daily_cap: 20,
     reassign_minutes: ins ? 5 : 15,
     speed_goal_minutes: 5,
     alerts: { in_app: true, email: true, sms: false },

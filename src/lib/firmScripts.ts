@@ -134,3 +134,14 @@ export function withOwnScript(tabs: ScriptTab[], own: OwnScript | null | undefin
   if (own.main?.length) out.unshift({ key: "main", label: "My script", lines: own.main });
   return out;
 }
+
+
+/** Dec 31 2026 (Niko): fill the blanks a rep would otherwise type on every call: their booking link, name and firm.
+ *  Blanks with no value stay as written so the rep still sees what to say. Pure; tested in src/test/firmScripts.test.ts. */
+export function fillScriptBlanks(text: string, v: { booking?: string | null; me?: string | null; firm?: string | null }): string {
+  let out = text;
+  if (v.booking) out = out.replace(/\[booking link\]/gi, v.booking);
+  if (v.me) out = out.replace(/\[your name\]/gi, v.me);
+  if (v.firm) out = out.replace(/\[firm name\]/gi, v.firm);
+  return out;
+}
