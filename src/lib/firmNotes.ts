@@ -7,6 +7,7 @@ export function firmNoteLink(n: Pick<FirmNote, "linked_type" | "linked_id">): st
     case "svc_record": case "svc_asset": return "/firm/growth/compliance";
     case "svc_work_item": return "/firm/growth";
     case "client_report": return "/firm/growth/reports";
+    case "firm_calendar_event": return "/firm/my/calendar";
     case "support_request": return "help";
     case "firm_nl_bdr_lead": case "nl_bdr_lead": return n.linked_id ? `/firm/lead-organization?lead=${n.linked_id}` : "/firm/lead-organization";
     default: return null;

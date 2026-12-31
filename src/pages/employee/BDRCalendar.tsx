@@ -103,6 +103,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
   const [showAdd, setShowAdd] = useState(false);
   const [addPrefill, setAddPrefill] = useState<Date | null>(null);
   const [showShare, setShowShare] = useState(false);
+  const [showBlock, setShowBlock] = useState(false);
   // "?settings=1" (the Calendars page's "Edit hours") opens Calendar settings straight away.
   const [showSettings, setShowSettings] = useState(() => new URLSearchParams(window.location.search).get("settings") === "1");
   const [copied, setCopied] = useState(false);
@@ -289,6 +290,8 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
         <div className="flex items-center gap-2 flex-wrap">
           {/* Forms: one small button with a dropdown of all four forms (Onboarding Prep (2)/3 ask which lead here). */}
           {!getAccountScope() && <FormsMenu onManage={() => setShowShare(true)} className="h-8 px-3 text-[12px]" />}
+          <Button variant="outline" size="sm" onClick={() => setShowBlock(true)} className="h-8 rounded-full border-white/15 bg-transparent text-[12px] text-white/80">Block time</Button>
+          <Button variant="outline" size="sm" onClick={() => setShowSettings(true)} className="h-8 rounded-full border-white/15 bg-transparent text-[12px] text-white/80">Hours &amp; days off</Button>
           <Button variant="ghost" size="icon" onClick={() => setShowSettings(true)}
             aria-label="Calendar settings"
             className="h-9 w-9 text-white/65 hover:text-white hover:bg-white/5 rounded-full">
@@ -393,6 +396,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
         <Plus className="h-6 w-6" />
       </button>
 
+      <BlockTimeDialog open={showBlock} onOpenChange={setShowBlock} calendar={calendar} onCreated={() => { setShowBlock(false); refresh(); }} />
       <QuickAddDialog
         open={showAdd}
         onOpenChange={setShowAdd}
@@ -1139,6 +1143,55 @@ function SettingsDialog({ open, onOpenChange, calendar, bookingUrl, onSaved, adm
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Save changes"}
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+
+/**
+ * Dec 30 2026 (Niko): block off time — a "Blocked" event on the calendar (no lead, no messages). Booking pages and the
+ * booking functions already skip any time taken by an event on the calendar, so nobody can book over it. Delete the
+ * block from the calendar to open the time again.
+ */
+function BlockTimeDialog({ open, onOpenChange, calendar, onCreated }: { open: boolean; onOpenChange: (o: boolean) => void; calendar: BdrCalendar | null; onCreated: () => void }) {
+  const today = new Date().toLocaleDateString("en-CA");
+  const [day, setDay] = useState(today);
+  const [from, setFrom] = useState("12:00");
+  const [to, setTo] = useState("13:00");
+  const [allDay, setAllDay] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    if (!calendar) return;
+    const start = new Date(`${day}T${allDay ? "00:00" : from}:00`);
+    const end = new Date(`${day}T${allDay ? "23:59" : to}:00`);
+    if (!(end > start)) { toast({ title: "The end time must be after the start", variant: "destructive" }); return; }
+    setBusy(true);
+    const { error } = await (supabase as any).from("bdr_calendar_events").insert({
+      user_id: calendar.user_id, client_id: (calendar as any).client_id, calendar_id: calendar.id,
+      title: `Blocked${note.trim() ? ` · ${note.trim()}` : ""}`, notes: note.trim() || null, description: note.trim() || null,
+      metadata: { block: true }, source: "manual", starts_at: start.toISOString(), ends_at: end.toISOString(),
+    });
+    setBusy(false);
+    if (error) { toast({ title: "Couldn't block that time", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Time blocked", description: "Nobody can book it. Delete the block on the calendar to open it again." });
+    setNote(""); onCreated();
+  };
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm">
+        <DialogHeader><DialogTitle>Block time</DialogTitle></DialogHeader>
+        <div className="space-y-3">
+          <label className="block text-xs text-white/60">Day<Input type="date" value={day} onChange={(e) => setDay(e.target.value)} className="mt-1" /></label>
+          <label className="flex items-center gap-2 text-xs text-white/70"><input type="checkbox" checked={allDay} onChange={(e) => setAllDay(e.target.checked)} /> The whole day</label>
+          {!allDay && <div className="grid grid-cols-2 gap-2">
+            <label className="block text-xs text-white/60">From<Input type="time" value={from} onChange={(e) => setFrom(e.target.value)} className="mt-1" /></label>
+            <label className="block text-xs text-white/60">To<Input type="time" value={to} onChange={(e) => setTo(e.target.value)} className="mt-1" /></label>
+          </div>}
+          <label className="block text-xs text-white/60">Note (only you see it)<Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Lunch, travel" className="mt-1" /></label>
+          <Button onClick={save} disabled={busy || !calendar} className="w-full">{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Block this time"}</Button>
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -16,6 +16,7 @@ import { firmProspectInvite } from "../_shared/meetingIcs.ts";
 import { replyAddress } from "../_shared/inboundRules.ts";
 import { dueStep, fill, markFor, meetingLink, pickTemplate, subjectFor, textQuiet, type Step } from "../_shared/firmReminderRules.ts";
 import { withErrorLog } from "../_shared/edgeErrors.ts";
+import { bookerConfirmation, ownerAlert } from "../_shared/firmBookingAlerts.ts";
 
 const json = (p: unknown, status = 200) => new Response(JSON.stringify(p), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const STATE_TZ: Record<string, string> = { AL: "America/Chicago", AK: "America/Anchorage", AZ: "America/Phoenix", AR: "America/Chicago", CA: "America/Los_Angeles", CO: "America/Denver", CT: "America/New_York", DE: "America/New_York", DC: "America/New_York", FL: "America/New_York", GA: "America/New_York", HI: "Pacific/Honolulu", ID: "America/Boise", IL: "America/Chicago", IN: "America/Indiana/Indianapolis", IA: "America/Chicago", KS: "America/Chicago", KY: "America/New_York", LA: "America/Chicago", ME: "America/New_York", MD: "America/New_York", MA: "America/New_York", MI: "America/Detroit", MN: "America/Chicago", MS: "America/Chicago", MO: "America/Chicago", MT: "America/Denver", NE: "America/Chicago", NV: "America/Los_Angeles", NH: "America/New_York", NJ: "America/New_York", NM: "America/Denver", NY: "America/New_York", NC: "America/New_York", ND: "America/Chicago", OH: "America/New_York", OK: "America/Chicago", OR: "America/Los_Angeles", PA: "America/New_York", RI: "America/New_York", SC: "America/New_York", SD: "America/Chicago", TN: "America/Chicago", TX: "America/Chicago", UT: "America/Denver", VT: "America/New_York", VA: "America/New_York", WA: "America/Los_Angeles", WV: "America/New_York", WI: "America/Chicago", WY: "America/Denver" };
@@ -59,6 +60,52 @@ Deno.serve(withErrorLog("firm-meeting-messages", async (req) => {
         sb.from("firm_bdr_calendar_events").select("id, user_id, lead_id, starts_at, ends_at, created_at, attendance, reminder_24h_sent_at, reminder_3h_sent_at, reschedule_count, zoom_join_url, metadata")
           .eq("client_id", firmId).not("lead_id", "is", null).gte("starts_at", now.toISOString()).lte("starts_at", new Date(now.getTime() + 21 * 86400000).toISOString()).limit(2000),
       ]);
+      // Dec 30 2026 (Niko): new bookings (booking page or regular meeting link) — text + email the calendar owner,
+      // confirm to the booker (email; text once texting is approved). Once per meeting (metadata.booked_alert_at).
+      if (!firm?.is_demo) {
+        const { data: fresh } = await sb.from("firm_bdr_calendar_events").select("id, user_id, lead_id, calendar_id, starts_at, ends_at, notes, metadata, zoom_join_url")
+          .eq("client_id", firmId).eq("source", "booking_form").gte("created_at", new Date(now.getTime() - 2 * 86400000).toISOString()).limit(200);
+        const todo = (fresh || []).filter((e: any) => !e.metadata?.booked_alert_at && new Date(e.starts_at) > now);
+        if (todo.length) {
+          const brandB = await brandForClient(sb, firmId);
+          const ids = todo.map((e: any) => e.id);
+          const [{ data: att }, { data: owners }, { data: cals }, { data: dncB }] = await Promise.all([
+            sb.from("firm_bdr_meeting_attendees").select("event_id, name, email, phone").in("event_id", ids),
+            sb.from("firm_team_members").select("user_id, full_name, email, phone, meeting_room_url").eq("client_id", firmId).in("user_id", [...new Set(todo.map((e: any) => e.user_id))]),
+            sb.from("firm_bdr_calendars").select("id, timezone").in("id", [...new Set(todo.map((e: any) => e.calendar_id))]),
+            sb.from("firm_dnc").select("phone_normalized").eq("client_id", firmId),
+          ]);
+          const A = new Map((att || []).map((a: any) => [a.event_id, a]));
+          const O = new Map((owners || []).map((o: any) => [o.user_id, o]));
+          const TZ = new Map((cals || []).map((c: any) => [c.id, c.timezone]));
+          const no = new Set((dncB || []).map((d: any) => d.phone_normalized));
+          const hasConfirm = !!pickTemplate(lib || [], "confirm" as Step, "email", now);
+          for (const e of todo as any[]) {
+            const a: any = A.get(e.id) || {};
+            const o: any = O.get(e.user_id) || {};
+            const w = when(e.starts_at, TZ.get(e.calendar_id) || "America/Los_Angeles");
+            const info = { firm: firm?.business_name || "", owner: o.full_name || "your contact", when: `${w.date} · ${w.time}`, kind: (e.lead_id ? "booking page" : "regular meeting") as any,
+              name: a.name || "Someone", phone: a.phone ? `(${String(a.phone).slice(-10, -7)}) ${String(a.phone).slice(-7, -4)}-${String(a.phone).slice(-4)}` : null, email: a.email || null,
+              notes: e.lead_id ? null : String(e.notes || "").split("\n").filter((x: string) => !/^(Phone|Email):/.test(x)).join(" ").trim() || null, link: meetingLink(e, o.meeting_room_url) };
+            const own = ownerAlert(info);
+            if (o.email) await deliverEmail({ to: o.email, subject: own.subject, text: own.text, html: brandB ? brandedHtmlFromText(own.text, brandB) : undefined, template: "firm-booking-owner", meta: { client_id: firmId, event_id: e.id }, fromName: info.firm, fromAddress: firmFromAddress(settings) });
+            const oPhone = e164(o.phone);
+            if (oPhone) await deliverSms({ to: oPhone, body: own.sms, template: "firm-booking-owner", meta: { client_id: firmId, event_id: e.id } });
+            // The booker: a lead booking with approved confirmation wording is confirmed by the step below instead.
+            if (a.email && !(e.lead_id && hasConfirm)) {
+              const c = bookerConfirmation(info);
+              const invite = firmProspectInvite({ eventId: e.id, step: "confirm", startsAt: e.starts_at, endsAt: e.ends_at, firm: info.firm, repName: o.full_name, repEmail: settings?.reply_to_email || o.email,
+                prospectEmail: a.email, prospectName: a.name, joinUrl: info.link || null, sequence: 0 });
+              await deliverEmail({ to: a.email, subject: c.subject, text: c.text, html: brandB ? brandedHtmlFromText(c.text, brandB) : undefined, attachments: invite ? [invite] : undefined, template: "firm-meeting-booked", meta: { client_id: firmId, event_id: e.id },
+                fromName: settings?.sender_name || info.firm, replyTo: replyAddress(e.id, Deno.env.get("RESEND_INBOUND_DOMAIN")) || settings?.reply_to_email || o.email, archiveBcc: settings?.archive_email, fromAddress: firmFromAddress(settings) });
+              const bp = e164(a.phone);
+              if (bp && settings?.a2p_status === "approved" && !no.has(bp.slice(-10))) await deliverSms({ to: bp, body: c.sms, template: "firm-meeting-booked", meta: { client_id: firmId, event_id: e.id } });
+            }
+            await sb.from("firm_bdr_calendar_events").update({ metadata: { ...(e.metadata || {}), booked_alert_at: now.toISOString(), ...(a.email && !(e.lead_id && hasConfirm) ? { confirm_sent_at: now.toISOString() } : {}) } }).eq("id", e.id);
+          }
+          report.push({ firm: firmId, booking_alerts: todo.length });
+        }
+      }
       const due = (events || []).map((e: any) => ({ e, step: dueStep(e, now) })).filter((x: any) => x.step);
       if (!due.length) { report.push({ firm: firmId, due: 0 }); continue; }
       // Demo firms never message anyone.

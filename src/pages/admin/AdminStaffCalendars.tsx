@@ -9,6 +9,8 @@ import { useSearchParams } from "react-router-dom";
 import { NewLightHero } from "@/components/admin/NewLightHero";
 import AdminAllCalendars from "./AdminAllCalendars";
 const AdminCompanyCalendar = lazy(() => import("./AdminCompanyCalendar"));
+const MyCalendar = lazy(() => import("@/pages/employee/BDRCalendar"));
+import { getAccountScope } from "@/lib/accountScope";
 
 interface ClientOption {
   id: string;
@@ -36,16 +38,23 @@ export default function AdminStaffCalendars() {
  */
 function AdminCalendars() {
   const [params, setParams] = useSearchParams();
-  const view = params.get("view") === "setup" ? "setup" : "meetings";
+  // Dec 30 2026 (Niko): inside a firm account the page opens on the person's own calendar (delete or move meetings,
+  // block time, hours and days off, forms); "All meetings" is the read-only view of everyone's.
+  const firm = !!getAccountScope();
+  const v = params.get("view");
+  const view = v === "setup" ? "setup" : v === "all" ? "meetings" : firm ? "mine" : "meetings";
   const pill = (on: boolean) => `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${on ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`;
   return (
     <div className="space-y-5">
       <NewLightHero title="Calendars" subtitle="Every real meeting, and each team member's calendar and booking links" />
       <div className="flex w-fit gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
-        <button className={pill(view === "meetings")} onClick={() => setParams({})}>Meetings</button>
+        {firm && <button className={pill(view === "mine")} onClick={() => setParams({})}>My calendar</button>}
+        <button className={pill(view === "meetings")} onClick={() => setParams(firm ? { view: "all" } : {})}>{firm ? "All meetings" : "Meetings"}</button>
         <button className={pill(view === "setup")} onClick={() => setParams({ view: "setup" })}>Team calendars</button>
       </div>
-      {view === "meetings"
+      {view === "mine"
+        ? <Suspense fallback={<div className="grid place-items-center py-10"><Loader2 className="h-5 w-5 animate-spin text-white/40" /></div>}><MyCalendar /></Suspense>
+        : view === "meetings"
         ? <Suspense fallback={<div className="grid place-items-center py-10"><Loader2 className="h-5 w-5 animate-spin text-white/40" /></div>}><AdminCompanyCalendar embedded /></Suspense>
         : <AdminAllCalendars embedded />}
     </div>

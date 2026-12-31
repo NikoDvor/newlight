@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ExternalLink, Mail, MessageSquare, CalendarPlus, ChevronDown, ClipboardCheck, ClipboardList, Copy, FileText, ScrollText, Settings2, Users } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -79,6 +79,10 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
   // Dec 30 2026 (Niko): the firm's own forms are filled by the recruiter / salesperson, never sent to the prospect:
   // "Fill a form" opens the same dialog as the lead's Fill a form button (answers carry over from earlier forms).
   const [fillOpen, setFillOpen] = useState(false);
+  // Dec 30 2026 (Niko): the menu opens downward with a height that fits the screen below the button, scrolls inside
+  // itself (overscroll-contain keeps the wheel there), and the page still scrolls when the mouse is elsewhere.
+  const trigRef = useRef<HTMLButtonElement>(null);
+  const [maxH, setMaxH] = useState(480);
   const [fillKind, setFillKind] = useState<string | undefined>(undefined);
   const kinds = firm ? formKindsFor(getAccountScope()?.firmType) : [];
   const infoOf = (k: string) => kinds.find((x) => x.k === k);
@@ -114,14 +118,14 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
 
   return (
     <>
-      <DropdownMenu modal={false}>
+      <DropdownMenu modal={false} onOpenChange={(o) => { if (o && trigRef.current) { const r = trigRef.current.getBoundingClientRect(); setMaxH(Math.max(220, window.innerHeight - r.bottom - 16)); } }}>
         <DropdownMenuTrigger asChild>
-          <button type="button" onClick={(e) => e.stopPropagation()}
+          <button ref={trigRef} type="button" onClick={(e) => e.stopPropagation()}
             className={`inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-white/80 transition hover:bg-white/[0.09] hover:text-white ${className}`}>
             <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className="h-3 w-3 opacity-70" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align={align} side="bottom" avoidCollisions={false} className="max-h-[var(--radix-dropdown-menu-content-available-height,80vh)] min-w-[260px] max-w-[400px] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuContent align={align} side="bottom" avoidCollisions={false} style={{ maxHeight: maxH }} className="min-w-[260px] max-w-[400px] overflow-y-auto overscroll-contain" onWheel={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
           {lead?.business_name && <DropdownMenuLabel className="truncate text-[11px] text-muted-foreground">{lead.business_name}</DropdownMenuLabel>}
           {firm && <p className="px-2 pb-1 text-[11px] text-muted-foreground">{lead ? "Tap a form to fill it for this person, open it, copy, email or text the link." : "Tap a form to open it, copy, email or text the link."}</p>}
           {!firm && (
