@@ -11,6 +11,7 @@ import { getAccountScope } from "@/lib/accountScope";
 import { runFirmStep } from "@/components/employee/FirmLeadSteps";
 import FirmFillForm from "@/components/employee/FirmFillForm";
 import { formKindsFor } from "@/lib/firmForms";
+import { firmBookingLink } from "@/lib/bookingLinks";
 
 
 export interface FormsLead { id: string; business_name?: string | null; owner_name?: string | null; phone?: string | null; email?: string | null; crm_deal_id?: string | null }
@@ -67,8 +68,9 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const firm = !!getAccountScope();
   // Firm accounts have one booking page (/meet/<slug>) and no Onboarding Prep / Pay & Sign.
-  const form1Url = slug ? (firm ? `${origin}/meet/${slug}` : `${origin}/sales/book/${slug}`) : "";
+  const form1Url = slug ? (firm ? firmBookingLink(origin, slug) : `${origin}/sales/book/${slug}`) : "";
   const meetUrl = slug ? (firm ? `${origin}/meet/${slug}` : `${origin}/sales/meet/${slug}`) : "";
+  const regularUrl = firm ? firmBookingLink(origin, slug, "meeting") : meetUrl;
   const firmStep = (step: "forward" | "won") => async () => {
     if (!lead) return;
     try { await runFirmStep(step, lead as any); } catch (e: any) { toast({ title: "Couldn't save", description: e?.message, variant: "destructive" }); }
@@ -187,7 +189,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
                 </div>
               ))}
               <DropdownMenuSeparator />
-              {sub("meeting", <CalendarPlus className="h-4 w-4" />, "Regular meeting", "Name, phone, email, notes, then a time. Not added to your leads.", meetUrl ? `${meetUrl}?kind=meeting` : "", "Pick a time to meet")}
+              {sub("meeting", <CalendarPlus className="h-4 w-4" />, "Regular meeting", "Name, phone, email, notes, then a time. Not added to your leads.", regularUrl, "Pick a time to meet")}
               {lead && <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={firmStep("forward")}><ClipboardCheck className="mr-2 h-4 w-4" /> Moved forward</DropdownMenuItem>
@@ -233,8 +235,8 @@ export function ShareLinks({ ownerName }: { ownerName?: string | null }) {
   if (!slug) return null;
   const who = ownerName ? ownerName.replace(/'s calendar$/i, "") : "me";
   const links = [
-    { k: "book", l: "Booking page", d: "For prospects: they answer the booking questions and pick a time.", url: firm ? `${origin}/meet/${slug}` : `${origin}/sales/book/${slug}`, msg: `Here's a link to book a time with ${who}:` },
-    { k: "meet", l: "Regular meeting", d: "For anyone else: name, phone, email, notes, then a time.", url: firm ? `${origin}/meet/${slug}?kind=meeting` : `${origin}/sales/meet/${slug}`, msg: `Here's a link to pick a time to meet with ${who}:` },
+    { k: "book", l: "Booking page", d: "For prospects: they answer the booking questions and pick a time.", url: firm ? firmBookingLink(origin, slug) : `${origin}/sales/book/${slug}`, msg: `Here's a link to book a time with ${who}:` },
+    { k: "meet", l: "Regular meeting", d: "For anyone else: name, phone, email, notes, then a time.", url: firm ? firmBookingLink(origin, slug, "meeting") : `${origin}/sales/meet/${slug}`, msg: `Here's a link to pick a time to meet with ${who}:` },
   ];
   const btn = "inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/10 hover:text-white";
   return (
@@ -279,7 +281,7 @@ export function FormsBoard() {
   const info = (k: string) => kinds.find((x) => x.k === k);
   const order = (k: string) => { const i = kinds.findIndex((x) => x.k === k); return i < 0 ? 99 : i; };
   const bookingForm = forms.find((f) => f.kind === "booking");
-  const bookingUrl = slug ? `${origin}/meet/${slug}` : "";
+  const bookingUrl = firmBookingLink(origin, slug);
   const sided = (side?: "firm" | "candidate") => forms.filter((f) => f.kind !== "booking" && (info(f.kind)?.side || undefined) === side).sort((a, b) => order(a.kind) - order(b.kind));
   const paths = [
     { side: "firm" as const, label: "Hiring firm path", dot: "bg-sky-400", end: "Won once the signed fee agreement and first payment are attached (Step & records)." },
@@ -332,7 +334,7 @@ export function BookingLinkButton({ withMeeting = false }: { withMeeting?: boole
   const slug = useBookingSlug();
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const firm = !!getAccountScope();
-  const url = slug ? (firm ? `${origin}/meet/${slug}` : `${origin}/sales/book/${slug}`) : "";
+  const url = slug ? (firm ? firmBookingLink(origin, slug) : `${origin}/sales/book/${slug}`) : "";
   const msg = "Here's a link to book a time with me:";
   return (
     <DropdownMenu modal={false}>
@@ -347,7 +349,7 @@ export function BookingLinkButton({ withMeeting = false }: { withMeeting?: boole
         <DropdownMenuItem onClick={() => copy(url, "Booking")}><Copy className="mr-2 h-4 w-4" /> Copy link</DropdownMenuItem>
         <DropdownMenuItem onClick={() => { window.location.href = `mailto:?subject=${encodeURIComponent("Book a time")}&body=${encodeURIComponent(`${msg}\n${url}`)}`; }}><Mail className="mr-2 h-4 w-4" /> Email it</DropdownMenuItem>
         <DropdownMenuItem onClick={() => { window.location.href = `sms:?&body=${encodeURIComponent(`${msg} ${url}`)}`; }}><MessageSquare className="mr-2 h-4 w-4" /> Text it</DropdownMenuItem>
-        {withMeeting && firm && url && (() => { const m = `${url}?kind=meeting`; const t = "Here's a link to pick a time to meet with me:"; return <>
+        {withMeeting && firm && url && (() => { const m = firmBookingLink(origin, slug, "meeting"); const t = "Here's a link to pick a time to meet with me:"; return <>
           <DropdownMenuSeparator />
           <DropdownMenuLabel className="text-[11px] text-muted-foreground">Regular meeting (name, phone, email, notes, then a time)</DropdownMenuLabel>
           <DropdownMenuItem onClick={() => window.open(m, "_blank", "noopener")}><CalendarPlus className="mr-2 h-4 w-4" /> Open it</DropdownMenuItem>

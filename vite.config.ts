@@ -3,7 +3,6 @@ import react from "@vitejs/plugin-react-swc";
 import path from "path";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
-import { bookingPreviewPlugin } from "./scripts/bookingPreviewPlugin";
 
 process.env.BROWSERSLIST_IGNORE_OLD_DATA = "true";
 
@@ -18,7 +17,6 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     mode === "development" && componentTagger(),
-    bookingPreviewPlugin(),
     VitePWA({
       // "prompt" makes a new service worker enter the WAITING state so
       // onNeedRefresh fires in registerSW() and we can show the update toast.
