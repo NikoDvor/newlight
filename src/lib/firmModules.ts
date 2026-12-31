@@ -108,7 +108,7 @@ function firmGroupsFor(firmType: FirmTypeKey): FirmGroup[] {
       { ...m("my-dialer", "my/dialer", "Dialer", "Your call list, with calling hours and do-not-call checked.", Phone, [3], true), salesOnly: true },
       { ...m("my-leads", "my/leads", "My Leads", "Every lead you own, by stage.", ListChecks, [3], true), salesOnly: true },
       { ...m("my-calendar", "my/calendar", "My Calendar", "Your meetings; log how each one went.", CalendarDays, [3], true), salesOnly: true },
-      { ...m("my-lead-org", "my/lead-organization", "My Follow-ups", "Your leads by city, follow-ups and what's next.", Globe, [3], true), salesOnly: true },
+      { ...m("my-lead-org", "my/lead-organization", "My Lead Organization", "Your own pipeline, meetings and follow-ups in one place.", Globe, [3], true), salesOnly: true },
       { ...m("my-get-leads", "my/get-leads", "Get Leads", "Claim leads from your firm's pool into your list.", Download, [3], true), salesOnly: true },
       { ...m("my-stats", "my/my-stats", "My Stats", "Your dials, conversations, meetings and closes for any period.", Target, [3], true), salesOnly: true },
     ] },
@@ -334,18 +334,26 @@ export function pinFirst(groups: FirmGroup[], order: string[]): FirmGroup[] {
   return [{ label: "Pinned", steps: "all" as StepRule, modules: pinned }, ...rest];
 }
 
-// Dec 26 2026 (Niko): a salesperson's sidebar — Dashboard, Lead Organization and Dialer always visible on top, then
+// Dec 26 2026 (Niko): a salesperson's sidebar — Dashboard and Dialer always visible on top (Dec 31: Lead Organization became a dropdown), then
 // dropdowns of related pages. A dropdown never holds a single page: a lone page joins the dropdown before it.
 const CLIENT_KEYS = new Set<string>(["households", "accounts", "health", "referrals", "meeting-vault", "recordings", "calendars", "prospects"]);
-const SALES_TOP_KEYS: ModuleKey[] = ["my-today", "my-lead-org", "my-dialer"];
+const SALES_TOP_KEYS: ModuleKey[] = ["my-today", "my-dialer"];
 export function salesSidebar(groups: FirmGroup[]): FirmGroup[] {
   const all = groups.flatMap((g) => g.modules);
   const top = SALES_TOP_KEYS.map((k) => all.find((m) => m.key === k)).filter(Boolean) as FirmModule[];
-  const rest = all.filter((m) => !SALES_TOP_KEYS.includes(m.key));
+  // Dec 31 2026 (Niko): a salesperson's Lead Organization is a dropdown like the manager's module: their pipeline,
+  // follow-ups and meetings (tabs of the same page, their own leads only), then their lead lists.
+  const lo = all.find((m) => m.key === "my-lead-org");
+  const loItems: FirmModule[] = lo ? [
+    { ...lo, title: "Pipeline & Overview", description: "Your leads by stage, today's game plan and accounts at risk." },
+    { ...lo, path: "my/lead-organization?tab=followups", title: "Follow-ups", description: "Callbacks, outcomes to log, no-shows to rebook and replies waiting." },
+    { ...lo, path: "my/lead-organization?tab=meetings", title: "My Meetings", description: "Every meeting you have booked, in order, with a countdown." },
+  ] : [];
+  const rest = all.filter((m) => !SALES_TOP_KEYS.includes(m.key) && m.key !== "my-lead-org");
   const has = (keys: string[]) => (m: FirmModule) => keys.includes(m.key);
   const LEADS = ["my-leads", "my-get-leads"], MEET = ["my-calendar", ...CLIENT_KEYS], CLOSE = ["forms", "my-stats"];
   const drops: FirmGroup[] = [
-    { label: "Leads", steps: "all" as StepRule, modules: rest.filter(has(LEADS)) },
+    { label: "Lead Organization", steps: "all" as StepRule, modules: [...loItems, ...rest.filter(has(LEADS))] },
     { label: "Meetings & Clients", steps: "all" as StepRule, modules: rest.filter(has(MEET)) },
     { label: "Closing & Results", steps: "all" as StepRule, modules: rest.filter(has(CLOSE)) },
     { label: "Training & Rules", steps: "all" as StepRule, modules: rest.filter((m) => ![...LEADS, ...MEET, ...CLOSE].includes(m.key)) },

@@ -44,11 +44,14 @@ describe("demo seats and the broker position", () => {
 
 import { firmNav } from "@/lib/firmModules";
 describe("salesperson sidebar", () => {
-  it("pins Dashboard, Lead Organization and Dialer, then dropdowns of two or more pages", () => {
+  it("pins Dashboard and Dialer, then a Lead Organization dropdown and dropdowns of two or more pages", () => {
     const g = firmNav("ria", [1, 2, 3], "Sales rep (licensed)");
     expect(g[0].ungrouped).toBe(true);
-    expect(g[0].modules.map((m) => m.key)).toEqual(["my-today", "my-lead-org", "my-dialer"]);
-    expect(g.slice(1).map((x) => x.label)).toEqual(["Leads", "Meetings & Clients", "Closing & Results", "Training & Rules"]);
+    expect(g[0].modules.map((m) => m.key)).toEqual(["my-today", "my-dialer"]);
+    expect(g.slice(1).map((x) => x.label)).toEqual(["Lead Organization", "Meetings & Clients", "Closing & Results", "Training & Rules"]);
+    // Dec 31 2026 (Niko): their own pipeline, follow-ups and meetings, then their lead lists.
+    expect(g[1].modules.map((m) => m.title)).toEqual(["Pipeline & Overview", "Follow-ups", "My Meetings", "My Leads", "Get Leads"]);
+    expect(g[1].modules.map((m) => m.path)).toContain("my/lead-organization?tab=followups");
     for (const x of g.slice(1)) expect(x.modules.length).toBeGreaterThanOrEqual(2);
     expect(g[4].modules.map((m) => m.key)).toContain("library");
     const b = firmNav("advisor", [1, 2, 3], "Broker (registered rep / producer)");

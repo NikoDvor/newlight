@@ -104,9 +104,12 @@ export function AdminSidebar({ groups = adminGroups, root = "/admin", brandTitle
 
 
   const isActive = (path: string) => {
+    // Dec 31 2026: items that open a tab ("…?tab=followups") are active only on that tab.
+    if (path.includes("?")) { const [pp, q] = path.split("?"); return location.pathname === pp && new URLSearchParams(location.search).get("tab") === new URLSearchParams(q).get("tab"); }
     // The Dashboard has its own tabs (Pipeline, Service, Calendar), so all of them keep "Dashboard" lit.
     if (path === root) return location.pathname === root || location.pathname.startsWith(root + "/pipeline");
     // Exact page or its sub-pages ("/admin/salesmen" must not light up for "/admin/salesmen-performance").
+    if (location.pathname === path && path.endsWith("lead-organization") && ["followups", "meetings"].includes(new URLSearchParams(location.search).get("tab") || "")) return false;
     return location.pathname === path || location.pathname.startsWith(path + "/");
   };
 

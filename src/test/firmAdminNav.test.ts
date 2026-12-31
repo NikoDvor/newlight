@@ -47,7 +47,7 @@ describe("firm sidebar by package", () => {
   it("groups in working order (Dec 31 2026 reorg): work, clients, team, marketing, then rules and settings", () => {
     expect(labels([1, 2, 3])).toEqual(["Dashboard", "Sales", "Households", "Team", "Outreach", "Compliance", "System"]);
     const items = firmNavGroups("recruiter", [1, 2, 3], null, null, true).flatMap((g) => g.items.map((i) => i.title));
-    expect(items.filter((t) => /Lead Organization/.test(t))).toEqual(["Team Lead Organization"]);
+    expect(items.filter((t) => /Lead Organization/.test(t))).toEqual(["My Lead Organization", "Team Lead Organization"]);
   });
 
   it("Enterprise gets referrals", () => {

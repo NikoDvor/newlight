@@ -124,7 +124,9 @@ function useOrgData(admin = false) {
   const load = useCallback(async () => {
     if (!user?.id) return;
     const db = supabase as any;
-    const mine = (q: any, col: string) => (admin ? q : q.eq(col, user.id));
+    // Dec 31 2026: inside a firm, NewLight managing as someone sees that person's own leads, never everyone's.
+    const me = getAccountScope()?.asUserId || user.id;
+    const mine = (q: any, col: string) => (admin ? q : q.eq(col, me));
     const leadCols = "id,user_id,client_id,front_desk_phone,website,notes,objection_category,closed_out_reason,business_name,owner_name,phone,owner_direct_phone,email,city,state,niche,list_name,pipeline_stage,status,called,callback_at,crm_deal_id,created_at,updated_at,outcome_history,unattended_since,estimated_annual_value,closed_out_at,dead_at,dead_stage,dead_reason,dead_meetings";
     const pageLeads = async () => {
       const out: Lead[] = [];

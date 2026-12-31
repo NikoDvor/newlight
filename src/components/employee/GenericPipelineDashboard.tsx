@@ -315,7 +315,7 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
       {!getAccountScope() && <WhyStrip />}
 
       {/* The salesman's own live belt: every stop with today's number, late in red; tap a stop for the list (Dec 9 2026). */}
-      {user?.id && <LiveBelt repUserId={user.id} mine />}
+      {user?.id && <LiveBelt repUserId={getAccountScope()?.asUserId || user.id} mine />}
 
       {/* TODAY — the numbers to act on first */}
       <TodayStrip scope="mine" />
@@ -329,12 +329,15 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
       </div>
 
 
-      {/* MY PIPELINE — every lead by stage (the home page's main thing) */}
+      {/* MY PIPELINE — every lead by stage (the home page's main thing).
+          Dec 31 2026 (Niko): inside a firm the pipeline board and callbacks live in Lead Organization; the Dashboard
+          links there instead of showing them twice. */}
+      {getAccountScope() ? <Reveal><LeadOrgShortcuts /></Reveal> : (
       <Reveal>
         <SectionCard title="My Pipeline" icon={Target} right={<Link to="/employee/leads" className="text-xs text-primary hover:underline">All my leads →</Link>}>
           <PipelineBoard scope="mine" />
         </SectionCard>
-      </Reveal>
+      </Reveal>)}
 
       {/* 0. YOUR FORMS — NewLight 5-form structure quick-links */}
       <Reveal><YourForms /></Reveal>
@@ -403,8 +406,8 @@ export function GenericPipelineDashboard({ section = "home" }: { section?: "home
       })()}
       </Reveal>
 
-      {/* CALLBACKS — scheduled call-backs with date & time, bottom of the home page */}
-      <Reveal><CallbacksSection /></Reveal>
+      {/* CALLBACKS — scheduled call-backs with date & time, bottom of the home page (firms: in Lead Organization → Follow-ups) */}
+      {!getAccountScope() && <Reveal><CallbacksSection /></Reveal>}
 
       </>}
 
@@ -631,3 +634,25 @@ const UpcomingPipelineCard = memo(function UpcomingPipelineCard({ rows }: { rows
       </SectionCard>
   );
 });
+
+/** Dec 31 2026 (Niko): inside a firm the Dashboard points to the salesperson's Lead Organization tabs. */
+function LeadOrgShortcuts() {
+  const items: [string, string, string][] = [
+    ["Pipeline", "/employee/lead-organization?tab=pipeline", "Your leads by stage"],
+    ["Follow-ups", "/employee/lead-organization?tab=followups", "Callbacks, outcomes to log, rebooks"],
+    ["My Meetings", "/employee/lead-organization?tab=meetings", "Everything you have booked"],
+    ["All my leads", "/employee/lead-organization?tab=table", "Search and sort every lead"],
+  ];
+  return (
+    <SectionCard title="Lead Organization" icon={Target}>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {items.map(([t, to, d]) => (
+          <Link key={t} to={to} className="rounded-lg border border-white/10 bg-white/[0.03] p-3 hover:bg-white/[0.06]">
+            <p className="text-sm font-semibold text-white">{t} →</p>
+            <p className="text-[11px] text-white/50">{d}</p>
+          </Link>
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
