@@ -9,6 +9,7 @@ import { Lock, ShieldAlert } from "lucide-react";
 const inputCls = "border-white/10 bg-white/[0.04] text-white";
 const sel = `w-full rounded-md border px-3 py-2 text-sm ${inputCls}`;
 
+import { CALL_APPS } from "@/lib/callApp";
 export function DialerSetupCard({ value, onChange, firmType, by }: { value: DialerSettings; onChange: (v: DialerSettings) => void; firmType: string; by: string }) {
   const [err, setErr] = useState<Record<string, string>>({});
   const up = (p: Partial<DialerSettings>) => onChange({ ...value, ...p });
@@ -41,6 +42,11 @@ export function DialerSetupCard({ value, onChange, firmType, by }: { value: Dial
             <option value="team" className="bg-[hsl(220,35%,12%)]">Every salesperson sees the whole team's leads</option>
           </select>
           <span className="mt-1 block text-[10.5px] text-white/40">Owners and managers always see everything. Unclaimed leads on a shared list stay visible so they can be claimed.</span></label>
+        <label className="text-xs text-white/60">Calls open in
+          <select className={sel} value={value.call_app || "phone"} onChange={(e) => up({ call_app: e.target.value as any })}>
+            {CALL_APPS.map((c) => <option key={c.k} value={c.k} className="bg-[hsl(220,35%,12%)]">{c.l}</option>)}
+          </select>
+          <span className="mt-1 block text-[10.5px] text-white/40">{CALL_APPS.find((c) => c.k === (value.call_app || "phone"))?.help} They can change it later on the Dialer ("Call with").</span></label>
         <label className="text-xs text-white/60">Speed goal (minutes to first call)
           <input type="number" min={1} max={120} className={sel} value={value.speed_goal_minutes} onChange={(e) => up({ speed_goal_minutes: Math.max(1, Number(e.target.value) || 5) })} /></label>
         <label className="text-xs text-white/60">Reassign if untouched after (minutes)

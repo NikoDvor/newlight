@@ -432,7 +432,9 @@ export default function FirmActivation() {
         const base = { client_id: id, calling_start: dl.calling_start, calling_end: dl.calling_end };
         // Keep what was set after activation (pool autopilot and its last run) when Form 4 is saved again.
         const { data: had } = await db.from("firm_compliance_settings").select("dialer_settings").eq("client_id", id).maybeSingle();
-        const keep = had?.dialer_settings?.autopilot ? { autopilot: had.dialer_settings.autopilot } : {};
+        // Keep what's set outside Form 4: autopilot, texting registration progress and the calling app (unless Form 4 picked one).
+        const hd = had?.dialer_settings || {};
+        const keep: Record<string, unknown> = { ...(hd.autopilot ? { autopilot: hd.autopilot } : {}), ...(hd.texting ? { texting: hd.texting } : {}), ...(!(dl as any).call_app && hd.call_app ? { call_app: hd.call_app } : {}) };
         const { error: de } = await db.from("firm_compliance_settings").upsert({ ...base, dialer_settings: { ...dl, ...keep } }, { onConflict: "client_id" });
         if (de) await db.from("firm_compliance_settings").upsert(base, { onConflict: "client_id" });
       }

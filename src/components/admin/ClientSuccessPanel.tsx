@@ -8,7 +8,7 @@ import { usd0 } from "@/lib/adSpend";
 const db = supabase as any;
 const box = "rounded-2xl border border-white/10 bg-white/[0.02] p-4";
 
-export function ClientSuccessPanel({ clientId, firmType }: { clientId: string; firmType?: string | null }) {
+export function ClientSuccessPanel({ clientId, firmType, inFirm }: { clientId: string; firmType?: string | null; inFirm?: boolean }) {
   const [s, setS] = useState<SuccessSummary | null>(null);
   const [book, setBook] = useState<{ candidates: number; firms: number; firmClients: number } | null>(null);
   const recruiter = firmType === "recruiter";
@@ -33,7 +33,7 @@ export function ClientSuccessPanel({ clientId, firmType }: { clientId: string; f
     <div className={box}>
       <div className="mb-3 flex flex-wrap items-baseline gap-2">
         <p className="text-xs font-bold uppercase tracking-wider text-white/70">Their results · placement fees</p>
-        <span className="text-[10px] text-white/40">Their own revenue from their own records. Not NewLight revenue.</span>
+        {!inFirm && <span className="text-[10px] text-white/40">Their own revenue from their own records. Not NewLight revenue.</span>}
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {[

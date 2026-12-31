@@ -3,6 +3,8 @@ import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RevenueByPeriod } from "@/components/pipeline/RevenueByPeriod";
 import { NEWLIGHT_INTERNAL_CLIENT_ID } from "@/lib/newlightInternal";
+import { getAccountScope } from "@/lib/accountScope";
+import { ClientSuccessPanel } from "@/components/admin/ClientSuccessPanel";
 
 const db = supabase as any;
 type R = Record<string, number>;
@@ -14,6 +16,15 @@ const usd = (n: number) => `$${Math.round(n || 0).toLocaleString()}`;
  * Sales Team → Commissions & Payouts.
  */
 export function StatisticsRevenue() {
+  // Dec 31 2026 (Niko): inside a firm account this tab shows the firm's own money (NewLight's revenue is never readable there).
+  const scope = getAccountScope();
+  if (scope) return scope.firmType === "recruiter"
+    ? <ClientSuccessPanel clientId={scope.clientId} firmType={scope.firmType} inFirm />
+    : <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 text-sm text-white/60">Wins and their value for the period you pick are in the trend above. Set what a new client is worth on AI Insights so the values fill in.</p>;
+  return <NewLightRevenue />;
+}
+
+function NewLightRevenue() {
   const [r, setR] = useState<R | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {

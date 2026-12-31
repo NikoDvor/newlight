@@ -21,6 +21,8 @@ export interface DialerSettings {
   record_calls: boolean;
   /** Dec 23 2026: calls from the browser (voice-call / voice-twiml) instead of the phone's own dialer. Needs a calling number. */
   in_app_calling?: boolean;
+  /** Dec 31 2026: which app phone numbers open in ("phone" default or "ringcentral"); see src/lib/callApp.ts. */
+  call_app?: "phone" | "ringcentral";
   /** Dec 26 2026 (Niko): AI call notes (summary, gatekeeper, money mentioned, opt-outs) on recorded calls 30s+. Off until the firm turns it on. */
   ai_recordings?: boolean;
   /** Dec 26 2026 (Niko): AI practice prospect + Practice Vault. Off until the firm turns it on; rounds per rep per day. */

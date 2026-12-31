@@ -11,11 +11,21 @@ export function LoxoConnectCard({ clientId, inputCls }: { clientId: string; inpu
   const [st, setSt] = useState<Status | null>(null);
   const [slug, setSlug] = useState(""); const [key, setKey] = useState(""); const [domain, setDomain] = useState("app.loxo.co");
   const [busy, setBusy] = useState(false);
+  // Dec 31 2026 (Niko): the app → Loxo direction (crm-hub). Add-only: new people/companies and activities, never edits.
+  const [send, setSend] = useState<{ push: boolean; waiting: number; recent: { action: string; ok: boolean; detail: string | null; created_at: string }[] } | null>(null);
+  const loadSend = async () => { const { data } = await supabase.functions.invoke("crm-hub", { body: { client_id: clientId, provider: "loxo", action: "status" } }); if ((data as any)?.ok) setSend(data as any); };
+  const setPush = async (on: boolean) => {
+    setBusy(true);
+    const { data, error } = await supabase.functions.invoke("crm-hub", { body: { client_id: clientId, provider: "loxo", action: "settings", push: on } });
+    setBusy(false);
+    if ((data as any)?.error || error) { toast.error((data as any)?.error || error?.message); return; }
+    toast.success(on ? "The app now sends its changes to Loxo" : "Sending to Loxo is off"); loadSend();
+  };
   const load = async () => {
     const { data } = await (supabase as any).rpc("firm_crm_connection_status", { p_client_id: clientId });
     setSt(((data || []) as Status[]).find((r) => r.provider === "loxo") || null);
   };
-  useEffect(() => { if (clientId) load(); }, [clientId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (clientId) { load(); loadSend(); } }, [clientId]); // eslint-disable-line react-hooks/exhaustive-deps
   const call = async (action: string, extra: Record<string, string> = {}) => {
     setBusy(true);
     const { data, error } = await supabase.functions.invoke("firm-crm-connect", { body: { client_id: clientId, provider: "loxo", action, ...extra } });
@@ -38,6 +48,13 @@ export function LoxoConnectCard({ clientId, inputCls }: { clientId: string; inpu
             <button type="button" disabled={busy} onClick={() => call("sync")} className="rounded-lg border border-white/15 px-2.5 py-1 text-xs text-white/85">Sync now</button>
             <button type="button" disabled={busy} onClick={() => call("disconnect")} className="rounded-lg border border-white/15 px-2.5 py-1 text-xs text-white/60">Disconnect</button>
           </div>
+          {send && (
+            <div className="mt-3 rounded-lg border border-white/10 p-2.5">
+              <label className="flex items-center gap-2 text-[12px] text-white/85"><input type="checkbox" checked={send.push} disabled={busy} onChange={(e) => setPush(e.target.checked)} /> Send the app's changes to Loxo</label>
+              <p className="mt-1 text-[11px] text-white/45">When a lead books a meeting, is won or is lost, the app files the person (and the hiring firm) in Loxo if they aren't there yet and logs what happened as a Loxo activity. Calls you log on those leads are added too. It only adds; it never changes or deletes anything in Loxo. Sends every 15 minutes.</p>
+              {send.push && <p className="mt-1 text-[11px] text-white/45">{send.waiting} waiting to send.{send.recent[0] ? ` Last: ${send.recent[0].action} · ${send.recent[0].ok ? "sent" : `failed (${send.recent[0].detail || "error"})`} · ${new Date(send.recent[0].created_at).toLocaleString()}` : ""}</p>}
+            </div>
+          )}
         </div>
       ) : (
         <div className="mt-2 grid gap-2 sm:grid-cols-3">
