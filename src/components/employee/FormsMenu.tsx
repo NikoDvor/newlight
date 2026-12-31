@@ -251,7 +251,7 @@ export function FormsBoard() {
   const scope = getAccountScope();
   const kinds = scope ? formKindsFor(scope.firmType) : [];
   const [forms, setForms] = useState<{ id: string; title: string; slug: string; kind: string }[]>([]);
-  const [hide, setHide] = useState(() => { try { return localStorage.getItem("nl-forms-board-hidden") === "1"; } catch { return false; } });
+  const [hide, setHide] = useState(() => { try { return localStorage.getItem("nl-forms-board-hidden") !== "0"; } catch { return true; } });
   useEffect(() => {
     if (!scope) return;
     (supabase as any).from("firm_forms").select("id, title, slug, kind").eq("active", true)
@@ -311,7 +311,7 @@ export function FormsBoard() {
 }
 
 /** Dec 30 2026 (Niko): the Dialer's "Booking link" button — the booking page (form 1): open it, copy it, email or text it. */
-export function BookingLinkButton() {
+export function BookingLinkButton({ withMeeting = false }: { withMeeting?: boolean } = {}) {
   const slug = useBookingSlug();
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const firm = !!getAccountScope();
@@ -321,7 +321,7 @@ export function BookingLinkButton() {
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" disabled={!url} className="inline-flex h-8 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-3 text-[12px] font-semibold text-white/80 hover:bg-white/[0.09] hover:text-white disabled:opacity-50">
-          <CalendarPlus className="h-3.5 w-3.5" /> Booking link <ChevronDown className="h-3 w-3 opacity-70" />
+          <CalendarPlus className="h-3.5 w-3.5" /> {withMeeting ? "Links" : "Booking link"} <ChevronDown className="h-3 w-3 opacity-70" />
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-[220px]">
@@ -330,6 +330,14 @@ export function BookingLinkButton() {
         <DropdownMenuItem onClick={() => copy(url, "Booking")}><Copy className="mr-2 h-4 w-4" /> Copy link</DropdownMenuItem>
         <DropdownMenuItem onClick={() => { window.location.href = `mailto:?subject=${encodeURIComponent("Book a time")}&body=${encodeURIComponent(`${msg}\n${url}`)}`; }}><Mail className="mr-2 h-4 w-4" /> Email it</DropdownMenuItem>
         <DropdownMenuItem onClick={() => { window.location.href = `sms:?&body=${encodeURIComponent(`${msg} ${url}`)}`; }}><MessageSquare className="mr-2 h-4 w-4" /> Text it</DropdownMenuItem>
+        {withMeeting && firm && url && (() => { const m = `${url}?kind=meeting`; const t = "Here's a link to pick a time to meet with me:"; return <>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel className="text-[11px] text-muted-foreground">Regular meeting (name, phone, email, notes, then a time)</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => window.open(m, "_blank", "noopener")}><CalendarPlus className="mr-2 h-4 w-4" /> Open it</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => copy(m, "Regular meeting")}><Copy className="mr-2 h-4 w-4" /> Copy link</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => { window.location.href = `mailto:?subject=${encodeURIComponent("Pick a time to meet")}&body=${encodeURIComponent(`${t}\n${m}`)}`; }}><Mail className="mr-2 h-4 w-4" /> Email it</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => { window.location.href = `sms:?&body=${encodeURIComponent(`${t} ${m}`)}`; }}><MessageSquare className="mr-2 h-4 w-4" /> Text it</DropdownMenuItem>
+        </>; })()}
       </DropdownMenuContent>
     </DropdownMenu>
   );

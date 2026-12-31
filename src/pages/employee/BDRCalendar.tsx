@@ -1,6 +1,7 @@
+import { getAccountScope } from "@/lib/accountScope";
 import { ClientVault } from "@/components/clients/ClientVault";
 import { useEffect, useMemo, useState, useCallback } from "react";
-import FormsMenu, { FormsBoard, ShareLinks } from "@/components/employee/FormsMenu";
+import FormsMenu, { BookingLinkButton, FormsBoard, ShareLinks } from "@/components/employee/FormsMenu";
 import { Loader2, ChevronLeft, ChevronRight, Plus, Link2, Copy, Check, X, Trash2, Settings, ExternalLink, ChevronDown, Share2, ClipboardList, FileSignature } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
@@ -287,7 +288,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {/* Forms: one small button with a dropdown of all four forms (Onboarding Prep (2)/3 ask which lead here). */}
-          <FormsMenu onManage={() => setShowShare(true)} className="h-8 px-3 text-[12px]" />
+          {!getAccountScope() && <FormsMenu onManage={() => setShowShare(true)} className="h-8 px-3 text-[12px]" />}
           <Button variant="ghost" size="icon" onClick={() => setShowSettings(true)}
             aria-label="Calendar settings"
             className="h-9 w-9 text-white/65 hover:text-white hover:bg-white/5 rounded-full">
@@ -319,10 +320,15 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
           }}><ChevronRight className="h-4 w-4" /></Button>
           <Button variant="ghost" size="sm" className="h-8 px-3 ml-1 text-white/70 text-xs rounded-full hover:text-white hover:bg-white/5" onClick={() => { const t = new Date(); setCursor(t); setSelectedDay(t); }}>Today</Button>
         </div>
-        <ViewSwitcher<"month" | "week"> value={view} onChange={setView} views={[
-          { key: "month", label: "Month" },
-          { key: "week", label: "Week" },
-        ]} />
+        {/* Dec 30 2026 (Niko): forms and booking links sit right next to the grid. */}
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {getAccountScope() && <FormsMenu onManage={() => setShowShare(true)} className="h-8 px-3 text-[12px] border-sky-400/40 bg-sky-400/10 text-white" />}
+          {getAccountScope() && <BookingLinkButton withMeeting />}
+          <ViewSwitcher<"month" | "week"> value={view} onChange={setView} views={[
+            { key: "month", label: "Month" },
+            { key: "week", label: "Week" },
+          ]} />
+        </div>
       </div>
 
       {view === "month" ? (
