@@ -12,6 +12,22 @@ import { runFirmStep } from "@/components/employee/FirmLeadSteps";
 import FirmFillForm from "@/components/employee/FirmFillForm";
 import { formKindsFor } from "@/lib/firmForms";
 
+/** Dec 30 2026 (Niko): Copy / Email / Text a form's link from the Forms menu. Email and Text open the person's own
+ *  mail app / Messages (to the lead when a lead is picked); the app sends nothing itself. */
+function SendIcons({ url, title, to }: { url: string; title: string; to?: { email?: string | null; phone?: string | null } | null }) {
+  const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
+  const msg = `Here's the link for "${title}":`;
+  const b = "rounded p-1 text-white/70 hover:bg-white/10 hover:text-white";
+  if (!url) return null;
+  return (
+    <span className="ml-2 flex shrink-0 items-center gap-0.5">
+      <button type="button" title="Copy link" className={b} onClick={(e) => { stop(e); copy(url, title); }}><Copy className="h-3.5 w-3.5" /></button>
+      <button type="button" title="Email it" className={b} onClick={(e) => { stop(e); window.location.href = `mailto:${encodeURIComponent(to?.email || "")}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`${msg}\n${url}`)}`; }}><Mail className="h-3.5 w-3.5" /></button>
+      <button type="button" title="Text it" className={b} onClick={(e) => { stop(e); const ph = String(to?.phone || "").replace(/[^\d+]/g, ""); window.location.href = `sms:${ph}?&body=${encodeURIComponent(`${msg} ${url}`)}`; }}><MessageSquare className="h-3.5 w-3.5" /></button>
+    </span>
+  );
+}
+
 export interface FormsLead { id: string; business_name?: string | null; owner_name?: string | null; phone?: string | null; email?: string | null; crm_deal_id?: string | null }
 
 /* The rep's booking slug, looked up once per page (the Dialer shows this menu on every row). */
@@ -118,8 +134,9 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
             <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className="h-3 w-3 opacity-70" />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align={align} side="bottom" avoidCollisions={false} className="max-h-[var(--radix-dropdown-menu-content-available-height,80vh)] min-w-[240px] max-w-[340px] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuContent align={align} side="bottom" avoidCollisions={false} className="max-h-[var(--radix-dropdown-menu-content-available-height,80vh)] min-w-[260px] max-w-[400px] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
           {lead?.business_name && <DropdownMenuLabel className="truncate text-[11px] text-muted-foreground">{lead.business_name}</DropdownMenuLabel>}
+          {firm && <p className="px-2 pb-1 text-[11px] text-muted-foreground">{lead ? "Tap a form to fill it for this person." : "Tap a form to open it."} Icons: copy link · email it · text it.</p>}
           {!firm && (
             <>
               {/* Dec 17 2026: the forms wizard — one form or several at once, with this lead's progress and skips. */}
@@ -129,8 +146,9 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
               <DropdownMenuSeparator />
             </>
           )}
-          <DropdownMenuItem onClick={() => openForm1(form1Url, lead)} disabled={!form1Url}>
-            <Users className="mr-2 h-4 w-4 shrink-0" /> {firm ? <span className="min-w-0"><span className="block text-[13px] font-medium">1 · Booking page (booking questions)</span>{infoOf("booking")?.moves && <span className="block text-[11px] text-muted-foreground">{infoOf("booking")!.moves}</span>}</span> : "Discovery Meeting (1)"}
+          <DropdownMenuItem onClick={() => openForm1(form1Url, lead)} disabled={!form1Url} className={firm ? "items-start" : ""}>
+            <Users className="mr-2 h-4 w-4 shrink-0" /> {firm ? <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">1 · Booking page (booking questions)</span>{infoOf("booking")?.moves && <span className="block text-[11px] text-muted-foreground">{infoOf("booking")!.moves}</span>}</span> : "Discovery Meeting (1)"}
+            {firm && <SendIcons url={form1Url} title="Book a time" to={lead} />}
           </DropdownMenuItem>
           {firm ? (lead && <>
             <DropdownMenuItem onClick={firmStep("forward")}><ClipboardCheck className="mr-2 h-4 w-4" /> Moved forward</DropdownMenuItem>
@@ -166,7 +184,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
                       onClick={() => { if (lead) { setFillKind(f.kind); setFillOpen(true); } else window.open(`${origin}/f/${f.slug}`, "_blank", "noopener"); }}>
                       <FileText className="mr-2 mt-0.5 h-4 w-4 shrink-0" />
                       <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{num ? `${num} · ` : ""}{f.title}</span>{i?.moves && <span className="block text-[11px] text-muted-foreground">{i.moves}</span>}</span>
-                      {!lead && <button type="button" title="Copy link" onClick={(e) => { e.stopPropagation(); e.preventDefault(); copy(`${origin}/f/${f.slug}`, f.title); }} className="ml-2 rounded p-1 hover:bg-white/10"><Copy className="h-3.5 w-3.5" /></button>}
+                      <SendIcons url={`${origin}/f/${f.slug}`} title={f.title} to={lead} />
                     </DropdownMenuItem>
                   ); })}
                 </div>
