@@ -73,7 +73,9 @@ export function salesWords(text: string, firmType?: string | null): string {
     .replace(/\bCLOSING\b/g, w.second.toUpperCase()).replace(/\bClosing\b/g, cap(w.second)).replace(/\bclosing stage\b/g, `${low(w.second)} stage`)
     .replace(/\bACTIVATED\b/g, "ONBOARDED").replace(/\bActivated\b/g, "Onboarded")
     // RIAs and hybrids have a real Discovery meeting in their own steps; keep the word for them.
-    .replace(/\bDISCOVERY\b/g, w.keepDiscovery ? "DISCOVERY" : w.first.toUpperCase()).replace(/\bDiscovery\b/g, w.keepDiscovery ? "Discovery" : w.first);
+    .replace(/\bDISCOVERY\b/g, w.keepDiscovery ? "DISCOVERY" : w.first.toUpperCase()).replace(/\bDiscovery\b/g, w.keepDiscovery ? "Discovery" : w.first)
+    // Dec 31 2026: "a first meeting" became "a intro call".
+    .replace(/\b([Aa]) (intro|Intro|INTRO)\b/g, "$1n $2");
 }
 
 /** Keeps every text node under `root` in firm words while it is on screen. Returns a stop function.

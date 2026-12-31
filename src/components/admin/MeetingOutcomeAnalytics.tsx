@@ -43,7 +43,7 @@ const reasonLabel = (k: string) => lostReasonLabel(k);
 // Dec 31 2026: the reasons this account offers (a recruiter's hiring-firm and advisor lists, else NewLight's), in order.
 const reasonKeys = (): string[] => {
   const ft = getAccountScope()?.firmType;
-  return ft === "recruiter" ? Array.from(new Set([...Object.keys(lostReasonsFor(ft, "firm")), ...Object.keys(lostReasonsFor(ft, "candidate"))])) : Object.keys(LOST_REASONS);
+  return ft === "recruiter" ? Array.from(new Set([...Object.keys(lostReasonsFor(ft, "firm")), ...Object.keys(lostReasonsFor(ft, "candidate"))])) : ft && ft !== "agency" ? Object.keys(lostReasonsFor(ft, "firm")) : Object.keys(LOST_REASONS);
 };
 
 async function pageAll<T>(build: (from: number, to: number) => any): Promise<T[]> {
