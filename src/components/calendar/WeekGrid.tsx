@@ -112,8 +112,10 @@ export function WeekGrid({
               className={cn(
                 "min-h-11 flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 py-2 rounded-xl transition-colors",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                // Dec 31 2026: the page's solid box backing covers bg-primary on dark pages, so the picked day uses a
+                // tinted fill with white text (dark text vanished on it).
                 isSelected
-                  ? "bg-primary text-primary-foreground"
+                  ? "bg-[hsla(211,96%,60%,.28)] text-white"
                   : "bg-card/70 hover:bg-[hsla(var(--foreground)/0.04)]",
               )}
               style={{
@@ -126,7 +128,7 @@ export function WeekGrid({
               <span
                 className={cn(
                   "text-[10px] uppercase tracking-wider font-semibold leading-none",
-                  isSelected ? "text-primary-foreground/80" : "text-muted-foreground",
+                  isSelected ? "text-white/80" : "text-muted-foreground",
                 )}
               >
                 {DOW_SHORT[d.getDay()]}
@@ -135,7 +137,7 @@ export function WeekGrid({
                 className={cn(
                   "text-base font-bold tabular-nums leading-none",
                   isSelected
-                    ? "text-primary-foreground"
+                    ? "text-white"
                     : isToday
                       ? "text-primary"
                       : "text-foreground",
