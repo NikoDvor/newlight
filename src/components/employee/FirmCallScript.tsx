@@ -11,9 +11,10 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { defaultTemplate } from "@/lib/firmWorkspace";
+import { bookingUrl } from "@/lib/firmDialerExtras";
 import { useFirmSession } from "@/lib/firmTeam";
 import { isSalesperson } from "@/lib/firmModules";
-import { cleanLines, firmScriptTabs, frontDeskNote, OWN_SCRIPT_FIELDS, withOwnScript, type OwnScript } from "@/lib/firmScripts";
+import { fillScriptBlanks, cleanLines, firmScriptTabs, frontDeskNote, OWN_SCRIPT_FIELDS, withOwnScript, type OwnScript } from "@/lib/firmScripts";
 
 const db = supabase as any;
 
@@ -29,6 +30,21 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // Dec 31 2026 (Niko): the rep's own booking link, name and firm fill [Booking link], [Your name], [Firm name].
+  const [fill, setFill] = useState<{ booking: string | null; me: string | null; firm: string | null }>({ booking: null, me: null, firm: null });
+  useEffect(() => {
+    if (!open || !scope?.clientId) return;
+    (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      const who = scope.asUserId || user?.id;
+      if (!who) return;
+      const [{ data: cal }, { data: m }] = await Promise.all([
+        db.from("firm_bdr_calendars").select("id, booking_slug").eq("client_id", scope.clientId).eq("user_id", who).order("created_at").limit(1).maybeSingle(),
+        db.from("firm_team_members").select("full_name").eq("client_id", scope.clientId).eq("user_id", who).neq("status", "removed").maybeSingle(),
+      ]);
+      setFill({ booking: bookingUrl(window.location.origin, cal), me: (m?.full_name || "").split(" ")[0] || null, firm: (scope.name || "").replace(/\s*[·(].*$/, "") || null });
+    })();
+  }, [open, scope?.clientId, scope?.asUserId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open || !scope?.clientId) return;
     db.from("firm_templates").select("kind, content").eq("client_id", scope.clientId).in("kind", ["booking_questions", "objections", "scripts", "call_script"])
@@ -104,7 +120,7 @@ export function FirmCallScript({ hasBusinessLeads }: { hasBusinessLeads: boolean
                 ))}
               </div>
               <ol className="mt-4 space-y-3">
-                {cur.lines.map((l, i) => <li key={i} className="whitespace-pre-wrap rounded-lg border border-white/10 bg-white/[0.03] p-3 text-sm leading-relaxed text-white/85">{l}</li>)}
+                {cur.lines.map((l, i) => <li key={i} className="whitespace-pre-wrap rounded-lg border border-white/10 bg-white/[0.03] p-3 text-sm leading-relaxed text-white/85">{fillScriptBlanks(l, fill)}</li>)}
               </ol>
               {!hasBusinessLeads && cur.key === "front" && <p className="mt-4 text-[11px] text-white/40">{frontDeskNote}</p>}
               <p className="mt-2 text-[11px] text-white/40">{canEdit ? "Tap Edit script to write your own. Your team sees it here." : "Your manager writes this script."}</p>

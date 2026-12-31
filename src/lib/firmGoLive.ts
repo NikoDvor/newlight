@@ -1,3 +1,4 @@
+import { inviteRoleFor, memberTitle } from "@/lib/firmTeam";
 // Activation Meeting (4) starts from a won client and finishes the job (Dec 16 2026).
 //  - activationQueue: which client records Activation Meeting (4) may open (paid + signed and not yet live first, then real
 //    client records set up by hand with no deal, such as Squarely; never a Discovery Meeting (1) prospect workspace). Pure; tested in
@@ -86,6 +87,8 @@ export interface GoLiveReport {
   bookingUrl: string | null;
   welcome: "sent" | "already" | "skipped" | "failed";
   welcomeDetail?: string;
+  /** Dec 31 2026 (Niko): the rest of the team gets their sign-in invite at go-live too. */
+  team?: { sent: number; already: number; failed: string[] };
 }
 
 export async function goLive(a: { clientId: string; ownerName: string; ownerEmail: string; ownerPhone: string; ownerRole: string; timezone?: string | null; origin: string }): Promise<GoLiveReport> {
@@ -134,6 +137,27 @@ export async function goLive(a: { clientId: string; ownerName: string; ownerEmai
     if (error || data?.error) { r.welcome = "failed"; r.welcomeDetail = data?.error || error?.message; }
     else r.welcome = data?.sent ? "sent" : data?.skipped === "already sent" ? "already" : data?.status === "failed" ? "failed" : "skipped";
     if (r.welcome === "failed" && !r.welcomeDetail) r.welcomeDetail = data?.detail;
+  }
+
+  // 5. Dec 31 2026 (Niko): everyone else on the team from Activation Meeting (4) gets their sign-in invite now,
+  //    instead of someone pressing "Invite their team". Safe to repeat: already-invited people are skipped.
+  if (r.invite === "sent" || r.invite === "already") {
+    const t = { sent: 0, already: 0, failed: [] as string[] };
+    const { data: members } = await db.from("firm_team_members").select("id, email, full_name, title, position, phone, status, user_id, sells")
+      .eq("client_id", a.clientId).neq("status", "removed");
+    for (const m of (members || []) as any[]) {
+      if (!m.email || String(m.email).toLowerCase() === String(a.ownerEmail || "").trim().toLowerCase()) continue;
+      if (["invited", "active"].includes(m.status) && m.user_id) { t.already++; continue; }
+      const { data, error } = await supabase.functions.invoke("invite-user", {
+        body: { email: m.email, role: inviteRoleFor(m.position), full_name: m.full_name || undefined, position: memberTitle(m), phone: m.phone || undefined, client_id: a.clientId },
+      });
+      if (error || data?.error || data?.invite_email_sent === false) { t.failed.push(m.full_name || m.email); if (error || data?.error) continue; }
+      else t.sent++;
+      const uid = data?.user_id || m.user_id || null;
+      await db.from("firm_team_members").update({ status: m.status === "active" ? "active" : "invited", invited_at: new Date().toISOString(), user_id: uid, updated_at: new Date().toISOString() }).eq("id", m.id);
+      await calendarForInvitee(m.position, uid, m.full_name || m.email, !!m.sells);
+    }
+    r.team = t;
   }
   return r;
 }

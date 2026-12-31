@@ -28,3 +28,11 @@ describe("belt walk-throughs", () => {
     expect(goPath("forms", "admin")).toBe("/admin/forms-wizard");
   });
 });
+
+import { NEWLIGHT_WALKS, RECRUITER_WALKS } from "@/lib/beltWalksData";
+describe("hand-written walks", () => {
+  it("cover every NewLight and recruiter step", () => {
+    for (const s of PIPELINE) expect(NEWLIGHT_WALKS[s.id]?.steps.length, s.id).toBeGreaterThanOrEqual(2);
+    for (const s of RECRUITER_PIPELINE) expect(RECRUITER_WALKS[s.id]?.steps.length, s.id).toBeGreaterThanOrEqual(2);
+  });
+});
