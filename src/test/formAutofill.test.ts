@@ -63,3 +63,22 @@ describe("booking form autofill (Dec 30 2026)", () => {
     expect(a["When did the last person leave?"]).toBeUndefined();
   });
 });
+
+describe("firm type and seat age (Dec 31 2026)", () => {
+  it("maps AdvizorPro firm types in any case to the form's choices", async () => {
+    const { firmTypeChoice } = await import("@/lib/formAutofill");
+    expect(firmTypeChoice("RIA")).toBe("RIA");
+    expect(firmTypeChoice("Hybrid RIA")).toBe("Hybrid RIA");
+    expect(firmTypeChoice("Broker-Dealer")).toBe("Broker-dealer / IBD");
+    expect(firmTypeChoice("ria")).toBe("RIA");
+    expect(firmTypeChoice("Insurance agency")).toBeNull();
+  });
+  it("turns the last departure into how long the seat has been open", async () => {
+    const { openFor } = await import("@/lib/formAutofill");
+    const now = new Date("2026-12-31T12:00:00");
+    expect(openFor("2026-12-23", now)).toBe("Under 30 days");
+    expect(openFor("2026-11-01", now)).toBe("1–3 months");
+    expect(openFor("2026-06-01", now)).toBe("Over 3 months");
+    expect(openFor(null, now)).toBeNull();
+  });
+});

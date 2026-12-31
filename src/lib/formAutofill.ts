@@ -9,6 +9,27 @@ export interface AutofillLead { business_name?: string | null; owner_name?: stri
 export interface AutofillSignal { type: string; label?: string | null; date?: string | null; source?: string | null }
 
 const FIRM_TYPE: Record<string, string> = { ria: "RIA", hybrid: "Hybrid RIA", family_office: "Multi-family office", mfo: "Multi-family office", bd: "Broker-dealer / IBD", ibd: "Broker-dealer / IBD", wirehouse: "Wirehouse", bank: "Bank or trust" };
+// Dec 31 2026: AdvizorPro sends "RIA", "Hybrid RIA", "Broker-Dealer"… (any case); map to the form's choices.
+export function firmTypeChoice(v?: string | null): string | null {
+  if (!v) return null;
+  const t = String(v).trim();
+  const k = t.toLowerCase();
+  if (FIRM_TYPE[k.replace(/[^a-z]+/g, "_")]) return FIRM_TYPE[k.replace(/[^a-z]+/g, "_")];
+  if (/hybrid/.test(k)) return "Hybrid RIA";
+  if (/family/.test(k)) return "Multi-family office";
+  if (/wire/.test(k)) return "Wirehouse";
+  if (/broker|\bibd\b|\bbd\b|dealer/.test(k)) return "Broker-dealer / IBD";
+  if (/bank|trust/.test(k)) return "Bank or trust";
+  if (/\bria\b|adviser|advisor/.test(k)) return "RIA";
+  return null;
+}
+/** "How long has the seat been open?" from the date the last person left. */
+export function openFor(leftOn?: string | null, now = new Date()): string | null {
+  if (!leftOn) return null;
+  const days = (now.getTime() - new Date(`${leftOn}T12:00:00`).getTime()) / 86400000;
+  if (!(days >= 0)) return null;
+  return days < 30 ? "Under 30 days" : days <= 92 ? "1–3 months" : "Over 3 months";
+}
 const aumRange = (n?: number) => (typeof n !== "number" ? null : n < 250e6 ? "Under $250M" : n < 1e9 ? "$250M–$1B" : n < 5e9 ? "$1B–$5B" : n < 25e9 ? "$5B–$25B" : "Over $25B");
 const bookRange = (n?: number) => (typeof n !== "number" ? null : n < 50e6 ? "Under $50M" : n < 100e6 ? "$50M–$100M" : n < 250e6 ? "$100M–$250M" : n < 500e6 ? "$250M–$500M" : n < 1e9 ? "$500M–$1B" : "Over $1B");
 const day = (iso?: string | null) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : null);
@@ -52,10 +73,11 @@ export function leadAnswers(lead: AutofillLead, sd: SignalDetail | null, signals
     put("Why is it open?", w.choice);
     put("What happened (details)", w.detail);
     put("When did the last person leave?", w.leftOn);
+    put("How long has the seat been open?", openFor(w.leftOn));
   }
   // Dec 30 2026 (Niko): "What happened (details)" is archived; the lead's why-now lines go into Additional notes instead.
   put("Additional notes", (lead.why_now || "").trim() || w?.detail || null);
-  put("Firm type", f?.firm_type ? FIRM_TYPE[f.firm_type] || null : null);
+  put("Firm type", firmTypeChoice(f?.firm_type));
   put("Firm AUM", aumRange(f?.aum));
   put("Custodian(s)", (f?.custodians || []).map((c) => c.trim()));
   return out;

@@ -214,6 +214,10 @@ const RECRUITER_FORMS: Record<FormKind, FormTemplate> = {
       f("Broker Protocol member?", "select", { options: ["Yes", "No", "Not sure"] }),
       h("The seat"),
       f("Role", "select", { required: true, options: ADVISOR_ROLES }), f("Number of openings", "number"),
+      // Dec 31 2026 (Mike's notes): same questions as the booking form, so they carry over (or fill from the lead).
+      f("Title of the role they're filling", "text", { help: "The exact title on their side." }),
+      f("Why is it open?", "select", { options: ["Someone left", "New seat (growth)", "Replacing a poor fit", "Succession / retirement", "Other"] }),
+      f("When did the last person leave?", "date", { help: "Leave blank for a new seat." }),
       f("Office location(s)", "text"), f("Work setting", "select", { options: ["In office", "Hybrid", "Remote"] }),
       f("Must-have licenses and designations", "multiselect", { options: LICENSES }),
       f("Must-have experience", "textarea", { required: true, help: "Skills and track record only. Don't include age, gender, race, religion, disability or other protected traits." }),

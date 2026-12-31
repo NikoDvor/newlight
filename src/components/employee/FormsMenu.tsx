@@ -415,6 +415,14 @@ function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, o
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [helpRow, setHelpRow] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  // On a lead, show only that lead's path (candidates → advisor path; hiring firms → hiring firm path).
+  const [leadSide, setLeadSide] = useState<"firm" | "candidate" | null>(null);
+  useEffect(() => {
+    setLeadSide(null);
+    if (!lead?.id || !recruiter) return;
+    (supabase as any).from("nl_bdr_leads").select("signal_lane").eq("id", lead.id).maybeSingle()
+      .then(({ data }: any) => setLeadSide(data?.signal_lane === "candidate" ? "candidate" : "firm"), () => {});
+  }, [lead?.id, recruiter]);
   // Height is set once when it opens: everything that fits below the button, so the panel itself scrolls (no JS while
   // the page scrolls — that's what made the old menu shake).
   const [panelH, setPanelH] = useState(520);
@@ -454,6 +462,7 @@ function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, o
     ] },
   ];
 
+  const shown = leadSide ? groups.filter((g) => g.label === "Other forms" || (leadSide === "firm" ? g.label === "Hiring firm path" : g.label === "Advisor path")) : groups;
   const act = "inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/85 hover:bg-white/10 hover:text-white disabled:opacity-40";
   const mail = (r: Row) => { window.location.href = `mailto:${encodeURIComponent(lead?.email || "")}?subject=${encodeURIComponent(r.send)}&body=${encodeURIComponent(`Here's the link for "${r.send}":\n${r.url}`)}`; };
   const sms = (r: Row) => { const ph = String(lead?.phone || "").replace(/[^\d+]/g, ""); window.location.href = `sms:${ph}?&body=${encodeURIComponent(`Here's the link for "${r.send}": ${r.url}`)}`; };
@@ -502,7 +511,7 @@ function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, o
             {lead?.business_name && <p className="truncate px-2 pt-1 text-[11px] font-semibold text-white/60">{lead.business_name}</p>}
             <p className="px-2 pb-1.5 pt-1 text-[11px] text-white/45">Tap a form for {lead ? "fill it, " : ""}open, copy, email or text. <span className="font-bold">?</span> says what it does.</p>
             <RowView r={meeting} />
-            {groups.map((g) => (
+            {shown.map((g) => (
               <div key={g.label} className="mt-1 border-t border-white/10 pt-1.5">
                 <p className="flex items-center gap-2 px-2 pb-1 text-[11px] font-semibold text-white/55"><span className={`h-2 w-2 rounded-full ${g.dot}`} />{g.label}</p>
                 <div className="ml-2 border-l border-white/10 pl-1">{g.rows.map((r) => <RowView key={r.key} r={r} />)}</div>
