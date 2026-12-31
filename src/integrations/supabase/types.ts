@@ -16613,6 +16613,7 @@ export type Database = {
           remind_at: string | null
           reminded_at: string | null
           source: string
+          support_request_id: string | null
           template_id: string | null
           title: string
           updated_at: string
@@ -16634,6 +16635,7 @@ export type Database = {
           remind_at?: string | null
           reminded_at?: string | null
           source?: string
+          support_request_id?: string | null
           template_id?: string | null
           title: string
           updated_at?: string
@@ -16654,6 +16656,7 @@ export type Database = {
           remind_at?: string | null
           reminded_at?: string | null
           source?: string
+          support_request_id?: string | null
           template_id?: string | null
           title?: string
           updated_at?: string
@@ -16661,6 +16664,13 @@ export type Database = {
           user_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "nl_todos_support_request_id_fkey"
+            columns: ["support_request_id"]
+            isOneToOne: false
+            referencedRelation: "support_requests"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "nl_todos_template_id_fkey"
             columns: ["template_id"]
@@ -20450,6 +20460,7 @@ export type Database = {
       support_requests: {
         Row: {
           alerted_at: string | null
+          area: string | null
           build: string | null
           client_id: string | null
           created_at: string
@@ -20462,13 +20473,16 @@ export type Database = {
           replied_at: string | null
           replied_by: string | null
           reply: string | null
+          request_type: string | null
           status: string
           updated_at: string
+          urgency: string
           user_id: string
         }
         ComputedFields: never
         Insert: {
           alerted_at?: string | null
+          area?: string | null
           build?: string | null
           client_id?: string | null
           created_at?: string
@@ -20481,12 +20495,15 @@ export type Database = {
           replied_at?: string | null
           replied_by?: string | null
           reply?: string | null
+          request_type?: string | null
           status?: string
           updated_at?: string
+          urgency?: string
           user_id?: string
         }
         Update: {
           alerted_at?: string | null
+          area?: string | null
           build?: string | null
           client_id?: string | null
           created_at?: string
@@ -20499,8 +20516,10 @@ export type Database = {
           replied_at?: string | null
           replied_by?: string | null
           reply?: string | null
+          request_type?: string | null
           status?: string
           updated_at?: string
+          urgency?: string
           user_id?: string
         }
         Relationships: [
@@ -23491,6 +23510,18 @@ export type Database = {
       }
       firm_public_book_answers: {
         Args: { _answers: Json; _event_id: string }
+        Returns: string
+      }
+      firm_public_book_general: {
+        Args: {
+          _email: string
+          _first: string
+          _last: string
+          _notes: string
+          _phone: string
+          _slug_or_id: string
+          _starts_at: string
+        }
         Returns: string
       }
       firm_reassign_leads: {

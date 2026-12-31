@@ -24,7 +24,9 @@ export async function syncLoxoNames(sb: any, conn: { client_id: string; token: s
         status = `loxo ${kind} ${res.status}`; break;
       }
       const body = await res.json().catch(() => ({}));
-      const rows = pageItems(body, kind).map(kind === "people" ? personRow : companyRow).filter(Boolean)
+      const rows = pageItems(body, kind)
+        .map((item: any) => (kind === "people" ? personRow(item) : companyRow(item)))
+        .filter(Boolean)
         .map((r: any) => ({ ...r, client_id: conn.client_id, provider: "loxo", synced_at: new Date().toISOString() }));
       if (rows.length) {
         const { error } = await sb.from("firm_crm_names").upsert(rows, { onConflict: "client_id,provider,kind,external_id" });
