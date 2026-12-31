@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, ExternalLink, RotateCcw, Inbox, Eye, Pencil } from "lucide-react";
+import { Copy, ExternalLink, RotateCcw, Inbox, Eye, Pencil, Lock, MessageSquarePlus } from "lucide-react";
+import { getAccountScope } from "@/lib/accountScope";
+import { openRequestChange } from "@/components/support/SupportButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
@@ -16,17 +18,22 @@ interface Sub { id: string; form_id: string; contact_name: string | null; email:
 
 export default function FirmForms() {
   const { firm } = useFirm();
-  const { user } = useWorkspace();
+  const { user, isAdmin } = useWorkspace();
+  // Dec 30 2026 (Niko): firms can't edit their forms (renaming a question can quietly stop auto-fill and carry-over).
+  // Only NewLight edits them — an admin, or staff managing the account. Firm people see the preview and send
+  // "Request a change" instead.
+  const canEdit = isAdmin || !!getAccountScope()?.asUserId;
   const [kind, setKind] = useState<AnyFormKind>("booking");
   const [rows, setRows] = useState<FormRow[] | null>(null);
   const [missing, setMissing] = useState(false);
   const [draft, setDraft] = useState<{ title: string; intro: string; fields: FormField[] } | null>(null);
   const [subs, setSubs] = useState<Sub[]>([]);
   const [saving, setSaving] = useState(false);
-  const [preview, setPreview] = useState(false);
+  const [previewPick, setPreview] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [meetSlug, setMeetSlug] = useState<string | null>(null);
   const kinds = formKindsFor(firm.firm_type);
+  const preview = previewPick || !canEdit;
 
   const load = useCallback(async () => {
     const { data, error } = await db.from("firm_forms").select("*").eq("client_id", firm.id);
@@ -129,13 +136,20 @@ export default function FirmForms() {
       )}
       {draft && (
         <div className={`${card} p-5`}>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+          {!canEdit && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2">
+              <Lock className="h-4 w-4 text-white/50" />
+              <span className="flex-1 text-xs text-white/70">Your marketing team edits your forms, so the questions keep filling in from your leads. Want a question changed, removed or added?</span>
+              <Button size="sm" className="bg-[hsl(211,96%,55%)]" onClick={() => openRequestChange({ area: `Forms → ${draft.title}`, type: "change" })}><MessageSquarePlus className="h-3.5 w-3.5 mr-1" /> Request a change</Button>
+            </div>
+          )}
+          {canEdit && <div className="mb-3 flex flex-wrap items-center gap-2">
             <div className="inline-flex rounded-lg border border-white/10 p-0.5">
               <button onClick={() => setPreview(false)} className={`flex items-center gap-1 rounded-md px-3 py-1 text-xs ${!preview ? "bg-white/15 text-white" : "text-white/55"}`}><Pencil className="h-3 w-3" /> Edit</button>
               <button onClick={() => setPreview(true)} className={`flex items-center gap-1 rounded-md px-3 py-1 text-xs ${preview ? "bg-white/15 text-white" : "text-white/55"}`}><Eye className="h-3 w-3" /> Preview</button>
             </div>
             <span className="text-[11px] text-white/45">{preview ? "What the other person sees." : "Name, email and phone are always asked first, so you don't need to add them."}</span>
-          </div>
+          </div>}
           {preview ? (
             <div data-no-backing style={{ textShadow: "none" }}><div className="rounded-xl bg-white p-5 text-slate-900">
               <p className="text-lg font-bold">{draft.title}</p>
@@ -154,11 +168,11 @@ export default function FirmForms() {
               <FormFieldsEditor fields={draft.fields} twoPath={firm.firm_type === "recruiter" && kind === "booking"} onChange={(fields) => edit({ ...draft, fields })} />
             </>
           )}
-          <div className="sticky bottom-0 mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-[hsla(218,42%,9%,.95)] py-2">
+          {canEdit && <div className="sticky bottom-0 mt-4 flex flex-wrap items-center gap-2 rounded-lg bg-[hsla(218,42%,9%,.95)] py-2">
             <Button onClick={save} disabled={saving || (!dirty && !!row)} className="bg-[hsl(211,96%,55%)]">{saving ? "Saving…" : row ? "Save" : "Save and publish"}</Button>
             <span className={`text-[11px] ${dirty ? "text-amber-200" : "text-white/40"}`}>{dirty ? "Changes not saved yet" : row ? "All changes saved" : "Not published yet"}</span>
             <Button variant="ghost" className="ml-auto text-white/50" onClick={() => { if (!window.confirm("Go back to the original questions? Your edits on this form are replaced (until you Save, nothing changes).")) return; const t = anyFormTemplate(firm.firm_type, kind); edit({ title: t.title, intro: t.intro, fields: t.fields }); }}><RotateCcw className="h-3.5 w-3.5 mr-1" /> Start over from the template</Button>
-          </div>
+          </div>}
         </div>
       )}
       <div className={`${card} p-5 mt-4`}>

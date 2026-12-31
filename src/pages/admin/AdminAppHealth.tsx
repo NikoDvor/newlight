@@ -14,7 +14,7 @@ const ago = (iso: string) => {
   const m = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
   return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ago` : `${Math.floor(m / 1440)}d ago`;
 };
-interface Req { id: string; client_id: string | null; name: string | null; email: string | null; kind: string; message: string; page_url: string | null; status: string; reply: string | null; created_at: string }
+interface Req { urgency?: string | null; request_type?: string | null; area?: string | null; id: string; client_id: string | null; name: string | null; email: string | null; kind: string; message: string; page_url: string | null; status: string; reply: string | null; created_at: string }
 interface Err { id: string; message: string; stack: string | null; url: string | null; build: string | null; client_id: string | null; count: number; first_seen: string; last_seen: string; resolved_at: string | null }
 
 export default function AdminAppHealth() {
@@ -82,6 +82,8 @@ export default function AdminAppHealth() {
               <div key={r.id} className="rounded-2xl border border-white/10 p-4" style={card}>
                 <div className="flex flex-wrap items-baseline gap-x-2 text-xs">
                   <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${r.kind === "problem" ? "bg-red-500/15 text-red-300" : r.kind === "request" ? "bg-amber-400/15 text-amber-200" : "bg-sky-400/15 text-sky-200"}`}>{r.kind}</span>
+                  {r.urgency && r.urgency !== "normal" && <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${r.urgency === "critical" ? "bg-red-600/30 text-red-100" : r.urgency === "urgent" ? "bg-orange-500/25 text-orange-100" : "bg-white/10 text-white/60"}`}>{r.urgency}</span>}
+                  {(r.request_type || r.area) && <span className="text-[11px] text-white/55">{[r.request_type, r.area].filter(Boolean).join(" · ")}</span>}
                   <span className="font-semibold text-white">{r.name || r.email}</span>
                   <span className="text-white/45">{r.client_id ? firms[r.client_id] || "Firm" : "NewLight"} · {ago(r.created_at)}{r.page_url ? ` · ${r.page_url}` : ""}</span>
                   <span className="ml-auto text-white/40">{r.status}</span>
