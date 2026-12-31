@@ -366,7 +366,7 @@ export default function FirmActivation() {
       // Dec 31 2026 (Mike activation): the owner's own row — room, calendar, phone, and whether he works leads.
       if (/\S+@\S+\.\S+/.test(ownerEmail)) {
         const oRoom = (s.owner_room || "").trim(), oCal = cleanCalendarLink(s.owner_calendar || "");
-        const patch: Record<string, unknown> = { sells: s.owner_sells ?? s.team.length === 0 };
+        const patch: Record<string, unknown> = { sells: s.owner_sells ?? true };
         if (oRoom && /^https:\/\//i.test(oRoom)) patch.meeting_room_url = oRoom;
         if (oCal) patch.calendar_ics_url = oCal;
         if (s.owner_phone?.trim()) patch.phone = s.owner_phone.trim();
@@ -730,7 +730,7 @@ export default function FirmActivation() {
               <div className="grid gap-2 sm:grid-cols-3">
                 <Input className={inputCls} placeholder="Owner's meeting room link (Zoom / Teams)" value={s.owner_room || ""} onChange={(e) => set("owner_room", e.target.value)} />
                 <Input className={inputCls} placeholder="Owner's calendar link (Google / Outlook / iCloud .ics)" value={s.owner_calendar || ""} onChange={(e) => set("owner_calendar", e.target.value)} />
-                <label className="flex items-center gap-2 text-xs text-white/80"><input type="checkbox" checked={s.owner_sells ?? s.team.length === 0} onChange={(e) => set("owner_sells", e.target.checked)} /> Owner also works leads (Dialer, My Leads)</label>
+                <label className="flex items-center gap-2 text-xs text-white/80"><input type="checkbox" checked={s.owner_sells ?? true} onChange={(e) => set("owner_sells", e.target.checked)} /> Owner also works leads (Dialer, My Leads)</label>
               </div>
               {s.owner_room && !/^https:\/\//i.test(s.owner_room.trim()) && <p className="mt-2 text-[11px] text-amber-300">The meeting room link must start with https://</p>}
               {s.owner_calendar && !cleanCalendarLink(s.owner_calendar) && <p className="mt-2 text-[11px] text-amber-300">That calendar link isn't an https:// or webcal:// address.</p>}
@@ -762,7 +762,7 @@ export default function FirmActivation() {
                 );
               })}
             </div>
-            <Button size="sm" variant="outline" className="mt-3 border-white/15 bg-transparent text-white" onClick={() => set("team", [...s.team, { name: "", email: "", role: rolesFor(s.firm_type)[0], license: "", states: "", pay_type: PAY_TYPES[0], pay_amount: "", notes: "" }])}><Plus className="h-3.5 w-3.5 mr-1" /> Add person</Button>
+            <Button size="sm" variant="outline" className="mt-3 border-white/15 bg-transparent text-white" onClick={() => set("team", [...s.team, { name: "", email: "", role: rolesFor(s.firm_type).find((r) => !/owner/i.test(r)) || rolesFor(s.firm_type)[0], license: "", states: "", pay_type: PAY_TYPES[0], pay_amount: "", notes: "" }])}><Plus className="h-3.5 w-3.5 mr-1" /> Add person</Button>
             <div className="mt-4 max-w-sm"><Field label="Who approves payouts"><Input className={inputCls} value={s.payout_approver} onChange={(e) => set("payout_approver", e.target.value)} /></Field></div>
           </div>
         )}

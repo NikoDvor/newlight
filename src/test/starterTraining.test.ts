@@ -30,3 +30,16 @@ describe("starter training", () => {
     expect(missingStarter(buildStarterTraining("ria", tpl), ["call script", "Our sales process"]).map((i) => i.title)).not.toContain("Call script");
   });
 });
+
+import { bookingHeading, showCompany } from "@/pages/FirmBookingPublic";
+describe("booking page defaults", () => {
+  it("uses the form title over the generic calendar title", () => {
+    expect(bookingHeading("Book a meeting", "Schedule a complimentary consultation")).toBe("Schedule a complimentary consultation");
+    expect(bookingHeading("Book a confidential intro call", "Intro call")).toBe("Book a confidential intro call");
+  });
+  it("asks for a company only on business forms", () => {
+    expect(showCompany([{ label: "What would you like help with?" }])).toBe(false);
+    expect(showCompany([{ label: "Firm name" }])).toBe(true);
+    expect(showCompany(null)).toBe(true);
+  });
+});

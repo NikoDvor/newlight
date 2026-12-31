@@ -117,10 +117,10 @@ export const DNC_CHOICES: { k: Exclude<DncChoice, "">; l: string; does: string; 
     means: "Sign up at telemarketers.donotcall.gov (about 15 minutes, free for the first 5 area codes; more area codes cost a yearly fee). Then the same as \"Already registered\", including the 31-day refresh." },
   { k: "business_only", l: "We only call businesses (no registry)",
     does: "The Dialer stops checking the registry and lets every number be called, personal cell phones included. Their own do-not-contact list and opt-outs still apply.",
-    means: "They are confirming every call is to a business or is not a sales call. Recruiting calls to advisors about a job generally aren't sales calls, but if any call counts as telemarketing to someone on the registry, the risk is theirs: fines can reach tens of thousands of dollars per call, and people can sue for $500–$1,500 per call. Worth checking with their own attorney." },
+    means: "They are confirming every call is to a business or is not a sales call. If any call counts as telemarketing to someone on the registry, the risk is theirs: fines can reach tens of thousands of dollars per call, and people can sue for $500–$1,500 per call. Worth checking with their own attorney." },
   { k: "not_now", l: "Decide later (do nothing for now)",
-    does: "The Dialer keeps blocking calls to personal numbers, including candidates' cell phones. Business numbers can still be called. It stays on their setup checklist.",
-    means: "No legal risk from the registry, but they can't call candidates on personal numbers from the app, and calls made outside the app aren't recorded or protected by its checks." },
+    does: "The Dialer keeps blocking calls to personal numbers, including personal cell phones. Business numbers can still be called. It stays on their setup checklist.",
+    means: "No legal risk from the registry, but they can't call personal numbers from the app, and calls made outside the app aren't recorded or protected by its checks." },
 ];
 
 export type ModuleAccessLevel = "view" | "approve" | "collaborate";

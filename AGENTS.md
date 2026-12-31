@@ -238,3 +238,7 @@
 ## Starter training (Dec 31 2026)
 - Firm Training pages were empty for every firm (Form 4 never wrote training). src/lib/starterTraining.ts builds required items from the firm's own firm_templates (pipeline/meetings → "Our sales process", playbook → "Call script", objections + scripts → "Handling objections", booking_questions, contact/compliance rules per type, "Know your scripts").
 - Form 4 seeds them after activation (only missing titles). The Training page shows managers a "Load starter training" box whenever starter items are missing (existing firms like Squarely).
+
+## RIA readiness dry run fixes (Dec 31 2026)
+- Booking pages: a generic calendar title ("Book a meeting") shows the firm's booking form title instead (bookingHeading), without repeating it above the form; "Company (optional)" shows only when the booking form asks about a firm/company (showCompany), so retail-client firms don't see it.
+- Form 4: a new team row defaults to the first non-owner role; "Owner also works leads" defaults on; do-not-call choice wording is firm-type neutral (no recruiter words for RIAs).

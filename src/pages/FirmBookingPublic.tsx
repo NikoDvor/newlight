@@ -18,6 +18,14 @@ import { AUDIENCE_KEY, fieldsFor, labelAnswers, type FormField } from "@/lib/fir
 const db = supabase as any;
 interface Cal { id: string; name: string; timezone: string; availability: any; min_notice_minutes: number | null; booking_title: string | null; booking_description: string | null; firm_name: string; client_id: string }
 
+// Dec 31 2026 (readiness dry run): calendars default to "Book a meeting". Use the firm's booking form title instead, and
+// ask for a company only when the firm's form is about businesses (recruiters' hiring firms), not retail clients.
+const GENERIC_TITLE = /^\s*(book a meeting|book a call)?\s*$/i;
+export const bookingHeading = (calTitle?: string | null, formTitle?: string | null) =>
+  calTitle && !GENERIC_TITLE.test(calTitle) ? calTitle : formTitle || calTitle || null;
+export const showCompany = (fields?: { label?: string }[] | null) =>
+  !fields || !fields.length || fields.some((f) => /firm name|company|business name|employer/i.test(f?.label || ""));
+
 export default function FirmBookingPublic() {
   const { slug } = useParams();
   // Dec 30 2026 (Niko): ?kind=meeting = a plain meeting link for people who aren't leads (first/last name, phone,
@@ -162,7 +170,7 @@ export default function FirmBookingPublic() {
       <div className="mt-4 flex items-start gap-3">
         {brand?.headshot && <img src={brand.headshot} alt={brand.owner_name || ""} className="h-14 w-14 shrink-0 rounded-full object-cover" />}
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold"><CalIcon className="h-5 w-5" style={{ color }} />{brand?.title || cal.booking_title || `Meet with ${brand?.owner_name || cal.name}`}</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-bold"><CalIcon className="h-5 w-5" style={{ color }} />{brand?.title || bookingHeading(cal.booking_title, form?.title) || `Meet with ${brand?.owner_name || cal.name}`}</h1>
           {brand?.credentials && <p className="mt-0.5 text-xs text-white/55">{brand.credentials}</p>}
         </div>
       </div>
@@ -175,13 +183,13 @@ export default function FirmBookingPublic() {
         <div><Label className="text-white/70">Name</Label><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
         <div><Label className="text-white/70">Email</Label><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
         <div><Label className="text-white/70">Phone</Label><Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
-        <div><Label className="text-white/70">Company (optional)</Label><Input value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
+        {showCompany(form?.fields) && <div><Label className="text-white/70">Company (optional)</Label><Input value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>}
         {/* The booking questions' own "Additional notes" replaces this box when the form has one. */}
         {!(form && fieldsFor(form.fields, answers[AUDIENCE_KEY]).some((x) => /^additional notes/i.test(x.label))) && <div className="sm:col-span-2"><Label className="text-white/70">Anything we should know? (optional)</Label><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>}
       </div>
       {form && (
         <div className="mt-6 rounded-xl bg-white p-5 text-slate-900">
-          <p className="text-base font-bold">{form.title}</p>
+          {!(brand?.title) && bookingHeading(cal.booking_title, form.title) === form.title ? null : <p className="text-base font-bold">{form.title}</p>}
           {form.intro && <p className="mt-1 text-sm text-slate-600">{form.intro}</p>}
           <div className="mt-4"><FormRenderer fields={form.fields} answers={answers} lockAudience={!!asPath} onAnswer={(id, v) => setAnswers((x) => ({ ...x, [id]: v }))} /></div>
         </div>
