@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { aiWords } from "@/lib/aiName";
+import { useWorkspace } from "@/contexts/WorkspaceContext";
 
 interface Todo { id: string; title: string; notes: string | null; due_on: string; urgent: boolean }
 const linkFor = (t: Todo) => (String(t.notes || "").startsWith("linkedin-review:") ? "/firm/get-found/linkedin" : null);
@@ -15,10 +16,14 @@ const linkFor = (t: Todo) => (String(t.notes || "").startsWith("linkedin-review:
 export function FirmTodos() {
   const scope = getAccountScope();
   const [rows, setRows] = useState<Todo[]>([]);
+  const { isAdmin } = useWorkspace();
   const load = useCallback(async () => {
+    // Dec 31 2026: NewLight staff viewing a firm without picking a person would get their own NewLight to-dos
+    // (the RPC falls back to the signed-in user). Show the firm person's list only.
+    if (isAdmin && !scope?.asUserId) { setRows([]); return; }
     const { data } = await (supabase as any).rpc("firm_my_todos", { p_user_id: scope?.asUserId || null });
     setRows((data || []) as Todo[]);
-  }, [scope?.asUserId]);
+  }, [scope?.asUserId, isAdmin]);
   useEffect(() => { load(); }, [load]);
   if (!rows.length) return null;
   const done = async (id: string) => {
