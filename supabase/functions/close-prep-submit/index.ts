@@ -290,6 +290,9 @@ Deno.serve(async (req) => {
     }
 
     // 3. Ensure CRM contact + deal
+    // Dec 31 2026: NewLight's own leads have no client_id; their contact and deal belong to the NewLight Account
+    //   (a deal with no client broke the daily attribution job).
+    const crmClientId = lead.client_id || "6e1a0c00-0000-4000-8000-00000000a001";
     let contactId = lead.crm_contact_id as string | null;
     if (!contactId) {
       const { data: contact } = await supabase.from("crm_contacts").insert({
@@ -299,7 +302,7 @@ Deno.serve(async (req) => {
         lead_source: "bdr_field",
         contact_status: "lead",
         contact_owner: userId,
-        client_id: lead.client_id,
+        client_id: crmClientId,
       } as any).select("id").single();
       contactId = contact?.id || null;
     }
@@ -313,7 +316,7 @@ Deno.serve(async (req) => {
         lead_source: "bdr_field",
         assigned_user: userId,
         contact_id: contactId,
-        client_id: lead.client_id,
+        client_id: crmClientId,
         // Carries the real per-business workspace provisioned at booking time,
         // so payment can be reflected on the correct client (not the ops workspace).
         provisioned_client_id: (lead as any).provisioned_client_id ?? null,
