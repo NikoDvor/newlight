@@ -254,6 +254,7 @@ export function ShareLinks({ ownerName }: { ownerName?: string | null }) {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const firm = !!getAccountScope();
   if (!slug) return null;
+  if (firm) return <MeetingLinkButton url={firmBookingLink(origin, slug, "meeting")} who={ownerName ? ownerName.replace(/'s calendar$/i, "") : "me"} />;
   const who = ownerName ? ownerName.replace(/'s calendar$/i, "") : "me";
   const recruiter = getAccountScope()?.firmType === "recruiter";
   const meet = { k: "meet", l: "Regular meeting", d: "For anyone else: name, phone, email, notes, then a time.", url: firm ? firmBookingLink(origin, slug, "meeting") : `${origin}/sales/meet/${slug}`, msg: `Here's a link to pick a time to meet with ${who}:` };
@@ -513,6 +514,44 @@ function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, o
                 <button type="button" className={act} onClick={() => { setOpen(false); onStep("won"); }}><ScrollText className="h-3 w-3" /> Mark won</button>
               </div>
             )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+/**
+ * Dec 31 2026 (Niko): firm accounts get one "Regular meeting link" button at the top right of the calendar; clicking it
+ * shows Open / Copy / Email / Text under it (anchored, no floating re-positioning). Closes on a click outside or Esc.
+ */
+function MeetingLinkButton({ url, who }: { url: string; who: string }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", down); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+  }, [open]);
+  const msg = `Here's a link to pick a time to meet with ${who}:`;
+  const act = "inline-flex items-center gap-1 rounded-md border border-white/15 px-2.5 py-1.5 text-[12px] text-white/85 hover:bg-white/10 hover:text-white";
+  return (
+    <div ref={wrap} className="relative self-start">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        className="inline-flex h-9 items-center gap-2 rounded-full border border-white/15 bg-white/[0.05] px-4 text-[13px] font-semibold text-white hover:bg-white/[0.1]">
+        <CalendarPlus className="h-4 w-4" /> Regular meeting link <ChevronDown className={`h-3.5 w-3.5 opacity-70 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-50 mt-1.5 w-[300px] rounded-xl border border-white/12 bg-[hsl(218,40%,10%)] p-3 shadow-2xl shadow-black/60">
+          <p className="mb-2 text-[11px] text-white/55">For anyone who isn't a lead: name, phone, email, notes, then a time.</p>
+          <div className="flex flex-wrap gap-1.5">
+            <button type="button" className={act} onClick={() => window.open(url, "_blank", "noopener")}><ExternalLink className="h-3.5 w-3.5" /> Open</button>
+            <button type="button" className={act} onClick={() => copy(url, "Regular meeting")}><Copy className="h-3.5 w-3.5" /> Copy</button>
+            <button type="button" className={act} onClick={() => { window.location.href = `mailto:?subject=${encodeURIComponent("Pick a time to meet")}&body=${encodeURIComponent(`${msg}\n${url}`)}`; }}><Mail className="h-3.5 w-3.5" /> Email</button>
+            <button type="button" className={act} onClick={() => { window.location.href = `sms:?&body=${encodeURIComponent(`${msg} ${url}`)}`; }}><MessageSquare className="h-3.5 w-3.5" /> Text</button>
           </div>
         </div>
       )}
