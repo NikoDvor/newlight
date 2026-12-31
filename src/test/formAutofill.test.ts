@@ -44,3 +44,22 @@ describe("forms filled from the lead (Dec 30 2026, Mike meeting)", () => {
     expect(got[f.find((x) => x.label === "Licenses and designations")!.id]).toEqual(["Series 7", "CFP®"]);
   });
 });
+
+describe("booking form autofill (Dec 30 2026)", () => {
+  it("uses the newest departure and puts the why-now into Additional notes", async () => {
+    const { leadAnswers } = await import("@/lib/formAutofill");
+    const a = leadAnswers({ business_name: "Waldron", why_now: "Lost A on Dec 24.\nLost B on Nov 18." }, null, [
+      { type: "advisor_left", label: "Lost B", date: "2026-11-18" },
+      { type: "advisor_left", label: "Lost A", date: "2026-12-24" },
+    ]);
+    expect(a["Why is it open?"].a).toBe("Someone left");
+    expect(a["When did the last person leave?"].a).toBe("2026-12-24");
+    expect(a["Additional notes"].a).toBe("Lost A on Dec 24.\nLost B on Nov 18.");
+  });
+  it("leaves why/when blank when no signal says so", async () => {
+    const { leadAnswers } = await import("@/lib/formAutofill");
+    const a = leadAnswers({ business_name: "Valley", why_now: "Owner holds 75%." }, null, [{ type: "ma_target", date: "2026-06-01" }]);
+    expect(a["Why is it open?"]).toBeUndefined();
+    expect(a["When did the last person leave?"]).toBeUndefined();
+  });
+});

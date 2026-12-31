@@ -15,7 +15,9 @@ const day = (iso?: string | null) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? is
 
 /** Why the seat is open, in the booking form's own choices, from the strongest matching signal. */
 export function whyOpen(signals: AutofillSignal[]): { choice: string; detail: string | null; leftOn: string | null } | null {
-  const by = (t: string[]) => signals.find((s) => t.includes(String(s.type || "").toLowerCase()));
+  // Newest matching signal first, so "when did the last person leave" is the latest departure.
+  const sorted = [...signals].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+  const by = (t: string[]) => sorted.find((s) => t.includes(String(s.type || "").toLowerCase()));
   const left = by(["advisor_left", "teammates_left", "breakaway"]);
   if (left) return { choice: "Someone left", detail: left.label || null, leftOn: day(left.date) };
   const succ = by(["succession", "leadership_change"]);
@@ -51,6 +53,8 @@ export function leadAnswers(lead: AutofillLead, sd: SignalDetail | null, signals
     put("What happened (details)", w.detail);
     put("When did the last person leave?", w.leftOn);
   }
+  // Dec 30 2026 (Niko): "What happened (details)" is archived; the lead's why-now lines go into Additional notes instead.
+  put("Additional notes", (lead.why_now || "").trim() || w?.detail || null);
   put("Firm type", f?.firm_type ? FIRM_TYPE[f.firm_type] || null : null);
   put("Firm AUM", aumRange(f?.aum));
   put("Custodian(s)", (f?.custodians || []).map((c) => c.trim()));

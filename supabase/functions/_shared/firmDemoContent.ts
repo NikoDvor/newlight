@@ -2493,28 +2493,13 @@ const CONTENT: Record<string, any> = {
      },
      {
       "id": "f192",
-      "label": "Book size you're hiring for",
-      "type": "select",
-      "options": [
-       "No book yet",
-       "Under $50M",
-       "$50M–$100M",
-       "$100M–$250M",
-       "$250M–$500M",
-       "$500M–$1B",
-       "Over $1B"
-      ],
-      "audience": "firm"
-     },
-     {
-      "id": "f193",
       "label": "Title of the role they're filling",
       "type": "text",
       "audience": "firm",
       "help": "The exact title on their side."
      },
      {
-      "id": "f194",
+      "id": "f193",
       "label": "Why is it open?",
       "type": "select",
       "audience": "firm",
@@ -2527,27 +2512,51 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
+      "id": "f194",
+      "label": "When did the last person leave?",
+      "type": "date",
+      "audience": "firm",
+      "autoOnly": true,
+      "help": "Filled in from the lead's data when someone left."
+     },
+     {
       "id": "f195",
-      "label": "What happened (details)",
-      "type": "text",
+      "label": "Additional notes",
+      "type": "textarea",
       "audience": "firm"
      },
      {
       "id": "f196",
-      "label": "When did the last person leave?",
-      "type": "date",
+      "label": "Book size you're hiring for",
+      "type": "select",
+      "options": [
+       "No book yet",
+       "Under $50M",
+       "$50M–$100M",
+       "$100M–$250M",
+       "$250M–$500M",
+       "$500M–$1B",
+       "Over $1B"
+      ],
       "audience": "firm",
-      "help": "If someone left. Leave blank for a new seat."
+      "archived": true
      },
      {
       "id": "f197",
+      "label": "What happened (details)",
+      "type": "text",
+      "audience": "firm",
+      "archived": true
+     },
+     {
+      "id": "f198",
       "label": "Your current firm",
       "type": "text",
       "audience": "candidate",
       "help": "Kept confidential. We never contact your firm."
      },
      {
-      "id": "f198",
+      "id": "f199",
       "label": "Role you want",
       "type": "select",
       "required": true,
@@ -2564,13 +2573,13 @@ const CONTENT: Record<string, any> = {
       "audience": "candidate"
      },
      {
-      "id": "f199",
+      "id": "f200",
       "label": "Where you'd like to work (or remote)",
       "type": "text",
       "audience": "candidate"
      },
      {
-      "id": "f200",
+      "id": "f201",
       "label": "Assets you manage",
       "type": "select",
       "options": [
@@ -2586,9 +2595,10 @@ const CONTENT: Record<string, any> = {
       "help": "A range is fine. No client names."
      },
      {
-      "id": "f201",
+      "id": "f202",
       "label": "How soon?",
       "type": "select",
+      "audience": "candidate",
       "options": [
        "As soon as possible",
        "Within 3 months",
@@ -2598,9 +2608,10 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f202",
+      "id": "f203",
       "label": "How would you like to meet?",
       "type": "select",
+      "audience": "candidate",
       "options": [
        "Phone",
        "Video call",
@@ -2608,15 +2619,17 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f203",
+      "id": "f204",
       "label": "Best days and times for you",
       "type": "text",
+      "audience": "candidate",
       "help": "e.g. weekday mornings"
      },
      {
-      "id": "f204",
+      "id": "f205",
       "label": "How did you hear about us?",
       "type": "select",
+      "audience": "candidate",
       "options": [
        "Referral",
        "LinkedIn",
@@ -2627,7 +2640,7 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f205",
+      "id": "f206",
       "label": "Your details are kept confidential and never shared with a firm without your OK.",
       "type": "heading",
       "audience": "candidate"
@@ -2645,12 +2658,12 @@ const CONTENT: Record<string, any> = {
     "intro": "A few details about the seat so we bring you advisors who fit — and who can bring their clients.",
     "fields": [
      {
-      "id": "f206",
+      "id": "f207",
       "label": "The firm",
       "type": "heading"
      },
      {
-      "id": "f207",
+      "id": "f208",
       "label": "Firm type",
       "type": "select",
       "required": true,
@@ -2665,7 +2678,7 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f208",
+      "id": "f209",
       "label": "Firm AUM",
       "type": "select",
       "options": [
@@ -2677,7 +2690,7 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f209",
+      "id": "f210",
       "label": "Custodian(s)",
       "type": "multiselect",
       "options": [
@@ -2691,7 +2704,7 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f210",
+      "id": "f211",
       "label": "Broker Protocol member?",
       "type": "select",
       "options": [
@@ -2701,12 +2714,12 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f211",
+      "id": "f212",
       "label": "The seat",
       "type": "heading"
      },
      {
-      "id": "f212",
+      "id": "f213",
       "label": "Role",
       "type": "select",
       "required": true,
@@ -2722,17 +2735,17 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f213",
+      "id": "f214",
       "label": "Number of openings",
       "type": "number"
      },
      {
-      "id": "f214",
+      "id": "f215",
       "label": "Office location(s)",
       "type": "text"
      },
      {
-      "id": "f215",
+      "id": "f216",
       "label": "Work setting",
       "type": "select",
       "options": [
@@ -2742,7 +2755,7 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f216",
+      "id": "f217",
       "label": "Must-have licenses and designations",
       "type": "multiselect",
       "options": [
@@ -2758,24 +2771,24 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f217",
+      "id": "f218",
       "label": "Must-have experience",
       "type": "textarea",
       "required": true,
       "help": "Skills and track record only. Don't include age, gender, race, religion, disability or other protected traits."
      },
      {
-      "id": "f218",
+      "id": "f219",
       "label": "Nice-to-haves",
       "type": "textarea"
      },
      {
-      "id": "f219",
+      "id": "f220",
       "label": "Book and clients",
       "type": "heading"
      },
      {
-      "id": "f220",
+      "id": "f221",
       "label": "Minimum book the advisor should bring",
       "type": "select",
       "options": [
@@ -2789,42 +2802,42 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f221",
+      "id": "f222",
       "label": "Typical client households and minimums",
       "type": "text",
       "help": "e.g. 80–150 households, $1M minimum"
      },
      {
-      "id": "f222",
+      "id": "f223",
       "label": "Will you hand over existing clients to this person?",
       "type": "yesno"
      },
      {
-      "id": "f223",
+      "id": "f224",
       "label": "Non-solicit or non-compete limits you can live with",
       "type": "textarea",
       "help": "e.g. Protocol moves only, no garden-leave hires"
      },
      {
-      "id": "f224",
+      "id": "f225",
       "label": "Pay and transition",
       "type": "heading"
      },
      {
-      "id": "f225",
+      "id": "f226",
       "label": "Base salary range (low)",
       "type": "currency",
       "required": true
      },
      {
-      "id": "f226",
+      "id": "f227",
       "label": "Base salary range (high)",
       "type": "currency",
       "required": true,
       "help": "Many states require the range in job posts."
      },
      {
-      "id": "f227",
+      "id": "f228",
       "label": "Pay model",
       "type": "multiselect",
       "options": [
@@ -2836,38 +2849,38 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f228",
+      "id": "f229",
       "label": "Payout % or bonus details",
       "type": "text"
      },
      {
-      "id": "f229",
+      "id": "f230",
       "label": "Transition support you offer",
       "type": "textarea",
       "help": "e.g. paperwork team, licensing costs, marketing budget"
      },
      {
-      "id": "f230",
+      "id": "f231",
       "label": "Hiring process",
       "type": "heading"
      },
      {
-      "id": "f231",
+      "id": "f232",
       "label": "Who makes the final decision?",
       "type": "text"
      },
      {
-      "id": "f232",
+      "id": "f233",
       "label": "Interview steps",
       "type": "textarea"
      },
      {
-      "id": "f233",
+      "id": "f234",
       "label": "Ideal start date",
       "type": "date"
      },
      {
-      "id": "f234",
+      "id": "f235",
       "label": "How long has the seat been open?",
       "type": "select",
       "options": [
@@ -2878,12 +2891,12 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f235",
+      "id": "f236",
       "label": "Are you working with other recruiters on this seat?",
       "type": "yesno"
      },
      {
-      "id": "f236",
+      "id": "f237",
       "label": "Anything else we should know?",
       "type": "textarea"
      }
@@ -2894,52 +2907,52 @@ const CONTENT: Record<string, any> = {
     "intro": "A few details to set up your search and billing.",
     "fields": [
      {
-      "id": "f237",
+      "id": "f238",
       "label": "Firm",
       "type": "heading"
      },
      {
-      "id": "f238",
+      "id": "f239",
       "label": "Legal firm name",
       "type": "text",
       "required": true
      },
      {
-      "id": "f239",
+      "id": "f240",
       "label": "Firm CRD (if registered)",
       "type": "text"
      },
      {
-      "id": "f240",
+      "id": "f241",
       "label": "Billing address",
       "type": "textarea",
       "required": true
      },
      {
-      "id": "f241",
+      "id": "f242",
       "label": "Hiring contact (name and email)",
       "type": "text",
       "required": true
      },
      {
-      "id": "f242",
+      "id": "f243",
       "label": "Billing contact (name and email)",
       "type": "text",
       "required": true
      },
      {
-      "id": "f243",
+      "id": "f244",
       "label": "Compliance contact (name and email)",
       "type": "text",
       "help": "Who approves recruiting messages and transition terms"
      },
      {
-      "id": "f244",
+      "id": "f245",
       "label": "Search terms",
       "type": "heading"
      },
      {
-      "id": "f245",
+      "id": "f246",
       "label": "Search type",
       "type": "select",
       "required": true,
@@ -2950,20 +2963,20 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f246",
+      "id": "f247",
       "label": "Fee agreed",
       "type": "text",
       "required": true,
       "help": "e.g. retainer + 25% of first-year compensation"
      },
      {
-      "id": "f247",
+      "id": "f248",
       "label": "Replacement guarantee",
       "type": "text",
       "help": "e.g. 90 days"
      },
      {
-      "id": "f248",
+      "id": "f249",
       "label": "Payment terms",
       "type": "select",
       "options": [
@@ -2974,17 +2987,17 @@ const CONTENT: Record<string, any> = {
       ]
      },
      {
-      "id": "f249",
+      "id": "f250",
       "label": "Purchase order or vendor number (if needed)",
       "type": "text"
      },
      {
-      "id": "f250",
+      "id": "f251",
       "label": "Advisor profiles are shared only with your hiring team, only with each advisor's consent, and never include their clients' names.",
       "type": "heading"
      },
      {
-      "id": "f251",
+      "id": "f252",
       "label": "How do you prefer we reach you?",
       "type": "select",
       "options": [

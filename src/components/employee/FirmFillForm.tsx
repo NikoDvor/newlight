@@ -148,7 +148,7 @@ export default function FirmFillForm({ leadId, name, email, phone, hideTrigger, 
                   ))}
                 </div>
               )}
-              {fieldsFor(form.fields || [], a[AUDIENCE_KEY]).map(field)}
+              {fieldsFor(form.fields || [], a[AUDIENCE_KEY]).filter((x) => !x.autoOnly || (a[x.id] != null && a[x.id] !== "")).map(field)}
               <div className="rounded-md border p-3 space-y-2">
                 <label className="block text-xs">How they agreed / how you filled it *
                   <select className={input} value={method || ""} onChange={(e) => setMethod((e.target.value || null) as FillMethod | null)}>

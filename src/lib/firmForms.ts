@@ -6,7 +6,9 @@ export type FieldType = "heading" | "text" | "textarea" | "email" | "phone" | "n
 /** audience (Dec 30 2026, Niko · recruiter booking): "firm" or "candidate" questions show only after the person picks
  *  that path at the top of the form ("I'm hiring" / "I'm an advisor"); no audience = asked of everyone. */
 export type Audience = "firm" | "candidate";
-export interface FormField { id: string; label: string; type: FieldType; required?: boolean; options?: string[]; help?: string; audience?: Audience }
+/** archived (Dec 30 2026): kept on the form, restorable in the editor, never shown or saved.
+ *  autoOnly: never asked on public pages; shown when filling for a lead only if the lead's data filled it in. */
+export interface FormField { id: string; label: string; type: FieldType; required?: boolean; options?: string[]; help?: string; audience?: Audience; archived?: boolean; autoOnly?: boolean }
 export type FormKind = "booking" | "discovery" | "onboarding";
 export interface FormTemplate { kind: FormKind; title: string; intro: string; fields: FormField[] }
 
@@ -184,20 +186,22 @@ const RECRUITER_FORMS: Record<FormKind, FormTemplate> = {
       f("Role you're hiring for", "select", { required: true, options: ADVISOR_ROLES, audience: "firm" }),
       f("Number of openings", "number", { audience: "firm" }),
       f("Office location or remote", "text", { audience: "firm" }),
-      f("Book size you're hiring for", "select", { options: BOOK, audience: "firm" }),
-      // Dec 30 2026 (Mike meeting): what he needs on a hiring firm before the call, filled from the lead when he can.
+      // Dec 30 2026 (Mike meeting): what he needs on a hiring firm, filled from the lead when he books from the Dialer.
       f("Title of the role they're filling", "text", { audience: "firm", help: "The exact title on their side." }),
       f("Why is it open?", "select", { audience: "firm", options: ["Someone left", "New seat (growth)", "Replacing a poor fit", "Succession / retirement", "Other"] }),
-      f("What happened (details)", "text", { audience: "firm" }),
-      f("When did the last person leave?", "date", { audience: "firm", help: "If someone left. Leave blank for a new seat." }),
+      f("When did the last person leave?", "date", { audience: "firm", autoOnly: true, help: "Filled in from the lead's data when someone left." }),
+      f("Additional notes", "textarea", { audience: "firm" }),
+      // Archived for hiring firms (Niko, Dec 30): kept here so they can be restored in the editor.
+      f("Book size you're hiring for", "select", { options: BOOK, audience: "firm", archived: true }),
+      f("What happened (details)", "text", { audience: "firm", archived: true }),
       f("Your current firm", "text", { audience: "candidate", help: "Kept confidential. We never contact your firm." }),
       f("Role you want", "select", { required: true, options: ADVISOR_ROLES, audience: "candidate" }),
       f("Where you'd like to work (or remote)", "text", { audience: "candidate" }),
       f("Assets you manage", "select", { options: BOOK, audience: "candidate", help: "A range is fine. No client names." }),
-      f("How soon?", "select", { options: ["As soon as possible", "Within 3 months", "3–6 months", "6–12 months", "Just exploring"] }),
-      f("How would you like to meet?", "select", { options: FORMAT }),
-      f("Best days and times for you", "text", { help: "e.g. weekday mornings" }),
-      f("How did you hear about us?", "select", { options: ["Referral", "LinkedIn", "Google search", "Industry event", "AI assistant (ChatGPT etc.)", "Other"] }),
+      f("How soon?", "select", { audience: "candidate", options: ["As soon as possible", "Within 3 months", "3–6 months", "6–12 months", "Just exploring"] }),
+      f("How would you like to meet?", "select", { audience: "candidate", options: FORMAT }),
+      f("Best days and times for you", "text", { audience: "candidate", help: "e.g. weekday mornings" }),
+      f("How did you hear about us?", "select", { audience: "candidate", options: ["Referral", "LinkedIn", "Google search", "Industry event", "AI assistant (ChatGPT etc.)", "Other"] }),
       f("Your details are kept confidential and never shared with a firm without your OK.", "heading", { audience: "candidate" }),
       CONTACT_CONSENT,
     ] },
@@ -339,11 +343,12 @@ export function anyFormTemplate(firmType: string | null | undefined, kind: AnyFo
 // ── Two-path forms (Dec 30 2026, Niko) ─────────────────────────────────────────────────────────────────────
 export const AUDIENCE_KEY = "_aud";
 export const AUDIENCE_LABEL: Record<Audience, string> = { firm: "A firm hiring advisors", candidate: "An advisor exploring a move" };
-export const hasAudiences = (fields: FormField[]) => fields.some((x) => x.audience === "firm" || x.audience === "candidate");
+export const hasAudiences = (fields: FormField[]) => fields.some((x) => !x.archived && (x.audience === "firm" || x.audience === "candidate"));
 /** The questions this person sees: everyone's, plus their path's once they've picked one. */
 export function fieldsFor(fields: FormField[], aud: unknown): FormField[] {
-  if (!hasAudiences(fields)) return fields;
-  return fields.filter((x) => !x.audience || x.audience === aud);
+  const live = fields.filter((x) => !x.archived);
+  if (!hasAudiences(live)) return live;
+  return live.filter((x) => !x.audience || x.audience === aud);
 }
 /** Answers saved as { id: { q, a } }, only for questions on the person's path, plus which path they picked. */
 export function labelAnswers(fields: FormField[], answers: Record<string, unknown>): Record<string, { q: string; a: unknown; k?: string }> {

@@ -35,3 +35,16 @@ describe("two-path booking form and carried answers (Dec 30 2026)", () => {
     for (const f of Object.values(CANDIDATE_FORMS)) expect(f.fields.some((x) => /birth|\bage\b|gender/i.test(x.label))).toBe(false);
   });
 });
+
+describe("archived and auto-only questions (Dec 30 2026)", () => {
+  it("hides archived questions from both paths and keeps the auto-only one out of requirements", () => {
+    const t = formTemplate("recruiter", "booking").fields;
+    const firm = fieldsFor(t, "firm").map((x) => x.label);
+    expect(firm).not.toContain("Book size you're hiring for");
+    expect(firm).not.toContain("What happened (details)");
+    expect(firm).toContain("Additional notes");
+    expect(fieldsFor(t, "candidate").map((x) => x.label)).toContain("How did you hear about us?");
+    expect(firm).not.toContain("How did you hear about us?");
+    expect(t.find((x) => x.label === "When did the last person leave?")?.autoOnly).toBe(true);
+  });
+});

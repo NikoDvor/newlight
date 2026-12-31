@@ -1,4 +1,4 @@
-import { ArrowUp, ArrowDown, Trash2, Plus } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUp, ArrowDown, Trash2, Plus } from "lucide-react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -17,9 +17,11 @@ export function FormFieldsEditor({ fields, onChange, compact, twoPath }: { field
   const add = (type: FieldType) => { const id = `f${Date.now().toString(36)}`; onChange([...fields, { id, label: type === "heading" ? "New section" : "New question", type }]); setOpen(id); };
   let q = 0;
 
+  const archivedRows = fields.map((x, i) => ({ x, i })).filter(({ x }) => x.archived);
   return (
     <div className="space-y-1.5">
       {fields.map((x, i) => {
+        if (x.archived) return null;
         const head = x.type === "heading";
         if (!head) q += 1;
         const isOpen = open === x.id;
@@ -59,6 +61,7 @@ export function FormFieldsEditor({ fields, onChange, compact, twoPath }: { field
               <div className="flex gap-1">
                 <button type="button" title="Move up" onClick={() => move(i, -1)} className="text-white/35 hover:text-white"><ArrowUp className="h-4 w-4" /></button>
                 <button type="button" title="Move down" onClick={() => move(i, 1)} className="text-white/35 hover:text-white"><ArrowDown className="h-4 w-4" /></button>
+                {!head && <button type="button" title="Archive (hide it; restore any time)" onClick={() => set(i, { archived: true, required: false })} className="text-white/35 hover:text-amber-200"><Archive className="h-4 w-4" /></button>}
                 <button type="button" title="Delete" onClick={() => { if (window.confirm(`Delete "${x.label}"?`)) onChange(fields.filter((_, j) => j !== i)); }} className="text-white/35 hover:text-red-300"><Trash2 className="h-4 w-4" /></button>
               </div>
             </div>
@@ -71,6 +74,10 @@ export function FormFieldsEditor({ fields, onChange, compact, twoPath }: { field
                       className={`mt-1 w-full rounded-md border px-2 py-1.5 text-xs ${inputCls}`} />
                   </label>
                 )}
+                <label className="flex items-center gap-2 text-[11px] text-white/65">
+                  <input type="checkbox" checked={!!x.autoOnly} onChange={(e) => set(i, { autoOnly: e.target.checked || undefined })} />
+                  Only show it when it's filled in from the lead's data (never asked on your public booking page)
+                </label>
                 <label className="block text-[11px] text-white/55">Help text under the question (optional)
                   <Input value={x.help || ""} onChange={(e) => set(i, { help: e.target.value || undefined })} placeholder="e.g. A range is fine." className={`mt-1 text-xs ${inputCls}`} />
                 </label>
@@ -79,6 +86,19 @@ export function FormFieldsEditor({ fields, onChange, compact, twoPath }: { field
           </div>
         );
       })}
+      {archivedRows.length > 0 && (
+        <details className="rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2">
+          <summary className="cursor-pointer text-[12px] text-white/60">Archived questions · {archivedRows.length} (hidden; restore any time)</summary>
+          <div className="mt-2 space-y-1">
+            {archivedRows.map(({ x, i }) => (
+              <div key={x.id} className="flex items-center gap-2 text-[12px] text-white/70">
+                <span className="flex-1 truncate">{x.label}{x.audience ? <span className="text-white/40"> · {x.audience === "firm" ? "firms" : "advisors"}</span> : null}</span>
+                <button type="button" onClick={() => set(i, { archived: undefined })} className="rounded-md border border-white/15 px-2 py-0.5 text-[11px] text-white/85 hover:bg-white/10"><ArchiveRestore className="mr-1 inline h-3 w-3" />Restore</button>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
       <div className="flex flex-wrap gap-2 pt-1">
         <Button type="button" variant="outline" size="sm" onClick={() => add("text")} className="border-white/15 bg-transparent text-white"><Plus className="h-3.5 w-3.5 mr-1" /> Add a question</Button>
         <Button type="button" variant="outline" size="sm" onClick={() => add("heading")} className="border-white/15 bg-transparent text-white/70"><Plus className="h-3.5 w-3.5 mr-1" /> Add a section</Button>
@@ -95,7 +115,7 @@ export function FormRenderer({ fields: all, answers, onAnswer, disabled }: { fie
   const [localAud, setLocalAud] = useState<Audience | undefined>(undefined);
   const twoPath = hasAudiences(all);
   const aud = (answers[AUDIENCE_KEY] as Audience | undefined) ?? localAud;
-  const fields = twoPath ? (aud ? fieldsFor(all, aud) : []) : all;
+  const fields = (twoPath ? (aud ? fieldsFor(all, aud) : []) : fieldsFor(all, undefined)).filter((x) => !x.autoOnly);
   const pick = (a: Audience) => { setLocalAud(a); onAnswer(AUDIENCE_KEY, a); };
   return (
     <div className="space-y-4">

@@ -13,7 +13,7 @@ import { computeAvailableSlots, daysOffOf, weeklyMapToRows, DEFAULT_MIN_NOTICE_M
 import { bookingPageTitle, safeColor, type BookingBrand } from "@/lib/bookingBrand";
 import { FormRenderer } from "@/components/firm/FormFieldsEditor";
 import { missingRequired } from "@/lib/firmFormFill";
-import { labelAnswers, type FormField } from "@/lib/firmForms";
+import { AUDIENCE_KEY, fieldsFor, labelAnswers, type FormField } from "@/lib/firmForms";
 
 const db = supabase as any;
 interface Cal { id: string; name: string; timezone: string; availability: any; min_notice_minutes: number | null; booking_title: string | null; booking_description: string | null; firm_name: string; client_id: string }
@@ -79,7 +79,9 @@ export default function FirmBookingPublic() {
     const miss = form ? missingRequired(form.fields, answers) : [];
     if (miss.length) { setErr(`Please answer: ${miss.map((m) => m.label).join(", ")}`); return; }
     setBusy(true);
-    const { data: eventId, error } = await db.rpc("firm_public_book", { _slug_or_id: decodeURIComponent(slug || ""), _starts_at: slot, _name: f.name, _email: f.email, _phone: f.phone, _company: f.company, _notes: f.notes });
+    const notesQ = form ? fieldsFor(form.fields, answers[AUDIENCE_KEY]).find((x) => /^additional notes/i.test(x.label)) : undefined;
+    const notes = [f.notes, notesQ ? String(answers[notesQ.id] || "") : ""].filter((t) => t.trim()).join("\n");
+    const { data: eventId, error } = await db.rpc("firm_public_book", { _slug_or_id: decodeURIComponent(slug || ""), _starts_at: slot, _name: f.name, _email: f.email, _phone: f.phone, _company: f.company, _notes: notes });
     if (!error && form && eventId) {
       const labeled = labelAnswers(form.fields, answers);
       if (Object.keys(labeled).length) await db.rpc("firm_public_book_answers", { _event_id: eventId, _answers: labeled }).then(() => {}, () => {});
@@ -132,7 +134,8 @@ export default function FirmBookingPublic() {
         <div><Label className="text-white/70">Email</Label><Input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
         <div><Label className="text-white/70">Phone</Label><Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
         <div><Label className="text-white/70">Company (optional)</Label><Input value={f.company} onChange={(e) => setF({ ...f, company: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
-        <div className="sm:col-span-2"><Label className="text-white/70">Anything we should know? (optional)</Label><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>
+        {/* The booking questions' own "Additional notes" replaces this box when the form has one. */}
+        {!(form && fieldsFor(form.fields, answers[AUDIENCE_KEY]).some((x) => /^additional notes/i.test(x.label))) && <div className="sm:col-span-2"><Label className="text-white/70">Anything we should know? (optional)</Label><Input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className="mt-1 border-white/15 bg-transparent text-white" /></div>}
       </div>
       {form && (
         <div className="mt-6 rounded-xl bg-white p-5 text-slate-900">
