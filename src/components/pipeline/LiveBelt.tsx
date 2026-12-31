@@ -160,7 +160,7 @@ export default function LiveBelt({ repUserId, mine = false, range, control }: { 
               <button type="button" onClick={() => toggleGroup(g.key)} className="absolute bottom-0 left-1/2 z-[2] -translate-x-1/2 translate-y-1/2 rounded-full bg-[hsl(222,44%,8%)] px-2 text-[10px] font-bold uppercase tracking-wider hover:underline" style={{ color: g.color }}>
                 {g.label} · close
               </button>
-              <div className="flex w-full">{g.ids.map((id) => <Stop key={id} id={id} />)}</div>
+              <div className="flex w-full pb-3">{g.ids.map((id) => <Stop key={id} id={id} />)}</div>
             </div>
           ) : <Group key={g.key} g={g} />)}
         </div>
