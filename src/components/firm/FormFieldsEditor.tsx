@@ -108,7 +108,7 @@ export function FormFieldsEditor({ fields, onChange, compact, twoPath }: { field
 }
 
 /** Renders a form for filling in (public page and preview). */
-export function FormRenderer({ fields: all, answers, onAnswer, disabled }: { fields: FormField[]; answers: Record<string, any>; onAnswer: (id: string, v: any) => void; disabled?: boolean }) {
+export function FormRenderer({ fields: all, answers, onAnswer, disabled, lockAudience }: { fields: FormField[]; answers: Record<string, any>; onAnswer: (id: string, v: any) => void; disabled?: boolean; lockAudience?: boolean }) {
   const base = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-400";
   // Dec 30 2026 (Niko): two-path forms ask "hiring or advisor?" first, then show only that path's questions.
   // The picker works in previews too (local state), so the firm can see both paths.
@@ -119,7 +119,8 @@ export function FormRenderer({ fields: all, answers, onAnswer, disabled }: { fie
   const pick = (a: Audience) => { setLocalAud(a); onAnswer(AUDIENCE_KEY, a); };
   return (
     <div className="space-y-4">
-      {twoPath && (
+      {/* Dec 31 2026 (Niko): a path-specific booking link (?as=firm / ?as=candidate) skips the "I am…" question. */}
+      {twoPath && !(lockAudience && aud) && (
         <div>
           <span className="block text-sm font-medium text-slate-700 mb-1">I am… <span className="text-red-500">*</span></span>
           <div className="grid gap-2 sm:grid-cols-2">

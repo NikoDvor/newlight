@@ -125,6 +125,14 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
     navigate(`/employee/pay-sign/${deal}`);
   };
 
+  if (firm) return (
+    <>
+      <FirmFormsPanel lead={lead} slug={slug} forms={firmForms} infoOf={infoOf} className={className} align={align}
+        onFill={(k) => { setFillKind(k); setFillOpen(true); }} onStep={(st) => firmStep(st)()} />
+      {lead && fillOpen && <FirmFillForm leadId={lead.id} name={lead.owner_name || lead.business_name} email={lead.email} phone={lead.phone} hideTrigger open={fillOpen} onOpenChange={setFillOpen} startKind={fillKind} />}
+    </>
+  );
+
   return (
     <>
       <DropdownMenu modal={false} onOpenChange={(o) => { setMenuOpen(o); if (o) fitMenu(); }}>
@@ -247,9 +255,16 @@ export function ShareLinks({ ownerName }: { ownerName?: string | null }) {
   const firm = !!getAccountScope();
   if (!slug) return null;
   const who = ownerName ? ownerName.replace(/'s calendar$/i, "") : "me";
-  const links = [
+  const recruiter = getAccountScope()?.firmType === "recruiter";
+  const meet = { k: "meet", l: "Regular meeting", d: "For anyone else: name, phone, email, notes, then a time.", url: firm ? firmBookingLink(origin, slug, "meeting") : `${origin}/sales/meet/${slug}`, msg: `Here's a link to pick a time to meet with ${who}:` };
+  // Dec 31 2026 (Niko): meeting link first; recruiters send a separate booking link to hiring firms and to advisors.
+  const links = recruiter ? [
+    meet,
+    { k: "firm", l: "Booking · hiring firms", d: "Hiring-firm questions, then a time.", url: firmBookingLink(origin, slug, "firm"), msg: `Here's a link to book a time with ${who}:` },
+    { k: "cand", l: "Booking · advisors", d: "Advisor questions, then a time.", url: firmBookingLink(origin, slug, "candidate"), msg: `Here's a link to book a confidential time with ${who}:` },
+  ] : [
+    meet,
     { k: "book", l: "Booking page", d: "For prospects: they answer the booking questions and pick a time.", url: firm ? firmBookingLink(origin, slug) : `${origin}/sales/book/${slug}`, msg: `Here's a link to book a time with ${who}:` },
-    { k: "meet", l: "Regular meeting", d: "For anyone else: name, phone, email, notes, then a time.", url: firm ? firmBookingLink(origin, slug, "meeting") : `${origin}/sales/meet/${slug}`, msg: `Here's a link to pick a time to meet with ${who}:` },
   ];
   const btn = "inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/10 hover:text-white";
   return (
@@ -260,7 +275,7 @@ export function ShareLinks({ ownerName }: { ownerName?: string | null }) {
           <div key={x.k}>
             <div className="flex items-center gap-2">
               <span className="flex-1 text-[13px] font-semibold text-white">{x.l}</span>
-              <a className={btn} href={`mailto:?subject=${encodeURIComponent(x.k === "book" ? "Book a time" : "Pick a time to meet")}&body=${encodeURIComponent(`${x.msg}\n${x.url}`)}`}><Mail className="h-3 w-3" /> Email</a>
+              <a className={btn} href={`mailto:?subject=${encodeURIComponent(x.k === "meet" ? "Pick a time to meet" : "Book a time")}&body=${encodeURIComponent(`${x.msg}\n${x.url}`)}`}><Mail className="h-3 w-3" /> Email</a>
               <a className={btn} href={`sms:?&body=${encodeURIComponent(`${x.msg} ${x.url}`)}`}><MessageSquare className="h-3 w-3" /> Text</a>
               <button type="button" className={btn} onClick={() => copy(x.url, x.l)}><Copy className="h-3 w-3" /> Copy</button>
             </div>
@@ -325,12 +340,13 @@ export function FormsBoard() {
         <button type="button" onClick={toggle} className="text-[11px] text-white/55 hover:text-white">{hide ? "Show" : "Hide"}</button>
       </div>
       {!hide && <>
-        {bookingForm && <Row f={bookingForm} url={bookingUrl} />}
+        {bookingForm && !paths.some((p) => p.side) && <Row f={bookingForm} url={bookingUrl} />}
         <div className={`mt-2 grid gap-3 ${paths.length > 1 ? "md:grid-cols-2" : ""}`}>
           {paths.map((p) => (
             <div key={p.label}>
               <p className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold text-white/65"><span className={`h-2 w-2 rounded-full ${p.dot}`} />{p.label}{p.side && <span className="font-normal text-white/40">· after the booking page</span>}</p>
               <div className={`space-y-1.5 ${p.side ? "border-l border-white/10 pl-2" : ""}`}>
+                {bookingForm && p.side && <Row f={{ title: p.side === "firm" ? "Booking page · hiring firms" : "Booking page · advisors", kind: "booking" }} url={firmBookingLink(origin, slug, p.side)} />}
                 {p.items.map((f) => <Row key={f.id} f={f} url={`${origin}/f/${f.slug}`} />)}
                 {p.end && <p className="pl-1 text-[11px] text-white/40">{p.end}</p>}
               </div>
@@ -372,5 +388,126 @@ export function BookingLinkButton({ withMeeting = false }: { withMeeting?: boole
         </>; })()}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+
+/**
+ * Dec 31 2026 (Niko): the firm's Forms menu. A plain panel anchored under the button (position: absolute inside its
+ * wrapper), so it moves with the page natively — no re-positioning on scroll, no shake. It scrolls inside itself
+ * (overscroll-contain) and the page scrolls when the mouse is elsewhere. Order: Regular meeting, then the two paths,
+ * each starting with its own booking link (/meet/<slug>?as=firm or ?as=candidate — same booking form, path picked
+ * up front) and then that path's forms in order. Tap a form for Fill it (on a lead) / Open / Copy / Email / Text;
+ * "?" says what it is and where it moves the lead. Closes on Escape or a click outside.
+ */
+type PanelForm = { id: string; title: string; slug: string; kind: string };
+function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, onStep }: {
+  lead?: FormsLead | null; slug: string | null; forms: PanelForm[]; className: string; align: "start" | "end";
+  infoOf: (k: string) => { l: string; hint: string; moves: string; side?: "firm" | "candidate" } | undefined;
+  onFill: (kind: string) => void; onStep: (s: "forward" | "won") => void;
+}) {
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const scope = getAccountScope();
+  const recruiter = scope?.firmType === "recruiter";
+  const [open, setOpen] = useState(false);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [helpRow, setHelpRow] = useState<string | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", down); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", down); document.removeEventListener("keydown", key); };
+  }, [open]);
+
+  type Row = { key: string; num?: string; name: string; what: string; moves?: string; url: string; send: string; fill?: () => void; icon: "meet" | "book" | "form" };
+  const bookMoves = infoOf("booking")?.moves;
+  const formRow = (f: PanelForm): Row => {
+    const i = infoOf(f.kind);
+    return { key: f.id, num: i ? i.l.split(" · ")[0] : undefined, name: f.title, what: i?.hint || "", moves: i?.moves, url: `${origin}/f/${f.slug}`, send: f.title, icon: "form", fill: lead ? () => onFill(f.kind) : undefined };
+  };
+  const meeting: Row = { key: "meeting", name: "Regular meeting link", what: "For anyone who isn't a lead: first and last name, phone, email and notes, then a time on your calendar.", moves: "Doesn't add a lead or move anyone.", url: firmBookingLink(origin, slug, "meeting"), send: "Pick a time to meet", icon: "meet" };
+  const groups: { label: string; dot: string; rows: Row[] }[] = recruiter ? [
+    { label: "Hiring firm path", dot: "bg-sky-400", rows: [
+      { key: "book-firm", num: "1", name: "Booking page · hiring firms", what: "The booking page with the hiring-firm questions only (the seat, why it's open, notes), then a time.", moves: bookMoves, url: firmBookingLink(origin, slug, "firm"), send: "Book a time", icon: "book", fill: lead ? () => onFill("booking") : undefined },
+      ...forms.filter((f) => infoOf(f.kind)?.side === "firm").map(formRow),
+    ] },
+    { label: "Advisor path", dot: "bg-violet-400", rows: [
+      { key: "book-cand", num: "1", name: "Booking page · advisors", what: "The booking page with the advisor questions only (current firm, role, book, timing), then a time. Booked advisors land on your Candidates list.", moves: bookMoves ? bookMoves.replace("the lead", "the advisor") : undefined, url: firmBookingLink(origin, slug, "candidate"), send: "Book a time", icon: "book", fill: lead ? () => onFill("booking") : undefined },
+      ...forms.filter((f) => infoOf(f.kind)?.side === "candidate").map(formRow),
+    ] },
+    ...(forms.some((f) => !infoOf(f.kind)?.side) ? [{ label: "Other forms", dot: "bg-white/50", rows: forms.filter((f) => !infoOf(f.kind)?.side).map(formRow) }] : []),
+  ] : [
+    { label: "Your forms", dot: "bg-sky-400", rows: [
+      { key: "book", num: "1", name: "Booking page", what: "Your booking page: their questions, then a time.", moves: bookMoves, url: firmBookingLink(origin, slug), send: "Book a time", icon: "book", fill: lead ? () => onFill("booking") : undefined },
+      ...forms.map(formRow),
+    ] },
+  ];
+
+  const act = "inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/85 hover:bg-white/10 hover:text-white disabled:opacity-40";
+  const mail = (r: Row) => { window.location.href = `mailto:${encodeURIComponent(lead?.email || "")}?subject=${encodeURIComponent(r.send)}&body=${encodeURIComponent(`Here's the link for "${r.send}":\n${r.url}`)}`; };
+  const sms = (r: Row) => { const ph = String(lead?.phone || "").replace(/[^\d+]/g, ""); window.location.href = `sms:${ph}?&body=${encodeURIComponent(`Here's the link for "${r.send}": ${r.url}`)}`; };
+  const RowView = ({ r }: { r: Row }) => {
+    const Icon = r.icon === "meet" ? CalendarPlus : r.icon === "book" ? Users : FileText;
+    const isOpen = openRow === r.key;
+    return (
+      <div className={`rounded-lg ${isOpen ? "bg-white/[0.06]" : "hover:bg-white/[0.04]"}`}>
+        <div className="flex items-start gap-2 px-2 py-2">
+          <button type="button" onClick={() => setOpenRow(isOpen ? null : r.key)} className="flex min-w-0 flex-1 items-start gap-2 text-left">
+            <Icon className="mt-0.5 h-4 w-4 shrink-0 text-white/60" />
+            <span className="min-w-0 text-[13px] font-medium text-white">{r.num ? `${r.num} · ` : ""}{r.name}</span>
+          </button>
+          <button type="button" title="What is this form?" onClick={() => setHelpRow(helpRow === r.key ? null : r.key)}
+            className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border text-[11px] font-bold ${helpRow === r.key ? "border-sky-400 bg-sky-400/20 text-white" : "border-white/25 text-white/60 hover:text-white"}`}>?</button>
+          <ChevronDown className={`mt-0.5 h-4 w-4 shrink-0 text-white/40 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+        </div>
+        {helpRow === r.key && (
+          <div className="mx-2 mb-2 rounded-md border border-sky-400/25 bg-sky-400/10 px-2.5 py-2 text-[11.5px] text-white/85">
+            {r.what && <p>{r.what}</p>}
+            {r.moves && <p className="mt-1 font-semibold text-sky-100">Where it takes the lead: <span className="font-normal">{r.moves}</span></p>}
+          </div>
+        )}
+        {isOpen && (
+          <div className="flex flex-wrap gap-1.5 px-2 pb-2 pl-8">
+            {r.fill && <button type="button" className={`${act} border-sky-400/50 bg-sky-400/15 font-semibold`} onClick={() => { setOpen(false); r.fill!(); }}><ClipboardCheck className="h-3 w-3" /> Fill it for {lead?.business_name || "this person"}</button>}
+            <button type="button" className={act} disabled={!r.url} onClick={() => window.open(r.url, "_blank", "noopener")}><ExternalLink className="h-3 w-3" /> Open</button>
+            <button type="button" className={act} disabled={!r.url} onClick={() => copy(r.url, r.send)}><Copy className="h-3 w-3" /> Copy</button>
+            <button type="button" className={act} disabled={!r.url} onClick={() => mail(r)}><Mail className="h-3 w-3" /> Email</button>
+            <button type="button" className={act} disabled={!r.url} onClick={() => sms(r)}><MessageSquare className="h-3 w-3" /> Text</button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div ref={wrap} className="relative inline-block" onClick={(e) => e.stopPropagation()}>
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+        className={`inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-white/80 transition hover:bg-white/[0.09] hover:text-white ${className}`}>
+        <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className={`h-3 w-3 opacity-70 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div className={`absolute top-full z-50 mt-1.5 w-[360px] max-w-[calc(100vw-24px)] rounded-xl border border-white/12 bg-[hsl(218,40%,10%)] p-1.5 shadow-2xl shadow-black/60 ${align === "end" ? "right-0" : "left-0"}`}>
+          <div className="max-h-[min(70vh,620px)] overflow-y-auto overscroll-contain pr-0.5">
+            {lead?.business_name && <p className="truncate px-2 pt-1 text-[11px] font-semibold text-white/60">{lead.business_name}</p>}
+            <p className="px-2 pb-1.5 pt-1 text-[11px] text-white/45">Tap a form for {lead ? "fill it, " : ""}open, copy, email or text. <span className="font-bold">?</span> says what it does.</p>
+            <RowView r={meeting} />
+            {groups.map((g) => (
+              <div key={g.label} className="mt-1 border-t border-white/10 pt-1.5">
+                <p className="flex items-center gap-2 px-2 pb-1 text-[11px] font-semibold text-white/55"><span className={`h-2 w-2 rounded-full ${g.dot}`} />{g.label}</p>
+                <div className="ml-2 border-l border-white/10 pl-1">{g.rows.map((r) => <RowView key={r.key} r={r} />)}</div>
+              </div>
+            ))}
+            {lead && (
+              <div className="mt-1 flex gap-1.5 border-t border-white/10 px-2 pb-1 pt-2">
+                <button type="button" className={act} onClick={() => { setOpen(false); onStep("forward"); }}><ClipboardCheck className="h-3 w-3" /> Moved forward</button>
+                <button type="button" className={act} onClick={() => { setOpen(false); onStep("won"); }}><ScrollText className="h-3 w-3" /> Mark won</button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

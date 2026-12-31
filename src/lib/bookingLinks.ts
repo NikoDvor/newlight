@@ -5,9 +5,9 @@ import previews from "@/data/bookingPreviews.json";
 
 const HAS = new Set((previews as { slug: string }[]).map((p) => p.slug));
 
-export function firmBookingLink(origin: string, slug: string | null | undefined, kind?: "meeting"): string {
+export function firmBookingLink(origin: string, slug: string | null | undefined, kind?: "meeting" | "firm" | "candidate"): string {
   if (!slug) return "";
-  const q = kind === "meeting" ? "?kind=meeting" : "";
+  const q = kind === "meeting" ? "?kind=meeting" : kind === "firm" ? "?as=firm" : kind === "candidate" ? "?as=candidate" : "";
   return HAS.has(slug) ? `${origin}/b/${slug}.html${q}` : `${origin}/meet/${slug}${q}`;
 }
 export const hasBrandedPreview = (slug: string) => HAS.has(slug);

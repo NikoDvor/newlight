@@ -35,7 +35,10 @@ export default function FirmBookingPublic() {
   const [done, setDone] = useState<string | null>(null);
   // Dec 30 2026 (Niko): the firm's own booking questions (Forms & Booking → Booking questions) show here too.
   const [form, setForm] = useState<{ title: string; intro: string | null; fields: FormField[] } | null>(null);
-  const [answers, setAnswers] = useState<Record<string, any>>({});
+  // Dec 31 2026 (Niko): two booking links from one form — ?as=firm (hiring firms) and ?as=candidate (advisors) pick the
+  // path up front; the answers still carry _aud, so the lead's lane and the forms after it work the same.
+  const asPath = (() => { const v = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("as") : null; return v === "firm" || v === "candidate" ? v : null; })();
+  const [answers, setAnswers] = useState<Record<string, any>>(() => (asPath ? { [AUDIENCE_KEY]: asPath } : {}));
 
   useEffect(() => {
     (async () => {
@@ -180,7 +183,7 @@ export default function FirmBookingPublic() {
         <div className="mt-6 rounded-xl bg-white p-5 text-slate-900">
           <p className="text-base font-bold">{form.title}</p>
           {form.intro && <p className="mt-1 text-sm text-slate-600">{form.intro}</p>}
-          <div className="mt-4"><FormRenderer fields={form.fields} answers={answers} onAnswer={(id, v) => setAnswers((x) => ({ ...x, [id]: v }))} /></div>
+          <div className="mt-4"><FormRenderer fields={form.fields} answers={answers} lockAudience={!!asPath} onAnswer={(id, v) => setAnswers((x) => ({ ...x, [id]: v }))} /></div>
         </div>
       )}
       {err && <p className="mt-3 text-sm text-red-300">{err}</p>}
