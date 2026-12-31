@@ -71,13 +71,14 @@ serve(async (req) => {
     if (linkErr) return json({ error: linkErr.message }, 500);
     const linked = new Set((existingLinks || []).map((l: any) => l.deal_id));
 
-    const candidates = dealList.filter((d: any) => !linked.has(d.id) && d.contact_id);
+    // Dec 31 2026: deals with no client (client_id null) broke the client filter below ("invalid input syntax for type uuid: null").
+    const candidates = dealList.filter((d: any) => !linked.has(d.id) && d.contact_id && d.client_id);
     if (candidates.length === 0) {
       return json({ ok: true, deals_checked: dealList.length, matches_created: 0 });
     }
 
     // 3. Contacts for those deals.
-    const contactIds = Array.from(new Set(candidates.map((d: any) => d.contact_id)));
+    const contactIds = Array.from(new Set(candidates.map((d: any) => d.contact_id).filter(Boolean)));
     const { data: contacts } = await supabase
       .from("crm_contacts")
       .select("id, phone, secondary_phone, email")
