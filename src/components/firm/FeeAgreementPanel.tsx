@@ -3,6 +3,7 @@
 // Documents; the wire ticks "payment received". The link goes out from the firm's own email / texts (the app sends
 // nothing). Used in Step & records (one lead) and in Documents (every client). Rules: src/lib/firmSign.ts.
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { CheckCircle2, Copy, FileSignature, Mail, MessageSquare, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -212,12 +213,12 @@ export function FeeAgreementPanel({ leadId, lead, dark = true }: { leadId?: stri
         </ul>
       )}
 
-      {cert && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4" onClick={() => setCert(null)}>
+      {cert && createPortal(
+        <div data-no-backing className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 p-4" onClick={() => setCert(null)}>
           <div className="max-h-[90vh] w-full max-w-md overflow-auto rounded-xl bg-white p-5 text-[13px] text-slate-800" onClick={(e) => e.stopPropagation()}>
-            <p className="text-base font-bold">Signature record</p>
+            <p className="text-base font-bold text-slate-900">Signature record</p>
             <p className="mt-1 text-slate-500">{firmName} · {cert.title}</p>
-            <dl className="mt-3 space-y-1.5">
+            <dl className="mt-3 space-y-1.5 text-slate-800">
               <div><dt className="text-[11px] uppercase text-slate-400">Signed by</dt><dd>{cert.signed_name}</dd></div>
               <div><dt className="text-[11px] uppercase text-slate-400">Signed at</dt><dd>{cert.signed_at ? new Date(cert.signed_at).toLocaleString() : ""}</dd></div>
               <div><dt className="text-[11px] uppercase text-slate-400">Opened</dt><dd>{cert.viewed_at ? new Date(cert.viewed_at).toLocaleString() : ""}</dd></div>
@@ -230,8 +231,7 @@ export function FeeAgreementPanel({ leadId, lead, dark = true }: { leadId?: stri
               <button type="button" onClick={() => setCert(null)} className="rounded-md bg-slate-900 px-3 py-1.5 text-[12px] font-semibold text-white">Close</button>
             </div>
           </div>
-        </div>
-      )}
+        </div>, document.body)}
     </div>
   );
 }

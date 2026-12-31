@@ -66,13 +66,13 @@ export default function FirmSignPublic() {
   const signedAt = done || (v.status === "signed" ? v.signed_at : null);
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-8 text-slate-800">
+    <div data-no-backing className="min-h-screen bg-slate-50 px-4 py-8 text-slate-800">
       <div className="mx-auto max-w-2xl overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200">
         <div className="h-1.5" style={{ background: color }} />
         <div className="p-6">
           <div className="flex items-center gap-3">
             {v.logo && <img src={v.logo} alt="" className="h-10 w-10 rounded object-contain" />}
-            <div><p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color }}>{v.firm}</p><h1 className="text-xl font-bold">{v.title}</h1></div>
+            <div><p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color }}>{v.firm}</p><h1 className="text-xl font-bold text-slate-900" style={{ color: "#0f172a" }}>{v.title}</h1></div>
           </div>
 
           {signedAt ? (
