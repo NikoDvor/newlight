@@ -258,7 +258,8 @@ export function ShareLinks({ ownerName }: { ownerName?: string | null }) {
   const recruiter = getAccountScope()?.firmType === "recruiter";
   const meet = { k: "meet", l: "Regular meeting", d: "For anyone else: name, phone, email, notes, then a time.", url: firm ? firmBookingLink(origin, slug, "meeting") : `${origin}/sales/meet/${slug}`, msg: `Here's a link to pick a time to meet with ${who}:` };
   // Dec 31 2026 (Niko): meeting link first; recruiters send a separate booking link to hiring firms and to advisors.
-  const links = recruiter ? [
+  // Dec 31 2026 (Niko): in firm accounts this card holds only the regular meeting link; booking links live in Forms.
+  const links = firm ? [meet] : recruiter ? [
     meet,
     { k: "firm", l: "Booking · hiring firms", d: "Hiring-firm questions, then a time.", url: firmBookingLink(origin, slug, "firm"), msg: `Here's a link to book a time with ${who}:` },
     { k: "cand", l: "Booking · advisors", d: "Advisor questions, then a time.", url: firmBookingLink(origin, slug, "candidate"), msg: `Here's a link to book a confidential time with ${who}:` },
@@ -269,7 +270,7 @@ export function ShareLinks({ ownerName }: { ownerName?: string | null }) {
   const btn = "inline-flex items-center gap-1 rounded-md border border-white/15 px-2 py-1 text-[11px] text-white/80 hover:bg-white/10 hover:text-white";
   return (
     <div className="w-full rounded-xl border border-white/10 bg-white/[0.04] p-3 sm:w-[340px]">
-      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-white/50">Send a booking link</p>
+      <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-white/50">{firm ? "Send your meeting link" : "Send a booking link"}</p>
       <div className="space-y-2.5">
         {links.map((x) => (
           <div key={x.k}>
