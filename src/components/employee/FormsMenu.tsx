@@ -545,7 +545,7 @@ function MeetingLinkButton({ url, who }: { url: string; who: string }) {
         <CalendarPlus className="h-4 w-4" /> Regular meeting link <ChevronDown className={`h-3.5 w-3.5 opacity-70 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1.5 w-[300px] rounded-xl border border-white/12 bg-[hsl(218,40%,10%)] p-3 shadow-2xl shadow-black/60">
+        <div className="absolute right-0 top-full z-50 mt-1.5 w-[360px] max-w-[calc(100vw-24px)] rounded-xl border border-white/12 bg-[hsl(218,40%,10%)] p-3 shadow-2xl shadow-black/60">
           <p className="mb-2 text-[11px] text-white/55">For anyone who isn't a lead: name, phone, email, notes, then a time.</p>
           <div className="flex flex-wrap gap-1.5">
             <button type="button" className={act} onClick={() => window.open(url, "_blank", "noopener")}><ExternalLink className="h-3.5 w-3.5" /> Open</button>
