@@ -413,6 +413,13 @@ function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, o
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [helpRow, setHelpRow] = useState<string | null>(null);
   const wrap = useRef<HTMLDivElement>(null);
+  // Height is set once when it opens: everything that fits below the button, so the panel itself scrolls (no JS while
+  // the page scrolls — that's what made the old menu shake).
+  const [panelH, setPanelH] = useState(520);
+  const toggle = () => {
+    if (!open && wrap.current) { const r = wrap.current.getBoundingClientRect(); setPanelH(Math.max(300, Math.min(640, window.innerHeight - r.bottom - 20))); }
+    setOpen(!open);
+  };
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setOpen(false); };
@@ -483,13 +490,13 @@ function FirmFormsPanel({ lead, slug, forms, infoOf, className, align, onFill, o
 
   return (
     <div ref={wrap} className="relative inline-block" onClick={(e) => e.stopPropagation()}>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open}
+      <button type="button" onClick={toggle} aria-expanded={open}
         className={`inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-white/80 transition hover:bg-white/[0.09] hover:text-white ${className}`}>
         <ClipboardList className="h-3.5 w-3.5" /> Forms <ChevronDown className={`h-3 w-3 opacity-70 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div className={`absolute top-full z-50 mt-1.5 w-[360px] max-w-[calc(100vw-24px)] rounded-xl border border-white/12 bg-[hsl(218,40%,10%)] p-1.5 shadow-2xl shadow-black/60 ${align === "end" ? "right-0" : "left-0"}`}>
-          <div className="max-h-[min(70vh,620px)] overflow-y-auto overscroll-contain pr-0.5">
+          <div style={{ maxHeight: panelH }} className="overflow-y-auto overscroll-contain pr-0.5">
             {lead?.business_name && <p className="truncate px-2 pt-1 text-[11px] font-semibold text-white/60">{lead.business_name}</p>}
             <p className="px-2 pb-1.5 pt-1 text-[11px] text-white/45">Tap a form for {lead ? "fill it, " : ""}open, copy, email or text. <span className="font-bold">?</span> says what it does.</p>
             <RowView r={meeting} />
