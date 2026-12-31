@@ -9928,7 +9928,9 @@ export type Database = {
           addons: NonNullable<Json>
           ats: string | null
           ats_history_import: boolean
+          candidate_cadence: string
           candidate_share: number
+          candidates_on: boolean
           claude_pull_enabled: boolean
           client_id: string
           daily_max: number
@@ -9962,7 +9964,9 @@ export type Database = {
           addons?: NonNullable<Json>
           ats?: string | null
           ats_history_import?: boolean
+          candidate_cadence?: string
           candidate_share?: number
+          candidates_on?: boolean
           claude_pull_enabled?: boolean
           client_id: string
           daily_max?: number
@@ -9995,7 +9999,9 @@ export type Database = {
           addons?: NonNullable<Json>
           ats?: string | null
           ats_history_import?: boolean
+          candidate_cadence?: string
           candidate_share?: number
+          candidates_on?: boolean
           claude_pull_enabled?: boolean
           client_id?: string
           daily_max?: number
@@ -10331,6 +10337,102 @@ export type Database = {
           },
         ]
       }
+      firm_sign_requests: {
+        Row: {
+          amount_due: number | null
+          client_id: string
+          created_at: string
+          created_by: string | null
+          doc_name: string | null
+          doc_path: string | null
+          doc_url: string | null
+          due_on: string | null
+          id: string
+          lead_id: string | null
+          paid_amount: number | null
+          paid_at: string | null
+          paid_note: string | null
+          receipt_path: string | null
+          signature: string | null
+          signed_at: string | null
+          signed_name: string | null
+          signer_agent: string | null
+          signer_email: string | null
+          signer_name: string | null
+          status: string
+          title: string
+          token_hash: string
+          updated_at: string
+          viewed_at: string | null
+          wire_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          amount_due?: number | null
+          client_id: string
+          created_at?: string
+          created_by?: string | null
+          doc_name?: string | null
+          doc_path?: string | null
+          doc_url?: string | null
+          due_on?: string | null
+          id?: string
+          lead_id?: string | null
+          paid_amount?: number | null
+          paid_at?: string | null
+          paid_note?: string | null
+          receipt_path?: string | null
+          signature?: string | null
+          signed_at?: string | null
+          signed_name?: string | null
+          signer_agent?: string | null
+          signer_email?: string | null
+          signer_name?: string | null
+          status?: string
+          title: string
+          token_hash: string
+          updated_at?: string
+          viewed_at?: string | null
+          wire_url?: string | null
+        }
+        Update: {
+          amount_due?: number | null
+          client_id?: string
+          created_at?: string
+          created_by?: string | null
+          doc_name?: string | null
+          doc_path?: string | null
+          doc_url?: string | null
+          due_on?: string | null
+          id?: string
+          lead_id?: string | null
+          paid_amount?: number | null
+          paid_at?: string | null
+          paid_note?: string | null
+          receipt_path?: string | null
+          signature?: string | null
+          signed_at?: string | null
+          signed_name?: string | null
+          signer_agent?: string | null
+          signer_email?: string | null
+          signer_name?: string | null
+          status?: string
+          title?: string
+          token_hash?: string
+          updated_at?: string
+          viewed_at?: string | null
+          wire_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_sign_requests_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_signal_closures: {
         Row: {
           applied_at: string | null
@@ -10616,6 +10718,7 @@ export type Database = {
           created_at: string
           id: string
           kind: string
+          meta: NonNullable<Json>
           positions: string[]
           required: boolean
           sort: number
@@ -10630,6 +10733,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind?: string
+          meta?: NonNullable<Json>
           positions?: string[]
           required?: boolean
           sort?: number
@@ -10643,6 +10747,7 @@ export type Database = {
           created_at?: string
           id?: string
           kind?: string
+          meta?: NonNullable<Json>
           positions?: string[]
           required?: boolean
           sort?: number
@@ -23568,6 +23673,10 @@ export type Database = {
         Args: { p_client_id: string; p_run_now?: boolean; p_settings: Json }
         Returns: Json
       }
+      firm_set_candidate_plan: {
+        Args: { p_cadence: string; p_client_id: string; p_on: boolean }
+        Returns: Json
+      }
       firm_set_dialing_week: {
         Args: { p_client_id: string; p_days: number[]; p_week_start: string }
         Returns: undefined
@@ -23598,6 +23707,30 @@ export type Database = {
       firm_set_my_room: {
         Args: { p_client_id: string; p_url: string }
         Returns: undefined
+      }
+      firm_set_placements: {
+        Args: { p_client_id: string; p_count: number }
+        Returns: Json
+      }
+      firm_sign_mark_paid: {
+        Args: {
+          p_amount: number
+          p_id: string
+          p_note?: string
+          p_paid_on: string
+          p_receipt_path?: string
+        }
+        Returns: Json
+      }
+      firm_sign_submit: {
+        Args: {
+          p_agent?: string
+          p_agree: boolean
+          p_name: string
+          p_signature: string
+          p_token: string
+        }
+        Returns: Json
       }
       firm_signal_cleanup: { Args: { p_client_id: string }; Returns: number }
       firm_signal_cleanup_due: {
@@ -23677,6 +23810,7 @@ export type Database = {
         }[]
       }
       get_employee_client_id: { Args: { _user_id: string }; Returns: string }
+      get_firm_sign: { Args: { p_token: string }; Returns: Json }
       get_proposal_token: { Args: Record<PropertyKey, never>; Returns: string }
       get_public_bdr_booked_slots: {
         Args: { _calendar_id: string; _from: string; _to: string }
