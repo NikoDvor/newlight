@@ -46,9 +46,9 @@ export function defaultDialer(firmType: string | null | undefined, teamSize = 1)
   return {
     routing: teamSize >= 3 ? "round_robin" : "owner",
     lead_visibility: "own",
-    // Dec 31 2026 (Niko): the AI practice prospect is on for new firms (20 rounds per rep per day).
+    // Dec 31 2026 (Niko): the AI practice prospect is on for new firms (5 rounds per rep per day).
     practice_bot: true,
-    practice_daily_cap: 20,
+    practice_daily_cap: 5,
     reassign_minutes: ins ? 5 : 15,
     speed_goal_minutes: 5,
     alerts: { in_app: true, email: true, sms: false },

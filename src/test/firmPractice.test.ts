@@ -16,7 +16,7 @@ describe("practice prospect", () => {
     expect(s?.total).toBe(76);
     expect(readScore("no json")).toBeNull();
   });
-  it("counts down the daily cap", () => { expect(capLeft(19, 20)).toBe(1); expect(capLeft(25, 20)).toBe(0); expect(capLeft(0, 0)).toBe(20); });
+  it("counts down the daily cap", () => { expect(capLeft(19, 20)).toBe(1); expect(capLeft(25, 20)).toBe(0); expect(capLeft(0, 0)).toBe(5); });
   it("keeps the prospect in character", () => { expect(personaPrompt(scenarioByKey("ins_fe")!)).toMatch(/PROSPECT/); });
 });
 

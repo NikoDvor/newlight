@@ -54,4 +54,4 @@ export function readScore(raw: string): Score | null {
 }
 
 /** The rep's rounds today against the firm's daily cap. */
-export const capLeft = (roundsToday: number, cap: number) => Math.max(0, (cap || 20) - roundsToday);
+export const capLeft = (roundsToday: number, cap: number) => Math.max(0, (cap || 5) - roundsToday);

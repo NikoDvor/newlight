@@ -303,7 +303,7 @@ export function Referrals() {
 function TrainingPractice({ canManage }: { canManage: boolean }) {
   const [cfg, setCfg] = useState<{ on: boolean; cap: number } | null>(null);
   const [open, setOpen] = useState(false);
-  useEffect(() => { db.from("firm_compliance_settings").select("dialer_settings").maybeSingle().then(({ data }: any) => setCfg({ on: data?.dialer_settings?.practice_bot === true, cap: Number(data?.dialer_settings?.practice_daily_cap) || 20 })); }, []);
+  useEffect(() => { db.from("firm_compliance_settings").select("dialer_settings").maybeSingle().then(({ data }: any) => setCfg({ on: data?.dialer_settings?.practice_bot === true, cap: Number(data?.dialer_settings?.practice_daily_cap) || 5 })); }, []);
   if (!cfg?.on) return null;
   return (
     <Box>

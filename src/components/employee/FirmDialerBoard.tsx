@@ -156,7 +156,7 @@ export function FirmDialerBoard({ leads, outcomes, onOpen, onCall }: { leads: An
       )}
       {view === "book" && <FirmBookScan existingLeadNames={existingNames} />}
       {view === "insights" && <FirmDialerInsights leads={leads} lastOutcome={(id) => rows.find((r) => r.lead.id === id)?.lastOutcome} firm={extras.firm} />}
-      {view === "practice" && <FirmPractice cap={Number(dset.practice_daily_cap) || 20} canManage={session.canManageTeam} />}
+      {view === "practice" && <FirmPractice cap={Number(dset.practice_daily_cap) || 5} canManage={session.canManageTeam} />}
       {view === "list" && (
         <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-white/10 bg-white/[0.02] px-2.5 py-1.5 text-[11px] text-white/60">
           <span className="flex items-center gap-1 font-semibold text-white/80"><Trophy className="h-3.5 w-3.5 text-[hsl(45,95%,60%)]" />Today</span>
