@@ -7,7 +7,11 @@ describe("firm close steps", () => {
     expect(closeSteps("ria").map((s) => s.k)).toEqual(["crs_delivered", "adv_delivered", "agreement_signed", "accounts_transferred"]);
     expect(closeSteps("advisor").map((s) => s.k)).toContain("regbi_record");
     expect(closeSteps("advisor").map((s) => s.k)).toContain("trusted_contact");
-    expect(closeSteps("insurance").map((s) => s.k)).toEqual(["quote", "application", "underwriting", "issued", "delivered"]);
+    expect(closeSteps("insurance").map((s) => s.k)).toEqual(["quote", "replacement_checked", "application", "underwriting", "issued", "delivered"]);
+    // Dec 31 2026: replacement (NAIC #613) on life/annuity sales, never on Medicare plans; advisors need it for annuities.
+    expect(closeSteps("insurance", "medicare").map((s) => s.k)).not.toContain("replacement_checked");
+    expect(closeSteps("advisor", "annuity").map((s) => s.k)).toContain("replacement_checked");
+    expect(closeSteps("advisor").map((s) => s.k)).not.toContain("replacement_checked");
     expect(closeSteps("recruiter").map((s) => s.k)).toEqual(["agreement_signed", "payment_received"]);
     expect(closeSteps("recruiter", "candidate")).toEqual([]);
   });

@@ -12,6 +12,8 @@ export interface CloseRecord { [k: string]: { at: string; by: string | null; not
 
 const S = (k: string, l: string, hint: string): CloseStep => ({ k, l, hint });
 const CRS = S("crs_delivered", "Form CRS delivered", "Given before or at the first recommendation or agreement (SEC Form CRS).");
+// Dec 31 2026 (research): NAIC Model #613 as each state adopts it — life insurance and annuity sales only (not Medicare plans).
+const REPLACE = S("replacement_checked", "Replacement checked", "Asked if this replaces a policy or annuity they have. If yes: the state replacement notice signed at application and the sales material left with them (NAIC #613).");
 const TRUSTED = S("trusted_contact", "Trusted contact asked", "Name and contact of a trusted person requested when the account opens (FINRA 4512).");
 
 export const CLOSE_STEPS: Record<"ria" | "advisor" | "hybrid" | "insurance" | "recruiter", CloseStep[]> = {
@@ -39,6 +41,7 @@ export const CLOSE_STEPS: Record<"ria" | "advisor" | "hybrid" | "insurance" | "r
   ],
   insurance: [
     S("quote", "Quote given", "Illustration or quote shared with the client."),
+    REPLACE,
     S("application", "Application signed", "Application submitted to the carrier."),
     S("underwriting", "Underwriting complete", "Carrier decision received."),
     S("issued", "Policy issued", "Policy number recorded."),
@@ -67,7 +70,10 @@ export function closeSteps(firmType: string | null | undefined, product: Product
   if (!financial(firmType)) return [];
   if (firmType === "recruiter") return product === "candidate" ? [] : CLOSE_STEPS.recruiter;
   const extra = firmType === "insurance" || firmType === "hybrid" ? (product === "medicare" || product === "annuity" ? PRODUCT_STEPS[product] : []) : product === "annuity" ? PRODUCT_STEPS.annuity : [];
-  return [...extra, ...CLOSE_STEPS[firmType]];
+  // Replacement: Insurance always (except Medicare plans); Advisor and Hybrid when the sale is an annuity.
+  const base = CLOSE_STEPS[firmType].filter((x) => !(x.k === REPLACE.k && product === "medicare"));
+  const repl = firmType !== "insurance" && product === "annuity" ? [REPLACE] : [];
+  return [...extra, ...repl, ...base];
 }
 export function closeMissing(firmType: string | null | undefined, rec: CloseRecord | null | undefined, product: Product = null): CloseStep[] {
   return closeSteps(firmType, product).filter((s) => !rec?.[s.k]?.at);

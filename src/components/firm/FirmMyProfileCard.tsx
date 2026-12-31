@@ -5,7 +5,7 @@
 //    so confirmations, reminders, calendar invites, the calendar, the lead's profile and Google/Outlook sync carry it.
 // Signed-in people save through firm_set_my_phone / firm_set_my_room; NewLight staff managing as them save their row.
 import { useEffect, useState } from "react";
-import { Phone, Video } from "lucide-react";
+import { BadgeCheck, Phone, Video } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,16 +19,20 @@ export const roomLinkOk = (u: string) => /^https:\/\/[^\s]+\.[^\s]+/i.test(u.tri
 export default function FirmMyProfileCard() {
   const scope = getAccountScope();
   const [uid, setUid] = useState<string | null>(null);
-  const [row, setRow] = useState<{ phone: string | null; meeting_room_url: string | null } | null>(null);
+  const [row, setRow] = useState<{ phone: string | null; meeting_room_url: string | null; license?: string | null; states?: string | null; position?: string | null } | null>(null);
+  const [lic, setLic] = useState("");
+  const [sts, setSts] = useState("");
   const [phone, setPhone] = useState("");
   const [room, setRoom] = useState("");
-  const [busy, setBusy] = useState<"" | "phone" | "room">("");
+  const [busy, setBusy] = useState<"" | "phone" | "room" | "lic">("");
   const load = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user || !scope) return;
-    setUid(user.id);
-    const { data } = await db.from("firm_team_members").select("phone, meeting_room_url").eq("client_id", scope.clientId).eq("user_id", user.id).neq("status", "removed").maybeSingle();
-    setRow(data || { phone: null, meeting_room_url: null }); setPhone(data?.phone || ""); setRoom(data?.meeting_room_url || "");
+    // Dec 31 2026: NewLight staff managing as someone edit that person's row, not their own.
+    const who = scope.asUserId || user.id;
+    setUid(who);
+    const { data } = await db.from("firm_team_members").select("phone, meeting_room_url, license, states, position").eq("client_id", scope.clientId).eq("user_id", who).neq("status", "removed").maybeSingle();
+    setRow(data || { phone: null, meeting_room_url: null }); setPhone(data?.phone || ""); setRoom(data?.meeting_room_url || ""); setLic(data?.license || ""); setSts(data?.states || "");
   };
   useEffect(() => { load(); }, [scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!scope) return null;
@@ -59,6 +63,21 @@ export default function FirmMyProfileCard() {
     load();
   };
 
+  // Dec 31 2026 (Niko): each person enters their own license number and licensed states (the Dialer blocks calls
+  // outside those states). Signed in: firm_set_my_licenses (only these two fields). Managing as them: their row.
+  const licLabel = scope.firmType === "insurance" ? "NPN / license number" : scope.firmType === "recruiter" ? "Licenses or certifications" : "CRD number / registrations";
+  const saveLic = async () => {
+    const states = sts.toUpperCase().split(/[^A-Z]+/).filter((x) => x.length === 2).join(", ");
+    setBusy("lic");
+    const { error } = managingAs
+      ? await db.from("firm_team_members").update({ license: lic.trim() || null, states: states || null }).eq("client_id", scope.clientId).eq("user_id", uid)
+      : await db.rpc("firm_set_my_licenses", { p_client_id: scope.clientId, p_license: lic.trim(), p_states: states });
+    setBusy("");
+    if (error) { toast.error("Couldn't save", { description: error.message }); return; }
+    toast.success("Licenses saved", { description: states ? `The Dialer lets you call people in ${states}.` : undefined });
+    load();
+  };
+
   return (
     <div id="my-profile" className="scroll-mt-24 space-y-4 rounded-2xl border border-white/10 p-5" style={{ background: "hsla(218,42%,10%,.7)" }}>
       <div>
@@ -82,6 +101,16 @@ export default function FirmMyProfileCard() {
           <button type="button" onClick={saveRoom} disabled={busy !== "" || room.trim() === (row?.meeting_room_url || "")} className="rounded-md border border-white/15 px-3 text-xs font-semibold text-white/85 hover:bg-white/5 disabled:opacity-40">{busy === "room" ? "Saving…" : "Save"}</button>
         </div>
         {row && !row.meeting_room_url && <p className="text-[11px] text-amber-200/80">No link yet, so meetings booked with you have no video link.</p>}
+      </div>
+      <div className="space-y-1.5">
+        <p className="flex items-center gap-1.5 text-sm text-white/85"><BadgeCheck className="h-4 w-4 text-white/50" /> My licenses</p>
+        <p className="text-[11px] text-white/45">Your {licLabel.toLowerCase()} and the states you're licensed or registered in. The Dialer only lets you call people in these states. Your managers see this too.</p>
+        <Input value={lic} onChange={(e) => setLic(e.target.value)} placeholder={licLabel} className="h-9 border-white/10 bg-white/5 text-xs text-white" />
+        <div className="flex gap-2">
+          <Input value={sts} onChange={(e) => setSts(e.target.value)} placeholder="States, e.g. CA, NV, AZ" className="h-9 flex-1 border-white/10 bg-white/5 text-xs text-white" />
+          <button type="button" onClick={saveLic} disabled={busy !== "" || (lic.trim() === (row?.license || "") && sts.trim() === (row?.states || ""))} className="rounded-md border border-white/15 px-3 text-xs font-semibold text-white/85 hover:bg-white/5 disabled:opacity-40">Save</button>
+        </div>
+        {row && !row.states && <p className="text-[11px] text-amber-200/80">No states yet. Add the states you're licensed in so the Dialer checks them.</p>}
       </div>
     </div>
   );
