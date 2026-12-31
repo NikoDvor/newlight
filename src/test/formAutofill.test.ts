@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leadAnswers, whyOpen } from "@/lib/formAutofill";
+import { leadAnswers, whyOpen, roleChoice } from "@/lib/formAutofill";
 import { carryAnswers, formTemplate, fieldsFor, CANDIDATE_FORMS } from "@/lib/firmForms";
 import { signalDetail } from "@/lib/signalDetail";
 
@@ -80,5 +80,26 @@ describe("firm type and seat age (Dec 31 2026)", () => {
     expect(openFor("2026-11-01", now)).toBe("1–3 months");
     expect(openFor("2026-06-01", now)).toBe("Over 3 months");
     expect(openFor(null, now)).toBeNull();
+  });
+});
+
+describe("candidate search fills the advisor forms (Dec 31 2026)", () => {
+  const lead = { business_name: "Sam Lee", city: "Irvine", state: "CA", signal_lane: "candidate" };
+  it("role, where the job is and the hiring firm come from the search", () => {
+    const a = leadAnswers(lead, null, [], { title: "Lead Advisor", location: "Dallas, TX", remote: true, hiring_firm: "Harbor Wealth" });
+    expect(a["Where you'd like to work (or remote)"].a).toBe("Dallas, TX · remote OK");
+    expect(a["Role you want"].a).toBe("Lead advisor with a book");
+    expect(a["Firms you OK us to share your profile with"].a).toBe("Harbor Wealth");
+  });
+  it("a talent-pool search names no firm; no search keeps their own city", () => {
+    expect(leadAnswers(lead, null, [], { title: "Planner", location: "Reno, NV", hiring_firm: "Talent pool (no client yet)" })["Firms you OK us to share your profile with"]).toBeUndefined();
+    expect(leadAnswers(lead, null, [])["Where you'd like to work (or remote)"].a).toBe("Irvine, CA");
+  });
+  it("maps role titles to the form's choices", () => {
+    expect(roleChoice("Paraplanner")).toBe("Paraplanner");
+    expect(roleChoice("Associate Advisor")).toBe("Associate / service advisor");
+    expect(roleChoice("CFP Planner")).toBe("CFP® planner");
+    expect(roleChoice("Chief Investment Officer")).toBe("Portfolio manager / CIO");
+    expect(roleChoice("")).toBeNull();
   });
 });

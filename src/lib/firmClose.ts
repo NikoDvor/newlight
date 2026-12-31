@@ -45,7 +45,7 @@ export async function firmMovedForward(lead: CloseLead, userId: string) {
 export async function firmWon(lead: CloseLead, userId: string) {
   // Dec 23 2026 (Phase 3): a financial firm's sale needs its close records first (Form CRS, Reg BI, SOA…).
   const scope = getAccountScope();
-  const { data: rec } = await db.from("nl_bdr_leads").select("close_record, close_product, signal_lane").eq("id", lead.id).maybeSingle();
+  const { data: rec } = await db.from("nl_bdr_leads").select("close_record, close_product, signal_lane, search_id").eq("id", lead.id).maybeSingle();
   // Recruiters: a candidate needs no fee agreement or payment (same rule as private.firm_close_guard).
   const product = (scope?.firmType === "recruiter" && rec?.signal_lane === "candidate" ? "candidate" : rec?.close_product || null) as Product;
   const missing = closeMissing(scope?.firmType, rec?.close_record, product);
@@ -59,12 +59,35 @@ export async function firmWon(lead: CloseLead, userId: string) {
   // A candidate is filed under their own name, not their current firm.
   const name = scope?.firmType === "recruiter" && rec?.signal_lane === "candidate" ? (lead.owner_name || lead.business_name || "New candidate").trim() : dealNameFor(lead);
   const { data: have } = await db.from("firm_households").select("id").eq("name", name).limit(1);
+  let householdId: string | null = have?.[0]?.id || null;
   if (!have?.length) {
-    const { error: he } = await db.from("firm_households").insert({
+    const { data: made, error: he } = await db.from("firm_households").insert({
       name, kind: householdKindFor(lead, scope?.firmType, rec?.signal_lane), status: "client", primary_phone: lead.phone || null, primary_email: lead.email || null,
       city: lead.city || null, state: lead.state || null, advisor_user_id: userId, created_by: userId, source: "Dialer",
       value_amount: Number(lead.estimated_annual_value) || null,
-    });
+    }).select("id").single();
     if (he) throw new Error(he.message);
+    householdId = made?.id || null;
   }
+  // Dec 31 2026 (Niko): a placed candidate from a search carries the role and hiring firm onto a placement, so the
+  // fee ties to that firm. Fee basis, fee and guarantee end are filled in on the Placements page (never guessed).
+  if (scope?.firmType === "recruiter" && rec?.signal_lane === "candidate" && rec?.search_id && householdId) await placementFromSearch(householdId, rec.search_id, now.slice(0, 10));
+}
+
+/** The placement row for a placed candidate's search (null when the search is gone). Pure; tested in src/test/firmClose.test.ts. */
+export function placementRow(householdId: string, search: { title?: string | null; hiring_firm?: string | null } | null, today: string) {
+  if (!search?.title) return null;
+  const firm = search.hiring_firm && search.hiring_firm !== "Talent pool (no client yet)" ? search.hiring_firm : null;
+  return { household_id: householdId, kind: "placement", label: search.title, provider: firm, opened_at: today, status: "guarantee",
+    notes: "Added when the candidate was marked placed. Fill in the fee basis, fee and guarantee end." };
+}
+
+async function placementFromSearch(householdId: string, searchId: string, today: string) {
+  const { data: search } = await db.from("firm_searches").select("title, hiring_firm").eq("id", searchId).maybeSingle();
+  const row = placementRow(householdId, search, today);
+  if (!row) return;
+  const { data: dup } = await db.from("firm_holdings").select("id").eq("household_id", householdId).eq("kind", "placement").eq("label", row.label).limit(1);
+  if (dup?.length) return;
+  const { error } = await db.from("firm_holdings").insert(row);
+  if (error) throw new Error(error.message);
 }

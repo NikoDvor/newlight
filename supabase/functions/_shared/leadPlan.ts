@@ -4,8 +4,9 @@
  *   - business leads a day (firm_share, default 40) split into salary-role firms and M&A firms by ma_pct (default 40%
  *     → 24 salary + 16 M&A); Jordan resets ma_pct in the weekly check-in from the month's revenue trend
  *   - A-tier only by default (min_tier), in batches (pulls × leads per pull, default 2 × 20)
- *   - candidates come from open job searches: one weekly run (candidate_share, default 50) split by each search's weight;
- *     urgent searches run every day until their date
+ *   - candidates come from open job searches, weekly (or every dialing day), urgent searches every day until their date.
+ *     Dec 31 2026: each search asks for target − found (starts at 10, "Get 10 more"), firm_search_runs; searchQuotas
+ *     (split by weight) is no longer used on screen
  */
 export const TIER_MAX_RANK: Record<string, number> = { A: 1, B: 2, C: 3, any: 99 };
 

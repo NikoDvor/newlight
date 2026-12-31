@@ -49,7 +49,24 @@ export function whyOpen(signals: AutofillSignal[]): { choice: string; detail: st
 }
 
 /** The lead's known facts as labeled answers ({ q, a }), matched to form questions by carryAnswers. */
-export function leadAnswers(lead: AutofillLead, sd: SignalDetail | null, signals: AutofillSignal[] = []): Record<string, { q: string; a: unknown }> {
+/** The candidate search a lead came from (Dec 31 2026): role, city, remote and the hiring firm (Talent pool = none). */
+export interface AutofillSearch { title?: string | null; location?: string | null; remote?: boolean | null; hiring_firm?: string | null }
+const TALENT_POOL_WORDS = "Talent pool (no client yet)";
+/** A search's role title in the advisor forms' own choices ("Role you want"), or null when nothing fits. */
+export function roleChoice(title?: string | null): string | null {
+  const t = String(title || "").toLowerCase();
+  if (!t.trim()) return null;
+  if (/para\s*planner/.test(t)) return "Paraplanner";
+  if (/portfolio|\bcio\b|investment/.test(t)) return "Portfolio manager / CIO";
+  if (/operations|compliance/.test(t)) return "Operations or compliance";
+  if (/associate|service|support/.test(t)) return "Associate / service advisor";
+  if (/planner|cfp/.test(t)) return "CFP® planner";
+  if (/breakaway|team/.test(t)) return "Breakaway team";
+  if (/lead|senior|wealth|financial advisor|advisor/.test(t)) return "Lead advisor with a book";
+  return null;
+}
+
+export function leadAnswers(lead: AutofillLead, sd: SignalDetail | null, signals: AutofillSignal[] = [], search: AutofillSearch | null = null): Record<string, { q: string; a: unknown }> {
   const out: Record<string, { q: string; a: unknown }> = {};
   const put = (q: string, a: unknown) => { if (a != null && a !== "" && !(Array.isArray(a) && !a.length)) out[q] = { q, a }; };
   const loc = [lead.city, lead.state].filter(Boolean).join(", ") || null;
@@ -62,6 +79,15 @@ export function leadAnswers(lead: AutofillLead, sd: SignalDetail | null, signals
     put("Assets you manage", bookRange(p?.book_aum));
     put("Years in the industry", p?.years_experience ?? null);
     put("Licenses and designations", [...(p?.licenses || []), ...(p?.designations || [])].map((x) => (/^series\s*\d+$/i.test(x) ? x.replace(/^series\s*/i, "Series ") : /cfp/i.test(x) ? "CFP®" : x)));
+    // Dec 31 2026 (Niko): the search they came from fills the role, where it is and (on OK to share) the hiring firm.
+    // These forms are filled by the firm's own people (Fill a form), never shown to the candidate pre-filled.
+    if (search) {
+      const where = [search.location || null, search.remote ? "remote OK" : null].filter(Boolean).join(" · ") || null;
+      if (where) out["Where you'd like to work (or remote)"] = { q: "Where you'd like to work (or remote)", a: where };
+      put("Role you want", roleChoice(search.title));
+      const firm = search.hiring_firm && search.hiring_firm !== TALENT_POOL_WORDS ? search.hiring_firm.trim() : null;
+      put("Firms you OK us to share your profile with", firm);
+    }
     return out;
   }
   put("Firm name", lead.business_name || null);

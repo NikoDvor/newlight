@@ -49,7 +49,8 @@ Deno.serve(withErrorLog("signal-import", async (req) => {
       // lower. Send each lead with lane 'salary' | 'ma' (M&A: an owner with 75%+, signal type 'ma_target').
       lead_mix: { ...laneSplit(s.firm_share ?? 40, s.ma_pct ?? 40), ma_pct: s.ma_pct ?? 40, min_tier: s.min_tier ?? "A", fill_short_with_b: !!s.fill_short_with_b },
       // Candidate runs: for each open job search with run_today, find up to its quota of advisors matching its
-      // requirements and send them as list 'candidate' with that search_id.
+      // requirements and send them as list 'candidate' with that search_id. Dec 31 2026: quota = target − found (each
+      // search starts at 10, "Get 10 more" raises target); searches already at target aren't listed.
       searches: (await sb.rpc("firm_search_runs", { p_client_id: s.client_id })).data ?? [],
       // Pasted CFP Board / Indeed / LinkedIn posts that have no phone yet: look these firms up in AdvizorPro first and
       // send them back as leads with the same name and state; they merge and become callable.

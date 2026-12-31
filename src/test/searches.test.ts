@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { emptySearch, searchProblems, searchRow, draftFromRow, TALENT_POOL } from "@/lib/searches";
+import { emptySearch, searchProblems, searchRow, draftFromRow, TALENT_POOL, stillNeeded, searchLabel, START_TARGET } from "@/lib/searches";
 
 describe("job searches (Dec 23 2026)", () => {
   const d = { ...emptySearch(), hiring_firm: "Harbor Point Wealth", title: "Lead Advisor", location: "Irvine, CA", comp_min: "$150,000", comp_max: "220000",
@@ -23,5 +23,23 @@ describe("job searches (Dec 23 2026)", () => {
     expect(r.hiring_firm).toBe(TALENT_POOL);
     expect(r.confidential).toBe(true);
     expect(draftFromRow(r).hiring_firm).toBe("");
+  });
+  it("starts with 10 candidates, Get 10 more raises the target, the pull asks for what's still needed (Dec 31 2026)", () => {
+    expect(emptySearch().target).toBe(START_TARGET);
+    expect(START_TARGET).toBe(10);
+    expect(stillNeeded(10, 0)).toBe(10);
+    expect(stillNeeded(10, 4)).toBe(6);
+    expect(stillNeeded(20, 25)).toBe(0);
+    expect(searchProblems({ ...emptySearch(), title: "Planner", target: 0 })).toContain("Candidates wanted must be between 1 and 1,000.");
+  });
+  it("a hiring firm picked from his leads is linked; talent pool and typed firms aren't (Dec 31 2026)", () => {
+    const picked = searchRow("c1", { ...emptySearch(), title: "Lead Advisor", hiring_firm: "Harbor Wealth", hiring_firm_lead_id: "lead-1", target: 12 });
+    expect([picked.hiring_firm, picked.hiring_firm_lead_id, picked.target]).toEqual(["Harbor Wealth", "lead-1", 12]);
+    expect(searchRow("c1", { ...emptySearch(), title: "Lead Advisor", hiring_firm: "", hiring_firm_lead_id: "lead-1" }).hiring_firm_lead_id).toBeNull();
+    expect(draftFromRow({ ...picked, id: "x" }).hiring_firm_lead_id).toBe("lead-1");
+  });
+  it("labels the Dialer search with the hiring firm (Mike always sees it)", () => {
+    expect(searchLabel({ title: "Lead Advisor", hiring_firm: "Harbor Wealth", location: "Dallas, TX" })).toBe("Lead Advisor for Harbor Wealth · Dallas, TX");
+    expect(searchLabel({ title: "Planner", hiring_firm: TALENT_POOL, location: null })).toBe("Planner (talent pool)");
   });
 });

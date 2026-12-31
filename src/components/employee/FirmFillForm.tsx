@@ -48,13 +48,15 @@ export default function FirmFillForm({ leadId, name, email, phone, hideTrigger, 
     setForm(f); setA({}); setMethod(null); setRec(""); setAgreedAt(new Date().toISOString().slice(0, 16));
     const [{ data }, { data: lead }] = await Promise.all([
       db.from("firm_form_submissions").select("answers, created_at").eq("lead_id", leadId).order("created_at", { ascending: false }).limit(20),
-      db.from("nl_bdr_leads").select("business_name, owner_name, city, state, signal_lane, signal_pool_id, why_now").eq("id", leadId).maybeSingle(),
+      db.from("nl_bdr_leads").select("business_name, owner_name, city, state, signal_lane, signal_pool_id, why_now, search_id").eq("id", leadId).maybeSingle(),
     ]);
     const earlier = ((data || []) as { answers: any }[]).filter((x) => x.answers && typeof x.answers === "object");
     let facts: Record<string, { q: string; a: unknown }> = {};
     if (lead) {
       const pool = lead.signal_pool_id ? (await db.from("firm_lead_pool").select("data, signals").eq("id", lead.signal_pool_id).maybeSingle()).data : null;
-      facts = leadAnswers(lead, pool ? signalDetail(pool.data) : null, Array.isArray(pool?.signals) ? pool.signals : []);
+      // Dec 31 2026: the candidate search the lead came from (role, city, hiring firm) fills the advisor forms too.
+      const search = lead.search_id ? (await db.from("firm_searches").select("title, location, remote, hiring_firm").eq("id", lead.search_id).maybeSingle()).data : null;
+      facts = leadAnswers(lead, pool ? signalDetail(pool.data) : null, Array.isArray(pool?.signals) ? pool.signals : [], search);
     }
     const carried: Record<string, unknown> = carryAnswers(f.fields || [], [...earlier, { answers: facts }]);
     if (hasAudiences(f.fields || [])) carried[AUDIENCE_KEY] = lead?.signal_lane === "candidate" ? "candidate" : "firm";

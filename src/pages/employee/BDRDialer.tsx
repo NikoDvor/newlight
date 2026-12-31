@@ -1,4 +1,5 @@
 import { BookingLinkButton } from "@/components/employee/FormsMenu";
+import { searchLabel } from "@/lib/searches";
 import { startCall, voiceStatus } from "@/lib/softphone";
 import { CallBar } from "@/components/employee/CallBar";
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
@@ -485,8 +486,9 @@ export default function BDRDialer() {
       for (const id of pools) if (!add[id]) add[id] = signalDetail(null);
       setSigDet((prev) => ({ ...prev, ...add }));
       if (searches.length) {
-        const { data } = await db.from("firm_searches").select("id, title, location").in("id", searches);
-        setSearchTitles((prev) => ({ ...prev, ...Object.fromEntries((data || []).map((s: any) => [s.id, [s.title, s.location].filter(Boolean).join(" · ")])) }));
+        // Dec 31 2026: the hiring firm rides along ("Lead Advisor for Harbor Wealth · Dallas"); Mike always sees it.
+        const { data } = await db.from("firm_searches").select("id, title, location, hiring_firm").in("id", searches);
+        setSearchTitles((prev) => ({ ...prev, ...Object.fromEntries((data || []).map((s: any) => [s.id, searchLabel(s)])) }));
       }
     })();
   }, [leads, isRecruiterAcct]); // eslint-disable-line react-hooks/exhaustive-deps

@@ -46,7 +46,12 @@ export default function FirmBookingPublic() {
   // Dec 31 2026 (Niko): two booking links from one form — ?as=firm (hiring firms) and ?as=candidate (advisors) pick the
   // path up front; the answers still carry _aud, so the lead's lane and the forms after it work the same.
   const asPath = (() => { const v = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("as") : null; return v === "firm" || v === "candidate" ? v : null; })();
-  const [answers, setAnswers] = useState<Record<string, any>>(() => (asPath ? { [AUDIENCE_KEY]: asPath } : {}));
+  // Dec 31 2026 (Niko): a booking link for one candidate search (?as=candidate&search=<id>) names the role and city;
+  // the hiring firm shows only when the search is OK to name (get_public_firm_search), and the booked lead joins that
+  // search's list (firm_public_tag_search).
+  const searchId = (() => { const v = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("search") : null; return v && /^[0-9a-f-]{36}$/i.test(v) ? v : null; })();
+  const [role, setRole] = useState<{ title: string; location: string | null; remote: boolean; hiring_firm: string | null } | null>(null);
+  const [answers, setAnswers] = useState<Record<string, any>>(() => (asPath ? { [AUDIENCE_KEY]: asPath } : searchId ? { [AUDIENCE_KEY]: "candidate" } : {}));
 
   useEffect(() => {
     (async () => {
@@ -55,6 +60,7 @@ export default function FirmBookingPublic() {
       setCal(c);
       const { data: b } = await db.rpc("get_public_firm_branding", { _slug_or_id: decodeURIComponent(slug || "") });
       if (b) setBrand(b as BookingBrand);
+      if (searchId) db.rpc("get_public_firm_search", { _slug_or_id: decodeURIComponent(slug || ""), _search_id: searchId }).then(({ data: r }: any) => { if (r && r.title) setRole(r); }, () => {});
       if (!c) return;
       if (!general) db.rpc("get_public_firm_booking_form", { _slug_or_id: decodeURIComponent(slug || "") }).then(({ data: q }: any) => { if (q && Array.isArray(q.fields) && q.fields.length) setForm(q); }, () => {});
       const now = new Date();
@@ -109,6 +115,7 @@ export default function FirmBookingPublic() {
       const labeled = labelAnswers(form.fields, answers);
       if (Object.keys(labeled).length) await db.rpc("firm_public_book_answers", { _event_id: eventId, _answers: labeled }).then(() => {}, () => {});
     }
+    if (!error && eventId && searchId) await db.rpc("firm_public_tag_search", { _event_id: eventId, _search_id: searchId }).then(() => {}, () => {});
     setBusy(false);
     if (error) { setErr(error.message.replace(/^.*?:\s*/, "")); return; }
     setDone(new Date(slot).toLocaleString([], { weekday: "long", month: "long", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" }));
@@ -175,7 +182,8 @@ export default function FirmBookingPublic() {
         </div>
       </div>
       {/* Dec 31 2026 (Niko): a path link (?as=firm / ?as=candidate) speaks only to that reader. */}
-      {asPath ? <p className="mt-2 text-sm text-white/60">{asPath === "firm" ? "For firms hiring an advisor. Pick a time, answer a few quick questions about the seat, and we'll come prepared." : "For advisors thinking about a move. Confidential: pick a time, answer a few quick questions, and we'll come prepared."}</p>
+      {role && <p className="mt-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/85">About the role: <span className="font-semibold">{role.title}</span>{role.hiring_firm ? ` at ${role.hiring_firm}` : ""}{role.location ? ` · ${role.location}` : ""}{role.remote ? " · remote OK" : ""}</p>}
+      {asPath || searchId ? <p className="mt-2 text-sm text-white/60">{asPath === "firm" && !searchId ? "For firms hiring an advisor. Pick a time, answer a few quick questions about the seat, and we'll come prepared." : "For advisors thinking about a move. Confidential: pick a time, answer a few quick questions, and we'll come prepared."}</p>
         : (brand?.subtitle || cal.booking_description) && <p className="mt-2 text-sm text-white/60">{brand?.subtitle || cal.booking_description}</p>}
       {brand?.bullets && <ul className="mt-3 space-y-1 text-sm text-white/70">{brand.bullets.split("\n").map((b) => b.trim()).filter(Boolean).filter((b) => !(asPath === "firm" && /^advisors?:/i.test(b)) && !(asPath === "candidate" && /^firms?:/i.test(b))).map((b) => <li key={b} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" style={{ color }} />{b}</li>)}</ul>}
       <div className="mt-6">
@@ -195,7 +203,7 @@ export default function FirmBookingPublic() {
             : !(brand?.title) && bookingHeading(cal.booking_title, form.title) === form.title ? null : <p className="text-base font-bold">{form.title}</p>}
           {asPath ? <p className="mt-1 text-sm text-slate-600">{asPath === "firm" ? "A few quick questions so the call is about your opening from the first minute." : "A few quick questions so the call is about your next move. We never contact your firm."}</p>
             : form.intro && <p className="mt-1 text-sm text-slate-600">{form.intro}</p>}
-          <div className="mt-4"><FormRenderer fields={form.fields} answers={answers} lockAudience={!!asPath} onAnswer={(id, v) => setAnswers((x) => ({ ...x, [id]: v }))} /></div>
+          <div className="mt-4"><FormRenderer fields={form.fields} answers={answers} lockAudience={!!asPath || !!searchId} onAnswer={(id, v) => setAnswers((x) => ({ ...x, [id]: v }))} /></div>
         </div>
       )}
       {err && <p className="mt-3 text-sm text-red-300">{err}</p>}
