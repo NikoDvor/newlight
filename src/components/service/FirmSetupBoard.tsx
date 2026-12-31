@@ -60,8 +60,9 @@ export function FirmSetupBoard() {
       q("activation_drafts", "id, client_id, form_data", (x) => x.eq("draft_name", DRAFT)),
       db.from("nl_plan_sponsors").select("id", { count: "exact", head: true }),
       q("firm_recruiter_settings", "client_id, claude_pull_enabled, dialing_days"),
-      q("bdr_calendar_events", "client_id, user_id, starts_at", (x) => x.eq("meeting_kind", "service").order("starts_at", { ascending: false })),
+      // Dec 30 2026: order must match the names above (rec, sig, checkins) — sig is the lead pool, checkins the service meetings.
       q("firm_lead_pool", "client_id, tier, created_at, last_signal_at, closed_reason, closed_at", (x) => x.eq("source", "signal").or(`created_at.gte.${new Date(now.getTime() - 86400000).toISOString()},closed_at.gte.${new Date(now.getTime() - 86400000).toISOString()},last_signal_at.gte.${new Date(now.getTime() - 86400000).toISOString().slice(0, 10)}`)),
+      q("bdr_calendar_events", "client_id, user_id, starts_at", (x) => x.eq("meeting_kind", "service").order("starts_at", { ascending: false })),
     ]);
     const conns = await Promise.all(ids.map((id: string) => db.rpc("firm_crm_connection_status", { p_client_id: id }).then((r: any) => [id, r.data || []])));
     const C = new Map<string, any[]>(conns as any);

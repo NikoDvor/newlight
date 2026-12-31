@@ -108,7 +108,7 @@ export function PlacementImportCard({ firmId, userId }: { firmId: string; userId
           <p className="text-xs font-bold uppercase tracking-wider text-white/60 mt-5">4 · Check and import</p>
           <div className="mt-2 overflow-x-auto rounded-lg border border-white/10">
             <table className="w-full text-xs text-white/75">
-              <thead className="text-white/45"><tr>{["Candidate", "Hiring firm", "Role", "Salary", "Fee", "Start", "Guarantee ends", "Status"].map((h) => <th key={h} className="px-3 py-2 text-left font-semibold">{h}</th>)}</tr></thead>
+              <thead className="text-white/45"><tr>{["Candidate", "Hiring firm", "Role", "Fee basis", "Fee", "Start", "Guarantee ends", "Status"].map((h) => <th key={h} className="px-3 py-2 text-left font-semibold">{h}</th>)}</tr></thead>
               <tbody>{preview.map((r, i) => r ? (
                 <tr key={i} className="border-t border-white/5"><td className="px-3 py-2">{r.candidate}</td><td className="px-3 py-2">{r.hiring_firm}</td><td className="px-3 py-2">{r.role}</td><td className="px-3 py-2">{r.salary ?? ""}</td><td className="px-3 py-2">{r.fee ?? ""}</td><td className="px-3 py-2">{r.start ?? ""}</td><td className="px-3 py-2">{r.guarantee_end ?? ""}</td><td className="px-3 py-2 capitalize">{r.status.replace(/_/g, " ")}</td></tr>
               ) : <tr key={i} className="border-t border-white/5"><td colSpan={8} className="px-3 py-2 text-red-300">Missing candidate or hiring firm — skipped</td></tr>)}</tbody>

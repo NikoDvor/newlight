@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { candidateCore, candidateStepOf, formMove, sideOf } from "@/lib/recruiterLists";
+import { candidateCore, candidateGate, candidateStepOf, formMove, sideOf } from "@/lib/recruiterLists";
 
 const FIRM = ["Lead", "Intro booked", "Job intake done", "Proposal sent", "Engaged"];
 
@@ -27,5 +27,16 @@ describe("recruiter lists", () => {
     expect(formMove("candidate_onboarding", { signal_lane: "candidate", pipeline_stage: "hot", firm_step: "Advisor intake done" }, FIRM)).toEqual({ pipeline_stage: "hot", firm_step: "OK to share signed" });
     expect(formMove("candidate_intake", { signal_lane: "candidate", pipeline_stage: "hot", firm_step: "OK to share signed" }, FIRM)).toBeNull();
     expect(formMove("onboarding", { pipeline_stage: "hot" }, FIRM)).toBeNull();
+  });
+});
+
+describe("candidate consent gate", () => {
+  it("blocks submittal before OK to share, allows after", () => {
+    expect(candidateGate("Advisor intake done", "Submitted to a firm")).toMatch(/OK to share/);
+    expect(candidateGate("New candidate", "Placed")).toMatch(/OK to share/);
+    expect(candidateGate("OK to share signed", "Submitted to a firm")).toBeNull();
+    expect(candidateGate("Interviewing", "Offer out")).toBeNull();
+    expect(candidateGate("New candidate", "Advisor intake done")).toBeNull();
+    expect(candidateCore("Interviewing")).toBe("hot");
   });
 });

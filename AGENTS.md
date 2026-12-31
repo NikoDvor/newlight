@@ -203,3 +203,10 @@
 ## Firm health grace week + archived firms (Dec 30 2026)
 - firmHealth(f, sells, now, startedAt): the 7-day grace before "no calls or logins" alerts counts from the later of created_at and activation (crm_deals.fully_activated_at). Growth Advisor passes c.activatedAt; Client Overview loads it.
 - FirmSetupBoard skips clients with status 'archived'.
+
+## Squarely deep scan fixes (Dec 30 2026)
+- FirmSetupBoard: the Promise.all order must match the names (rec, sig, checkins). They were shifted, so "AdvizorPro pull brought nothing today" fired wrongly and check-in hosts were never found.
+- Candidate steps: … OK to share signed → Submitted to a firm → Interviewing → Offer out → Placed (all hot until Placed). candidateGate blocks any step past OK to share before it's signed (Step & records).
+- Placements: fee basis = T12 production or salary (value_amount); a fee typed "8%" is worked out from the basis and noted. Status is editable on the Placements page; Fell through asks why (notes) and drops out of fee totals; "Fell through" stat.
+- Loxo sync: companies first, then people; resumes from config.loxo_cursor each run (restarts a list once if the cursor expired).
+- Firm prospect emails: footer names the sender (legal name · clients.primary_location) above the unsubscribe link (CAN-SPAM postal address). Keep primary_location a full mailing address for live firms.

@@ -3,19 +3,22 @@
 // provider = hiring firm, value = base salary, premium = fee, opened_at = start date, renewal_at = guarantee end.
 import { useMemo, useState } from "react";
 import { useFirm } from "./firmCtx";
-import { useFirmData, PageHeader, card, money, NotReady, Empty, Stat } from "./firmUi";
+import { useFirmData, PageHeader, card, money, NotReady, Empty, Stat, db } from "./firmUi";
+import { toast } from "sonner";
 
 const DAY = 864e5;
 export interface PlacementRow { status: string; premium_amount: number | null; opened_at?: string | null; renewal_at: string | null }
 /** Totals for the header: fees, active guarantees, guarantees ending within 30 days. Pure; tested in src/test/recruiter.test.ts. */
 export function placementTotals(rows: PlacementRow[], now = new Date()) {
-  const fees = rows.reduce((s, r) => s + (r.premium_amount || 0), 0);
+  // Dec 30 2026: a placement that fell through no longer counts toward fees.
+  const kept = rows.filter((r) => r.status !== "fell_off");
+  const fees = kept.reduce((s, r) => s + (r.premium_amount || 0), 0);
   const ends = (r: PlacementRow) => (r.renewal_at ? new Date(r.renewal_at + "T00:00:00Z").getTime() - now.getTime() : null);
   const inGuarantee = rows.filter((r) => { const d = ends(r); return d != null && d >= 0 && r.status !== "fell_off"; }).length;
   const endingSoon = rows.filter((r) => { const d = ends(r); return d != null && d >= 0 && d <= 30 * DAY && r.status !== "fell_off"; }).length;
   const yearAgo = now.getTime() - 365 * DAY;
-  const feesYear = rows.filter((r) => r.opened_at && new Date(r.opened_at).getTime() >= yearAgo).reduce((s, r) => s + (r.premium_amount || 0), 0);
-  return { count: rows.length, fees, feesYear, inGuarantee, endingSoon };
+  const feesYear = kept.filter((r) => r.opened_at && new Date(r.opened_at).getTime() >= yearAgo).reduce((s, r) => s + (r.premium_amount || 0), 0);
+  return { count: rows.length, fees, feesYear, inGuarantee, endingSoon, fellOff: rows.length - kept.length };
 }
 
 export default function FirmPlacements() {
@@ -27,16 +30,27 @@ export default function FirmPlacements() {
   const rows = useMemo(() => all
     .filter((h) => !q || `${h.label} ${h.provider || ""} ${name(h.household_id)}`.toLowerCase().includes(q.toLowerCase()))
     .sort((a: any, b: any) => String(b.opened_at || "").localeCompare(String(a.opened_at || ""))), [all, d.households, q]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setStatus = async (a: any, status: string) => {
+    let notes = a.notes || null;
+    if (status === "fell_off") {
+      const why = window.prompt("Why did it fall through? (kept in the placement's notes)") || "";
+      notes = [notes, `Fell through ${new Date().toISOString().slice(0, 10)}${why.trim() ? `: ${why.trim()}` : ""}`].filter(Boolean).join("\n");
+    }
+    const { error } = await db.from("firm_holdings").update({ status, notes }).eq("id", a.id);
+    if (error) return toast.error(error.message);
+    (d as any).reload?.();
+  };
   if (d.missing) return <><PageHeader title="Placements" /><NotReady /></>;
   const t = placementTotals(all as any);
   return (
     <div>
       <PageHeader title="Placements" sub="Every placement: candidate, hiring firm, role, fee, start date and guarantee end." />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
         <Stat label="Placements" value={t.count} hint={`${new Set(all.map((a) => (a.provider || "").toLowerCase())).size} hiring firms`} />
         <Stat label="Fees, last 12 months" value={money(t.feesYear)} hint={`${money(t.fees)} all time`} />
         <Stat label="In guarantee" value={t.inGuarantee} hint="replacement period still running" />
         <Stat label="Guarantees ending" value={t.endingSoon} hint="in the next 30 days" />
+        <Stat label="Fell through" value={t.fellOff} hint={t.count ? `${Math.round((t.fellOff / t.count) * 100)}% of placements` : "none yet"} />
       </div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search placements" className="mb-3 w-full max-w-sm rounded-lg border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-white/30" />
       {rows.length === 0 ? <Empty title="No placements yet" body="Open a candidate and add a placement, or bring them in from your ATS." /> : (
@@ -54,7 +68,12 @@ export default function FirmPlacements() {
                     <td className="p-3">{a.opened_at || "—"}</td>
                     <td className={`p-3 ${soon ? "text-amber-300" : ""}`}>{a.renewal_at || "—"}{soon ? " · soon" : ""}</td>
                     <td className="p-3 text-right">{money(a.premium_amount)}</td>
-                    <td className="p-3 capitalize">{String(a.status).replace(/_/g, " ")}</td>
+                    <td className="p-3">
+                      {/* Dec 30 2026 (deep scan): mark a placement started, cleared or fell through; the reason goes in its notes. */}
+                      <select value={a.status} onChange={(e) => setStatus(a, e.target.value)} className="rounded-md border border-white/10 bg-white/[0.06] px-2 py-1 text-xs text-white">
+                        {[["offer_accepted", "Offer accepted"], ["guarantee", "In guarantee"], ["placed", "Placed · cleared"], ["fell_off", "Fell through"]].map(([k, l]) => <option key={k} value={k} className="bg-[hsl(220,35%,12%)]">{l}</option>)}
+                      </select>
+                    </td>
                   </tr>
                 );
               })}

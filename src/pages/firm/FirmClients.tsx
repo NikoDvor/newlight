@@ -203,12 +203,15 @@ function HouseholdSheet({ h, onClose, data }: { h: Household | null; onClose: ()
     if (error) return toast.error(error.message);
     setM({ full_name: "", relationship: "", birth_date: "" }); data.reload();
   };
+  // Dec 30 2026: a fee typed as "8%" is worked out from the basis (T12 production or salary).
+  const feeOf = (v: string, basis: number | null) => { const m = String(v).match(/^\s*([\d.]+)\s*%\s*$/); return m ? (basis ? Math.round(basis * Number(m[1])) / 100 : null) : num(v); };
   const addHolding = async () => {
     if (!p.label.trim()) return;
     const last4 = p.number_last4.replace(/[^0-9A-Za-z]/g, "").slice(-4);
     const { error } = await db.from("firm_holdings").insert(p.kind === "placement" ? {
       client_id: firm.id, household_id: h.id, kind: "placement", label: p.label.trim(), provider: p.provider || null,
-      value_amount: num(p.value_amount), premium_amount: num(p.premium_amount), opened_at: p.opened_at || null, renewal_at: p.renewal_at || null,
+      value_amount: num(p.value_amount), premium_amount: feeOf(p.premium_amount, num(p.value_amount)), opened_at: p.opened_at || null, renewal_at: p.renewal_at || null,
+      notes: /%/.test(p.premium_amount) ? `Fee ${p.premium_amount.trim()} of the basis` : null,
       status: p.opened_at && new Date(p.opened_at) <= new Date() ? "guarantee" : "offer_accepted",
     } : {
       client_id: firm.id, household_id: h.id, kind: p.kind, label: p.label.trim(), provider: p.provider || null, number_last4: last4 || null,
@@ -286,11 +289,11 @@ function HouseholdSheet({ h, onClose, data }: { h: Household | null; onClose: ()
             {!holdings.length && <p className="text-sm text-white/45">No placements yet.</p>}
             {isFirm ? <p className="text-[11px] text-white/40">Placements are added on each candidate's file, with this firm's name as the hiring firm.</p> : <>
               <div className="grid grid-cols-2 gap-2 pt-2">
-                <Input className={inputCls} placeholder="Role (e.g. Senior Accountant)" value={p.label} onChange={(e) => setP({ ...p, label: e.target.value })} />
+                <Input className={inputCls} placeholder="Role (e.g. Lead Advisor)" value={p.label} onChange={(e) => setP({ ...p, label: e.target.value })} />
                 <Input className={inputCls} list="nl-hiring-firms" placeholder="Hiring firm" value={p.provider} onChange={(e) => setP({ ...p, provider: e.target.value })} />
                 <datalist id="nl-hiring-firms">{data.households.filter((x) => x.kind === "business").map((x) => <option key={x.id} value={x.name} />)}</datalist>
-                <Input className={inputCls} placeholder="Base salary" value={p.value_amount} onChange={(e) => setP({ ...p, value_amount: e.target.value })} />
-                <Input className={inputCls} placeholder="Placement fee" value={p.premium_amount} onChange={(e) => setP({ ...p, premium_amount: e.target.value })} />
+                <Input className={inputCls} placeholder="Fee basis: T12 production or salary" value={p.value_amount} onChange={(e) => setP({ ...p, value_amount: e.target.value })} />
+                <Input className={inputCls} placeholder="Placement fee ($, or % of the basis like 8%)" value={p.premium_amount} onChange={(e) => setP({ ...p, premium_amount: e.target.value })} />
                 <label className="text-[11px] text-white/50">Start date<Input className={`mt-1 ${inputCls}`} type="date" value={p.opened_at} onChange={(e) => setP({ ...p, opened_at: e.target.value })} /></label>
                 <label className="text-[11px] text-white/50">Guarantee ends<Input className={`mt-1 ${inputCls}`} type="date" value={p.renewal_at} onChange={(e) => setP({ ...p, renewal_at: e.target.value })} /></label>
               </div>

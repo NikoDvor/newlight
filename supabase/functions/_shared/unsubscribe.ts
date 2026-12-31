@@ -30,9 +30,11 @@ export async function unsubLink(base: string, clientId: string, email: string, s
 }
 
 /** Footer added to every firm email (HTML and text). */
-export function unsubFooter(link: string) {
+// Dec 30 2026 (deep scan, CAN-SPAM): firm emails also name the sender and its postal address (clients.primary_location).
+export function unsubFooter(link: string, sender?: string | null) {
+  const who = String(sender || "").replace(/[<>]/g, "").trim();
   return {
-    html: `<p style="margin-top:24px;font-size:12px;color:#6b7280">Don't want these emails? <a href="${link}" style="color:#6b7280">Unsubscribe</a>.</p>`,
-    text: `\n\nDon't want these emails? Unsubscribe: ${link}`,
+    html: `<p style="margin-top:24px;font-size:12px;color:#6b7280">${who ? `${who}<br/>` : ""}Don't want these emails? <a href="${link}" style="color:#6b7280">Unsubscribe</a>.</p>`,
+    text: `\n\n${who ? `${who}\n` : ""}Don't want these emails? Unsubscribe: ${link}`,
   };
 }

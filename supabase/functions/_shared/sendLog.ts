@@ -37,6 +37,17 @@ const firmIdOf = (meta?: Record<string, unknown>) => {
 };
 
 /** Dec 28 2026: a firm's do-not-contact list (calls, texts and email together) — null = OK to send. */
+/** "Legal name · postal address" for the footer of a firm's prospect emails. */
+async function firmSender(clientId: string | null): Promise<string | null> {
+  const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!clientId || !url || !key) return null;
+  try {
+    const res = await fetch(`${url}/rest/v1/clients?id=eq.${encodeURIComponent(clientId)}&select=business_name,legal_business_name,primary_location`, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
+    const c = res.ok ? (await res.json())?.[0] : null;
+    return c ? [c.legal_business_name || c.business_name, c.primary_location].filter(Boolean).join(" · ") || null : null;
+  } catch { return null; }
+}
+
 async function firmBlock(clientId: string | null, phone: string | null, email: string | null): Promise<string | null> {
   const url = Deno.env.get("SUPABASE_URL"), key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!clientId || !url || !key) return null;
@@ -77,7 +88,7 @@ export async function deliverEmail(a: {
     || (prospect ? await firmBlock(firmId, null, to) : null);
   // Firm emails to prospects carry an unsubscribe link and one-click headers (Gmail / Apple Mail).
   const unsub = firmId ? await unsubLink(Deno.env.get("SUPABASE_URL") || "", firmId, to) : null;
-  if (unsub) { const f = unsubFooter(unsub); if (a.html) a = { ...a, html: a.html.includes("</body>") ? a.html.replace("</body>", `${f.html}</body>`) : a.html + f.html }; a = { ...a, text: (a.text || "") + f.text }; }
+  if (unsub) { const f = unsubFooter(unsub, await firmSender(firmId)); if (a.html) a = { ...a, html: a.html.includes("</body>") ? a.html.replace("</body>", `${f.html}</body>`) : a.html + f.html }; a = { ...a, text: (a.text || "") + f.text }; }
   const key = Deno.env.get("RESEND_API_KEY");
   if (why) r = { ok: false, status: "suppressed", detail: why };
   else if (!key) r = { ok: false, status: "failed", detail: "email service key missing" };

@@ -10,7 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
 import { closeMissing, closeSteps, firmCoreStage, stepForCore, tickStep, type CloseRecord, type Product } from "@/lib/firmCloseSteps";
 import { defaultTemplate } from "@/lib/firmWorkspace";
-import { CANDIDATE_STEPS, candidateCore, candidateStepOf } from "@/lib/recruiterLists";
+import { CANDIDATE_STEPS, candidateCore, candidateGate, candidateStepOf } from "@/lib/recruiterLists";
 import { RecruiterPaperwork } from "@/components/firm/RecruiterPaperwork";
 import { consentNeed, consentScript, mayRecord, type ConsentMark } from "@/lib/recordingConsent";
 
@@ -56,6 +56,8 @@ export default function FirmCloseChecklist({ leadId, pipelineStage, onDone }: { 
     return true;
   };
   const setStep = async (step: string) => {
+    const block = cand ? candidateGate(row?.firm_step, step) : null;
+    if (block) { toast({ title: "Not yet", description: block, variant: "destructive" }); return; }
     const core = cand ? candidateCore(step) : firmCoreStage(firmType, stages, step);
     // Won only through Mark won, which checks the records first.
     const patch: Record<string, unknown> = { firm_step: step };

@@ -8,8 +8,16 @@
 // Pure; tested in src/test/recruiterLists.test.ts.
 export type Core = "cold" | "warm" | "hot" | "won";
 export type Side = "firm" | "candidate";
-export const CANDIDATE_STEPS = ["New candidate", "Intro booked", "Advisor intake done", "OK to share signed", "Placed"] as const;
-const CAND_CORE: Record<string, Core> = { "new candidate": "cold", "intro booked": "warm", "advisor intake done": "hot", "ok to share signed": "hot", "placed": "won" };
+// Dec 30 2026 (deep scan): submittal, interview and offer steps added after OK to share, so the steps report shows the
+// submittal → interview → offer funnel. Nothing past "OK to share signed" without it (candidateGate).
+export const CANDIDATE_STEPS = ["New candidate", "Intro booked", "Advisor intake done", "OK to share signed", "Submitted to a firm", "Interviewing", "Offer out", "Placed"] as const;
+const CAND_CORE: Record<string, Core> = { "new candidate": "cold", "intro booked": "warm", "advisor intake done": "hot", "ok to share signed": "hot", "submitted to a firm": "hot", "interviewing": "hot", "offer out": "hot", "placed": "won" };
+const OK_IDX = 3;
+/** A candidate can't be submitted, interviewed, offered or placed before the OK to share is signed. Message, or null if fine. */
+export function candidateGate(from: string | null | undefined, to: string): string | null {
+  const i = (s: string | null | undefined) => CANDIDATE_STEPS.findIndex((x) => x.toLowerCase() === String(s || "").toLowerCase());
+  return i(to) > OK_IDX && i(from) < OK_IDX ? "Get the advisor's OK to share signed first (the OK to share form). Profiles go to a firm only after the advisor OKs that firm by name." : null;
+}
 const ORDER: Core[] = ["cold", "warm", "hot", "won"];
 
 export const sideOf = (l: { signal_lane?: string | null }): Side => (l.signal_lane === "candidate" ? "candidate" : "firm");

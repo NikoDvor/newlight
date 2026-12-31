@@ -6,15 +6,15 @@
 export type PlacementField = "candidate" | "hiring_firm" | "role" | "salary" | "fee" | "start" | "guarantee_end" | "status" | "notes";
 export const PLACEMENT_FIELDS: PlacementField[] = ["candidate", "hiring_firm", "role", "salary", "fee", "start", "guarantee_end", "status", "notes"];
 export const PLACEMENT_LABEL: Record<PlacementField, string> = {
-  candidate: "Candidate name *", hiring_firm: "Hiring firm *", role: "Role / title", salary: "Salary", fee: "Your fee",
+  candidate: "Candidate name *", hiring_firm: "Hiring firm *", role: "Role / title", salary: "Fee basis (T12 production or salary)", fee: "Your fee",
   start: "Start date", guarantee_end: "Guarantee ends", status: "Status (placed, fell through…)", notes: "Notes",
 };
 const GUESS: Record<PlacementField, RegExp> = {
   candidate: /candidate|advisor|person|placed.*name|^name$|full ?name/i,
   hiring_firm: /hiring|client|company|firm|employer|account/i,
   role: /role|title|position|job|seat/i,
-  salary: /salary|base|compensation|^comp$|\bpay\b/i,
-  fee: /fee|commission|invoice|billed|revenue/i,
+  salary: /t12|trailing|production|salary|base|compensation|^comp$|\bpay\b/i,
+  fee: /fee|commission|invoice|billed/i,
   start: /start|placed.*date|placement date|hire date|date placed/i,
   guarantee_end: /guarantee|replacement|warranty/i,
   status: /status|stage|outcome/i,
