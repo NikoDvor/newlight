@@ -1,6 +1,6 @@
 import { ClientVault } from "@/components/clients/ClientVault";
 import { useEffect, useMemo, useState, useCallback } from "react";
-import FormsMenu from "@/components/employee/FormsMenu";
+import FormsMenu, { ShareLinks } from "@/components/employee/FormsMenu";
 import { Loader2, ChevronLeft, ChevronRight, Plus, Link2, Copy, Check, X, Trash2, Settings, ExternalLink, ChevronDown, Share2, ClipboardList, FileSignature } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
@@ -279,6 +279,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
   return (
     <div className="space-y-5 pb-24 relative">
       {/* Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-3">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">{calendar.name}</h1>
@@ -293,6 +294,8 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
             <Settings className="h-4 w-4" />
           </Button>
         </div>
+      </div>
+      <ShareLinks ownerName={calendar.name} />
       </div>
 
       {/* Nav toolbar */}
