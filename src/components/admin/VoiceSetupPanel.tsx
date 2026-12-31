@@ -35,7 +35,7 @@ export function VoiceSetupPanel({ clientId, title }: { clientId: string | null; 
     <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
       <div>
         <p className="flex items-center gap-2 text-sm font-semibold text-white"><Phone className="h-4 w-4" /> {title || "In-app calling"}</p>
-        <p className="mt-1 text-[12px] text-white/55">Salespeople call from the browser with this number as caller ID. Every call is checked on the server first (Do Not Call, calling hours, 3 tries a day). Twilio cost: about $1.15 a month per number, about 1.8¢ a minute, plus 0.25¢ a minute when recorded.</p>
+        <p className="mt-1 text-[12px] text-white/55">Salespeople call from the browser with this number as caller ID. Firm accounts call without restrictions; NewLight's own calls only show timing warnings. Twilio cost: about $1.15 a month per number, about 1.8¢ a minute, plus 0.25¢ a minute when recorded.</p>
       </div>
       {!st ? <p className="text-xs text-white/45">Loading…</p> : !st.configured ? (
         <div className="space-y-2">
