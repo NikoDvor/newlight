@@ -273,7 +273,7 @@ Deno.serve(withErrorLog("crm-hub", async (req) => {
     if (body?.action === "status") {
       const [{ data: cn }, { data: logs }, { count: waiting }] = await Promise.all([
         sb.from("firm_crm_connections").select("push").eq("client_id", clientId).eq("provider", "loxo").maybeSingle(),
-        sb.from("crm_sync_log").select("action, ok, detail, created_at").eq("client_id", clientId).eq("provider", "loxo").eq("direction", "out").order("created_at", { ascending: false }).limit(5),
+        sb.from("crm_sync_log").select("action, ok, detail, created_at:at").eq("client_id", clientId).eq("provider", "loxo").eq("direction", "out").order("at", { ascending: false }).limit(5),
         sb.from("crm_sync_queue").select("id", { count: "exact", head: true }).eq("client_id", clientId).is("done_at", null),
       ]);
       return json({ ok: true, push: !!cn?.push, recent: logs || [], waiting: waiting || 0 });
