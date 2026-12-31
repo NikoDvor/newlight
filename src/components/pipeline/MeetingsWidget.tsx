@@ -125,7 +125,7 @@ export default function MeetingsWidget({ repUserId, repNames, range, control, ti
       <div className="px-3 pt-2">
         <div className="relative">
           <Search className="h-3.5 w-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-white/35" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={withRepWords("Search company, attendee or salesman", repWords(getAccountScope()?.firmType))}
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={getAccountScope()?.firmType && getAccountScope()?.firmType !== "agency" ? withRepWords("Search company, attendee or salesman", repWords(getAccountScope()?.firmType)) : "Search company, attendee or salesman"}
             className="w-full bg-white/5 border border-white/10 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-white/30" />
         </div>
       </div>
