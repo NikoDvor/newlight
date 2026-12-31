@@ -1,7 +1,7 @@
 import { getAccountScope } from "@/lib/accountScope";
 import { ClientVault } from "@/components/clients/ClientVault";
 import { useEffect, useMemo, useState, useCallback } from "react";
-import FormsMenu, { BookingLinkButton, FormsBoard, ShareLinks } from "@/components/employee/FormsMenu";
+import FormsMenu, { FormsBoard, ShareLinks } from "@/components/employee/FormsMenu";
 import { Loader2, ChevronLeft, ChevronRight, Plus, Link2, Copy, Check, X, Trash2, Settings, ExternalLink, ChevronDown, Share2, ClipboardList, FileSignature } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/integrations/supabase/client";
@@ -323,7 +323,6 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
         {/* Dec 30 2026 (Niko): forms and booking links sit right next to the grid. */}
         <div className="flex flex-wrap items-center justify-end gap-2">
           {getAccountScope() && <FormsMenu onManage={() => setShowShare(true)} className="h-8 px-3 text-[12px] border-sky-400/40 bg-sky-400/10 text-white" />}
-          {getAccountScope() && <BookingLinkButton withMeeting />}
           <ViewSwitcher<"month" | "week"> value={view} onChange={setView} views={[
             { key: "month", label: "Month" },
             { key: "week", label: "Week" },

@@ -1,5 +1,5 @@
 import { getAccountScope } from "@/lib/accountScope";
-import FormsMenu, { BookingLinkButton } from "@/components/employee/FormsMenu";
+import FormsMenu from "@/components/employee/FormsMenu";
 import { ExampleRows } from "@/components/ui/ExampleRows";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Check, ChevronsUpDown } from "lucide-react";
@@ -192,8 +192,7 @@ export default function AdminCompanyCalendar({ embedded = false }: { embedded?: 
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {getAccountScope() && <FormsMenu className="h-8 px-3 text-[12px] border-sky-400/40 bg-sky-400/10 text-white" />}
-            {getAccountScope() && <BookingLinkButton withMeeting />}
-            <ViewSwitcher<View> value={view} onChange={setView} views={VIEWS} />
+              <ViewSwitcher<View> value={view} onChange={setView} views={VIEWS} />
           </div>
         </div>
 

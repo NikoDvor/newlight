@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Mail, MessageSquare, CalendarPlus, ChevronDown, ClipboardCheck, ClipboardList, Copy, FileText, ScrollText, Settings2, Users } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ExternalLink, Mail, MessageSquare, CalendarPlus, ChevronDown, ClipboardCheck, ClipboardList, Copy, FileText, ScrollText, Settings2, Users } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,21 +12,6 @@ import { runFirmStep } from "@/components/employee/FirmLeadSteps";
 import FirmFillForm from "@/components/employee/FirmFillForm";
 import { formKindsFor } from "@/lib/firmForms";
 
-/** Dec 30 2026 (Niko): Copy / Email / Text a form's link from the Forms menu. Email and Text open the person's own
- *  mail app / Messages (to the lead when a lead is picked); the app sends nothing itself. */
-function SendIcons({ url, title, to }: { url: string; title: string; to?: { email?: string | null; phone?: string | null } | null }) {
-  const stop = (e: React.MouseEvent) => { e.stopPropagation(); e.preventDefault(); };
-  const msg = `Here's the link for "${title}":`;
-  const b = "rounded p-1 text-white/70 hover:bg-white/10 hover:text-white";
-  if (!url) return null;
-  return (
-    <span className="ml-2 flex shrink-0 items-center gap-0.5">
-      <button type="button" title="Copy link" className={b} onClick={(e) => { stop(e); copy(url, title); }}><Copy className="h-3.5 w-3.5" /></button>
-      <button type="button" title="Email it" className={b} onClick={(e) => { stop(e); window.location.href = `mailto:${encodeURIComponent(to?.email || "")}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`${msg}\n${url}`)}`; }}><Mail className="h-3.5 w-3.5" /></button>
-      <button type="button" title="Text it" className={b} onClick={(e) => { stop(e); const ph = String(to?.phone || "").replace(/[^\d+]/g, ""); window.location.href = `sms:${ph}?&body=${encodeURIComponent(`${msg} ${url}`)}`; }}><MessageSquare className="h-3.5 w-3.5" /></button>
-    </span>
-  );
-}
 
 export interface FormsLead { id: string; business_name?: string | null; owner_name?: string | null; phone?: string | null; email?: string | null; crm_deal_id?: string | null }
 
@@ -127,7 +112,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
           <button type="button" onClick={(e) => e.stopPropagation()}
             className={`inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-white/80 transition hover:bg-white/[0.09] hover:text-white ${className}`}>
@@ -136,7 +121,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
         </DropdownMenuTrigger>
         <DropdownMenuContent align={align} side="bottom" avoidCollisions={false} className="max-h-[var(--radix-dropdown-menu-content-available-height,80vh)] min-w-[260px] max-w-[400px] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
           {lead?.business_name && <DropdownMenuLabel className="truncate text-[11px] text-muted-foreground">{lead.business_name}</DropdownMenuLabel>}
-          {firm && <p className="px-2 pb-1 text-[11px] text-muted-foreground">{lead ? "Tap a form to fill it for this person." : "Tap a form to open it."} Icons: copy link · email it · text it.</p>}
+          {firm && <p className="px-2 pb-1 text-[11px] text-muted-foreground">{lead ? "Tap a form to fill it for this person, open it, copy, email or text the link." : "Tap a form to open it, copy, email or text the link."}</p>}
           {!firm && (
             <>
               {/* Dec 17 2026: the forms wizard — one form or several at once, with this lead's progress and skips. */}
@@ -144,58 +129,72 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
                 <ClipboardCheck className="mr-2 h-4 w-4" /> Forms wizard (1–3)
               </DropdownMenuItem>
               <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => openForm1(form1Url, lead)} disabled={!form1Url}>
+                <Users className="mr-2 h-4 w-4 shrink-0" /> Discovery Meeting (1)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => (lead ? navigate(`/employee/close-prep/${lead.id}`) : pick("close-prep"))}>
+                <ClipboardCheck className="mr-2 h-4 w-4" /> Onboarding Prep (2)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={openForm3}>
+                <ScrollText className="mr-2 h-4 w-4" /> Pay &amp; Sign (3)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => meetUrl && window.open(meetUrl, "_blank", "noopener")} disabled={!meetUrl}>
+                <CalendarPlus className="mr-2 h-4 w-4" /> Meeting link (extra meeting)
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => copy(form1Url, "Discovery Meeting (1)")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> Copy Discovery Meeting (1) link</DropdownMenuItem>
+              <DropdownMenuItem onClick={() => copy(meetUrl, "Meeting")} disabled={!meetUrl}><Copy className="mr-2 h-4 w-4" /> Copy meeting link</DropdownMenuItem>
             </>
           )}
-          <DropdownMenuItem onClick={() => openForm1(form1Url, lead)} disabled={!form1Url} className={firm ? "items-start" : ""}>
-            <Users className="mr-2 h-4 w-4 shrink-0" /> {firm ? <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">1 · Booking page (booking questions)</span>{infoOf("booking")?.moves && <span className="block text-[11px] text-muted-foreground">{infoOf("booking")!.moves}</span>}</span> : "Discovery Meeting (1)"}
-            {firm && <SendIcons url={form1Url} title="Book a time" to={lead} />}
-          </DropdownMenuItem>
-          {firm ? (lead && <>
-            <DropdownMenuItem onClick={firmStep("forward")}><ClipboardCheck className="mr-2 h-4 w-4" /> Moved forward</DropdownMenuItem>
-            <DropdownMenuItem onClick={firmStep("won")}><ScrollText className="mr-2 h-4 w-4" /> Mark won</DropdownMenuItem>
-          </>) : <>
-          <DropdownMenuItem onClick={() => (lead ? navigate(`/employee/close-prep/${lead.id}`) : pick("close-prep"))}>
-            <ClipboardCheck className="mr-2 h-4 w-4" /> Onboarding Prep (2)
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={openForm3}>
-            <ScrollText className="mr-2 h-4 w-4" /> Pay &amp; Sign (3)
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => meetUrl && window.open(meetUrl, "_blank", "noopener")} disabled={!meetUrl}>
-            <CalendarPlus className="mr-2 h-4 w-4" /> Meeting link (extra meeting)
-          </DropdownMenuItem>
-          </>}
-          {/* Dec 30 2026 (Niko): after the booking page the forms split into two paths (hiring firms / advisors), each in
-              order — the same order and moves as Forms & Booking (formKindsFor) and recruiterLists formMove. */}
-          {firm && firmForms.length > 0 && (() => {
+          {/* Dec 30 2026 (Niko): firm forms — tap a form for its actions (fill for this lead, open, copy, email, text).
+              Booking page first, then the two paths (hiring firms / advisors) in order, then the regular meeting link.
+              Same order and moves as Forms & Booking (formKindsFor) and recruiterLists formMove. */}
+          {firm && (() => {
+            const sub = (key: string, icon: React.ReactNode, name: string, moves: string | undefined, url: string, sendTitle: string, fill?: () => void) => (
+              <DropdownMenuSub key={key}>
+                <DropdownMenuSubTrigger className="items-start py-2">
+                  <span className="mr-2 mt-0.5 shrink-0">{icon}</span>
+                  <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{name}</span>{moves && <span className="block text-[11px] text-muted-foreground">{moves}</span>}</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent className="min-w-[190px]">
+                  {fill && <DropdownMenuItem onClick={fill} className="font-semibold"><ClipboardCheck className="mr-2 h-4 w-4" /> Fill it for {lead?.business_name || "this person"}</DropdownMenuItem>}
+                  <DropdownMenuItem disabled={!url} onClick={() => window.open(url, "_blank", "noopener")}><ExternalLink className="mr-2 h-4 w-4" /> Open it</DropdownMenuItem>
+                  <DropdownMenuItem disabled={!url} onClick={() => copy(url, sendTitle)}><Copy className="mr-2 h-4 w-4" /> Copy link</DropdownMenuItem>
+                  <DropdownMenuItem disabled={!url} onClick={() => { window.location.href = `mailto:${encodeURIComponent(lead?.email || "")}?subject=${encodeURIComponent(sendTitle)}&body=${encodeURIComponent(`Here's the link for "${sendTitle}":\n${url}`)}`; }}><Mail className="mr-2 h-4 w-4" /> Email it</DropdownMenuItem>
+                  <DropdownMenuItem disabled={!url} onClick={() => { const ph = String(lead?.phone || "").replace(/[^\d+]/g, ""); window.location.href = `sms:${ph}?&body=${encodeURIComponent(`Here's the link for "${sendTitle}": ${url}`)}`; }}><MessageSquare className="mr-2 h-4 w-4" /> Text it</DropdownMenuItem>
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            );
             const groups = [
               { side: "firm", label: "Hiring firm path", dot: "bg-sky-400" },
               { side: "candidate", label: "Advisor path", dot: "bg-violet-400" },
-              { side: undefined, label: firmForms.some((f) => infoOf(f.kind)?.side) ? "Other forms" : (lead ? "Fill a form for this person" : "Your forms"), dot: "bg-white/50" },
+              { side: undefined, label: firmForms.some((f) => infoOf(f.kind)?.side) ? "Other forms" : "Your forms", dot: "bg-white/50" },
             ].map((g) => ({ ...g, forms: firmForms.filter((f) => (infoOf(f.kind)?.side || undefined) === g.side) })).filter((g) => g.forms.length);
-            return groups.map((g) => (
-              <div key={g.label}>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                  <span className={`h-2 w-2 rounded-full ${g.dot}`} />{g.label}{g.side && <span className="font-normal opacity-70">· after the booking page</span>}
-                </DropdownMenuLabel>
-                <div className={g.side ? "ml-3 border-l border-white/10 pl-1" : ""}>
-                  {g.forms.map((f) => { const i = infoOf(f.kind); const num = i ? i.l.split(" · ")[0] : ""; return (
-                    <DropdownMenuItem key={f.id} className="items-start"
-                      onClick={() => { if (lead) { setFillKind(f.kind); setFillOpen(true); } else window.open(`${origin}/f/${f.slug}`, "_blank", "noopener"); }}>
-                      <FileText className="mr-2 mt-0.5 h-4 w-4 shrink-0" />
-                      <span className="min-w-0 flex-1"><span className="block text-[13px] font-medium">{num ? `${num} · ` : ""}{f.title}</span>{i?.moves && <span className="block text-[11px] text-muted-foreground">{i.moves}</span>}</span>
-                      <SendIcons url={`${origin}/f/${f.slug}`} title={f.title} to={lead} />
-                    </DropdownMenuItem>
-                  ); })}
+            const bookingName = infoOf("booking") ? "1 · Booking page (booking questions)" : "Booking page";
+            return <>
+              {sub("booking", <Users className="h-4 w-4" />, bookingName, infoOf("booking")?.moves, form1Url, "Book a time", lead ? () => openForm1(form1Url, lead) : undefined)}
+              {groups.map((g) => (
+                <div key={g.label}>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                    <span className={`h-2 w-2 rounded-full ${g.dot}`} />{g.label}{g.side && <span className="font-normal opacity-70">· after the booking page</span>}
+                  </DropdownMenuLabel>
+                  <div className={g.side ? "ml-3 border-l border-white/10 pl-1" : ""}>
+                    {g.forms.map((f) => { const i = infoOf(f.kind); const num = i ? i.l.split(" · ")[0] : "";
+                      return sub(f.id, <FileText className="h-4 w-4" />, `${num ? `${num} · ` : ""}${f.title}`, i?.moves, `${origin}/f/${f.slug}`, f.title,
+                        lead ? () => { setFillKind(f.kind); setFillOpen(true); } : undefined); })}
+                  </div>
                 </div>
-              </div>
-            ));
+              ))}
+              <DropdownMenuSeparator />
+              {sub("meeting", <CalendarPlus className="h-4 w-4" />, "Regular meeting", "Name, phone, email, notes, then a time. Not added to your leads.", meetUrl ? `${meetUrl}?kind=meeting` : "", "Pick a time to meet")}
+              {lead && <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={firmStep("forward")}><ClipboardCheck className="mr-2 h-4 w-4" /> Moved forward</DropdownMenuItem>
+                <DropdownMenuItem onClick={firmStep("won")}><ScrollText className="mr-2 h-4 w-4" /> Mark won</DropdownMenuItem>
+              </>}
+            </>;
           })()}
-          <DropdownMenuSeparator />
-          {firm && <DropdownMenuLabel className="text-[11px] text-muted-foreground">Links to send</DropdownMenuLabel>}
-          <DropdownMenuItem onClick={() => copy(form1Url, firm ? "Booking" : "Discovery Meeting (1)")} disabled={!form1Url}><Copy className="mr-2 h-4 w-4" /> {firm ? "Copy booking page link" : "Copy Discovery Meeting (1) link"}</DropdownMenuItem>
-          {!firm && <DropdownMenuItem onClick={() => copy(meetUrl, "Meeting")} disabled={!meetUrl}><Copy className="mr-2 h-4 w-4" /> Copy meeting link</DropdownMenuItem>}
-          {firm && <DropdownMenuItem onClick={() => copy(`${meetUrl}?kind=meeting`, "Regular meeting")} disabled={!meetUrl}><Copy className="mr-2 h-4 w-4" /> Copy regular meeting link</DropdownMenuItem>}
           {onManage && <DropdownMenuItem onClick={onManage}><Settings2 className="mr-2 h-4 w-4" /> Manage booking links</DropdownMenuItem>}
         </DropdownMenuContent>
       </DropdownMenu>
@@ -336,7 +335,7 @@ export function BookingLinkButton({ withMeeting = false }: { withMeeting?: boole
   const url = slug ? (firm ? `${origin}/meet/${slug}` : `${origin}/sales/book/${slug}`) : "";
   const msg = "Here's a link to book a time with me:";
   return (
-    <DropdownMenu>
+    <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button type="button" disabled={!url} className="inline-flex h-8 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-3 text-[12px] font-semibold text-white/80 hover:bg-white/[0.09] hover:text-white disabled:opacity-50">
           <CalendarPlus className="h-3.5 w-3.5" /> {withMeeting ? "Links" : "Booking link"} <ChevronDown className="h-3 w-3 opacity-70" />
