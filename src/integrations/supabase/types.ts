@@ -23590,6 +23590,10 @@ export type Database = {
         Args: { _url: string; p_client_id: string }
         Returns: undefined
       }
+      firm_set_my_licenses: {
+        Args: { p_client_id: string; p_license: string; p_states: string }
+        Returns: undefined
+      }
       firm_set_my_phone: { Args: { p_phone: string }; Returns: number }
       firm_set_my_room: {
         Args: { p_client_id: string; p_url: string }
