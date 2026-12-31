@@ -6,6 +6,9 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useFirm } from "./firmCtx";
 import { PageHeader, card, db, Empty, NotReady, useFirmData } from "./firmUi";
 
+// Dec 30 2026 (Niko): recruiters see recruiting names for the same stored keys.
+const REC_LABEL: Record<string, string> = { agreement: "Fee agreements", statement: "Offer letters", policy: "Resumes", planning: "Consent to share", id_verification: "ID verification", compliance: "Compliance", other: "Other" };
+const catsFor = (firmType?: string | null) => (firmType === "recruiter" ? CATEGORIES.map((c) => ({ ...c, l: REC_LABEL[c.k] || c.l })) : CATEGORIES);
 const CATEGORIES = [
   { k: "agreement", l: "Agreements" }, { k: "statement", l: "Statements" }, { k: "policy", l: "Policies" },
   { k: "planning", l: "Planning" }, { k: "id_verification", l: "ID verification" }, { k: "compliance", l: "Compliance" }, { k: "other", l: "Other" },
@@ -65,7 +68,7 @@ export function VaultList({ householdId }: { householdId?: string }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <select value={cat} onChange={(e) => setCat(e.target.value)} className="rounded-lg border border-white/10 bg-white/[0.06] px-3 py-2 text-xs text-white">
-          {CATEGORIES.map((c) => <option key={c.k} value={c.k} className="bg-[hsl(220,35%,12%)]">{c.l}</option>)}
+          {catsFor((firm as any)?.firm_type).map((c) => <option key={c.k} value={c.k} className="bg-[hsl(220,35%,12%)]">{c.l}</option>)}
         </select>
         <input ref={file} type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ""; }} />
         <Button size="sm" disabled={busy} onClick={() => file.current?.click()} className="bg-[hsl(211,96%,55%)]"><Upload className="h-3.5 w-3.5 mr-1" /> {busy ? "Uploading…" : "Upload document"}</Button>
@@ -77,7 +80,7 @@ export function VaultList({ householdId }: { householdId?: string }) {
               <FileText className="h-4 w-4 text-white/40 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm text-white truncate">{it.title}</p>
-                <p className="text-[11px] text-white/45">{CATEGORIES.find((c) => c.k === it.category)?.l} · {it.created_at.slice(0, 10)}{it.size_bytes ? ` · ${Math.ceil(it.size_bytes / 1024)} KB` : ""}</p>
+                <p className="text-[11px] text-white/45">{catsFor((firm as any)?.firm_type).find((c) => c.k === it.category)?.l} · {it.created_at.slice(0, 10)}{it.size_bytes ? ` · ${Math.ceil(it.size_bytes / 1024)} KB` : ""}</p>
               </div>
               <button title={it.legal_hold ? "Release hold" : "Put on legal hold"} onClick={() => hold(it)} className={it.legal_hold ? "text-amber-300" : "text-white/30 hover:text-white"}><Lock className="h-4 w-4" /></button>
               <button title="Open" onClick={() => open(it)} className="text-white/40 hover:text-white"><Download className="h-4 w-4" /></button>

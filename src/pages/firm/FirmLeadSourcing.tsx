@@ -212,7 +212,7 @@ function HandOut({ reps, states, canAssign, onDone }: { reps: { user_id: string;
             <input className={input} placeholder="City (optional)" value={city} onChange={(e) => setCity(e.target.value)} />
           </div>
           <button disabled={busy} onClick={give} className="mt-3 inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" style={primary}><Send className="h-3.5 w-3.5" /> {busy ? "Moving…" : "Move to their list"}</button>
-          <p className="mt-2 text-[11px] text-white/40">Skips do-not-call numbers and Medicare-flagged leads.</p>
+          <p className="mt-2 text-[11px] text-white/40">Skips do-not-call numbers{getAccountScope()?.firmType === "insurance" ? " and Medicare-flagged leads" : ""}.</p>
         </>
       )}
     </div>

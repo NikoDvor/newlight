@@ -196,3 +196,6 @@
 - Candidates (kind individual) and hiring firms (kind business) are matched by name, case and spacing ignored; missing ones are created (source placement_import). Each row becomes firm_holdings kind 'placement' on the candidate (provider = hiring firm).
 - Same candidate + firm + role + start already present → skipped, so re-running a file adds nothing twice. Never deletes, never birth dates.
 - Status: fell/cancel/refund words → fell_off; start in the future → offer_accepted; guarantee end today or later → guarantee; else placed.
+
+## Recruiter wording pass (Dec 30 2026, Squarely deep scan)
+- Bring your CRM opens on Loxo for recruiters. Referrals: recruiting subtitle, rules and partner types (Placed candidate / Hiring manager / Other, stored as client/agent/other). Document Vault: recruiter labels for the same keys (Fee agreements, Offer letters, Resumes, Consent to share). "Medicare-flagged" wording shows for insurance firms only.

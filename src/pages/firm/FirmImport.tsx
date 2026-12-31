@@ -25,7 +25,7 @@ export default function FirmImport() {
   const [side, setSide] = useState<"individual" | "business" | "placement">("individual");
   const fields = IMPORT_FIELDS.filter((f) => !(recruiter && f === "birth_date"));
   const { user } = useWorkspace();
-  const [provider, setProvider] = useState("redtail");
+  const [provider, setProvider] = useState(recruiter ? "loxo" : "redtail");
   const [file, setFile] = useState<{ name: string; headers: string[]; rows: string[][] } | null>(null);
   const [map, setMap] = useState<Partial<Record<ImportField, string>>>({});
   const [busy, setBusy] = useState(false);

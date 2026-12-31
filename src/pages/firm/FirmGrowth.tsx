@@ -215,18 +215,23 @@ export function Referrals() {
   const scope = getAccountScope()!;
   const sources = useRows<any>("firm_referral_sources");
   const refs = useRows<any>("firm_referrals");
-  const [s, setS] = useState({ name: "", kind: "cpa", company: "", email: "", phone: "" });
+  const rec = scope.firmType === "recruiter";
+  const [s, setS] = useState({ name: "", kind: rec ? "client" : "cpa", company: "", email: "", phone: "" });
   const [r, setR] = useState({ person_name: "", source_id: "", status: "new", phone: "", email: "" });
   const ranked = partnerRanking(sources.rows, refs.rows);
   const name = (id: string | null) => sources.rows.find((x) => x.id === id)?.name || "—";
   return (
     <div className="space-y-6">
-      <NewLightHero title="Referrals" subtitle="Ask after every win, and keep the CPAs and attorneys who send you people close." />
+      <NewLightHero title="Referrals" subtitle={rec ? "Ask every placed candidate and hiring manager who else is hiring or thinking of a move." : "Ask after every win, and keep the CPAs and attorneys who send you people close."} />
       {/* Dec 23 2026 (Phase 5): referral rewards are where firms most often trip a rule. */}
       <Box>
         <p className="text-xs font-semibold text-amber-200">Before you thank anyone with a gift or payment</p>
         <ul className="mt-1 list-disc pl-4 text-[11px] text-white/60 space-y-0.5">
-          {scope.firmType === "insurance" ? <>
+          {/* Dec 30 2026 (Niko): recruiters get recruiting referral rules and partner types, not RIA/insurance ones. */}
+          {rec ? <>
+            <li>Agree any referral bonus in writing before the referral comes in, and pay it only as agreed.</li>
+            <li>Don't pay staff at a hiring firm for referrals without that firm's OK.</li>
+          </> : scope.firmType === "insurance" ? <>
             <li>Rewards for referrals must be a small fixed amount, not tied to whether a policy is sold (many states follow NAIC model rules); never pay an unlicensed person a share of commission.</li>
             <li>Medicare: referral gifts to beneficiaries are capped (nominal value) and can't be cash.</li>
           </> : <>
@@ -241,7 +246,7 @@ export function Referrals() {
           <H>Referral partners</H>
           <div className="mt-3 grid gap-2 md:grid-cols-2">
             <input className={input} placeholder="Name" value={s.name} onChange={(e) => setS({ ...s, name: e.target.value })} />
-            <select className={input} value={s.kind} onChange={(e) => setS({ ...s, kind: e.target.value })}>{[["cpa", "CPA"], ["attorney", "Attorney"], ["client", "Client"], ["agent", "Agent"], ["other", "Other"]].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+            <select className={input} value={s.kind} onChange={(e) => setS({ ...s, kind: e.target.value })}>{(rec ? [["client", "Placed candidate"], ["agent", "Hiring manager"], ["other", "Other"]] : [["cpa", "CPA"], ["attorney", "Attorney"], ["client", "Client"], ["agent", "Agent"], ["other", "Other"]]).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             <input className={input} placeholder="Company" value={s.company} onChange={(e) => setS({ ...s, company: e.target.value })} />
             <input className={input} placeholder="Email" value={s.email} onChange={(e) => setS({ ...s, email: e.target.value })} />
             <input className={input} placeholder="Phone" value={s.phone} onChange={(e) => setS({ ...s, phone: e.target.value })} />

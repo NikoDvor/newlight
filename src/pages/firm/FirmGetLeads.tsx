@@ -62,7 +62,7 @@ export default function FirmGetLeads() {
             <button disabled={busy || !matching} onClick={claim} className="inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" style={primary}><Download className="h-3.5 w-3.5" /> {busy ? "Claiming…" : "Claim leads"}</button>
             <button onClick={() => navigate("/firm/my/dialer")} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-white/75">Open the Dialer</button>
           </div>
-          <p className="mt-2 text-[11px] text-white/40">Do-not-call numbers and Medicare-flagged leads are never handed out.</p>
+          <p className="mt-2 text-[11px] text-white/40">Do-not-call numbers{getAccountScope()?.firmType === "insurance" ? " and Medicare-flagged leads" : ""} are never handed out.</p>
         </div>
         <div className="rounded-2xl border border-white/10 p-4 sm:p-5" style={card}>
           <p className="text-sm font-semibold text-white">Most available</p>
