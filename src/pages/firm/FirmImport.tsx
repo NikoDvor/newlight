@@ -1,6 +1,7 @@
 import { CrmHubCard } from "@/components/firm/CrmHubCard";
 import { LoxoConnectCard } from "@/components/firm/LoxoConnectCard";
 import { DoneForYou } from "@/components/firm/DoneForYou";
+import { PlacementImportCard } from "@/components/firm/PlacementImportCard";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Upload, CheckCircle2 } from "lucide-react";
@@ -21,7 +22,7 @@ export default function FirmImport() {
   const { firm, words } = useFirm();
   // Dec 22 2026: recruiters import candidates (people) or hiring firms (companies), and never birth dates.
   const recruiter = (firm as any)?.firm_type === "recruiter";
-  const [side, setSide] = useState<"individual" | "business">("individual");
+  const [side, setSide] = useState<"individual" | "business" | "placement">("individual");
   const fields = IMPORT_FIELDS.filter((f) => !(recruiter && f === "birth_date"));
   const { user } = useWorkspace();
   const [provider, setProvider] = useState("redtail");
@@ -77,11 +78,12 @@ export default function FirmImport() {
         <p className="text-sm text-white/70 mt-1">{p.how}</p>
         {recruiter && (
           <div className="mt-4 flex gap-2">
-            {([["individual", "Candidates"], ["business", "Hiring firms"]] as const).map(([k, l]) => (
+            {([["individual", "Candidates"], ["business", "Hiring firms"], ["placement", "Placements"]] as const).map(([k, l]) => (
               <button key={k} onClick={() => setSide(k)} className={`rounded-lg border px-3 py-1.5 text-xs ${side === k ? "border-[hsl(211,96%,60%)] bg-[hsla(211,70%,22%,.9)] text-white" : "border-white/10 text-white/60"}`}>Import as {l}</button>
             ))}
           </div>
         )}
+        {recruiter && side === "placement" ? <PlacementImportCard firmId={firm.id} userId={user?.id} /> : <>
         <p className="text-xs font-bold uppercase tracking-wider text-white/60 mt-5">2 · Upload the CSV</p>
         <input ref={input} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) read(f); e.target.value = ""; }} />
         <Button onClick={() => input.current?.click()} className="mt-2 bg-[hsl(211,96%,55%)]"><Upload className="h-4 w-4 mr-1" /> Choose file</Button>
@@ -110,12 +112,13 @@ export default function FirmImport() {
             <Button onClick={run} disabled={busy || !(map.name || map.first_name || map.last_name)} className="mt-3 bg-emerald-600 hover:bg-emerald-700">{busy ? "Importing…" : `Import ${file.rows.length} rows`}</Button>
           </>
         )}
+        </>}
       </div>
       {!recruiter && <WealthboxCard firmId={firm.id} />}
       {!recruiter && <CrmHubCard firmId={firm.id} />}
       {/* Dec 30 2026 (Niko): a recruiter's connected Loxo shows here as his CRM (status, last sync, Sync now). */}
       {recruiter && <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4"><p className="mb-2 text-sm font-semibold text-white">Your CRM: Loxo</p><LoxoConnectCard clientId={firm.id} inputCls="border-white/15 bg-black/30 text-white" /></div>}
-      <FeedCard firmId={firm.id} provider={provider} side={recruiter ? side : null} />
+      <FeedCard firmId={firm.id} provider={provider} side={recruiter ? (side === "placement" ? "individual" : side) : null} />
       <p className="mt-3 text-[11px] text-white/35">Import by file or by a daily link works with any CRM. Two-way sync: HubSpot, Pipedrive, Wealthbox, and any CRM through Zapier or Make.</p>
     </div>
   );
