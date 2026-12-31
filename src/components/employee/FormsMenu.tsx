@@ -83,6 +83,15 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
   // itself (overscroll-contain keeps the wheel there), and the page still scrolls when the mouse is elsewhere.
   const trigRef = useRef<HTMLButtonElement>(null);
   const [maxH, setMaxH] = useState(480);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const fitMenu = () => { const r = trigRef.current?.getBoundingClientRect(); if (r) setMaxH(Math.max(260, window.innerHeight - r.bottom - 16)); };
+  // While open, the menu follows the button as the page scrolls and grows/shrinks to the space below it.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const f = () => fitMenu();
+    window.addEventListener("scroll", f, true); window.addEventListener("resize", f);
+    return () => { window.removeEventListener("scroll", f, true); window.removeEventListener("resize", f); };
+  }, [menuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   const [fillKind, setFillKind] = useState<string | undefined>(undefined);
   const kinds = firm ? formKindsFor(getAccountScope()?.firmType) : [];
   const infoOf = (k: string) => kinds.find((x) => x.k === k);
@@ -118,7 +127,7 @@ export default function FormsMenu({ lead, onManage, align = "end", className = "
 
   return (
     <>
-      <DropdownMenu modal={false} onOpenChange={(o) => { if (o && trigRef.current) { const r = trigRef.current.getBoundingClientRect(); setMaxH(Math.max(220, window.innerHeight - r.bottom - 16)); } }}>
+      <DropdownMenu modal={false} onOpenChange={(o) => { setMenuOpen(o); if (o) fitMenu(); }}>
         <DropdownMenuTrigger asChild>
           <button ref={trigRef} type="button" onClick={(e) => e.stopPropagation()}
             className={`inline-flex h-7 items-center gap-1 rounded-full border border-white/15 bg-white/[0.04] px-2.5 text-[11px] font-semibold text-white/80 transition hover:bg-white/[0.09] hover:text-white ${className}`}>
