@@ -20,8 +20,8 @@ describe("two-step sign-in for firm users", () => {
     expect(cleanCode(" 12 34-567x")).toBe("123456");
     expect(codeReady("12345")).toBe(false);
     expect(codeReady("123456")).toBe(true);
-    expect(idleExpired(0, 29 * 60_000)).toBe(false);
-    expect(idleExpired(0, 30 * 60_000)).toBe(true);
+    expect(idleExpired(0, 11 * 3600_000)).toBe(false);
+    expect(idleExpired(0, 12 * 3600_000)).toBe(true);
   });
 });
 

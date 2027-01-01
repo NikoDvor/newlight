@@ -62,6 +62,8 @@ export function TwoStepScreen({ clientId, method, onDone, onSignOut, staff = fal
     try {
       const prev = JSON.parse(localStorage.getItem(sentKey) || "null");
       if (prev && Date.now() - prev.at < 9 * 60_000) { setSentTo(prev.to || "your inbox"); return; }
+      // Dec 31 2026: Mike got three codes in one second (the screen mounted three times). Claim the send first.
+      localStorage.setItem(sentKey, JSON.stringify({ at: Date.now(), to: null }));
     } catch { /* ignore */ }
     send();
   }, [send, sentKey]);

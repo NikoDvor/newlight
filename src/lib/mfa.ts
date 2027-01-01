@@ -26,8 +26,13 @@ export const staleFactors = (factors: FactorLite[]) => factors.filter((f) => f.s
 export const cleanCode = (s: string) => String(s || "").replace(/\D/g, "").slice(0, 6);
 export const codeReady = (s: string) => cleanCode(s).length === 6;
 
-/** Minutes without activity before a firm user is signed out. */
-export const IDLE_MINUTES = 30;
+/** Minutes without activity before a firm user is signed out.
+ *  Dec 31 2026 (Niko): Mike was signed out while working — an idle tab from his invite link hit 30 minutes and its
+ *  sign-out ended every session. Now 12 hours (same as a two-step code's session), counted across all of the person's
+ *  tabs, and a sign-out for being idle ends only this browser's session. */
+export const IDLE_MINUTES = 12 * 60;
+/** Last activity in any tab of this browser (ms), shared through localStorage. */
+export const ACTIVITY_KEY = "nl-last-activity";
 /** Signed out when the last activity is older than the limit. */
 export const idleExpired = (lastActivityMs: number, nowMs: number, minutes = IDLE_MINUTES) => nowMs - lastActivityMs >= minutes * 60_000;
 

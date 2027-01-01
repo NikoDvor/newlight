@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ShieldCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-import { cleanCode, codeReady, IDLE_MINUTES, idleExpired, mfaStep, mfaSwitchedOff, staffMfaRequired, staleFactors, type FactorLite, type MfaStep } from "@/lib/mfa";
+import { ACTIVITY_KEY, cleanCode, codeReady, IDLE_MINUTES, idleExpired, mfaStep, mfaSwitchedOff, staffMfaRequired, staleFactors, type FactorLite, type MfaStep } from "@/lib/mfa";
 import type { ReactNode } from "react";
 
 type Gate = "checking" | MfaStep;
@@ -22,16 +22,27 @@ export function useMfaGate(required: boolean, userId: string | null | undefined)
 }
 
 /** Signs firm users out after a stretch with no clicks, keys or scrolling. */
-export function useIdleSignOut(enabled: boolean, signOut: () => void | Promise<void>) {
+export function useIdleSignOut(enabled: boolean, _signOut: () => void | Promise<void>) {
   const last = useRef(Date.now());
   useEffect(() => {
     if (!enabled) return;
-    const bump = () => { last.current = Date.now(); };
-    const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
+    const shared = () => { try { return Number(localStorage.getItem(ACTIVITY_KEY)) || 0; } catch { return 0; } };
+    const bump = () => {
+      last.current = Date.now();
+      try { if (last.current - shared() > 30_000) localStorage.setItem(ACTIVITY_KEY, String(last.current)); } catch { /* private mode */ }
+    };
+    bump();
+    const events = ["pointerdown", "keydown", "scroll", "touchstart", "focus", "visibilitychange"] as const;
     events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
-    const t = window.setInterval(() => { if (idleExpired(last.current, Date.now())) { window.clearInterval(t); void signOut(); } }, 60_000);
+    const t = window.setInterval(() => {
+      // Any tab's activity counts; a signed-out browser stays signed in on the person's other devices.
+      if (idleExpired(Math.max(last.current, shared()), Date.now())) {
+        window.clearInterval(t);
+        void supabase.auth.signOut({ scope: "local" }).then(() => window.location.assign(window.location.pathname.startsWith("/firm") ? "/login" : "/"));
+      }
+    }, 60_000);
     return () => { events.forEach((e) => window.removeEventListener(e, bump)); window.clearInterval(t); };
-  }, [enabled, signOut]);
+  }, [enabled]);
 }
 
 let enrolling: Promise<any> | null = null;
