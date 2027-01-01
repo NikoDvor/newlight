@@ -42,14 +42,16 @@ function AdminCalendars() {
   // block time, hours and days off, forms); "All meetings" is the read-only view of everyone's.
   const firm = !!getAccountScope();
   const v = params.get("view");
-  const view = v === "setup" ? "setup" : v === "all" ? "meetings" : firm ? "mine" : "meetings";
+  // Jan 1 2027 (Niko): NewLight's own calendars work like Mike's: "My calendar" first, with the Forms dropdown and
+  // the regular meeting link, then everyone's meetings and the team calendars.
+  const view = v === "setup" ? "setup" : v === "all" ? "meetings" : "mine";
   const pill = (on: boolean) => `px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-colors ${on ? "bg-[hsla(211,96%,60%,.2)] text-white" : "text-white/55 hover:text-white"}`;
   return (
     <div className="space-y-5">
       <NewLightHero title="Calendars" subtitle="Every real meeting, and each team member's calendar and booking links" />
       <div className="flex w-fit gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
-        {firm && <button className={pill(view === "mine")} onClick={() => setParams({})}>My calendar</button>}
-        <button className={pill(view === "meetings")} onClick={() => setParams(firm ? { view: "all" } : {})}>{firm ? "All meetings" : "Meetings"}</button>
+        <button className={pill(view === "mine")} onClick={() => setParams({})}>My calendar</button>
+        <button className={pill(view === "meetings")} onClick={() => setParams({ view: "all" })}>All meetings</button>
         <button className={pill(view === "setup")} onClick={() => setParams({ view: "setup" })}>Team calendars</button>
       </div>
       {view === "mine"

@@ -69,6 +69,12 @@ export async function ensureBdrCalendar(opts?: { firstName?: string | null; full
     .limit(1)
     .maybeSingle();
   if (existing) return existing as BdrCalendar;
+  // Jan 1 2027: someone who only has a service calendar (Jordan, Head of Operations) opens that one on
+  // "My calendar" instead of getting a new, empty pipeline calendar.
+  const { data: other } = await (supabase as any)
+    .from("bdr_calendars").select("*").eq("user_id", user.id).eq("is_template", false)
+    .order("created_at", { ascending: true }).limit(1).maybeSingle();
+  if (other) return other as BdrCalendar;
 
   const display = opts?.firstName
     || opts?.fullName?.split(" ")[0]

@@ -323,3 +323,5 @@
   - check-training-health: chapters without a quiz are fine; only chapters with a quiz need ≥2 questions; single quiz level.
   - Deleted NewLight test records (Niko: he has made no calls or texts): 17 nl_lead_call_log, 46 message_send_log (client_id null, test sends to his own numbers), 13 "ZZ Test Recruiting (Claude)" events. Leads kept.
   - Calendars: deleted the 2 bdr_calendars of deleted users; "Sales Calendar"/"Service Calendar" are templates (kept); team@'s pipeline calendar renamed "NewLight Team Calendar". NewLight booking stays 24/7 (Niko).
+
+- Jan 1 2027 (Niko: NewLight calendars like Mike's): Calendars module opens on "My calendar" for NewLight admins too (Forms dropdown + regular meeting link, via BDRCalendar), then "All meetings" (?view=all) and "Team calendars". ensureBdrCalendar uses a person's existing non-template calendar (e.g. Jordan's service calendar) before creating a new pipeline calendar. Jordan's and Niko Service's calendars got booking slugs (jordan-7f1f00, niko-service-e851a4).
