@@ -254,7 +254,8 @@ export function buildReview(i: ReviewInput): Review {
   const sApprove: ReviewSection = { n: 0, key: "approve", title: "Content to approve",
     stats: [{ label: "Waiting on you", value: (i.toApprove || []).length }],
     lines: (i.toApprove || []).slice(0, 12).map((c) => `☐ ${c.title} · ${c.where}`) };
-  if ((i.toApprove || []).length) agenda.unshift(`Approve ${plural((i.toApprove || []).length, "piece")} of content (checklist in "Content to approve").`);
+  // Jan 1 2027: one approve line, not two ("Approve 8 waiting items" came from the compliance count).
+  if ((i.toApprove || []).length) { for (let k = agenda.length - 1; k >= 0; k--) if (/^Approve \d+ waiting item/.test(agenda[k])) agenda.splice(k, 1); agenda.unshift(`Approve ${plural((i.toApprove || []).length, "piece")} of content (checklist in "Content to approve").`); }
   const topObj = sObj.lines[0];
   if (topObj && !/^No objections/.test(topObj)) agenda.push(`Practice the answer to the top objection: ${topObj.replace(/^Most heard: /, "")}.`);
   if (sBottle.lines[0] && !/^No bottlenecks/.test(sBottle.lines[0])) agenda.push(`Bottleneck: ${sBottle.lines[0]}`);
