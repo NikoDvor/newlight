@@ -1,4 +1,5 @@
 import LeadDossier from "@/components/leadorg/LeadDossier";
+import StartRoleButton from "@/components/firm/StartRoleButton";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Copy, ExternalLink, Facebook, Phone } from "lucide-react";
@@ -66,6 +67,7 @@ export function LeadQuickSheet({ lead, onClose }: { lead: QuickLead | null; onCl
             <p className="text-[12px] text-white/55">{[lead.owner_name, [lead.city, lead.state].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}</p>
             {phone && <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-2.5 py-1 text-xs text-white/85"><Phone className="h-3.5 w-3.5" />{phone}</a>}
           </div>
+          <StartRoleButton leadId={lead.id} firmName={lead.business_name} />
           {lead.why_now && <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
             <h3 className="mb-1 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Why now{lead.signal_tier ? ` · tier ${lead.signal_tier}` : ""}</h3>
             {lead.why_now.split("\n").map((l, i) => <p key={i} className={`text-[12.5px] ${i ? "text-white/55" : "text-white/85"}`}>{l}</p>)}

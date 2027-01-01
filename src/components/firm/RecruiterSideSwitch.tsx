@@ -7,12 +7,17 @@ import { setLeadSide, setLeadSideActive, setLeadSideIds, useLeadSide, type LeadS
 const db = supabase as any;
 const LABEL: Record<LeadSide, string> = { both: "Both", firm: "Hiring firms", candidate: "Candidates" };
 
-export function RecruiterSideScope({ children }: { children: ReactNode }) {
+// Dec 31 2026 (Niko): also on the lead pages (Lead Organization, My Leads, Team Lead Organization, Dialer) with the
+// label "Show"; one choice, remembered across every page in this tab.
+export function RecruiterSideScope({ children, label = "Numbers for" }: { children: ReactNode; label?: string }) {
   const side = useLeadSide();
   const [ready, setReady] = useState(side === "both");
   useEffect(() => { setLeadSideActive(true); return () => setLeadSideActive(false); }, []);
+  // Lead pages filter only the lead rows themselves (each lead's calls and notes belong to it anyway), so leads
+  // claimed mid-session keep their history and nothing is preloaded.
+  const leadsOnly = label !== "Numbers for";
   useEffect(() => {
-    if (side === "both") { setLeadSideIds(null); setReady(true); return; }
+    if (side === "both" || leadsOnly) { setLeadSideIds(null); setReady(true); return; }
     setReady(false);
     let stop = false;
     (async () => {
@@ -25,17 +30,17 @@ export function RecruiterSideScope({ children }: { children: ReactNode }) {
       if (!stop) { setLeadSideIds({ leads, deals }); setReady(true); }
     })().catch(() => { if (!stop) { setLeadSideIds({ leads: new Set(), deals: new Set() }); setReady(true); } });
     return () => { stop = true; };
-  }, [side]);
+  }, [side, leadsOnly]);
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-white/45">Numbers for</span>
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-white/45">{label}</span>
         <div className="flex rounded-lg border border-white/15 p-0.5 text-xs">
           {(["firm", "candidate", "both"] as LeadSide[]).map((k) => (
             <button key={k} onClick={() => setLeadSide(k)} className={`rounded-md px-2.5 py-1 ${side === k ? "bg-white/15 text-white" : "text-white/55 hover:text-white"}`}>{LABEL[k]}</button>
           ))}
         </div>
-        {side !== "both" && <span className="text-[11px] text-white/40">Leads, meetings, calls and wins of {LABEL[side].toLowerCase()} only.</span>}
+        {side !== "both" && <span className="text-[11px] text-white/40">{label === "Numbers for" ? `Leads, meetings, calls and wins of ${LABEL[side].toLowerCase()} only.` : `Only ${LABEL[side].toLowerCase()} on this page.`}</span>}
       </div>
       {ready ? <div key={side}>{children}</div> : <p className="text-sm text-white/50">Loading…</p>}
     </>

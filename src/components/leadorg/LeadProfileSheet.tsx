@@ -13,6 +13,7 @@ import LeadFormProgress from "@/components/employee/LeadFormProgress";
 import { CHANNEL_LABEL, ago, type Touch, type TouchSummary } from "./touches";
 import { NotesTimeline } from "./NotesTimeline";
 import LeadDossier from "./LeadDossier";
+import StartRoleButton from "@/components/firm/StartRoleButton";
 
 export interface ProfileLead {
   id: string; client_id: string | null; business_name: string | null; owner_name: string | null; email: string | null;
@@ -104,6 +105,7 @@ export default function LeadProfileSheet({ open, onClose, lead, stageLabel, stag
         </div>
 
         <div className="space-y-4 p-4">
+          <StartRoleButton leadId={lead.id} firmName={lead.business_name} />
           {/* Reach them */}
           <section className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
             <h3 className="mb-2 text-[11px] font-bold uppercase tracking-[0.14em] text-white/50">Reach them</h3>

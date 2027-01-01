@@ -39,6 +39,14 @@ import { RecruiterSideScope } from "@/components/firm/RecruiterSideSwitch";
 import { setCustomOutcomes } from "@/lib/bdrOutcomes";
 import { getAccountScope, onFirmDnc, setAccountScope, type AccountScope } from "@/lib/accountScope";
 
+// Recruiter pages with the Hiring firms / Candidates / Both switch (Dec 30–31 2026, Niko): numbers pages say
+// "Numbers for", lead pages say "Show".
+const SIDE_LEAD_PAGES = ["/firm/my/lead-organization", "/firm/lead-organization", "/firm/my/leads", "/firm/my/dialer"];
+function sideLabel(path: string): string | null {
+  if (path === "/firm" || path.startsWith("/firm/statistics")) return "Numbers for";
+  return SIDE_LEAD_PAGES.some((p) => path === p || path.startsWith(p + "/")) ? "Show" : null;
+}
+
 interface FirmRow { id: string; business_name: string; firm_type: string | null; service_package: string | null; active_steps: number[] | null; is_demo?: boolean | null }
 const LAST = "nl-firm-last";
 const typeLabel = (t: string | null) => (t === "agency" ? "Marketing agency" : FIRM_TYPES.find((x) => x.k === t)?.l || "Firm");
@@ -416,8 +424,8 @@ export default function FirmAdminLayout() {
                             </div>
                           </div>
                         </div>
-                      ) : <PageErrorBoundary><AsPerson userId={asUserId}>{firm.firm_type === "recruiter" && (location.pathname === "/firm" || location.pathname.startsWith("/firm/statistics"))
-                          ? <RecruiterSideScope><Outlet key={firm.id} /></RecruiterSideScope>
+                      ) : <PageErrorBoundary><AsPerson userId={asUserId}>{firm.firm_type === "recruiter" && sideLabel(location.pathname)
+                          ? <RecruiterSideScope label={sideLabel(location.pathname)!}><Outlet key={firm.id} /></RecruiterSideScope>
                           : <Outlet key={firm.id} />}</AsPerson></PageErrorBoundary>}
                     </FirmSessionContext.Provider></QueryClientProvider>
                   : (!isAdmin && me === null) ? null

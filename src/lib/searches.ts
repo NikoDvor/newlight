@@ -79,3 +79,40 @@ export function searchLabel(s: { title?: string | null; hiring_firm?: string | n
   const firm = s.hiring_firm && s.hiring_firm !== TALENT_POOL ? ` for ${s.hiring_firm}` : s.hiring_firm === TALENT_POOL ? " (talent pool)" : "";
   return [`${s.title || "Search"}${firm}`, s.location || null].filter(Boolean).join(" · ");
 }
+
+// Start a role from the hiring firm (Dec 31 2026, Niko): once a firm says "go find people for this role", Mike starts a
+// search from the firm's own lead. The form is pre-filled from the firm's Job intake answers (newest first).
+type Answers = Record<string, unknown>;
+const LICENSE_RE = /series|life|health|\b(6|7|24|63|65|66)\b|insurance|license/i;
+/** Labeled answers ({ q, a }) or plain question → answer, as one question-text map. Earlier entries win (pass newest first). */
+export function answerMap(subs: Answers[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const a of subs) for (const [k, v] of Object.entries(a || {})) {
+    const q = v && typeof v === "object" && !Array.isArray(v) && "q" in (v as any) ? String((v as any).q) : k;
+    const val = v && typeof v === "object" && !Array.isArray(v) && "a" in (v as any) ? (v as any).a : v;
+    const key = q.trim().toLowerCase();
+    if (!(key in out) && val != null && val !== "" && !(Array.isArray(val) && !val.length)) out[key] = val;
+  }
+  return out;
+}
+const txt = (v: unknown) => (Array.isArray(v) ? v.join(", ") : v == null ? "" : String(v)).trim();
+/** A search draft for this hiring firm from its Job intake (nothing invented: blanks stay blank). */
+export function searchFromJobIntake(firm: { id: string; name: string }, subs: Answers[]): SearchDraft {
+  const m = answerMap(subs);
+  const get = (...qs: string[]) => { for (const q of qs) { const v = m[q.toLowerCase()]; if (txt(v)) return v; } return null; };
+  const location = txt(get("Office location(s)", "Office location or remote", "Location"));
+  const musts = get("Must-have licenses and designations");
+  const mustList = (Array.isArray(musts) ? musts.map(String) : txt(musts).split(/[,;\n]/)).map((x) => x.trim()).filter(Boolean);
+  const state = location.match(/,\s*([A-Z]{2})\b/)?.[1] || "";
+  const book = txt(get("Minimum book the advisor should bring", "Book size you're hiring for"));
+  const exp = txt(get("Must-have experience"));
+  const d = emptySearch();
+  return {
+    ...d, hiring_firm: firm.name, hiring_firm_lead_id: firm.id,
+    title: txt(get("Title of the role they're filling", "Role", "Role you're hiring for")),
+    location, remote: /remote|hybrid/i.test(txt(get("Work setting"))) || /remote/i.test(location),
+    comp_min: txt(get("Base salary range (low)")), comp_max: txt(get("Base salary range (high)")),
+    req: { ...d.req, licenses: mustList.filter((x) => LICENSE_RE.test(x)).join(", "), designations: mustList.filter((x) => !LICENSE_RE.test(x)).join(", "),
+      states: state, must_haves: [exp, book ? `Book of ${book}` : ""].filter(Boolean).join("\n"), nice_to_haves: txt(get("Nice-to-haves")) },
+  };
+}

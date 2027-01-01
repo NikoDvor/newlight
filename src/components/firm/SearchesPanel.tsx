@@ -64,11 +64,12 @@ export function SearchesPanel({ clientId, canManage }: { clientId: string; canMa
     try { await navigator.clipboard.writeText(url); toast.success("Booking link for this role copied. Advisors who book from it land on this search's list."); }
     catch { window.prompt("Copy this link:", url); }
   };
+  const tomorrow = () => { const t = new Date(); t.setDate(t.getDate() + 1); return t.toISOString().slice(0, 10); };
   const more = async (r: Row) => {
     const next = Math.min(1000, (Number(r.target) || 10) + MORE_STEP);
-    const { error } = await db.from("firm_searches").update({ target: next }).eq("id", r.id);
+    const { error } = await db.from("firm_searches").update({ target: next, boost_until: tomorrow() }).eq("id", r.id);
     if (error) { toast.error(error.message); return; }
-    toast.success(`${MORE_STEP} more coming: ${next} candidates wanted. They're found on the next candidate run.`);
+    toast.success(`${MORE_STEP} more coming: ${next} candidates wanted. They're found on tonight's pull.`);
     load();
   };
   const pickFirm = (v: string) => {
@@ -88,7 +89,7 @@ export function SearchesPanel({ clientId, canManage }: { clientId: string; canMa
     const { error } = edit.id ? await db.from("firm_searches").update(row).eq("id", edit.id) : await db.from("firm_searches").insert(row);
     setBusy(false);
     if (error) { toast.error(error.message); return; }
-    toast.success(edit.id ? "Search saved" : plan.on ? "Search opened. Candidates come on the next run." : "Search saved. Turn candidate leads on to start getting advisors.");
+    toast.success(edit.id ? "Search saved" : plan.on ? "Search opened. Candidates come on the next nightly pull." : "Search saved. Turn candidate leads on to start getting advisors.");
     setEdit(null); setNewFirm(false); load();
   };
   const setStatus = async (r: Row, status: SearchStatus) => {
