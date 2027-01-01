@@ -27,17 +27,6 @@ export const TODO_GUIDES: Record<string, TodoGuide> = {
     clears: "This ticks itself off when you save.",
     input: { rpc: "firm_set_placements", arg: "p_count", label: "Placements so far", placeholder: "e.g. 250", done: "Saved. Your booking page now shows it." },
   },
-  postideas: {
-    to: "/firm/get-found/linkedin", button: "See your LinkedIn posts",
-    steps: [
-      "Type a few ideas for next week's LinkedIn posts in the box below: a placement you're proud of (no names unless they said OK), a trend you're seeing, a question advisors keep asking, a firm you'd like to meet.",
-      "One line per idea is plenty. Rough notes are fine.",
-      "Click Send. Your marketing team turns them into post drafts by Friday.",
-      "On Sunday you'll get \"Review your LinkedIn posts\": tap Good, Not good, or edit it yourself. You post the ones you like.",
-    ],
-    clears: "This ticks itself off when you send.",
-    input: { rpc: "firm_submit_post_ideas", arg: "p_ideas", label: "Ideas for next week", placeholder: "e.g. Why breakaway teams are picking RIAs in 2027\nA quick win: placed a planner in Chicago in 3 weeks", done: "Sent. Drafts will be ready for you on Sunday.", text: true },
-  },
   profile: {
     to: "/firm/settings#my-profile", button: "Open Your profile",
     steps: [

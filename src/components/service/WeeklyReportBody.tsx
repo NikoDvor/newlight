@@ -47,6 +47,15 @@ export function WeeklyReportBody({ clientId, firmName, review, sections, canEdit
   };
   const setNote = (k: string, v: string) => setRow((r) => ({ ...(r || { id: "", status: "draft", saved_at: null, vault_item_id: null, agenda: [] }), notes: { ...(r?.notes || {}), [k]: v } }) as Row);
   const saveNote = () => upsert({ notes: row?.notes || {} });
+  const [ideasWeek, setIdeasWeek] = useState<string | null>(null);
+  // Jan 1 2027 (Niko): Mike's LinkedIn ideas are typed here in the Monday meeting (not on his to-do list). Kept in the
+  // report's notes (so the saved report shows them) and in firm_post_ideas, which the weekly drafting task reads.
+  const saveIdeas = async () => {
+    await upsert({ notes: row?.notes || {} });
+    const { data, error } = await db.rpc("firm_submit_post_ideas", { p_client_id: clientId, p_ideas: row?.notes?.linkedin_ideas || "" });
+    if (error) return toast.error(error.message);
+    setIdeasWeek(data?.cleared ? null : new Date(`${data?.week_start}T12:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+  };
   const addItem = () => { const t = newItem.trim(); if (!t) return; setNewItem(""); upsert({ agenda: [...(row?.agenda || []), { text: t, done: false }] }); };
   const toggle = (i: number) => upsert({ agenda: (row?.agenda || []).map((a, j) => (j === i ? { ...a, done: !a.done } : a)) });
   const remove = (i: number) => upsert({ agenda: (row?.agenda || []).filter((_, j) => j !== i) });
@@ -116,6 +125,18 @@ export function WeeklyReportBody({ clientId, firmName, review, sections, canEdit
                 <Link to="/firm/get-found/linkedin" className="rounded-md border border-white/15 px-2 py-1 text-white/80">Open LinkedIn posts</Link>
                 <Link to="/firm/compliance/approvals" className="rounded-md border border-white/15 px-2 py-1 text-white/80">Open the Approval Queue</Link>
                 <Link to="/firm/growth/compliance" className="rounded-md border border-white/15 px-2 py-1 text-white/80">Open the Content Vault</Link>
+              </div>
+            )}
+            {s.key === "approve" && (canEdit || (row?.notes?.linkedin_ideas || "").trim()) && (
+              <div className="mt-3 rounded-md border border-sky-400/25 bg-sky-400/[0.05] p-2.5">
+                <p className="text-[12px] font-semibold text-white">LinkedIn post ideas for next week</p>
+                <p className="mb-1.5 text-[11px] text-white/55">Fill this in during the meeting with {firmName}'s ideas. They're turned into post drafts for approval after the meeting.</p>
+                {canEdit ? (
+                  <textarea value={row?.notes?.linkedin_ideas || ""} onChange={(e) => setNote("linkedin_ideas", e.target.value)} onBlur={saveIdeas} rows={4}
+                    placeholder={"One idea per line, rough is fine.\ne.g. Why breakaway teams are picking RIAs\nA quick win: placed a planner in Chicago in 3 weeks"}
+                    className="w-full rounded-md border border-white/15 bg-black/30 px-2 py-1.5 text-[12px] text-white placeholder:text-white/30" />
+                ) : <p className="whitespace-pre-wrap text-[12px] text-white/85">{row!.notes.linkedin_ideas}</p>}
+                {canEdit && ideasWeek && <p className="mt-1 text-[11px] text-emerald-300/80">Saved for the week of {ideasWeek}.</p>}
               </div>
             )}
             {s.key === "agenda" && (

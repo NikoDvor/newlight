@@ -105,7 +105,7 @@ describe("brandedReportDoc", () => {
     const r: any = { title: "Weekly report · Michael Gardia", period: { label: "Dec 21 – Dec 27", end: "2026-12-28" }, sections: [
       { key: "agenda", title: "Next week", stats: [], lines: ["Review posts"] },
       { key: "stats", title: "Statistics", stats: [{ label: "Dials", value: 40, prev: 30 }], lines: ["NewLight booked 2"] }] };
-    const html = brandedReportDoc(r, { firm: "Squarely Financial", color: "#123456", notes: { stats: "Good week <b>" }, agenda: [{ text: "Approve 3 posts", done: true }] });
+    const html = brandedReportDoc(r, { firm: "Squarely Financial", color: "#123456", notes: { stats: "Good week <b>", agenda: "", linkedin_ideas: "x" }, agenda: [{ text: "Approve 3 posts", done: true }] });
     expect(html).toContain("SQUARELY FINANCIAL");
     expect(html).toContain("#123456");
     expect(html).toContain("☑ Approve 3 posts");
@@ -115,5 +115,13 @@ describe("brandedReportDoc", () => {
   it("falls back to a safe color", () => {
     const html = brandedReportDoc({ title: "x", period: { label: "y", end: "z" }, sections: [] } as any, { firm: "F", color: "red;}" });
     expect(html).toContain("#1d4ed8");
+  });
+});
+describe("brandedReportDoc LinkedIn ideas", () => {
+  it("shows the meeting's LinkedIn ideas under content to approve", () => {
+    const r: any = { title: "t", period: { label: "p", end: "e" }, sections: [{ key: "approve", title: "Content to approve", stats: [], lines: [] }] };
+    const html = brandedReportDoc(r, { firm: "F", notes: { linkedin_ideas: "Breakaway teams\nChicago planner" } });
+    expect(html).toContain("LinkedIn post ideas for next week");
+    expect(html).toContain("Breakaway teams<br/>Chicago planner");
   });
 });

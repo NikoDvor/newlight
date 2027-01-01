@@ -424,7 +424,8 @@ export function brandedReportDoc(r: Review, x: ReportExtras): string {
     const lines = s.lines.length ? `<ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "";
     const note = (x.notes?.[s.key] || "").trim() ? `<div class="note">${esc(x.notes![s.key]).replace(/\n/g, "<br/>")}</div>` : "";
     const agenda = s.key === "agenda" && (x.agenda || []).length ? `<ul>${(x.agenda || []).map((a) => `<li>${a.done ? "☑" : "☐"} ${esc(a.text)}</li>`).join("")}</ul>` : "";
-    return `<h2>${k + 1}. ${esc(s.title)}</h2>${help}${stats}${lines}${agenda}${note}`;
+    const ideas = s.key === "approve" && (x.notes?.linkedin_ideas || "").trim() ? `<p style="margin:8pt 0 2pt"><b>LinkedIn post ideas for next week</b></p><div class="note">${esc(x.notes!.linkedin_ideas).replace(/\n/g, "<br/>")}</div>` : "";
+    return `<h2>${k + 1}. ${esc(s.title)}</h2>${help}${stats}${lines}${agenda}${ideas}${note}`;
   };
   return whiteLabel(`${head}${top}${r.sections.map(sec).join("")}<p style="color:#888;font-size:9pt;margin-top:24pt">Prepared by your marketing team for ${esc(x.firm)}.</p></body></html>`);
 }
