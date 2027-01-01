@@ -310,3 +310,4 @@
 - Call with toggle (Dec 31 2026, Niko): the Dialer's "Call with" is two buttons, RingCentral | Phone ("My cell" on a phone), remembered per device (localStorage nl-call-app; deviceCallApp / setDeviceCallApp / effectiveCallApp in src/lib/callApp.ts, tested). A device that never picked uses the firm's call_app on a computer and the phone's own app on a phone. The "RingCentral didn't open" toast's button switches this device to the phone's app. Form 4's "Calls open in" is the firm default only.
 
 - Dec 31 2026 (practice feedback notes): practice-bot scoring also returns 2-3 notes {said, better, why} quoting the rep's own line with a better one; shown under the score and in the Practice Vault's Read view (stored in firm_practice_sessions.score.notes). Tested a round in Squarely (AI objects, responds to what the rep said, scores 42 with tip); test round deleted.
+- Dec 31 2026: practice notes never invent firm facts (uses [what your firm does]).
