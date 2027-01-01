@@ -38,6 +38,8 @@ export default function FirmGrowthAdvisor() {
   const view = (v === "vault" ? "compliance" : VIEWS.some((x) => x.k === v) ? v : "overview") as View;
   const navigate = useNavigate();
   const clientId = scope?.clientId || "";
+  const [isStaffViewer, setIsStaffViewer] = useState(false);
+  useEffect(() => { (supabase as any).rpc("is_nl_staff_me").then(({ data }: any) => setIsStaffViewer(!!data), () => setIsStaffViewer(false)); }, []);
   const [steps, setSteps] = useState<number[]>([]);
   const [svc, setSvc] = useState<{ module: string; client_access: string; started_on: string | null; paused: boolean }[] | null>(null);
   const [work, setWork] = useState<WorkItem[]>([]);
@@ -180,7 +182,7 @@ export default function FirmGrowthAdvisor() {
         </div>
       )}
 
-      {view === "reports" && <WeeklyReviews fixedClientId={clientId} clients={[{ id: clientId, name: scope.name }]} />}
+      {view === "reports" && <WeeklyReviews fixedClientId={clientId} clients={[{ id: clientId, name: scope.name }]} canEdit={!!scope.asUserId || isStaffViewer} />}
       {view === "reports" && <MonthlyReport fixedClientId={clientId} clients={[{ id: clientId, name: scope.name, services: mods, guaranteeStart: deal?.guarantee_started_at || deal?.fully_activated_at || null, initialFee: deal?.initial_fee != null ? Number(deal.initial_fee) : null }]} />}
       {view === "compliance" && <ComplianceGuide clientId={clientId} firmType={scope.firmType} defaultTab="approvals" approvals={<ContentVault clientId={clientId} />} />}
       {view === "overview" && <p className="flex items-center gap-1.5 text-[11px] text-white/35"><Sparkles className="h-3 w-3" />Do the work and see the details in each service under Outreach in the sidebar.</p>}

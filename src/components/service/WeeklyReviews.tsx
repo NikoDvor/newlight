@@ -2,8 +2,7 @@ import { useEffect, useState } from "react";
 import { CalendarClock, ChevronDown, ChevronRight, Download, Loader2, RefreshCw } from "lucide-react";
 import { downloadDoc } from "@/lib/periodReport";
 import { loadReview, reviewDoc, type Review } from "@/lib/weeklyReview";
-import { DialingWeekToggles } from "@/components/firm/DialingWeekToggles";
-import { LeadMixControl } from "@/components/firm/LeadMixControl";
+import { WeeklyReportBody } from "@/components/service/WeeklyReportBody";
 
 /**
  * "This week's reviews" (Dec 23 2026, Niko): the 10-section weekly review for every live sub-account, built from live
@@ -12,7 +11,7 @@ import { LeadMixControl } from "@/components/firm/LeadMixControl";
  */
 const card = "rounded-2xl border border-white/10 bg-white/[0.03] p-4";
 
-export function WeeklyReviews({ clients, fixedClientId }: { clients: { id: string; name: string }[]; fixedClientId?: string }) {
+export function WeeklyReviews({ clients, fixedClientId, canEdit = true }: { clients: { id: string; name: string }[]; fixedClientId?: string; canEdit?: boolean }) {
   const list = fixedClientId ? clients.filter((c) => c.id === fixedClientId) : clients;
   const [open, setOpen] = useState<string | null>(fixedClientId || null);
   const [reviews, setReviews] = useState<Record<string, Review | "loading" | "error">>({});
@@ -38,8 +37,8 @@ export function WeeklyReviews({ clients, fixedClientId }: { clients: { id: strin
     <div className={`${card} space-y-3`}>
       <div className="flex flex-wrap items-end gap-2">
         <div>
-          <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-white"><CalendarClock className="h-5 w-5" />This week's reviews</h2>
-          <p className="text-sm text-white/60">10 sections per live account, for the week ending at their weekly check-in. Moving the check-in moves the report.</p>
+          <h2 className="inline-flex items-center gap-2 text-xl font-semibold text-white"><CalendarClock className="h-5 w-5" />Weekly reports</h2>
+          <p className="text-sm text-white/60">The weekly meeting report for each live account: live numbers for the week ending at their weekly check-in, with notes, the agenda and content to approve. Save it to the vault after the meeting.</p>
         </div>
       </div>
       {!list.length && <p className="py-4 text-center text-sm text-white/45">No live sub-accounts yet.</p>}
@@ -59,30 +58,12 @@ export function WeeklyReviews({ clients, fixedClientId }: { clients: { id: strin
                 </button>
                 {typeof r === "object" && <span className="hidden max-w-[360px] truncate text-[11px] text-white/55 md:block">{shownSections(r)[0]?.lines[0]}</span>}
                 <button title="Rebuild" onClick={() => load(c.id, c.name)} className="rounded-lg p-1.5 text-white/40 hover:text-white"><RefreshCw className={`h-3.5 w-3.5 ${r === "loading" ? "animate-spin" : ""}`} /></button>
-                <button disabled={typeof r !== "object"} onClick={() => typeof r === "object" && downloadDoc(reviewDoc({ ...r, sections: shownSections(r) }), `${c.name} - weekly review`)}
+                <button disabled={typeof r !== "object"} onClick={() => typeof r === "object" && downloadDoc(reviewDoc({ ...r, sections: shownSections(r) }), r.title)}
                   className="inline-flex items-center gap-1 rounded-lg border border-white/15 px-2.5 py-1 text-xs font-semibold text-white/80 hover:bg-white/5 disabled:opacity-40"><Download className="h-3.5 w-3.5" />Draft</button>
               </div>
               {isOpen && (r === "loading" || !r) && <div className="inline-flex items-center gap-2 px-4 pb-4 text-sm text-white/60"><Loader2 className="h-4 w-4 animate-spin" />Building the review…</div>}
               {isOpen && r === "error" && <p className="px-4 pb-4 text-sm text-red-300">Couldn't build this review. Try rebuild.</p>}
-              {isOpen && typeof r === "object" && (
-                <div className="grid gap-3 border-t border-white/10 p-3 lg:grid-cols-2">
-                  {shownSections(r).map((s, idx) => (
-                    <section key={s.key} className="rounded-lg border border-white/10 bg-black/20 p-3">
-                      <h3 className="mb-2 text-sm font-semibold text-white"><span className="mr-1.5 text-white/40">{idx + 1}.</span>{s.title}</h3>
-                      {s.stats.length > 0 && <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                        {s.stats.map((x) => (
-                          <div key={x.label} className="rounded-md bg-white/[0.04] px-2 py-1.5">
-                            <p className="text-[10px] uppercase tracking-wider text-white/45">{x.label}</p>
-                            <p className="text-sm font-bold tabular-nums text-white">{x.value}{x.prev != null && <span className="ml-1 text-[10px] font-normal text-white/40">before {x.prev}</span>}</p>
-                          </div>
-                        ))}
-                      </div>}
-                      {s.lines.length > 0 && <ul className="mt-2 space-y-0.5 text-[12px] text-white/75">{s.lines.map((l) => <li key={l}>• {l}</li>)}</ul>}
-                      {s.key === "agenda" && <div className="mt-2 space-y-2"><DialingWeekToggles clientId={c.id} which="next" /><LeadMixControl clientId={c.id} /></div>}
-                    </section>
-                  ))}
-                </div>
-              )}
+              {isOpen && typeof r === "object" && <WeeklyReportBody clientId={c.id} firmName={c.name} review={r} sections={shownSections(r)} canEdit={canEdit} />}
             </div>
           );
         })}

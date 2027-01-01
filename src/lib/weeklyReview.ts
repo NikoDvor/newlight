@@ -17,7 +17,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { moduleTitle } from "@/lib/serviceOps";
 import { firmWords } from "@/lib/firmWorkspace";
 import { contribution, forClient, loadContribution, type Contribution } from "@/lib/contribution";
-import { NO_CONNECT } from "@/lib/bdrOutcomes";
+import { NO_CONNECT, outcomesFor, RECRUITER_CANDIDATE_OUTCOMES, withCustom, type CustomOutcomes } from "@/lib/bdrOutcomes";
+import { objectionLabel } from "@/lib/lostReasons";
 import { diedAtStage } from "@/lib/deadStage";
 import { DAY_NAMES } from "@/lib/recruiterSettings";
 
@@ -62,7 +63,7 @@ export interface ReviewInput {
   clientName: string; firmType: string | null; period: ReviewPeriod; now?: Date;
   work: { module: string; title: string; done_at: string | null; status: string; due_on?: string | null }[];
   brought: Contribution | null; broughtPrev?: Contribution | null;
-  leads: { created_at: string; lead_source: string | null; source_type: string | null; pipeline_stage: string | null; status: string | null; signal_lane?: string | null; updated_at?: string | null; dead_at?: string | null; dead_stage?: string | null; dead_reason?: string | null; callback_at?: string | null }[];
+  leads: { created_at: string; lead_source: string | null; source_type: string | null; pipeline_stage: string | null; status: string | null; signal_lane?: string | null; updated_at?: string | null; dead_at?: string | null; dead_stage?: string | null; dead_reason?: string | null; callback_at?: string | null; dialed_at?: string | null; called?: boolean | null; firm_step?: string | null }[];
   dials: { dialed_at: string }[];
   outcomes: { outcome: string; logged_at: string }[];
   meetings: { starts_at: string; meeting_kind: string | null; attendance: string | null; source?: string | null }[];
@@ -75,6 +76,14 @@ export interface ReviewInput {
   daysOff: { day: string }[];
   tasks: { title: string; due_date: string | null; status: string | null }[];
   dialingDays?: number[] | null;
+  /** Dec 31 2026 (Niko): the weekly meeting report. */
+  ownerName?: string | null;
+  /** Objections heard: call outcomes that are objections, and objections logged on lost leads. */
+  objections?: { label: string; at: string; via: "call" | "lost"; side?: "firm" | "candidate" }[];
+  /** What the marketing team delivered: finished work and content that went live. */
+  service?: { module: string; title: string; at: string; kind: "work" | "content" }[];
+  /** Content waiting on the firm's approval right now. */
+  toApprove?: { title: string; where: string; link: string; since: string | null }[];
 }
 
 export interface ReviewStat { label: string; value: number | string; prev?: number | null }
@@ -238,10 +247,94 @@ export function buildReview(i: ReviewInput): Review {
     stats: [{ label: "Work finished", value: done.length, prev: donePrev }, { label: "Leads from NewLight", value: b?.leads.ours ?? "—" }, { label: "Dials", value: dials, prev: dialsPrev }, { label: "Meetings", value: s5.stats[0].value }, ...(recruiter ? [{ label: "Hiring firms won", value: rec.firms }, { label: "Candidates placed", value: rec.placed }] : [{ label: `New ${won} won`, value: wins.length }])],
     lines: glance.length ? glance : ["A quiet week — nothing logged in the app yet."] };
 
-  const sections = [s1, s2, s3, s4, s5, s6, sStats, s7, s8, s9, s10].map((x, k) => ({ ...x, n: k + 1 }));
+  // Dec 31 2026 (Niko): the weekly meeting report adds service, objection trends, bottlenecks and content to approve.
+  const sService = serviceSection(i.service || [], inP);
+  const sObj = objectionSection(i.objections || [], inP, (iso) => inP(iso, ps, s), recruiter);
+  const sBottle = bottleneckSection(i.leads, now, recruiter);
+  const sApprove: ReviewSection = { n: 0, key: "approve", title: "Content to approve",
+    stats: [{ label: "Waiting on you", value: (i.toApprove || []).length }],
+    lines: (i.toApprove || []).slice(0, 12).map((c) => `☐ ${c.title} · ${c.where}`) };
+  if ((i.toApprove || []).length) agenda.unshift(`Approve ${plural((i.toApprove || []).length, "piece")} of content (checklist in "Content to approve").`);
+  const topObj = sObj.lines[0];
+  if (topObj && !/^No objections/.test(topObj)) agenda.push(`Practice the answer to the top objection: ${topObj.replace(/^Most heard: /, "")}.`);
+  if (sBottle.lines[0] && !/^No bottlenecks/.test(sBottle.lines[0])) agenda.push(`Bottleneck: ${sBottle.lines[0]}`);
+
+  const sections = [s1, s2, s3, s4, s5, s6, sStats, s7, sService, sObj, sBottle, sApprove, s8, s9, s10].map((x, k) => ({ ...x, n: k + 1 }));
   const empty = !done.length && !dials && !mtg.length && !newLeads.length && !(b && (b.visitors || b.leads.all));
-  return { title: `${i.clientName} · Weekly review`, period: i.period, sections, empty };
+  return { title: `Weekly report · ${(i.ownerName || "").trim() || i.clientName}`, period: i.period, sections, empty };
 }
+
+/** Service overview: what the marketing team finished and what went live this week, by area. */
+export function serviceSection(items: NonNullable<ReviewInput["service"]>, inP: (iso: string | null | undefined) => boolean): ReviewSection {
+  const week = items.filter((x) => inP(x.at));
+  const by = new Map<string, number>();
+  week.forEach((x) => by.set(moduleTitle(x.module), (by.get(moduleTitle(x.module)) || 0) + 1));
+  return { n: 0, key: "service", title: "Service overview",
+    stats: [{ label: "Work finished", value: week.filter((x) => x.kind === "work").length }, { label: "Content live", value: week.filter((x) => x.kind === "content").length }, ...[...by.entries()].map(([m, c]) => ({ label: m, value: c }))],
+    lines: week.length ? week.slice(0, 12).map((x) => `${moduleTitle(x.module)}: ${x.title}`) : ["Nothing finished or published this week."] };
+}
+
+/** Objection trends: what prospects pushed back with this week vs the week before, most heard first. */
+export function objectionSection(list: NonNullable<ReviewInput["objections"]>, inP: (iso: string | null | undefined) => boolean, inPrev: (iso: string | null | undefined) => boolean, recruiter: boolean): ReviewSection {
+  const now = list.filter((o) => inP(o.at)), before = list.filter((o) => inPrev(o.at));
+  const count = (xs: typeof list) => { const m = new Map<string, number>(); xs.forEach((o) => m.set(o.label, (m.get(o.label) || 0) + 1)); return m; };
+  const a = count(now), b = count(before);
+  const top = [...a.entries()].sort((x, y) => y[1] - x[1]);
+  const lines: string[] = [];
+  if (!top.length) lines.push("No objections logged this week.");
+  else {
+    lines.push(`Most heard: ${top[0][0]} (${top[0][1]})`);
+    top.slice(1, 5).forEach(([l, n]) => lines.push(`${l}: ${n}${b.get(l) ? ` (before ${b.get(l)})` : ""}`));
+    const rising = top.filter(([l, n]) => n > (b.get(l) || 0) && n >= 2).map(([l]) => l);
+    if (rising.length) lines.push(`Rising: ${rising.slice(0, 3).join(", ")}. The answers are in Training → Objections bank.`);
+    if (recruiter) {
+      const f = now.filter((o) => o.side !== "candidate").length, c = now.filter((o) => o.side === "candidate").length;
+      if (f && c) lines.push(`Hiring firms: ${f} · advisors: ${c}.`);
+    }
+  }
+  return { n: 0, key: "objections", title: "Objection trends",
+    stats: [{ label: "Objections this week", value: now.length, prev: before.length }, { label: "On calls", value: now.filter((o) => o.via === "call").length }, { label: "On lost leads", value: now.filter((o) => o.via === "lost").length }],
+    lines };
+}
+
+/** Pipeline bottlenecks: where leads are piling up or stalling right now. */
+export function bottleneckSection(leads: ReviewInput["leads"], now: Date, recruiter: boolean): ReviewSection {
+  const open = leads.filter((l) => !l.dead_at && ["cold", "warm", "hot"].includes(l.pipeline_stage || "cold"));
+  const age = (l: ReviewInput["leads"][number]) => (now.getTime() - new Date(l.updated_at || l.created_at).getTime()) / DAY;
+  const neverCalled = open.filter((l) => (l.pipeline_stage || "cold") === "cold" && !l.called && !l.dialed_at);
+  const stuckWarm = open.filter((l) => l.pipeline_stage === "warm" && age(l) >= 7);
+  const stuckHot = open.filter((l) => l.pipeline_stage === "hot" && age(l) >= 14);
+  const lateCallbacks = open.filter((l) => l.callback_at && new Date(l.callback_at).getTime() < now.getTime() - DAY);
+  const lines: string[] = [];
+  const side = (xs: typeof open) => recruiter ? ` (${xs.filter((l) => l.signal_lane !== "candidate").length} firms, ${xs.filter((l) => l.signal_lane === "candidate").length} advisors)` : "";
+  if (lateCallbacks.length) lines.push(`${plural(lateCallbacks.length, "callback")} past due${side(lateCallbacks)}.`);
+  if (stuckWarm.length) lines.push(`${plural(stuckWarm.length, "Warm lead")} with no movement in 7+ days${side(stuckWarm)}.`);
+  if (stuckHot.length) lines.push(`${plural(stuckHot.length, "Hot lead")} with no movement in 14+ days${side(stuckHot)}.`);
+  if (neverCalled.length) lines.push(`${plural(neverCalled.length, "Cold lead")} not called yet${side(neverCalled)}.`);
+  if (!lines.length) lines.push("No bottlenecks: nothing is stalled.");
+  return { n: 0, key: "bottlenecks", title: "Pipeline bottlenecks",
+    stats: [{ label: "Not called yet", value: neverCalled.length }, { label: "Warm, stalled 7+ days", value: stuckWarm.length }, { label: "Hot, stalled 14+ days", value: stuckHot.length }, { label: "Callbacks past due", value: lateCallbacks.length }],
+    lines };
+}
+
+/** What each section means, shown under "What this means" in the report (Dec 31 2026, Niko). */
+export const SECTION_HELP: Record<string, string> = {
+  glance: "The week in one look.",
+  did: "Work your marketing team finished.",
+  brought: "Visitors, leads, meetings and wins that came from channels your marketing team runs (your website, ads, SEO). Your own calling is counted separately.",
+  prospecting: "Your own outreach: dials, conversations, how often a dial reaches a person (connect rate), and new leads loaded into your Dialer.",
+  meetings: "Meetings that were on your calendar this week: held, attended, no-shows and cancellations.",
+  pipeline: "Where every open lead stands now. Cold = not met yet, Warm = first meeting booked, Hot = intake done, Won = signed and paid (firms) or placed (advisors).",
+  stats: "This week's core numbers next to the week before, so you can see what moved.",
+  clients: "Your book: candidates, hiring firms and placements, including guarantees ending soon.",
+  service: "What your marketing team delivered this week: website, SEO, LinkedIn and other work finished or published.",
+  objections: "What prospects pushed back with, from the buttons logged after calls and the lost-lead form. The most common one is the one to practice; the answers live in Training → Objections bank.",
+  bottlenecks: "Where leads are stuck: past-due callbacks, Warm and Hot leads that haven't moved, and Cold leads nobody has called yet. Clearing these is the fastest way to more meetings.",
+  approve: "Content waiting on your approval (LinkedIn posts, reminder wording, website changes). Nothing goes out until you approve it.",
+  compliance: "Content checked against the rules this week, and anything blocked or waiting.",
+  health: "Your team and account: who's active, days off and anything overdue.",
+  agenda: "What to cover at the next weekly meeting, built from this week's data. Notes and items added before the meeting show here too.",
+};
 
 function topReasons(died: { dead_reason?: string | null }[]): string[] {
   const m = new Map<string, number>(); died.forEach((d) => { const r = d.dead_reason || "Lost"; m.set(r, (m.get(r) || 0) + 1); });
@@ -252,10 +345,12 @@ function topReasons(died: { dead_reason?: string | null }[]): string[] {
 export async function loadReview(o: { clientId: string; clientName: string; now?: Date }): Promise<Review> {
   const now = o.now || new Date();
   const back = new Date(now.getTime() - 35 * DAY).toISOString(), ahead = new Date(now.getTime() + 28 * DAY).toISOString();
-  const [{ data: client }, { data: checkins }, { data: rec }] = await Promise.all([
+  const [{ data: client }, { data: checkins }, { data: rec }, { data: owner }, { data: tplOut }] = await Promise.all([
     db.from("clients").select("firm_type, timezone").eq("id", o.clientId).maybeSingle(),
     db.from("bdr_calendar_events").select("starts_at, attendance").eq("client_id", o.clientId).eq("meeting_kind", "service").gte("starts_at", back).lt("starts_at", ahead).order("starts_at"),
     db.from("firm_recruiter_settings").select("dialing_days").eq("client_id", o.clientId).maybeSingle(),
+    db.from("firm_team_members").select("full_name").eq("client_id", o.clientId).ilike("position", "%owner%").neq("status", "removed").limit(1).maybeSingle(),
+    db.from("firm_templates").select("content").eq("client_id", o.clientId).eq("kind", "call_outcomes").maybeSingle(),
   ]);
   const period = reviewPeriod(checkins || [], now, client?.timezone);
   const len = new Date(period.end).getTime() - new Date(period.start).getTime();
@@ -263,25 +358,47 @@ export async function loadReview(o: { clientId: string; clientName: string; now?
   const to = new Date(new Date(period.end).getTime() + 7 * DAY).toISOString();   // next week, for the agenda
   const id = o.clientId;
   const q = (p: Promise<any>) => p.then((r: any) => r.data || []).catch(() => []);
-  const [work, leads, dials, outcomes, meetings, deals, households, holdings, scans, approvals, team, daysOff, tasks, contrib] = await Promise.all([
-    q(db.from("svc_work_items").select("module, title, done_at, status, due_on").eq("client_id", id).or(`done_at.gte.${from},status.neq.done`).limit(2000)),
-    q(db.from("firm_nl_bdr_leads").select("created_at, lead_source, source_type, pipeline_stage, status, signal_lane, updated_at, dead_at, dead_stage, dead_reason, callback_at").eq("client_id", id).is("released_at", null).limit(20000)),
+  const [work, leads, dials, outcomes, meetings, deals, households, holdings, scans, approvals, team, daysOff, tasks, contrib, lostObj, content] = await Promise.all([
+    q(db.from("svc_work_items").select("module, title, done_at, status, due_on, client_visible").eq("client_id", id).or(`done_at.gte.${from},status.neq.done`).limit(2000)),
+    q(db.from("firm_nl_bdr_leads").select("id, created_at, lead_source, source_type, pipeline_stage, status, signal_lane, updated_at, dead_at, dead_stage, dead_reason, callback_at, dialed_at, called, firm_step").eq("client_id", id).is("released_at", null).limit(20000)),
     q(db.from("firm_nl_bdr_dial_log").select("dialed_at").eq("client_id", id).gte("dialed_at", from).lt("dialed_at", period.end).limit(20000)),
-    q(db.from("firm_bdr_call_outcomes").select("outcome, logged_at").eq("client_id", id).gte("logged_at", from).lt("logged_at", period.end).limit(20000)),
+    q(db.from("firm_bdr_call_outcomes").select("outcome, logged_at, lead_id").eq("client_id", id).gte("logged_at", from).lt("logged_at", period.end).limit(20000)),
     q(db.from("firm_bdr_calendar_events").select("starts_at, meeting_kind, attendance, source").eq("client_id", id).gte("starts_at", from).lt("starts_at", to).limit(5000)),
     q(db.from("firm_crm_deals").select("paid_signed_at, pay_sign_status, close_date, initial_fee, recurring_fee, lost_at, status").eq("client_id", id).limit(5000)),
     q(db.from("firm_households").select("kind, created_at, status").eq("client_id", id).limit(20000)),
     q(db.from("firm_holdings").select("kind, opened_at, renewal_at, premium_amount, value_amount, status").eq("client_id", id).limit(20000)),
     q(db.from("compliance_scan_log").select("verdict, created_at").eq("client_id", id).gte("created_at", period.start).lt("created_at", period.end).limit(5000)),
-    q(db.from("firm_marketing_approvals").select("status, submitted_at, approved_at, compliance_verdict").eq("client_id", id).eq("archived", false).limit(5000)),
+    q(db.from("firm_marketing_approvals").select("title, status, submitted_at, approved_at, compliance_verdict").eq("client_id", id).eq("archived", false).limit(5000)),
     q(db.from("firm_team_members").select("status, sells").eq("client_id", id)),
     q(db.from("firm_sales_rep_days_off").select("day").eq("client_id", id).gte("day", period.start.slice(0, 10)).lt("day", period.end.slice(0, 10))),
     q(db.from("firm_crm_tasks").select("title, due_date, status").eq("client_id", id).neq("status", "completed").limit(2000)),
     loadContribution([id], from).catch(() => null),
+    q(db.from("firm_nl_bdr_objections").select("objection_category, created_at, lead_id").eq("client_id", id).gte("created_at", from).lt("created_at", period.end).limit(5000)),
+    q(db.from("svc_records").select("module, kind, title, status, data, scheduled_at, updated_at").eq("client_id", id).neq("status", "archived").limit(2000)),
   ]);
+  // Objections: call outcomes that are objection buttons (the firm's own buttons when it edited them), plus the lost-lead form's.
+  const firmType = client?.firm_type || null;
+  const custom = (tplOut?.content || null) as CustomOutcomes | null;
+  const objLabels = new Set<string>([...withCustom(outcomesFor(firmType), custom?.firm), ...(firmType === "recruiter" ? withCustom(RECRUITER_CANDIDATE_OUTCOMES, custom?.candidate) : [])].filter((x) => x.category === "objection").map((x) => x.label));
+  const laneOf = new Map<string, string | null>((leads as any[]).map((l) => [l.id, l.signal_lane || null]));
+  const sideOfLead = (lid?: string | null) => (lid && laneOf.get(lid) === "candidate" ? "candidate" as const : "firm" as const);
+  const objections = [
+    ...(outcomes as any[]).filter((x) => objLabels.has(x.outcome)).map((x) => ({ label: x.outcome, at: x.logged_at, via: "call" as const, side: sideOfLead(x.lead_id) })),
+    ...(lostObj as any[]).filter((x) => x.objection_category).map((x) => ({ label: objectionLabel(x.objection_category), at: x.created_at, via: "lost" as const, side: sideOfLead(x.lead_id) })),
+  ];
+  // Service: finished work the client can see, plus content that went live.
+  const service = [
+    ...(work as any[]).filter((w) => w.status === "done" && w.done_at && w.client_visible !== false).map((w) => ({ module: w.module, title: w.title, at: w.done_at, kind: "work" as const })),
+    ...(content as any[]).filter((c) => ["published", "live", "scheduled"].includes(c.status)).map((c) => ({ module: c.module, title: c.title, at: c.scheduled_at || c.updated_at, kind: "content" as const })),
+  ];
+  const toApprove = [
+    ...(content as any[]).filter((c) => c.status === "in_review").map((c) => ({ title: c.title, where: /linkedin/i.test(JSON.stringify(c.data?.platforms || [])) ? "LinkedIn post · Outreach → LinkedIn" : `${moduleTitle(c.module)} · AI Growth Advisor → Compliance & approvals`, link: /linkedin/i.test(JSON.stringify(c.data?.platforms || [])) ? "/firm/get-found/linkedin" : "/firm/growth/compliance", since: c.updated_at })),
+    ...(approvals as any[]).filter((a) => ["in_review", "pending", "submitted"].includes(a.status || "")).map((a) => ({ title: a.title || "Marketing item", where: "Compliance → Approval Queue", link: "/firm/compliance/approvals", since: a.submitted_at })),
+  ];
   const brought = contrib ? contribution(forClient(contrib.input, id), period.start, period.end) : null;
   const broughtPrev = contrib ? contribution(forClient(contrib.input, id), from, period.start) : null;
-  return buildReview({ clientName: o.clientName, firmType: client?.firm_type || null, period, now, work, brought, broughtPrev, leads, dials, outcomes, meetings, deals, households, holdings, scans, approvals, team, daysOff, tasks, dialingDays: rec?.dialing_days ?? null });
+  return buildReview({ clientName: o.clientName, firmType, period, now, work, brought, broughtPrev, leads, dials, outcomes, meetings, deals, households, holdings, scans, approvals, team, daysOff, tasks, dialingDays: rec?.dialing_days ?? null,
+    ownerName: owner?.full_name || null, objections, service, toApprove });
 }
 
 /* ---------------- the editable file ---------------- */
@@ -292,4 +409,22 @@ function reviewDocRaw(r: Review): string {
   const head = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(r.title)}</title><style>body{font-family:Arial,sans-serif;font-size:11pt;color:#111}h1{font-size:20pt}h2{font-size:14pt;margin-top:16pt}td{border:1px solid #ccc;padding:4pt 6pt}</style></head><body>`;
   const sec = (s: ReviewSection) => `<h2>${s.n}. ${esc(s.title)}</h2>${s.stats.length ? `<table style="border-collapse:collapse;width:100%;margin:6pt 0">${s.stats.map((x) => `<tr><td>${esc(x.label)}</td><td><b>${esc(String(x.value))}</b></td><td style="color:#666">${x.prev != null ? `before: ${x.prev}` : ""}</td></tr>`).join("")}</table>` : ""}${s.lines.length ? `<ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}`;
   return `${head}<h1>${esc(r.title)}</h1><p style="color:#555">${esc(r.period.label)}</p><p><i>Add a short note for the client here.</i></p>${r.sections.map(sec).join("")}<p style="color:#888;font-size:9pt;margin-top:24pt">Prepared by your marketing team.</p></body></html>`;
+}
+
+/** Dec 31 2026 (Niko): the branded weekly meeting report file (Word-readable HTML): the firm's logo and color, each
+ *  section with what it means, NewLight's notes, and the agenda checklist. Never names NewLight (whiteLabel). */
+export interface ReportExtras { firm: string; logo?: string | null; color?: string | null; notes?: Record<string, string>; agenda?: { text: string; done?: boolean }[] }
+export function brandedReportDoc(r: Review, x: ReportExtras): string {
+  const color = /^#[0-9a-f]{3,8}$/i.test(String(x.color || "").trim()) ? String(x.color).trim() : "#1d4ed8";
+  const head = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>${esc(r.title)}</title><style>body{font-family:Arial,sans-serif;font-size:11pt;color:#111}h1{font-size:20pt;margin:4pt 0}h2{font-size:14pt;margin-top:16pt;color:${color}}td{border:1px solid #ddd;padding:4pt 6pt}.help{color:#666;font-size:9.5pt;margin:2pt 0 6pt}.note{border-left:3pt solid ${color};padding:4pt 8pt;background:#f6f7f9;margin:6pt 0}</style></head><body>`;
+  const top = `<div style="border-bottom:3pt solid ${color};padding-bottom:6pt;margin-bottom:10pt">${x.logo ? `<img src="${esc(x.logo)}" alt="" style="height:40pt"/>` : ""}<p style="color:${color};font-weight:bold;letter-spacing:1pt;margin:4pt 0 0">${esc(x.firm.toUpperCase())}</p><h1>${esc(r.title)}</h1><p style="color:#555;margin:0">${esc(r.period.label)}</p></div>`;
+  const sec = (s: ReviewSection, k: number) => {
+    const help = SECTION_HELP[s.key] ? `<p class="help">${esc(SECTION_HELP[s.key])}</p>` : "";
+    const stats = s.stats.length ? `<table style="border-collapse:collapse;width:100%;margin:6pt 0">${s.stats.map((t) => `<tr><td>${esc(t.label)}</td><td><b>${esc(String(t.value))}</b></td><td style="color:#666">${t.prev != null ? `before: ${t.prev}` : ""}</td></tr>`).join("")}</table>` : "";
+    const lines = s.lines.length ? `<ul>${s.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "";
+    const note = (x.notes?.[s.key] || "").trim() ? `<div class="note">${esc(x.notes![s.key]).replace(/\n/g, "<br/>")}</div>` : "";
+    const agenda = s.key === "agenda" && (x.agenda || []).length ? `<ul>${(x.agenda || []).map((a) => `<li>${a.done ? "☑" : "☐"} ${esc(a.text)}</li>`).join("")}</ul>` : "";
+    return `<h2>${k + 1}. ${esc(s.title)}</h2>${help}${stats}${lines}${agenda}${note}`;
+  };
+  return whiteLabel(`${head}${top}${r.sections.map(sec).join("")}<p style="color:#888;font-size:9pt;margin-top:24pt">Prepared by your marketing team for ${esc(x.firm)}.</p></body></html>`);
 }

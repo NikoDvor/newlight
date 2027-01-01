@@ -38,10 +38,11 @@ export function FirmTodos() {
   // Dec 31 2026: a to-do answered in place (e.g. "How many placements have you made?").
   const submit = async (t: Todo, inp: NonNullable<ReturnType<typeof guideFor>>["input"]) => {
     if (!inp || !scope?.clientId) return;
-    const n = Number(String(answer[t.id] || "").replace(/[^\d]/g, ""));
-    if (!String(answer[t.id] || "").trim() || !Number.isFinite(n)) return toast.error("Type a number first");
+    const raw = String(answer[t.id] || "").trim();
+    const n = Number(raw.replace(/[^\d]/g, ""));
+    if (inp.text ? raw.length < 3 : (!raw || !Number.isFinite(n))) return toast.error(inp.text ? "Type at least one idea first" : "Type a number first");
     setSaving(t.id);
-    const { error } = await (supabase as any).rpc(inp.rpc, { p_client_id: scope.clientId, [inp.arg]: n });
+    const { error } = await (supabase as any).rpc(inp.rpc, { p_client_id: scope.clientId, [inp.arg]: inp.text ? raw : n });
     setSaving(null);
     if (error) return toast.error(error.message);
     toast.success(inp.done);
@@ -68,10 +69,15 @@ export function FirmTodos() {
               {g?.input && (
                 <div className="ml-6 mt-1.5 flex flex-wrap items-center gap-2">
                   <label className="text-[12px] text-white/60" htmlFor={`todo-in-${t.id}`}>{g.input.label}</label>
+                  {g.input.text ? (
+                    <textarea id={`todo-in-${t.id}`} rows={4} value={answer[t.id] || ""} onChange={(e) => setAnswer({ ...answer, [t.id]: e.target.value })} placeholder={g.input.placeholder}
+                      className="w-full rounded-md border border-white/15 bg-white/5 px-2 py-1.5 text-[12px] text-white placeholder:text-white/35" />
+                  ) : (
                   <input id={`todo-in-${t.id}`} inputMode="numeric" value={answer[t.id] || ""} onChange={(e) => setAnswer({ ...answer, [t.id]: e.target.value })}
                     onKeyDown={(e) => { if (e.key === "Enter") submit(t, g.input); }} placeholder={g.input.placeholder}
                     className="h-8 w-28 rounded-md border border-white/15 bg-white/5 px-2 text-[12px] text-white placeholder:text-white/35" />
-                  <button type="button" disabled={saving === t.id} onClick={() => submit(t, g.input)} className="rounded-md bg-white px-2.5 py-1 text-[12px] font-semibold text-[hsl(220,40%,12%)] disabled:opacity-50">{saving === t.id ? "Saving…" : "Save"}</button>
+                  )}
+                  <button type="button" disabled={saving === t.id} onClick={() => submit(t, g.input)} className="rounded-md bg-white px-2.5 py-1 text-[12px] font-semibold text-[hsl(220,40%,12%)] disabled:opacity-50">{saving === t.id ? "Saving…" : g.input.text ? "Send" : "Save"}</button>
                 </div>
               )}
               {g && how && (
