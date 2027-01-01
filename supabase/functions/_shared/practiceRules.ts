@@ -37,10 +37,11 @@ export function scorePrompt(s: Scenario, turns: Turn[]): string {
   return `Score this practice sales call for a financial firm. Scenario goal: ${s.goal}
 Transcript:
 ${t}
-Return ONLY JSON: {"opener":0-10,"discovery":0-10,"objection":0-10,"compliance":0-10,"next_step":0-10,"total":0-100,"tip":"one concrete sentence the rep should do differently next time","flags":["any misleading or non-compliant phrase the rep used"]}. Compliance means: no promised returns or "guarantees", honest about how the firm is paid, offers to stop calling if asked, Medicare disclaimer before benefits.`;
+Return ONLY JSON: {"opener":0-10,"discovery":0-10,"objection":0-10,"compliance":0-10,"next_step":0-10,"total":0-100,"tip":"one concrete sentence the rep should do differently next time","flags":["any misleading or non-compliant phrase the rep used"],"notes":[{"said":"the rep's exact words from one of their lines","better":"what the rep could have said instead, in one or two natural spoken sentences","why":"a few words on why it works better"}]}. Give 2-3 notes on the rep lines that mattered most (only lines the rep actually said, quoted word for word). Compliance means: no promised returns or "guarantees", honest about how the firm is paid, offers to stop calling if asked, Medicare disclaimer before benefits.`;
 }
 
-export interface Score { opener: number; discovery: number; objection: number; compliance: number; next_step: number; total: number; tip: string; flags: string[] }
+export interface ScoreNote { said: string; better: string; why: string }
+export interface Score { opener: number; discovery: number; objection: number; compliance: number; next_step: number; total: number; tip: string; flags: string[]; notes: ScoreNote[] }
 const clamp = (n: unknown, max: number) => Math.max(0, Math.min(max, Math.round(Number(n) || 0)));
 export function readScore(raw: string): Score | null {
   const m = String(raw || "").match(/\{[\s\S]*\}/);
@@ -49,7 +50,9 @@ export function readScore(raw: string): Score | null {
     const j = JSON.parse(m[0]);
     const parts = { opener: clamp(j.opener, 10), discovery: clamp(j.discovery, 10), objection: clamp(j.objection, 10), compliance: clamp(j.compliance, 10), next_step: clamp(j.next_step, 10) };
     const total = j.total != null ? clamp(j.total, 100) : (parts.opener + parts.discovery + parts.objection + parts.compliance + parts.next_step) * 2;
-    return { ...parts, total, tip: String(j.tip || "").slice(0, 300), flags: Array.isArray(j.flags) ? j.flags.map(String).slice(0, 5) : [] };
+    return { ...parts, total, tip: String(j.tip || "").slice(0, 300), flags: Array.isArray(j.flags) ? j.flags.map(String).slice(0, 5) : [],
+      // Dec 31 2026: line-by-line notes (the rep's words, a better line, why).
+      notes: Array.isArray(j.notes) ? j.notes.filter((n: any) => n && n.said && n.better).slice(0, 3).map((n: any) => ({ said: String(n.said).slice(0, 300), better: String(n.better).slice(0, 400), why: String(n.why || "").slice(0, 160) })) : [] };
   } catch { return null; }
 }
 

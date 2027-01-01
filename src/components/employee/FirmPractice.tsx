@@ -142,6 +142,7 @@ export function FirmPractice({ cap, canManage, initial }: { cap: number; canMana
             </div>
             {result.tip && <div className="mt-2 text-xs text-white/80"><b>Try next time:</b> {result.tip}</div>}
             {result.flags?.length > 0 && <div className="mt-1 text-xs text-amber-200">Watch: {result.flags.join(" · ")}</div>}
+            {(result.notes || []).length > 0 && <div className="mt-2 space-y-1.5">{(result.notes || []).map((n: any, i: number) => <div key={i} className="rounded border border-white/10 bg-white/[.03] p-2 text-xs"><div className="text-white/50">You said: <span className="text-white/75">"{n.said}"</span></div><div className="mt-0.5 text-emerald-200"><b>Try:</b> "{n.better}"</div>{n.why && <div className="mt-0.5 text-white/45">{n.why}</div>}</div>)}</div>}
           </div>
         )}
       </div>
@@ -166,6 +167,7 @@ export function FirmPractice({ cap, canManage, initial }: { cap: number; canMana
               </div>
               {open === v.id && <div className="mt-1.5 space-y-1 border-t border-white/10 pt-1.5">
                 {v.tip && <div className="text-white/75"><b>Tip:</b> {v.tip}</div>}
+                {(v.score?.notes || []).length > 0 && <div className="mt-2 space-y-1.5">{(v.score?.notes || []).map((n: any, i: number) => <div key={i} className="rounded border border-white/10 bg-white/[.03] p-2 text-xs"><div className="text-white/50">You said: <span className="text-white/75">"{n.said}"</span></div><div className="mt-0.5 text-emerald-200"><b>Try:</b> "{n.better}"</div>{n.why && <div className="mt-0.5 text-white/45">{n.why}</div>}</div>)}</div>}
                 {(v.transcript || []).map((t: Turn, i: number) => <div key={i} className={t.role === "rep" ? "text-cyan-200" : "text-white/70"}>{t.role === "rep" ? "Rep" : "Prospect"}: {t.text}</div>)}
               </div>}
             </div>

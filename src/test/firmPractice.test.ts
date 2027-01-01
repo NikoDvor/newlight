@@ -15,6 +15,9 @@ describe("practice prospect", () => {
     expect(s?.opener).toBe(10);
     expect(s?.total).toBe(76);
     expect(readScore("no json")).toBeNull();
+    const n = readScore('{"opener":5,"tip":"x","notes":[{"said":"Tuesday?","better":"Fair question. Most who move want more say in how they run their book.","why":"answers him first"},{"said":""}]}');
+    expect(n?.notes).toHaveLength(1);
+    expect(n?.notes[0].better).toContain("Fair question");
   });
   it("counts down the daily cap", () => { expect(capLeft(19, 20)).toBe(1); expect(capLeft(25, 20)).toBe(0); expect(capLeft(0, 0)).toBe(5); });
   it("keeps the prospect in character", () => { expect(personaPrompt(scenarioByKey("ins_fe")!)).toMatch(/PROSPECT/); });
