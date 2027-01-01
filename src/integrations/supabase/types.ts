@@ -23728,10 +23728,6 @@ export type Database = {
           total: number
         }[]
       }
-      firm_post_idea_todos: {
-        Args: Record<PropertyKey, never>
-        Returns: number
-      }
       firm_public_book: {
         Args: {
           _company: string
@@ -23901,7 +23897,7 @@ export type Database = {
         Returns: Json
       }
       firm_submit_post_ideas: {
-        Args: { p_client_id: string; p_ideas: string }
+        Args: { p_client_id: string; p_ideas: string; p_week_start?: string }
         Returns: Json
       }
       firm_team_contact: { Args: { p_client_id: string }; Returns: Json }
