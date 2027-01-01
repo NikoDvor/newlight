@@ -40,14 +40,13 @@ Deno.serve(async (req) => {
 
     const chapterIds = new Set(chapters.map((c) => c.id));
 
-    // CHECK 1: chapters under threshold (need >=2 questions per level L1, L2, L3)
+    // CHECK 1: chapters under threshold. Jan 1 2027 (Niko): not every chapter should have a quiz, and quizzes use one
+    //   level, so only chapters that HAVE a quiz are checked, for at least 2 questions.
     const chaptersUnderThreshold: Array<{ id: string; title: string; module_id: string; missing: string[] }> = [];
     for (const c of chapters) {
       const qs = questions.filter((q) => q.chapter_id === c.id && q.question_type === "chapter_quiz");
-      const levelCounts: Record<number, number> = { 1: 0, 2: 0, 3: 0 };
-      qs.forEach((q) => { levelCounts[q.quiz_level || 1] = (levelCounts[q.quiz_level || 1] || 0) + 1; });
-      const missing: string[] = [];
-      [1, 2, 3].forEach((lvl) => { if ((levelCounts[lvl] || 0) < 2) missing.push(`L${lvl}(${levelCounts[lvl] || 0})`); });
+      if (qs.length === 0) continue; // no quiz on this chapter is fine
+      const missing: string[] = qs.length < 2 ? [`questions(${qs.length})`] : [];
       if (missing.length > 0) chaptersUnderThreshold.push({ id: c.id, title: c.chapter_title, module_id: c.module_id, missing });
     }
 
@@ -78,7 +77,7 @@ Deno.serve(async (req) => {
       tableChecks[t] = !error;
     }
 
-    const critical = orphans.length > 0 || chaptersUnderThreshold.some((c) => c.missing.some((m) => m.endsWith("(0)"))) || !lockChainOk || Object.values(tableChecks).some((v) => !v);
+    const critical = orphans.length > 0 || false || !lockChainOk || Object.values(tableChecks).some((v) => !v);
     const warnings = chaptersUnderThreshold.length > 0 || duplicateTexts.length > 0;
     const overall_status = critical ? "critical" : warnings ? "warnings" : "healthy";
 

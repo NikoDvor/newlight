@@ -394,7 +394,7 @@ const App = () => {
                 <Route path="calculator/:leadId" element={<CalculatorPage />} />
                 <Route path="showcase" element={<ClientShowcase />} />
                 <Route path="client-revenue" element={<AdminClientRevenue />} />
-                <Route path="automations" element={<AdminAutomations />} />
+                <Route path="automations" element={<Navigate to="/admin" replace />} /> {/* Jan 1 2027: NewLight's own Automations hidden (never used; automations run built in). Client Studio automations unchanged. */}
                 <Route path="executive" element={<Navigate to="/admin/won-clients/health" replace />} />
                 <Route path="launch-checklist" element={<AdminLaunchChecklist />} />
                 <Route path="client-success" element={<Navigate to="/admin/won-clients/health" replace />} />

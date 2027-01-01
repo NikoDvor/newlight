@@ -296,7 +296,6 @@ export default function AdminExecutiveDashboard() {
             {[
               { label: "Sales Pipeline", path: "/admin/sales-pipeline" },
               { label: "Revenue & Billing", path: "/admin/billing" },
-              { label: "Automations", path: "/admin/automations" },
               { label: "Fix Now Items", path: "/admin/fix-now" },
               { label: "All Clients", path: "/admin/clients" },
               { label: "Reports", path: "/admin/reports" },

@@ -197,38 +197,6 @@ export default function AdminDashboard() {
         </CardContent>
       </div>
 
-      {/* Automation Health */}
-      <div className="card-admin p-0 overflow-hidden">
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-sm font-semibold text-white/80">Automation Health</CardTitle>
-          <Button variant="ghost" size="sm" className="text-white/40 hover:text-white text-xs" onClick={() => navigate("/admin/automations")}>
-            View All <ArrowRight className="h-3 w-3 ml-1" />
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-3 gap-4">
-            <div className="text-center">
-              <p className="text-2xl font-bold text-white">{autoActive}</p>
-              <p className="text-[10px] text-white/40 mt-1">Active Automations</p>
-            </div>
-            <div className="text-center">
-              <p className="text-2xl font-bold text-white">{autoTotal}</p>
-              <p className="text-[10px] text-white/40 mt-1">Total Configured</p>
-            </div>
-            <div className="text-center">
-              <p className={`text-2xl font-bold ${autoFailed > 0 ? "text-red-400" : "text-white"}`}>{autoFailed}</p>
-              <p className="text-[10px] text-white/40 mt-1">Failed Runs</p>
-            </div>
-          </div>
-          {autoFailed > 0 && (
-            <div className="mt-3 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/20 flex items-center gap-2">
-              <AlertTriangle className="h-3.5 w-3.5 text-red-400 shrink-0" />
-              <p className="text-xs text-red-300">{autoFailed} failed automation run{autoFailed > 1 ? "s" : ""} require attention</p>
-            </div>
-          )}
-        </CardContent>
-      </div>
-
       {/* Templates */}
       <div className="grid md:grid-cols-2 gap-4 sm:gap-6">
         <div className="card-admin overflow-hidden">

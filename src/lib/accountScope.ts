@@ -233,6 +233,29 @@ const dncListeners = new Set<(phone10: string) => void>();
 /** Hear about numbers marked do-not-call inside a firm account (the dial guard keeps its list current). */
 export function onFirmDnc(f: (phone10: string) => void) { dncListeners.add(f); return () => { dncListeners.delete(f); }; }
 
+/** Jan 1 2027 (Niko: "don't let demo accounts mix numbers"): on NewLight's own admin pages, reads of the tables the
+ *  demo/training workspace fills never include its rows. Opening the demo itself (Switch workspace → /dashboard, or
+ *  the demo firm) is not under /admin, so it still shows everything. Writes are untouched. */
+export const DEMO_WORKSPACE_IDS = ["6e1a0c00-0000-4000-8000-00000000a001"];
+export const DEMO_HELD_TABLES = new Set([
+  "crm_deals", "crm_contacts", "crm_companies", "crm_activities", "crm_tasks", "client_call_outcomes", "sales_meetings",
+  "appointments", "invoices", "proposals", "subscriptions", "financial_adjustments", "follow_up_queues", "seo_keywords",
+  "seo_content_opportunities", "seo_local_visibility", "billing_accounts", "client_health_scores", "client_risk_records",
+  "client_signal_snapshots", "calendars",
+]);
+export function adminFrom(table: string, real: (name: string) => any): any {
+  const qb = real(table);
+  const onAdmin = typeof window !== "undefined" && window.location.pathname.startsWith("/admin");
+  if (!onAdmin || !DEMO_HELD_TABLES.has(table) || !qb || typeof qb.select !== "function") return qb;
+  const select = qb.select.bind(qb);
+  qb.select = (...a: any[]) => {
+    let b = select(...a);
+    for (const id of DEMO_WORKSPACE_IDS) b = b.filter("client_id", "isdistinct", id);
+    return b;
+  };
+  return qb;
+}
+
 const installedOn = new WeakSet<object>();
 /** Patches the app's Supabase client once (main.tsx). Inert unless a firm account is open. */
 export function installAccountScope(client: any) {
@@ -249,7 +272,7 @@ export function installAccountScope(client: any) {
       return current?.asUserId && r?.data?.user ? { ...r, data: { ...r.data, user: { ...r.data.user, id: current.asUserId } } } : r;
     };
   }
-  client.from = (table: string) => (current ? scopedFrom(current, table, from) : from(table));
+  client.from = (table: string) => (current ? scopedFrom(current, table, from) : adminFrom(table, from));
   client.rpc = (fn: string, args?: Record<string, unknown>, opts?: unknown) => {
     if (!current) return rpc(fn, args, opts);
     // NewLight's do-not-call lookup answers from the firm's own list inside a firm account.

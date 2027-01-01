@@ -185,3 +185,20 @@ describe("installAccountScope on a real supabase-js client", () => {
     expect(sent[1].body).toEqual({ p_member_id: "m1", p_to_user: "u2" }); // untouched
   });
 });
+
+import { adminFrom } from "@/lib/accountScope";
+describe("demo workspace stays out of admin numbers (Jan 1 2027)", () => {
+  it("adds an is-distinct filter to admin reads of demo-held tables only", () => {
+    const calls: any[] = [];
+    const builder = () => { const b: any = { filter: (...a: any[]) => { calls.push(a); return b; } }; return b; };
+    const real = (t: string) => ({ t, select: () => builder() });
+    const old = window.location.pathname;
+    window.history.pushState({}, "", "/admin/sales");
+    adminFrom("crm_deals", real).select("id");
+    adminFrom("nl_bdr_leads", real).select("id");
+    window.history.pushState({}, "", "/dashboard");
+    adminFrom("crm_deals", real).select("id");
+    window.history.pushState({}, "", old);
+    expect(calls).toEqual([["client_id", "isdistinct", "6e1a0c00-0000-4000-8000-00000000a001"]]);
+  });
+});

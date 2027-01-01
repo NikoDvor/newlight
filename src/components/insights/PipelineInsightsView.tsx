@@ -67,10 +67,13 @@ export async function fetchInsightsData(clientId: string | null, range: RangeKey
     aq = aq.eq("client_id", clientId);
     oq = oq.eq("client_id", clientId);
   } else {
-    // NewLight-wide view: leave out the training workspace
-    dq = dq.not("client_id", "in", DEMO_CLIENTS_FILTER);
-    aq = aq.not("client_id", "in", DEMO_CLIENTS_FILTER);
-    oq = oq.not("client_id", "in", DEMO_CLIENTS_FILTER);
+    // NewLight-wide view: leave out the training workspace. Jan 1 2027: "is distinct from" keeps NewLight's own
+    // rows (client_id null), which "not in" dropped.
+    for (const id of DEMO_CLIENTS_FILTER.slice(1, -1).split(",")) {
+      dq = dq.filter("client_id", "isdistinct", id);
+      aq = aq.filter("client_id", "isdistinct", id);
+      oq = oq.filter("client_id", "isdistinct", id);
+    }
   }
   if (since) {
     dq = dq.gte("created_at", since);
