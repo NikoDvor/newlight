@@ -9,7 +9,7 @@ describe("call app links", () => {
   });
   it("RingCentral on a computer and on a phone", () => {
     expect(callHref("tel:8055550142", "ringcentral", false)).toBe("rcapp://r/call?number=%2B18055550142");
-    expect(callHref("tel:+1 (805) 555-0142", "ringcentral", true)).toBe("rcmobile://call?number=18055550142");
+    expect(callHref("tel:+1 (805) 555-0142", "ringcentral", true)).toBe("rcapp://r/call?number=%2B18055550142");
     expect(callHref("tel:8055550142", "phone", false)).toBe("tel:8055550142");
     expect(callHref("tel:", "ringcentral", false)).toBe("tel:");
   });

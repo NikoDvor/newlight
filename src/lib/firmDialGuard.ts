@@ -48,11 +48,13 @@ export function startDialGuard(load: () => Promise<GuardData>, onBlocked: (reaso
       const tel = a.getAttribute("href")!;
       // Dec 31 2026 (Mike tapped one number 3 times in 16 seconds): if RingCentral isn't installed nothing opens, so
       // when the page is still in front after 2.5 s, say so and offer the phone's own app for this call.
+      // On a phone, Safari's "cannot open the page" alert also blurs the page, so only leaving the page counts there.
+      const mobile = isMobileUA(navigator.userAgent);
       let left = false;
       const away = () => { left = true; };
-      window.addEventListener("blur", away, { once: true });
+      if (!mobile) window.addEventListener("blur", away, { once: true });
       document.addEventListener("visibilitychange", away, { once: true });
-      window.location.href = callHref(tel, "ringcentral", isMobileUA(navigator.userAgent));
+      window.location.href = callHref(tel, "ringcentral", mobile);
       window.setTimeout(() => {
         window.removeEventListener("blur", away); document.removeEventListener("visibilitychange", away);
         if (!left && !document.hidden) onRingCentralMissing?.(tel);

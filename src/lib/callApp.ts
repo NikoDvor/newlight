@@ -20,7 +20,10 @@ export function e164(raw: string): string | null {
 export function callHref(tel: string, app: CallApp, mobile: boolean): string {
   const num = e164(decodeURIComponent(tel.replace(/^tel:/i, "")).split(/[;,?]/)[0]);
   if (!num || app !== "ringcentral") return tel;
-  return mobile ? `rcmobile://call?number=${num.slice(1)}` : `rcapp://r/call?number=${encodeURIComponent(num)}`;
+  // Dec 31 2026: rcmobile:// belonged to the retired "RingCentral Phone" app; today's RingCentral app (phone and
+  // desktop) registers rcapp://, so both use it. If it doesn't open, the dial guard offers the phone's own app.
+  void mobile;
+  return `rcapp://r/call?number=${encodeURIComponent(num)}`;
 }
 
 export const isMobileUA = (ua: string) => /iphone|ipad|ipod|android/i.test(ua);
