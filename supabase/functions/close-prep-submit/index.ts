@@ -290,9 +290,10 @@ Deno.serve(async (req) => {
     }
 
     // 3. Ensure CRM contact + deal
-    // Dec 31 2026: NewLight's own leads have no client_id; their contact and deal belong to the NewLight Account
-    //   (a deal with no client broke the daily attribution job).
-    const crmClientId = lead.client_id || "6e1a0c00-0000-4000-8000-00000000a001";
+    // Jan 1 2027: NewLight's own leads keep client_id null, as NewLight's real deals always have. The "NewLight
+    //   Account" (6e1a0c00-…a001) is the demo/training workspace: its dates roll forward daily and revenue skips it.
+    //   (The attribution job now skips deals with no client instead of failing.)
+    const crmClientId = lead.client_id || null;
     let contactId = lead.crm_contact_id as string | null;
     if (!contactId) {
       const { data: contact } = await supabase.from("crm_contacts").insert({

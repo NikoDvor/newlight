@@ -311,3 +311,5 @@
 
 - Dec 31 2026 (practice feedback notes): practice-bot scoring also returns 2-3 notes {said, better, why} quoting the rep's own line with a better one; shown under the score and in the Practice Vault's Read view (stored in firm_practice_sessions.score.notes). Tested a round in Squarely (AI objects, responds to what the rep said, scores 42 with tip); test round deleted.
 - Dec 31 2026: practice notes never invent firm facts (uses [what your firm does]).
+
+- Jan 1 2027 (CORRECTION of the Dec 31 close-prep entry): the NewLight Account (6e1a0c00-…a001) is the demo/training workspace (nl_demo_state rolls its dates forward daily; nl_revenue_overview and other real-revenue views skip it). NewLight's own real deals/contacts keep client_id NULL. close-prep-submit reverted to lead.client_id || null; Mike's Squarely deal bbe022f3 and contact f5f47d80 moved back to client_id null and their 1-day roll undone. Never put real records on 6e1a0c00-…a001.
