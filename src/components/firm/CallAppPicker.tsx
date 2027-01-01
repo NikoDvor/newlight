@@ -32,12 +32,12 @@ export default function CallAppPicker() {
   };
   const btn = (v: CallApp, label: string) => (
     <button type="button" onClick={() => pick(v)} aria-pressed={app === v}
-      className={`h-6 rounded px-2 text-[11px] font-semibold transition ${app === v ? "bg-white text-[hsl(220,40%,12%)]" : "text-white/70 hover:text-white"}`}>{label}</button>
+      className={`h-6 rounded px-2 text-[11px] font-semibold transition ${app === v ? "bg-sky-500/35 text-white ring-1 ring-sky-300/60" : "text-white/60 hover:text-white"}`}>{label}</button>
   );
   return (
     <div className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 pl-2 pr-1 text-xs text-white/75" title="Remembered on this device">
       <Phone className="h-3.5 w-3.5" /> Call with
-      <span className="inline-flex items-center rounded-md bg-white/10 p-0.5">
+      <span data-no-backing className="inline-flex items-center gap-0.5 p-0.5">
         {btn("ringcentral", "RingCentral")}
         {btn("phone", mobile ? "My cell" : "Phone")}
       </span>
