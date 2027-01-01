@@ -33,10 +33,11 @@ import { setViewAs, useViewAs, viewAsParts, SELLS_SUFFIX, getViewPerson, setView
 import { WorkspaceContext } from "@/contexts/WorkspaceContext";
 import { repWords } from "@/lib/firmWorkspace";
 import { FirmSessionContext, effectivePosition, managesTeam, type FirmSession } from "@/lib/firmTeam";
-import { guardAddDnc, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
+import { guardAddDnc, guardSetCallApp, parseStates, startDialGuard, type GuardData } from "@/lib/firmDialGuard";
 import { toast } from "sonner";
 import { RecruiterSideScope } from "@/components/firm/RecruiterSideSwitch";
 import { setCustomOutcomes } from "@/lib/bdrOutcomes";
+import { deviceCallApp, effectiveCallApp, isMobileUA, setDeviceCallApp } from "@/lib/callApp";
 import { getAccountScope, onFirmDnc, setAccountScope, type AccountScope } from "@/lib/accountScope";
 
 // Recruiter pages with the Hiring firms / Candidates / Both switch (Dec 30–31 2026, Niko): numbers pages say
@@ -205,12 +206,12 @@ export default function FirmAdminLayout() {
     const load = async (): Promise<GuardData> => {
       const { data: cs } = await (supabase as any).from("firm_compliance_settings").select("dialer_settings").maybeSingle();
       return { dnc: new Set<string>(), leadState: new Map<string, string>(), licensed: null, start: "00:00", end: "24:00", registry: null,
-        callApp: cs?.dialer_settings?.call_app === "ringcentral" ? "ringcentral" : "phone" };
+        callApp: effectiveCallApp(cs?.dialer_settings?.call_app === "ringcentral" ? "ringcentral" : "phone", deviceCallApp(), isMobileUA(navigator.userAgent)) };
     };
     const stop = startDialGuard(load, (reasons) => toast.error("Call blocked", { description: reasons.join(" · ") }),
       (tel) => toast.warning("RingCentral didn't open", {
-        description: "Is the RingCentral app installed and signed in on this computer? You can call this one with your phone's app instead, or switch \"Call with\" in the Dialer.",
-        action: { label: "Call with phone app", onClick: () => { window.location.href = tel; } }, duration: 12000,
+        description: "Is the RingCentral app installed and signed in on this device? Call this one with your phone's app, or tap \"Phone\" next to \"Call with\" in the Dialer so this device always uses it.",
+        action: { label: "Use my phone's app", onClick: () => { setDeviceCallApp("phone"); guardSetCallApp("phone"); window.dispatchEvent(new Event("nl-call-app")); window.location.href = tel; } }, duration: 12000,
       }));
     const off = onFirmDnc(guardAddDnc);
     return () => { off(); stop(); };

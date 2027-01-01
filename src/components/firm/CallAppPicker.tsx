@@ -1,38 +1,46 @@
-// Dec 31 2026 (Niko): which app phone numbers open in for this firm — the phone's default, or RingCentral
-// (firm_compliance_settings.dialer_settings.call_app). Applied by the dial guard to every call link in the account.
+// Dec 31 2026 (Niko): "a toggle for dialing with RingCentral or iPhone that you click". Two buttons next to
+// "Call with": RingCentral (the RingCentral app) or Phone (the phone's own Phone app — your cell on an iPhone).
+// The pick is remembered on this device (deviceCallApp in src/lib/callApp.ts); a device that never picked uses the
+// firm's setting on a computer and the phone's own app on a phone. Applied at once by the dial guard.
 import { useEffect, useState } from "react";
 import { Phone } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { getAccountScope } from "@/lib/accountScope";
-import { CALL_APPS, type CallApp } from "@/lib/callApp";
+import { deviceCallApp, effectiveCallApp, isMobileUA, setDeviceCallApp, type CallApp } from "@/lib/callApp";
 import { guardSetCallApp } from "@/lib/firmDialGuard";
 
 const db = supabase as any;
 export default function CallAppPicker() {
   const scope = getAccountScope();
   const [app, setApp] = useState<CallApp | null>(null);
-  const [settings, setSettings] = useState<any>(null);
+  const mobile = typeof navigator !== "undefined" && isMobileUA(navigator.userAgent);
   useEffect(() => {
     if (!scope) return;
     db.from("firm_compliance_settings").select("dialer_settings").maybeSingle().then(({ data }: any) => {
-      setSettings(data?.dialer_settings || {}); setApp(data?.dialer_settings?.call_app === "ringcentral" ? "ringcentral" : "phone");
+      setApp(effectiveCallApp(data?.dialer_settings?.call_app === "ringcentral" ? "ringcentral" : "phone", deviceCallApp(), mobile));
     });
-  }, [scope?.clientId]);
+    const on = () => setApp(deviceCallApp());
+    window.addEventListener("nl-call-app", on);
+    return () => window.removeEventListener("nl-call-app", on);
+  }, [scope?.clientId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!scope || !app) return null;
-  const pick = async (v: CallApp) => {
-    const next = { ...(settings || {}), call_app: v };
-    const { error } = await db.from("firm_compliance_settings").update({ dialer_settings: next }).eq("client_id", scope.clientId);
-    if (error) { toast.error("Couldn't change the calling app", { description: error.message }); return; }
-    setSettings(next); setApp(v); guardSetCallApp(v);
-    toast.success(v === "ringcentral" ? "Calls now open in RingCentral" : "Calls now open in your phone's default app");
+  const pick = (v: CallApp) => {
+    if (v === app) return;
+    setDeviceCallApp(v); setApp(v); guardSetCallApp(v);
+    toast.success(v === "ringcentral" ? "Calls on this device open in RingCentral" : `Calls on this device open in your ${mobile ? "phone's Phone app" : "computer's calling app"}`);
   };
+  const btn = (v: CallApp, label: string) => (
+    <button type="button" onClick={() => pick(v)} aria-pressed={app === v}
+      className={`h-6 rounded px-2 text-[11px] font-semibold transition ${app === v ? "bg-white text-[hsl(220,40%,12%)]" : "text-white/70 hover:text-white"}`}>{label}</button>
+  );
   return (
-    <label className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 px-2 text-xs text-white/75" title={CALL_APPS.find((c) => c.k === app)?.help}>
+    <div className="inline-flex h-8 items-center gap-1.5 rounded-md border border-white/15 pl-2 pr-1 text-xs text-white/75" title="Remembered on this device">
       <Phone className="h-3.5 w-3.5" /> Call with
-      <select value={app} onChange={(e) => pick(e.target.value as CallApp)} className="bg-transparent text-xs font-semibold text-white outline-none">
-        {CALL_APPS.map((c) => <option key={c.k} value={c.k} className="bg-[hsl(220,35%,12%)]">{c.l}</option>)}
-      </select>
-    </label>
+      <span className="inline-flex items-center rounded-md bg-white/10 p-0.5">
+        {btn("ringcentral", "RingCentral")}
+        {btn("phone", mobile ? "My cell" : "Phone")}
+      </span>
+    </div>
   );
 }

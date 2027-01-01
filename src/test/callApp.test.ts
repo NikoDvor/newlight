@@ -14,3 +14,13 @@ describe("call app links", () => {
     expect(callHref("tel:", "ringcentral", false)).toBe("tel:");
   });
 });
+
+import { effectiveCallApp } from "@/lib/callApp";
+describe("call app toggle per device (Dec 31 2026)", () => {
+  it("a device's own pick wins; otherwise firm setting on a computer, the phone's app on a phone", () => {
+    expect(effectiveCallApp("ringcentral", "phone", false)).toBe("phone");
+    expect(effectiveCallApp("phone", "ringcentral", true)).toBe("ringcentral");
+    expect(effectiveCallApp("ringcentral", null, false)).toBe("ringcentral");
+    expect(effectiveCallApp("ringcentral", null, true)).toBe("phone");
+  });
+});

@@ -27,3 +27,16 @@ export function callHref(tel: string, app: CallApp, mobile: boolean): string {
 }
 
 export const isMobileUA = (ua: string) => /iphone|ipad|ipod|android/i.test(ua);
+
+// Dec 31 2026 (Niko: "a toggle for dialing with RingCentral or iPhone that you click"): each device remembers its own
+// choice. A device that never picked uses the firm's setting on a computer and the phone's own app on a phone, so an
+// iPhone without RingCentral never gets Safari's "address is invalid".
+const DEVICE_KEY = "nl-call-app";
+export function deviceCallApp(): CallApp | null {
+  try { const v = localStorage.getItem(DEVICE_KEY); return v === "phone" || v === "ringcentral" ? v : null; } catch { return null; }
+}
+export function setDeviceCallApp(app: CallApp) { try { localStorage.setItem(DEVICE_KEY, app); } catch { /* private mode */ } }
+/** What this device uses: its own pick, else the firm's setting on a computer, else the phone's app on a phone. */
+export function effectiveCallApp(firm: CallApp, device: CallApp | null, mobile: boolean): CallApp {
+  return device || (mobile ? "phone" : firm);
+}
