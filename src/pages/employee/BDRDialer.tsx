@@ -1330,7 +1330,7 @@ export default function BDRDialer() {
                 {[...types.entries()].map(([t, n]) => <option key={t} value={t} className="bg-[hsl(220,35%,12%)]">{SIGNAL_TYPE_LABEL[t] || t} ({n})</option>)}
                 <option value="lane:salary" className="bg-[hsl(220,35%,12%)]">Salary roles</option>
                 <option value="lane:ma" className="bg-[hsl(220,35%,12%)]">M&amp;A targets</option>
-                <option value="lane:candidate" className="bg-[hsl(220,35%,12%)]">Candidates</option>
+                {/* Candidates: the Hiring firms / Candidates / Both switch at the top of the page (Dec 31 2026, Niko) */}
               </select>
               <select aria-label="AUM" value={rAum} onChange={(e) => setRAum(e.target.value)} className={sel}>
                 <option value="all" className="bg-[hsl(220,35%,12%)]">Any AUM</option>
