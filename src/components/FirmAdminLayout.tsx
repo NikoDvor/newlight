@@ -207,7 +207,11 @@ export default function FirmAdminLayout() {
       return { dnc: new Set<string>(), leadState: new Map<string, string>(), licensed: null, start: "00:00", end: "24:00", registry: null,
         callApp: cs?.dialer_settings?.call_app === "ringcentral" ? "ringcentral" : "phone" };
     };
-    const stop = startDialGuard(load, (reasons) => toast.error("Call blocked", { description: reasons.join(" · ") }));
+    const stop = startDialGuard(load, (reasons) => toast.error("Call blocked", { description: reasons.join(" · ") }),
+      (tel) => toast.warning("RingCentral didn't open", {
+        description: "Is the RingCentral app installed and signed in on this computer? You can call this one with your phone's app instead, or switch \"Call with\" in the Dialer.",
+        action: { label: "Call with phone app", onClick: () => { window.location.href = tel; } }, duration: 12000,
+      }));
     const off = onFirmDnc(guardAddDnc);
     return () => { off(); stop(); };
   }, [scope, user, mfaOk]);

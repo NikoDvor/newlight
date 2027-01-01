@@ -29,9 +29,11 @@ export const parseStates = (s: string | null | undefined): string[] | null => {
 let data: GuardData | null = null;
 let listener: ((e: MouseEvent) => void) | null = null;
 
+let onRingCentralMissing: ((tel: string) => void) | null = null;
 /** Starts guarding tel: links (call once a firm account opens); returns the stop function. */
-export function startDialGuard(load: () => Promise<GuardData>, onBlocked: (reasons: string[]) => void): () => void {
+export function startDialGuard(load: () => Promise<GuardData>, onBlocked: (reasons: string[]) => void, onMissing?: (tel: string) => void): () => void {
   stopDialGuard();
+  onRingCentralMissing = onMissing || null;
   load().then((d) => { data = d; }).catch(() => { data = null; });
   listener = (e: MouseEvent) => {
     const a = (e.target as HTMLElement | null)?.closest?.("a[href^='tel:']") as HTMLAnchorElement | null;
@@ -43,7 +45,18 @@ export function startDialGuard(load: () => Promise<GuardData>, onBlocked: (reaso
     // Only the navigation changes; the link's own click handlers (logging the dial) still run.
     if (data.callApp === "ringcentral") {
       e.preventDefault();
-      window.location.href = callHref(a.getAttribute("href")!, "ringcentral", isMobileUA(navigator.userAgent));
+      const tel = a.getAttribute("href")!;
+      // Dec 31 2026 (Mike tapped one number 3 times in 16 seconds): if RingCentral isn't installed nothing opens, so
+      // when the page is still in front after 2.5 s, say so and offer the phone's own app for this call.
+      let left = false;
+      const away = () => { left = true; };
+      window.addEventListener("blur", away, { once: true });
+      document.addEventListener("visibilitychange", away, { once: true });
+      window.location.href = callHref(tel, "ringcentral", isMobileUA(navigator.userAgent));
+      window.setTimeout(() => {
+        window.removeEventListener("blur", away); document.removeEventListener("visibilitychange", away);
+        if (!left && !document.hidden) onRingCentralMissing?.(tel);
+      }, 2500);
     }
   };
   document.addEventListener("click", listener, true);

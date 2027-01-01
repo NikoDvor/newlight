@@ -1095,7 +1095,8 @@ export default function BDRMyLeads() {
                   </>
                 ) : (
                   <>
-                    {bookingCheckTargets.length > 0 && (
+                    {/* Dec 31 2026: checking a prospect's online booking system is NewLight's own sales step, not a firm's. */}
+                    {bookingCheckTargets.length > 0 && !getAccountScope() && (
                       <Button size="sm" variant="outline" className="h-7 text-xs" disabled={bookingChecking} onClick={runBookingCheck}>
                         <CalendarCheck className="h-3 w-3 mr-1" />
                         {bookingChecking ? "Checking booking systems…" : `Verify booking systems (${Math.min(bookingCheckTargets.length, 100)})`}
@@ -1927,7 +1928,7 @@ function ImportModal({ open, onClose, onImport, existingLists }: { open: boolean
     let headerIdx = -1;
     for (let i = 0; i < Math.min(3, allRows.length); i++) {
       const joined = allRows[i].join(" ").toLowerCase();
-      if (/business[\s_-]*name/.test(joined)) { headerIdx = i; break; }
+      if (/business[\s_-]*name/.test(joined) || allRows[i].some((c) => /^(company|firm)( name)?$/i.test(c.trim()))) { headerIdx = i; break; }
     }
 
     // Column indices — -1 means "not present in this header"
@@ -1954,8 +1955,8 @@ function ImportModal({ open, onClose, onImport, existingLists }: { open: boolean
       expectedCols = header.length;
       biIdx = owIdx = phIdx = webIdx = -1;
       header.forEach((c, i) => {
-        if (/business[\s_-]*name/.test(c)) biIdx = i;
-        else if (/owner[\s_-]*name/.test(c)) owIdx = i;
+        if (/business[\s_-]*name|^(company|firm)( name)?$/.test(c)) biIdx = i;
+        else if (/owner[\s_-]*name|^(full[\s_-]*)?name$|^contact( name)?$/.test(c)) owIdx = i;
         else if (/front[\s_-]*desk[\s_-]*phone/.test(c)) fdpIdx = i;
         else if (/owner[\s_-]*direct[\s_-]*phone/.test(c)) odpIdx = i;
         else if (/phone[\s_-]*type|number[\s_-]*type/.test(c)) ptIdx = i;
@@ -2174,7 +2175,7 @@ function ImportModal({ open, onClose, onImport, existingLists }: { open: boolean
               </p>
             </div>
             <Textarea value={raw} onChange={e => setRaw(e.target.value)} rows={10}
-              placeholder={"Paste the Lead Researcher output (pipe-delimited table). Columns:\nBusiness Name | Owner Name | Front Desk Phone | Owner Direct Phone | Website | Booking System Exists | Booking Platform | Booking Link | Owner's Calendar Confirmed | Owner Booking Link (Send-Ready) | Dialer-Bookable | Meeting Booked"} />
+              placeholder={getAccountScope() ? "Paste rows from a spreadsheet, LinkedIn or Indeed export, or your ATS, with a header row. Tabs, commas or | between columns all work. Columns it reads:\nBusiness Name (or Company / Firm) | Owner Name (or Name / Contact) | Phone | Website | City | CRD | Notes" : "Paste the Lead Researcher output (pipe-delimited table). Columns:\nBusiness Name | Owner Name | Front Desk Phone | Owner Direct Phone | Website | Booking System Exists | Booking Platform | Booking Link | Owner's Calendar Confirmed | Owner Booking Link (Send-Ready) | Dialer-Bookable | Meeting Booked"} />
             <Button onClick={parse} disabled={!raw.trim() || !finalListName} className="w-full">Parse Leads</Button>
           </div>
         ) : (
