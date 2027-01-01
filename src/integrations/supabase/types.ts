@@ -4399,6 +4399,7 @@ export type Database = {
           portal_invite_status: string
           portal_last_invited_at: string | null
           portal_last_login_at: string | null
+          post_ideas_on: boolean
           preferred_contact_method: string | null
           primary_location: string | null
           proposal_status: string
@@ -4464,6 +4465,7 @@ export type Database = {
           portal_invite_status?: string
           portal_last_invited_at?: string | null
           portal_last_login_at?: string | null
+          post_ideas_on?: boolean
           preferred_contact_method?: string | null
           primary_location?: string | null
           proposal_status?: string
@@ -4528,6 +4530,7 @@ export type Database = {
           portal_invite_status?: string
           portal_last_invited_at?: string | null
           portal_last_login_at?: string | null
+          post_ideas_on?: boolean
           preferred_contact_method?: string | null
           primary_location?: string | null
           proposal_status?: string
@@ -9863,6 +9866,48 @@ export type Database = {
           },
         ]
       }
+      firm_post_ideas: {
+        Row: {
+          client_id: string
+          created_at: string
+          drafted_at: string | null
+          drafted_count: number
+          id: string
+          ideas: string
+          submitted_by: string | null
+          week_start: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          drafted_at?: string | null
+          drafted_count?: number
+          id?: string
+          ideas: string
+          submitted_by?: string | null
+          week_start: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          drafted_at?: string | null
+          drafted_count?: number
+          id?: string
+          ideas?: string
+          submitted_by?: string | null
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_post_ideas_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       firm_practice_sessions: {
         Row: {
           audio_path: string | null
@@ -10903,6 +10948,69 @@ export type Database = {
             columns: ["household_id"]
             isOneToOne: false
             referencedRelation: "firm_households"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      firm_weekly_reports: {
+        Row: {
+          agenda: NonNullable<Json>
+          client_id: string
+          created_at: string
+          id: string
+          notes: NonNullable<Json>
+          period_end: string
+          period_label: string | null
+          saved_at: string | null
+          saved_by: string | null
+          snapshot: Json | null
+          status: string
+          title: string | null
+          updated_at: string
+          updated_by: string | null
+          vault_item_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          agenda?: NonNullable<Json>
+          client_id: string
+          created_at?: string
+          id?: string
+          notes?: NonNullable<Json>
+          period_end: string
+          period_label?: string | null
+          saved_at?: string | null
+          saved_by?: string | null
+          snapshot?: Json | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vault_item_id?: string | null
+        }
+        Update: {
+          agenda?: NonNullable<Json>
+          client_id?: string
+          created_at?: string
+          id?: string
+          notes?: NonNullable<Json>
+          period_end?: string
+          period_label?: string | null
+          saved_at?: string | null
+          saved_by?: string | null
+          snapshot?: Json | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vault_item_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "firm_weekly_reports_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
             referencedColumns: ["id"]
           },
         ]
@@ -23620,6 +23728,10 @@ export type Database = {
           total: number
         }[]
       }
+      firm_post_idea_todos: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       firm_public_book: {
         Args: {
           _company: string
@@ -23788,6 +23900,10 @@ export type Database = {
         Args: { p_client_id: string; p_limit?: number }
         Returns: Json
       }
+      firm_submit_post_ideas: {
+        Args: { p_client_id: string; p_ideas: string }
+        Returns: Json
+      }
       firm_team_contact: { Args: { p_client_id: string }; Returns: Json }
       firm_team_logins: {
         Args: { p_client_id: string }
@@ -23937,6 +24053,7 @@ export type Database = {
         }[]
       }
       is_newlight_staff_user: { Args: { p_user: string }; Returns: boolean }
+      is_nl_staff_me: { Args: Record<PropertyKey, never>; Returns: boolean }
       leads_needing_demo: {
         Args: Record<PropertyKey, never>
         Returns: {
