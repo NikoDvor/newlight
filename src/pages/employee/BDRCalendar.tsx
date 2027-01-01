@@ -113,7 +113,23 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
   const [showDaySheet, setShowDaySheet] = useState(false);
   const [creatingExtra, setCreatingExtra] = useState(false);
 
+  // Dec 31 2026 (Niko): the person's own Google / Outlook / iCal calendar shows here as busy blocks (times only).
+  const [busyEvents, setBusyEvents] = useState<Event[]>([]);
+  const [busyTick, setBusyTick] = useState(0);
+  useEffect(() => {
+    if (calendarId || getAccountScope()?.asUserId) { setBusyEvents([]); return; }
+    const from = new Date(Date.now() - 31 * 86400000).toISOString(), to = new Date(Date.now() + 62 * 86400000).toISOString();
+    (supabase as any).rpc("my_busy_blocks", { p_from: from, p_to: to }).then(({ data }: any) => {
+      setBusyEvents(((data || []) as { starts_at: string; ends_at: string }[]).map((b, i) => ({
+        id: `busy-${i}-${b.starts_at}`, title: "Busy · your calendar", description: null, starts_at: b.starts_at, ends_at: b.ends_at,
+        source: "outside_busy", outcome: null, stage: null, lead_id: null, notes: null, is_external: true,
+      } as unknown as Event)));
+    }, () => setBusyEvents([]));
+  }, [calendarId, busyTick]);
+  const shownEvents = useMemo(() => [...events, ...busyEvents], [events, busyEvents]);
+
   const handleEventClick = (e: Event) => {
+    if ((e as any).source === "outside_busy") { toast({ title: "From your own calendar", description: "This time is busy on your Google, Outlook or Apple calendar. Change it there." }); return; }
     if (e.lead_id && !isServiceMeeting(e)) setProfileLeadId(e.lead_id);
     else setSelected(e);
   };
@@ -201,11 +217,11 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
     const start = view === "month" ? startOfMonth(cursor) : startOfWeek(cursor);
     const end = view === "month" ? endOfMonth(cursor) : addDays(startOfWeek(cursor), 6);
     end.setHours(23,59,59,999);
-    return events.filter(e => {
+    return shownEvents.filter(e => {
       const d = new Date(e.starts_at);
       return d >= start && d <= end;
     });
-  }, [events, view, cursor]);
+  }, [shownEvents, view, cursor]);
 
   const eventsByDay = useMemo(() => {
     const m = new Map<string, Event[]>();
@@ -280,6 +296,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
 
   return (
     <div className="space-y-5 pb-24 relative">
+      {!calendarId && !getAccountScope()?.asUserId && <OwnCalendarPrompt onSaved={() => setBusyTick((t) => t + 1)} />}
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-3">
@@ -371,7 +388,7 @@ export default function BDRCalendar({ calendarId }: { calendarId?: string } = {}
         <WeekGrid
           weekCursor={cursor}
           selectedDay={selectedDay}
-          events={events.map<CalendarEventLike>((e) => ({
+          events={shownEvents.map<CalendarEventLike>((e) => ({
             id: e.id,
             startsAt: e.starts_at,
             endsAt: e.ends_at,
@@ -1197,5 +1214,31 @@ function BlockTimeDialog({ open, onOpenChange, calendar, onCreated }: { open: bo
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Dec 31 2026 (Niko): "show my own calendar on the calendar module" — until a calendar is linked, the way to link it
+ *  sits at the top of My Calendar instead of inside settings. */
+function OwnCalendarPrompt({ onSaved }: { onSaved: () => void }) {
+  const [state, setState] = useState<"loading" | "none" | "linked">("loading");
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    Promise.all([(supabase as any).rpc("my_calendar_link"), (supabase as any).rpc("my_calendar_connections")]).then(([a, b]: any[]) => {
+      const row = Array.isArray(a?.data) ? a.data[0] : a?.data;
+      setState(row?.busy_url || (b?.data || []).some((c: any) => c.status === "active") ? "linked" : "none");
+    }, () => setState("none"));
+  }, []);
+  if (state !== "none") return null;
+  return (
+    <div className="rounded-2xl border border-[hsla(197,100%,60%,.35)] bg-[hsla(197,100%,50%,.08)] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="text-sm font-semibold text-white">Show your own calendar here</p>
+          <p className="text-xs text-white/60">Link your Google, Outlook or Apple calendar. Your events show on this calendar as busy, and those times can't be booked.</p>
+        </div>
+        <button type="button" onClick={() => setOpen(!open)} className="rounded-md bg-[hsl(197,100%,55%)] px-3 py-1.5 text-xs font-semibold text-[hsl(222,44%,8%)]">{open ? "Close" : "Link my calendar"}</button>
+      </div>
+      {open && <div className="mt-3" onBlur={() => setTimeout(onSaved, 1500)}><CalendarLinksPanel /></div>}
+    </div>
   );
 }

@@ -122,8 +122,8 @@ export function CalendarLinksPanel() {
         {st?.has_feed && !feed && <p className="text-[11px] text-white/40">Your link is set up. For safety it's shown only once; make a new one if you lost it.</p>}
       </div>}
       <div className="space-y-1.5">
-        <p className="text-sm text-white/85">Block your busy times</p>
-        <p className="text-[11px] text-white/45">Paste your calendar's private link. Only the times are read, never what the events are.</p>
+        <p className="text-sm text-white/85">Show your calendar and block your busy times</p>
+        <p className="text-[11px] text-white/45">Paste your calendar's private link. Your events show on My Calendar as busy and can't be booked over. Only the times are read, never what the events are.</p>
         <CalendarLinkHelp />
         <div className="flex gap-2">
           <Input value={busy} onChange={(e) => setBusy(e.target.value)} placeholder="https://…/basic.ics" className="bg-white/5 border-white/10 text-white h-9 flex-1 text-xs" />
