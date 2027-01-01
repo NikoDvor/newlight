@@ -10261,6 +10261,7 @@ export type Database = {
       }
       firm_searches: {
         Row: {
+          boost_until: string | null
           can_name_client: boolean
           client_id: string
           closed_at: string | null
@@ -10270,6 +10271,7 @@ export type Database = {
           created_by: string | null
           filled_at: string | null
           hiring_firm: string
+          hiring_firm_lead_id: string | null
           household_id: string | null
           id: string
           location: string | null
@@ -10277,6 +10279,7 @@ export type Database = {
           remote: boolean
           requirements: NonNullable<Json>
           status: string
+          target: number
           title: string
           updated_at: string
           urgent_until: string | null
@@ -10284,6 +10287,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          boost_until?: string | null
           can_name_client?: boolean
           client_id: string
           closed_at?: string | null
@@ -10293,6 +10297,7 @@ export type Database = {
           created_by?: string | null
           filled_at?: string | null
           hiring_firm: string
+          hiring_firm_lead_id?: string | null
           household_id?: string | null
           id?: string
           location?: string | null
@@ -10300,12 +10305,14 @@ export type Database = {
           remote?: boolean
           requirements?: NonNullable<Json>
           status?: string
+          target?: number
           title: string
           updated_at?: string
           urgent_until?: string | null
           weight?: number
         }
         Update: {
+          boost_until?: string | null
           can_name_client?: boolean
           client_id?: string
           closed_at?: string | null
@@ -10315,6 +10322,7 @@ export type Database = {
           created_by?: string | null
           filled_at?: string | null
           hiring_firm?: string
+          hiring_firm_lead_id?: string | null
           household_id?: string | null
           id?: string
           location?: string | null
@@ -10322,6 +10330,7 @@ export type Database = {
           remote?: boolean
           requirements?: NonNullable<Json>
           status?: string
+          target?: number
           title?: string
           updated_at?: string
           urgent_until?: string | null
@@ -10333,6 +10342,13 @@ export type Database = {
             columns: ["client_id"]
             isOneToOne: false
             referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "firm_searches_hiring_firm_lead_id_fkey"
+            columns: ["hiring_firm_lead_id"]
+            isOneToOne: false
+            referencedRelation: "firm_nl_bdr_leads"
             referencedColumns: ["id"]
           },
         ]
@@ -23632,8 +23648,16 @@ export type Database = {
         }
         Returns: string
       }
+      firm_public_tag_search: {
+        Args: { _event_id: string; _search_id: string }
+        Returns: boolean
+      }
       firm_reassign_leads: {
         Args: { _lead_ids: string[]; _new_user: string; p_client_id: string }
+        Returns: number
+      }
+      firm_release_stale_callbacks: {
+        Args: Record<PropertyKey, never>
         Returns: number
       }
       firm_rep_scorecard: {
@@ -23865,6 +23889,10 @@ export type Database = {
         Args: { _slug_or_domain: string }
         Returns: Json
       }
+      get_public_firm_search: {
+        Args: { _search_id: string; _slug_or_id: string }
+        Returns: Json
+      }
       growth_lead_funnel: {
         Args: { _client_id: string; _days?: number }
         Returns: {
@@ -23944,6 +23972,13 @@ export type Database = {
           source_queue: string
         }
         Returns: number
+      }
+      my_busy_blocks: {
+        Args: { p_from: string; p_to: string }
+        Returns: {
+          ends_at: string
+          starts_at: string
+        }[]
       }
       my_calendar_connections: {
         Args: Record<PropertyKey, never>
